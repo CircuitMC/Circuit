@@ -128,7 +128,8 @@ def run(context):
     # entities
     def on_entity(name, kind, item=None, tags="", at="10.5 -60 9.5", mouse=0, wait=1.2):
         def body():
-            scene()
+            # Nobody survives a crystal otherwise.
+            scene(*(["effect give alice resistance 60 4 true"] if kind == "end_crystal" else []))
             target = entity(kind, at, tags)
             if item:
                 s.hold(item)
@@ -183,7 +184,7 @@ def run(context):
             ("arrow lands", ["summon arrow 10.5 -58 9.5"]), ("item lands", ['summon item 10.5 -58 9.5 {Item:{id:"minecraft:stone",count:1}}']),
             ("redstone door", ["setblock 9 -60 10 redstone_block"]), ("piston", ["setblock 6 -60 9 redstone_block"]),
             ("dispenser", ["setblock 12 -60 9 redstone_block"])):
-        extra = {"cow dies": ["summon cow 10.5 -60 9.5 {NoAI:1b}"], "setblock destroy": ["setblock 9 -60 9 stone"],
+        extra = {"explosion": ["effect give alice resistance 60 4 true"], "cow dies": ["summon cow 10.5 -60 9.5 {NoAI:1b}"], "setblock destroy": ["setblock 9 -60 9 stone"],
                  "redstone door": ["setblock 9 -60 9 iron_door[half=lower]", "setblock 9 -59 9 iron_door[half=upper]"],
                  "piston": ["setblock 7 -60 9 piston[facing=up]"],
                  "dispenser": ['setblock 11 -60 9 dispenser[facing=west]{Items:[{Slot:0b,id:"minecraft:arrow",count:1}]}']}.get(name, [])

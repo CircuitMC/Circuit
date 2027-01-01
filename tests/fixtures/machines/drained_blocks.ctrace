@@ -1,0 +1,1145 @@
+circuit-trace 2
+title Blocks that sponges drain
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms redstone_torch
+area 0 0 0 47 15 63
+ticks 30
+changes ordered
+entities observed
+rng observed
+
+at 1 set 2 5 2 minecraft:ladder[facing=east,waterlogged=true]
+change 1 commands 2 5 2 minecraft:air minecraft:ladder[facing=east,waterlogged=true]
+at 1 set 3 5 2 minecraft:air
+at 1 set 8 5 2 minecraft:lantern[hanging=false,waterlogged=true]
+change 1 commands 8 5 2 minecraft:air minecraft:lantern[hanging=false,waterlogged=true]
+at 1 set 9 5 2 minecraft:glass
+change 1 commands 9 5 2 minecraft:air minecraft:glass
+at 1 set 14 5 2 minecraft:rail[shape=east_west,waterlogged=true]
+change 1 commands 14 5 2 minecraft:air minecraft:rail[shape=east_west,waterlogged=true]
+at 1 set 15 5 2 minecraft:air
+at 1 set 20 5 2 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=true]
+change 1 commands 20 5 2 minecraft:air minecraft:powered_rail[powered=false,shape=east_west,waterlogged=true]
+entity-added 1 commands e1 minecraft:item 20.615483893688328 5.245268207835743 2.568708712675054 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:powered_rail count=1
+change 1 commands 20 5 2 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=true] minecraft:water[level=0]
+at 1 set 21 5 2 minecraft:glass
+change 1 commands 21 5 2 minecraft:air minecraft:glass
+at 1 set 26 5 2 minecraft:dead_tube_coral_fan[waterlogged=true]
+change 1 commands 26 5 2 minecraft:air minecraft:dead_tube_coral_fan[waterlogged=true]
+at 1 set 27 5 2 minecraft:air
+at 1 set 32 5 2 minecraft:tube_coral_fan[waterlogged=true]
+change 1 commands 32 5 2 minecraft:air minecraft:tube_coral_fan[waterlogged=true]
+at 1 set 33 5 2 minecraft:glass
+change 1 commands 33 5 2 minecraft:air minecraft:glass
+at 1 set 38 5 2 minecraft:amethyst_cluster[facing=up,waterlogged=true]
+change 1 commands 38 5 2 minecraft:air minecraft:amethyst_cluster[facing=up,waterlogged=true]
+at 1 set 39 5 2 minecraft:air
+at 1 set 2 5 7 minecraft:oak_sign[rotation=0,waterlogged=true]
+change 1 commands 2 5 7 minecraft:air minecraft:oak_sign[rotation=0,waterlogged=true]
+at 1 set 3 5 7 minecraft:glass
+change 1 commands 3 5 7 minecraft:air minecraft:glass
+at 1 set 8 5 7 minecraft:oak_wall_sign[facing=east,waterlogged=true]
+change 1 commands 8 5 7 minecraft:air minecraft:oak_wall_sign[facing=east,waterlogged=true]
+at 1 set 9 5 7 minecraft:air
+at 1 set 14 5 7 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+change 1 commands 14 5 7 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+at 1 set 15 5 7 minecraft:glass
+change 1 commands 15 5 7 minecraft:air minecraft:glass
+at 1 set 20 5 7 minecraft:pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=true]
+change 1 commands 20 5 7 minecraft:air minecraft:pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=true]
+at 1 set 21 5 7 minecraft:air
+at 1 set 26 5 7 minecraft:small_dripleaf[facing=east,half=lower,waterlogged=true]
+change 1 commands 26 5 7 minecraft:air minecraft:small_dripleaf[facing=east,half=lower,waterlogged=true]
+at 1 set 27 5 7 minecraft:glass
+change 1 commands 27 5 7 minecraft:air minecraft:glass
+change 1 commands 26 5 7 minecraft:small_dripleaf[facing=east,half=lower,waterlogged=true] minecraft:water[level=0]
+at 1 set 32 5 7 minecraft:big_dripleaf[facing=east,tilt=none,waterlogged=true]
+change 1 commands 32 5 7 minecraft:air minecraft:big_dripleaf[facing=east,tilt=none,waterlogged=true]
+at 1 set 33 5 7 minecraft:air
+at 1 set 38 5 7 minecraft:sea_pickle[pickles=2,waterlogged=true]
+change 1 commands 38 5 7 minecraft:air minecraft:sea_pickle[pickles=2,waterlogged=true]
+at 1 set 39 5 7 minecraft:glass
+change 1 commands 39 5 7 minecraft:air minecraft:glass
+entity-added 1 commands e2 minecraft:item 38.416609199738325 5.31759459237036 7.742420770099905 0.07583650357449603 0.2 0.08824983589642288 item=minecraft:sea_pickle count=2
+change 1 commands 38 5 7 minecraft:sea_pickle[pickles=2,waterlogged=true] minecraft:water[level=0]
+at 1 set 2 5 12 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=true,west=false]
+change 1 commands 2 5 12 minecraft:air minecraft:oak_fence[east=false,north=false,south=false,waterlogged=true,west=false]
+at 1 set 3 5 12 minecraft:air
+at 1 set 8 5 12 minecraft:stone_slab[type=bottom,waterlogged=true]
+change 1 commands 8 5 12 minecraft:air minecraft:stone_slab[type=bottom,waterlogged=true]
+at 1 set 9 5 12 minecraft:glass
+change 1 commands 9 5 12 minecraft:air minecraft:glass
+at 1 set 14 5 12 minecraft:hanging_roots[waterlogged=true]
+change 1 commands 14 5 12 minecraft:air minecraft:hanging_roots[waterlogged=true]
+at 1 set 15 5 12 minecraft:air
+at 1 set 20 5 12 minecraft:mangrove_propagule[age=0,hanging=false,stage=0,waterlogged=true]
+change 1 commands 20 5 12 minecraft:air minecraft:mangrove_propagule[age=0,hanging=false,stage=0,waterlogged=true]
+at 1 set 21 5 12 minecraft:glass
+change 1 commands 21 5 12 minecraft:air minecraft:glass
+change 1 commands 20 5 12 minecraft:mangrove_propagule[age=0,hanging=false,stage=0,waterlogged=true] minecraft:water[level=0]
+at 1 set 26 5 12 minecraft:candle[candles=1,lit=false,waterlogged=true]
+change 1 commands 26 5 12 minecraft:air minecraft:candle[candles=1,lit=false,waterlogged=true]
+at 1 set 27 5 12 minecraft:air
+at 1 set 32 5 12 minecraft:chain[axis=y,waterlogged=true]
+change 1 commands 32 5 12 minecraft:air minecraft:chain[axis=y,waterlogged=true]
+at 1 set 33 5 12 minecraft:glass
+change 1 commands 33 5 12 minecraft:air minecraft:glass
+at 1 set 2 5 20 minecraft:skeleton_skull[powered=false,rotation=0]
+change 1 commands 2 5 20 minecraft:air minecraft:skeleton_skull[powered=false,rotation=0]
+at 1 set 7 5 20 minecraft:player_head[powered=false,rotation=3]
+change 1 commands 7 5 20 minecraft:air minecraft:player_head[powered=false,rotation=3]
+at 1 set 12 5 20 minecraft:piglin_wall_head[facing=east,powered=false]
+change 1 commands 12 5 20 minecraft:air minecraft:piglin_wall_head[facing=east,powered=false]
+at 1 set 17 5 20 minecraft:dragon_head[powered=true,rotation=0]
+change 1 commands 17 5 20 minecraft:air minecraft:dragon_head[powered=true,rotation=0]
+at 1 set 22 5 20 minecraft:creeper_wall_head[facing=north,powered=true]
+change 1 commands 22 5 20 minecraft:air minecraft:creeper_wall_head[facing=north,powered=true]
+at 1 set 27 5 20 minecraft:zombie_head[powered=false,rotation=0]
+change 1 commands 27 5 20 minecraft:air minecraft:zombie_head[powered=false,rotation=0]
+at 1 set 33 5 20 minecraft:redstone_block
+change 1 commands 33 5 20 minecraft:air minecraft:redstone_block
+at 1 set 34 5 20 minecraft:skeleton_skull[powered=false,rotation=0]
+change 1 commands 34 5 20 minecraft:air minecraft:skeleton_skull[powered=false,rotation=0]
+at 1 set 2 3 25 minecraft:stone
+change 1 commands 2 3 25 minecraft:air minecraft:stone
+at 1 set 2 3 26 minecraft:stone
+change 1 commands 2 3 26 minecraft:air minecraft:stone
+at 1 set 2 3 27 minecraft:stone
+change 1 commands 2 3 27 minecraft:air minecraft:stone
+at 1 set 3 3 25 minecraft:stone
+change 1 commands 3 3 25 minecraft:air minecraft:stone
+at 1 set 3 3 26 minecraft:stone
+change 1 commands 3 3 26 minecraft:air minecraft:stone
+at 1 set 3 3 27 minecraft:stone
+change 1 commands 3 3 27 minecraft:air minecraft:stone
+at 1 set 4 3 25 minecraft:stone
+change 1 commands 4 3 25 minecraft:air minecraft:stone
+at 1 set 4 3 26 minecraft:stone
+change 1 commands 4 3 26 minecraft:air minecraft:stone
+at 1 set 4 3 27 minecraft:stone
+change 1 commands 4 3 27 minecraft:air minecraft:stone
+at 1 set 2 4 26 minecraft:glass
+change 1 commands 2 4 26 minecraft:air minecraft:glass
+at 1 set 4 4 26 minecraft:glass
+change 1 commands 4 4 26 minecraft:air minecraft:glass
+at 1 set 3 4 25 minecraft:glass
+change 1 commands 3 4 25 minecraft:air minecraft:glass
+at 1 set 3 4 27 minecraft:glass
+change 1 commands 3 4 27 minecraft:air minecraft:glass
+at 1 set 5 4 26 minecraft:glass
+change 1 commands 5 4 26 minecraft:air minecraft:glass
+at 1 set 3 4 28 minecraft:glass
+change 1 commands 3 4 28 minecraft:air minecraft:glass
+at 1 set 2 4 27 minecraft:glass
+change 1 commands 2 4 27 minecraft:air minecraft:glass
+at 1 set 4 4 27 minecraft:glass
+change 1 commands 4 4 27 minecraft:air minecraft:glass
+at 1 set 2 4 25 minecraft:glass
+change 1 commands 2 4 25 minecraft:air minecraft:glass
+at 1 set 4 4 25 minecraft:glass
+change 1 commands 4 4 25 minecraft:air minecraft:glass
+at 1 set 3 8 26 minecraft:white_concrete_powder
+change 1 commands 3 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 7 3 25 minecraft:stone
+change 1 commands 7 3 25 minecraft:air minecraft:stone
+at 1 set 7 3 26 minecraft:stone
+change 1 commands 7 3 26 minecraft:air minecraft:stone
+at 1 set 7 3 27 minecraft:stone
+change 1 commands 7 3 27 minecraft:air minecraft:stone
+at 1 set 8 3 25 minecraft:stone
+change 1 commands 8 3 25 minecraft:air minecraft:stone
+at 1 set 8 3 26 minecraft:stone
+change 1 commands 8 3 26 minecraft:air minecraft:stone
+at 1 set 8 3 27 minecraft:stone
+change 1 commands 8 3 27 minecraft:air minecraft:stone
+at 1 set 9 3 25 minecraft:stone
+change 1 commands 9 3 25 minecraft:air minecraft:stone
+at 1 set 9 3 26 minecraft:stone
+change 1 commands 9 3 26 minecraft:air minecraft:stone
+at 1 set 9 3 27 minecraft:stone
+change 1 commands 9 3 27 minecraft:air minecraft:stone
+at 1 set 7 4 26 minecraft:glass
+change 1 commands 7 4 26 minecraft:air minecraft:glass
+at 1 set 9 4 26 minecraft:glass
+change 1 commands 9 4 26 minecraft:air minecraft:glass
+at 1 set 8 4 25 minecraft:glass
+change 1 commands 8 4 25 minecraft:air minecraft:glass
+at 1 set 8 4 27 minecraft:glass
+change 1 commands 8 4 27 minecraft:air minecraft:glass
+at 1 set 10 4 26 minecraft:glass
+change 1 commands 10 4 26 minecraft:air minecraft:glass
+at 1 set 8 4 28 minecraft:glass
+change 1 commands 8 4 28 minecraft:air minecraft:glass
+at 1 set 7 4 27 minecraft:glass
+change 1 commands 7 4 27 minecraft:air minecraft:glass
+at 1 set 9 4 27 minecraft:glass
+change 1 commands 9 4 27 minecraft:air minecraft:glass
+at 1 set 7 4 25 minecraft:glass
+change 1 commands 7 4 25 minecraft:air minecraft:glass
+at 1 set 9 4 25 minecraft:glass
+change 1 commands 9 4 25 minecraft:air minecraft:glass
+at 1 set 8 8 26 minecraft:white_concrete_powder
+change 1 commands 8 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 12 3 25 minecraft:stone
+change 1 commands 12 3 25 minecraft:air minecraft:stone
+at 1 set 12 3 26 minecraft:stone
+change 1 commands 12 3 26 minecraft:air minecraft:stone
+at 1 set 12 3 27 minecraft:stone
+change 1 commands 12 3 27 minecraft:air minecraft:stone
+at 1 set 13 3 25 minecraft:stone
+change 1 commands 13 3 25 minecraft:air minecraft:stone
+at 1 set 13 3 26 minecraft:stone
+change 1 commands 13 3 26 minecraft:air minecraft:stone
+at 1 set 13 3 27 minecraft:stone
+change 1 commands 13 3 27 minecraft:air minecraft:stone
+at 1 set 14 3 25 minecraft:stone
+change 1 commands 14 3 25 minecraft:air minecraft:stone
+at 1 set 14 3 26 minecraft:stone
+change 1 commands 14 3 26 minecraft:air minecraft:stone
+at 1 set 14 3 27 minecraft:stone
+change 1 commands 14 3 27 minecraft:air minecraft:stone
+at 1 set 12 4 26 minecraft:glass
+change 1 commands 12 4 26 minecraft:air minecraft:glass
+at 1 set 14 4 26 minecraft:glass
+change 1 commands 14 4 26 minecraft:air minecraft:glass
+at 1 set 13 4 25 minecraft:glass
+change 1 commands 13 4 25 minecraft:air minecraft:glass
+at 1 set 13 4 27 minecraft:glass
+change 1 commands 13 4 27 minecraft:air minecraft:glass
+at 1 set 15 4 26 minecraft:glass
+change 1 commands 15 4 26 minecraft:air minecraft:glass
+at 1 set 13 4 28 minecraft:glass
+change 1 commands 13 4 28 minecraft:air minecraft:glass
+at 1 set 12 4 27 minecraft:glass
+change 1 commands 12 4 27 minecraft:air minecraft:glass
+at 1 set 14 4 27 minecraft:glass
+change 1 commands 14 4 27 minecraft:air minecraft:glass
+at 1 set 12 4 25 minecraft:glass
+change 1 commands 12 4 25 minecraft:air minecraft:glass
+at 1 set 14 4 25 minecraft:glass
+change 1 commands 14 4 25 minecraft:air minecraft:glass
+at 1 set 13 8 26 minecraft:white_concrete_powder
+change 1 commands 13 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 17 3 25 minecraft:stone
+change 1 commands 17 3 25 minecraft:air minecraft:stone
+at 1 set 17 3 26 minecraft:stone
+change 1 commands 17 3 26 minecraft:air minecraft:stone
+at 1 set 17 3 27 minecraft:stone
+change 1 commands 17 3 27 minecraft:air minecraft:stone
+at 1 set 18 3 25 minecraft:stone
+change 1 commands 18 3 25 minecraft:air minecraft:stone
+at 1 set 18 3 26 minecraft:stone
+change 1 commands 18 3 26 minecraft:air minecraft:stone
+at 1 set 18 3 27 minecraft:stone
+change 1 commands 18 3 27 minecraft:air minecraft:stone
+at 1 set 19 3 25 minecraft:stone
+change 1 commands 19 3 25 minecraft:air minecraft:stone
+at 1 set 19 3 26 minecraft:stone
+change 1 commands 19 3 26 minecraft:air minecraft:stone
+at 1 set 19 3 27 minecraft:stone
+change 1 commands 19 3 27 minecraft:air minecraft:stone
+at 1 set 17 4 26 minecraft:glass
+change 1 commands 17 4 26 minecraft:air minecraft:glass
+at 1 set 19 4 26 minecraft:glass
+change 1 commands 19 4 26 minecraft:air minecraft:glass
+at 1 set 18 4 25 minecraft:glass
+change 1 commands 18 4 25 minecraft:air minecraft:glass
+at 1 set 18 4 27 minecraft:glass
+change 1 commands 18 4 27 minecraft:air minecraft:glass
+at 1 set 20 4 26 minecraft:glass
+change 1 commands 20 4 26 minecraft:air minecraft:glass
+at 1 set 18 4 28 minecraft:glass
+change 1 commands 18 4 28 minecraft:air minecraft:glass
+at 1 set 17 4 27 minecraft:glass
+change 1 commands 17 4 27 minecraft:air minecraft:glass
+at 1 set 19 4 27 minecraft:glass
+change 1 commands 19 4 27 minecraft:air minecraft:glass
+at 1 set 17 4 25 minecraft:glass
+change 1 commands 17 4 25 minecraft:air minecraft:glass
+at 1 set 19 4 25 minecraft:glass
+change 1 commands 19 4 25 minecraft:air minecraft:glass
+at 1 set 18 8 26 minecraft:white_concrete_powder
+change 1 commands 18 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 22 3 25 minecraft:stone
+change 1 commands 22 3 25 minecraft:air minecraft:stone
+at 1 set 22 3 26 minecraft:stone
+change 1 commands 22 3 26 minecraft:air minecraft:stone
+at 1 set 22 3 27 minecraft:stone
+change 1 commands 22 3 27 minecraft:air minecraft:stone
+at 1 set 23 3 25 minecraft:stone
+change 1 commands 23 3 25 minecraft:air minecraft:stone
+at 1 set 23 3 26 minecraft:stone
+change 1 commands 23 3 26 minecraft:air minecraft:stone
+at 1 set 23 3 27 minecraft:stone
+change 1 commands 23 3 27 minecraft:air minecraft:stone
+at 1 set 24 3 25 minecraft:stone
+change 1 commands 24 3 25 minecraft:air minecraft:stone
+at 1 set 24 3 26 minecraft:stone
+change 1 commands 24 3 26 minecraft:air minecraft:stone
+at 1 set 24 3 27 minecraft:stone
+change 1 commands 24 3 27 minecraft:air minecraft:stone
+at 1 set 22 4 26 minecraft:glass
+change 1 commands 22 4 26 minecraft:air minecraft:glass
+at 1 set 24 4 26 minecraft:glass
+change 1 commands 24 4 26 minecraft:air minecraft:glass
+at 1 set 23 4 25 minecraft:glass
+change 1 commands 23 4 25 minecraft:air minecraft:glass
+at 1 set 23 4 27 minecraft:glass
+change 1 commands 23 4 27 minecraft:air minecraft:glass
+at 1 set 25 4 26 minecraft:glass
+change 1 commands 25 4 26 minecraft:air minecraft:glass
+at 1 set 23 4 28 minecraft:glass
+change 1 commands 23 4 28 minecraft:air minecraft:glass
+at 1 set 22 4 27 minecraft:glass
+change 1 commands 22 4 27 minecraft:air minecraft:glass
+at 1 set 24 4 27 minecraft:glass
+change 1 commands 24 4 27 minecraft:air minecraft:glass
+at 1 set 22 4 25 minecraft:glass
+change 1 commands 22 4 25 minecraft:air minecraft:glass
+at 1 set 24 4 25 minecraft:glass
+change 1 commands 24 4 25 minecraft:air minecraft:glass
+at 1 set 23 8 26 minecraft:white_concrete_powder
+change 1 commands 23 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 27 3 25 minecraft:stone
+change 1 commands 27 3 25 minecraft:air minecraft:stone
+at 1 set 27 3 26 minecraft:stone
+change 1 commands 27 3 26 minecraft:air minecraft:stone
+at 1 set 27 3 27 minecraft:stone
+change 1 commands 27 3 27 minecraft:air minecraft:stone
+at 1 set 28 3 25 minecraft:stone
+change 1 commands 28 3 25 minecraft:air minecraft:stone
+at 1 set 28 3 26 minecraft:stone
+change 1 commands 28 3 26 minecraft:air minecraft:stone
+at 1 set 28 3 27 minecraft:stone
+change 1 commands 28 3 27 minecraft:air minecraft:stone
+at 1 set 29 3 25 minecraft:stone
+change 1 commands 29 3 25 minecraft:air minecraft:stone
+at 1 set 29 3 26 minecraft:stone
+change 1 commands 29 3 26 minecraft:air minecraft:stone
+at 1 set 29 3 27 minecraft:stone
+change 1 commands 29 3 27 minecraft:air minecraft:stone
+at 1 set 27 4 26 minecraft:glass
+change 1 commands 27 4 26 minecraft:air minecraft:glass
+at 1 set 29 4 26 minecraft:glass
+change 1 commands 29 4 26 minecraft:air minecraft:glass
+at 1 set 28 4 25 minecraft:glass
+change 1 commands 28 4 25 minecraft:air minecraft:glass
+at 1 set 28 4 27 minecraft:glass
+change 1 commands 28 4 27 minecraft:air minecraft:glass
+at 1 set 30 4 26 minecraft:glass
+change 1 commands 30 4 26 minecraft:air minecraft:glass
+at 1 set 28 4 28 minecraft:glass
+change 1 commands 28 4 28 minecraft:air minecraft:glass
+at 1 set 27 4 27 minecraft:glass
+change 1 commands 27 4 27 minecraft:air minecraft:glass
+at 1 set 29 4 27 minecraft:glass
+change 1 commands 29 4 27 minecraft:air minecraft:glass
+at 1 set 27 4 25 minecraft:glass
+change 1 commands 27 4 25 minecraft:air minecraft:glass
+at 1 set 29 4 25 minecraft:glass
+change 1 commands 29 4 25 minecraft:air minecraft:glass
+at 1 set 28 8 26 minecraft:white_concrete_powder
+change 1 commands 28 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 32 3 25 minecraft:stone
+change 1 commands 32 3 25 minecraft:air minecraft:stone
+at 1 set 32 3 26 minecraft:stone
+change 1 commands 32 3 26 minecraft:air minecraft:stone
+at 1 set 32 3 27 minecraft:stone
+change 1 commands 32 3 27 minecraft:air minecraft:stone
+at 1 set 33 3 25 minecraft:stone
+change 1 commands 33 3 25 minecraft:air minecraft:stone
+at 1 set 33 3 26 minecraft:stone
+change 1 commands 33 3 26 minecraft:air minecraft:stone
+at 1 set 33 3 27 minecraft:stone
+change 1 commands 33 3 27 minecraft:air minecraft:stone
+at 1 set 34 3 25 minecraft:stone
+change 1 commands 34 3 25 minecraft:air minecraft:stone
+at 1 set 34 3 26 minecraft:stone
+change 1 commands 34 3 26 minecraft:air minecraft:stone
+at 1 set 34 3 27 minecraft:stone
+change 1 commands 34 3 27 minecraft:air minecraft:stone
+at 1 set 32 4 26 minecraft:glass
+change 1 commands 32 4 26 minecraft:air minecraft:glass
+at 1 set 34 4 26 minecraft:glass
+change 1 commands 34 4 26 minecraft:air minecraft:glass
+at 1 set 33 4 25 minecraft:glass
+change 1 commands 33 4 25 minecraft:air minecraft:glass
+at 1 set 33 4 27 minecraft:glass
+change 1 commands 33 4 27 minecraft:air minecraft:glass
+at 1 set 35 4 26 minecraft:glass
+change 1 commands 35 4 26 minecraft:air minecraft:glass
+at 1 set 33 4 28 minecraft:glass
+change 1 commands 33 4 28 minecraft:air minecraft:glass
+at 1 set 32 4 27 minecraft:glass
+change 1 commands 32 4 27 minecraft:air minecraft:glass
+at 1 set 34 4 27 minecraft:glass
+change 1 commands 34 4 27 minecraft:air minecraft:glass
+at 1 set 32 4 25 minecraft:glass
+change 1 commands 32 4 25 minecraft:air minecraft:glass
+at 1 set 34 4 25 minecraft:glass
+change 1 commands 34 4 25 minecraft:air minecraft:glass
+at 1 set 33 8 26 minecraft:white_concrete_powder
+change 1 commands 33 8 26 minecraft:air minecraft:white_concrete_powder
+at 1 set 37 3 25 minecraft:stone
+change 1 commands 37 3 25 minecraft:air minecraft:stone
+at 1 set 37 3 26 minecraft:stone
+change 1 commands 37 3 26 minecraft:air minecraft:stone
+at 1 set 37 3 27 minecraft:stone
+change 1 commands 37 3 27 minecraft:air minecraft:stone
+at 1 set 38 3 25 minecraft:stone
+change 1 commands 38 3 25 minecraft:air minecraft:stone
+at 1 set 38 3 26 minecraft:stone
+change 1 commands 38 3 26 minecraft:air minecraft:stone
+at 1 set 38 3 27 minecraft:stone
+change 1 commands 38 3 27 minecraft:air minecraft:stone
+at 1 set 39 3 25 minecraft:stone
+change 1 commands 39 3 25 minecraft:air minecraft:stone
+at 1 set 39 3 26 minecraft:stone
+change 1 commands 39 3 26 minecraft:air minecraft:stone
+at 1 set 39 3 27 minecraft:stone
+change 1 commands 39 3 27 minecraft:air minecraft:stone
+at 1 set 37 4 26 minecraft:glass
+change 1 commands 37 4 26 minecraft:air minecraft:glass
+at 1 set 39 4 26 minecraft:glass
+change 1 commands 39 4 26 minecraft:air minecraft:glass
+at 1 set 38 4 25 minecraft:glass
+change 1 commands 38 4 25 minecraft:air minecraft:glass
+at 1 set 38 4 27 minecraft:glass
+change 1 commands 38 4 27 minecraft:air minecraft:glass
+at 1 set 40 4 26 minecraft:glass
+change 1 commands 40 4 26 minecraft:air minecraft:glass
+at 1 set 38 4 28 minecraft:glass
+change 1 commands 38 4 28 minecraft:air minecraft:glass
+at 1 set 37 4 27 minecraft:glass
+change 1 commands 37 4 27 minecraft:air minecraft:glass
+at 1 set 39 4 27 minecraft:glass
+change 1 commands 39 4 27 minecraft:air minecraft:glass
+at 1 set 37 4 25 minecraft:glass
+change 1 commands 37 4 25 minecraft:air minecraft:glass
+at 1 set 39 4 25 minecraft:glass
+change 1 commands 39 4 25 minecraft:air minecraft:glass
+at 1 set 38 8 26 minecraft:white_concrete_powder
+change 1 commands 38 8 26 minecraft:air minecraft:white_concrete_powder
+draws 1 commands level 20
+entity-order 1 entities e1 e2
+entity 1 e1 20.62547042079782 5.445268207835743 2.5880226778649527 0.00978679675778051 0.196 0.018927686254485477 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 1 e2 38.49168733900031 5.51759459237036 7.829788108478979 0.0735765779087465 0.196 0.08561999327789291 item=minecraft:sea_pickle count=2 age=1 pickup-delay=9 on-ground=false
+
+change 2 block_ticks 3 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e3 minecraft:falling_block 3.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 8 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e4 minecraft:falling_block 8.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 13 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e5 minecraft:falling_block 13.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 18 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e6 minecraft:falling_block 18.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 23 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e7 minecraft:falling_block 23.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 28 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e8 minecraft:falling_block 28.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 33 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e9 minecraft:falling_block 33.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+change 2 block_ticks 38 8 26 minecraft:white_concrete_powder minecraft:air
+entity-added 2 block_ticks e10 minecraft:falling_block 38.5 8.0 26.5 0 0 0 block=minecraft:white_concrete_powder
+entity-order 2 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10
+entity 2 e1 20.63515934968136 5.641268207835743 2.606761087437402 0.009495150490667788 0.19208 0.01836364173840692 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 2 e2 38.564528151831645 5.7135945923703595 7.914551902640629 0.0713839979640414 0.19208 0.08306851989515794 item=minecraft:sea_pickle count=2 age=2 pickup-delay=8 on-ground=false
+entity 2 e3 3.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e4 8.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e5 13.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e6 18.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e7 23.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e8 28.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e9 33.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+entity 2 e10 38.5 7.96 26.5 0 -0.0392 0 time=1 on-ground=false
+
+at 3 set 2 5 3 minecraft:sponge
+change 3 commands 2 5 3 minecraft:air minecraft:sponge
+change 3 commands 2 5 2 minecraft:ladder[facing=east,waterlogged=true] minecraft:ladder[facing=east,waterlogged=false]
+entity-added 3 commands e11 minecraft:item 2.3874769830177422 5.189448575436888 2.323300828823259 -0.09535237550322212 0.2 0.009347951439693108 item=minecraft:ladder count=1
+change 3 commands 2 5 2 minecraft:ladder[facing=east,waterlogged=false] minecraft:air
+change 3 commands 2 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 8 5 3 minecraft:sponge
+change 3 commands 8 5 3 minecraft:air minecraft:sponge
+change 3 commands 8 5 2 minecraft:lantern[hanging=false,waterlogged=true] minecraft:lantern[hanging=false,waterlogged=false]
+entity-added 3 commands e12 minecraft:item 8.732243430338425 5.1772453431254855 2.5625731817327795 -0.017840760901787656 0.2 0.05526245825498652 item=minecraft:lantern count=1
+change 3 commands 8 5 2 minecraft:lantern[hanging=false,waterlogged=false] minecraft:air
+change 3 commands 8 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 14 5 3 minecraft:sponge
+change 3 commands 14 5 3 minecraft:air minecraft:sponge
+change 3 commands 14 5 2 minecraft:rail[shape=east_west,waterlogged=true] minecraft:rail[shape=east_west,waterlogged=false]
+entity-added 3 commands e13 minecraft:item 14.745361392857392 5.368616423515071 2.6231207026611654 0.04663041403899876 0.2 0.06345941428186488 item=minecraft:rail count=1
+change 3 commands 14 5 2 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 14 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 20 5 3 minecraft:sponge
+change 3 commands 20 5 3 minecraft:air minecraft:sponge
+change 3 commands 20 5 2 minecraft:water[level=0] minecraft:air
+change 3 commands 20 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 26 5 3 minecraft:sponge
+change 3 commands 26 5 3 minecraft:air minecraft:sponge
+change 3 commands 26 5 2 minecraft:dead_tube_coral_fan[waterlogged=true] minecraft:dead_tube_coral_fan[waterlogged=false]
+change 3 commands 26 5 2 minecraft:dead_tube_coral_fan[waterlogged=false] minecraft:air
+change 3 commands 26 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 32 5 3 minecraft:sponge
+change 3 commands 32 5 3 minecraft:air minecraft:sponge
+change 3 commands 32 5 2 minecraft:tube_coral_fan[waterlogged=true] minecraft:tube_coral_fan[waterlogged=false]
+change 3 commands 32 5 2 minecraft:tube_coral_fan[waterlogged=false] minecraft:air
+change 3 commands 32 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 38 5 3 minecraft:sponge
+change 3 commands 38 5 3 minecraft:air minecraft:sponge
+change 3 commands 38 5 2 minecraft:amethyst_cluster[facing=up,waterlogged=true] minecraft:amethyst_cluster[facing=up,waterlogged=false]
+entity-added 3 commands e14 minecraft:item 38.456108872046315 5.487887433911376 2.742337071403413 0.009225484976358403 0.2 -0.06280206746287842 item=minecraft:amethyst_shard count=2
+change 3 commands 38 5 2 minecraft:amethyst_cluster[facing=up,waterlogged=false] minecraft:air
+change 3 commands 38 5 3 minecraft:sponge minecraft:wet_sponge
+at 3 set 2 5 8 minecraft:sponge
+change 3 commands 2 5 8 minecraft:air minecraft:sponge
+change 3 commands 2 5 7 minecraft:oak_sign[rotation=0,waterlogged=true] minecraft:oak_sign[rotation=0,waterlogged=false]
+entity-added 3 commands e15 minecraft:item 2.403435578363814 5.460538124405079 7.282136798972044 -0.02816693048787766 0.2 -0.045150586949331786 item=minecraft:oak_sign count=1
+change 3 commands 2 5 7 minecraft:oak_sign[rotation=0,waterlogged=false] minecraft:air
+change 3 commands 2 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 8 5 8 minecraft:sponge
+change 3 commands 8 5 8 minecraft:air minecraft:sponge
+change 3 commands 8 5 7 minecraft:oak_wall_sign[facing=east,waterlogged=true] minecraft:oak_wall_sign[facing=east,waterlogged=false]
+entity-added 3 commands e16 minecraft:item 8.583424673017102 5.4697519939275105 7.657968784412516 0.021291604218949517 0.2 0.08647361985310015 item=minecraft:oak_sign count=1
+change 3 commands 8 5 7 minecraft:oak_wall_sign[facing=east,waterlogged=false] minecraft:air
+change 3 commands 8 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 14 5 8 minecraft:sponge
+change 3 commands 14 5 8 minecraft:air minecraft:sponge
+change 3 commands 14 5 7 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+change 3 commands 14 5 7 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:air
+change 3 commands 14 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 20 5 8 minecraft:sponge
+change 3 commands 20 5 8 minecraft:air minecraft:sponge
+change 3 commands 20 5 7 minecraft:pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=true] minecraft:pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]
+entity-added 3 commands e17 minecraft:item 20.62222956020941 5.391922098491945 7.272472151957363 -0.037724300570576165 0.2 -0.05931924624893914 item=minecraft:pointed_dripstone count=1
+change 3 commands 20 5 7 minecraft:pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false] minecraft:air
+change 3 commands 20 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 26 5 8 minecraft:sponge
+change 3 commands 26 5 8 minecraft:air minecraft:sponge
+change 3 commands 26 5 7 minecraft:water[level=0] minecraft:air
+change 3 commands 26 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 32 5 8 minecraft:sponge
+change 3 commands 32 5 8 minecraft:air minecraft:sponge
+change 3 commands 32 5 7 minecraft:big_dripleaf[facing=east,tilt=none,waterlogged=true] minecraft:big_dripleaf[facing=east,tilt=none,waterlogged=false]
+entity-added 3 commands e18 minecraft:item 32.29139318324382 5.332387728186645 7.3758777288445305 0.08963694784846135 0.2 0.03798776629935319 item=minecraft:big_dripleaf count=1
+change 3 commands 32 5 7 minecraft:big_dripleaf[facing=east,tilt=none,waterlogged=false] minecraft:air
+change 3 commands 32 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 38 5 8 minecraft:sponge
+change 3 commands 38 5 8 minecraft:air minecraft:sponge
+change 3 commands 38 5 7 minecraft:water[level=0] minecraft:air
+change 3 commands 38 5 8 minecraft:sponge minecraft:wet_sponge
+at 3 set 2 5 13 minecraft:sponge
+change 3 commands 2 5 13 minecraft:air minecraft:sponge
+change 3 commands 2 5 12 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=true,west=false] minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+change 3 commands 2 5 13 minecraft:sponge minecraft:wet_sponge
+change 3 commands 2 5 12 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false] minecraft:oak_fence[east=false,north=false,south=true,waterlogged=false,west=false]
+at 3 set 8 5 13 minecraft:sponge
+change 3 commands 8 5 13 minecraft:air minecraft:sponge
+change 3 commands 8 5 12 minecraft:stone_slab[type=bottom,waterlogged=true] minecraft:stone_slab[type=bottom,waterlogged=false]
+change 3 commands 8 5 13 minecraft:sponge minecraft:wet_sponge
+at 3 set 14 5 13 minecraft:sponge
+change 3 commands 14 5 13 minecraft:air minecraft:sponge
+change 3 commands 14 5 12 minecraft:hanging_roots[waterlogged=true] minecraft:hanging_roots[waterlogged=false]
+change 3 commands 14 5 12 minecraft:hanging_roots[waterlogged=false] minecraft:air
+change 3 commands 14 5 13 minecraft:sponge minecraft:wet_sponge
+at 3 set 20 5 13 minecraft:sponge
+change 3 commands 20 5 13 minecraft:air minecraft:sponge
+change 3 commands 20 5 12 minecraft:water[level=0] minecraft:air
+change 3 commands 20 5 13 minecraft:sponge minecraft:wet_sponge
+at 3 set 26 5 13 minecraft:sponge
+change 3 commands 26 5 13 minecraft:air minecraft:sponge
+change 3 commands 26 5 12 minecraft:candle[candles=1,lit=false,waterlogged=true] minecraft:candle[candles=1,lit=false,waterlogged=false]
+entity-added 3 commands e19 minecraft:item 26.274079708629046 5.322603523323933 12.63401062052128 0.023701552731405354 0.2 0.022330149572464153 item=minecraft:candle count=1
+change 3 commands 26 5 12 minecraft:candle[candles=1,lit=false,waterlogged=false] minecraft:air
+change 3 commands 26 5 13 minecraft:sponge minecraft:wet_sponge
+at 3 set 32 5 13 minecraft:sponge
+change 3 commands 32 5 13 minecraft:air minecraft:sponge
+change 3 commands 32 5 12 minecraft:chain[axis=y,waterlogged=true] minecraft:chain[axis=y,waterlogged=false]
+change 3 commands 32 5 13 minecraft:sponge minecraft:wet_sponge
+draws 3 commands level 91
+entity-order 3 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 3 e1 20.644654500172027 5.793348207835742 2.6251247291758086 0.009305247661960055 0.1490384 0.01799636925389745 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 3 e2 38.61806615030468 5.993884123124449 7.976853292561998 0.05246723952472672 0.27468374013900754 0.061055363311245794 item=minecraft:sea_pickle count=2 age=3 pickup-delay=7 on-ground=false
+entity 3 e3 3.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e4 8.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e5 13.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e6 18.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e7 23.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e8 28.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e9 33.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e10 38.5 7.8808 26.5 0 -0.07761599999999999 0 time=2 on-ground=false
+entity 3 e11 2.2921246075145203 5.349448575436888 2.3326487802629523 -0.0934453298118599 0.1568 0.00916099258919727 item=minecraft:ladder count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e12 8.714402669436637 5.337245343125486 2.617835639987766 -0.01748394602403741 0.1568 0.05415721014393453 item=minecraft:lantern count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e13 14.791991806896391 5.528616423515071 2.68658011694303 0.045697806647623344 0.1568 0.062190227206619854 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e14 38.46533435702267 5.647887433911376 2.6795350039405346 0.009040975452793396 0.1568 -0.061546027311475224 item=minecraft:amethyst_shard count=2 age=1 pickup-delay=9 on-ground=false
+entity 3 e15 2.3752686478759366 5.620538124405079 7.236986212022712 -0.027603592415361672 0.1568 -0.044247576071524256 item=minecraft:oak_sign count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e16 8.604716277236053 5.629751993927511 7.744442404265616 0.020865772540675648 0.1568 0.08474414910539155 item=minecraft:oak_sign count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e17 20.58450525963883 5.5519220984919455 7.213152905708424 -0.036969815278698574 0.1568 -0.05813286245538519 item=minecraft:pointed_dripstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e18 32.38103013109228 5.492387728186645 7.413865495143884 0.08784421060118122 0.1568 0.037228011697925265 item=minecraft:big_dripleaf count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e19 26.297781261360452 5.482603523323933 12.656340770093745 0.023227522128848488 0.1568 0.021883547006928673 item=minecraft:candle count=1 age=1 pickup-delay=9 on-ground=false
+
+at 4 set 3 5 20 minecraft:redstone_block
+change 4 commands 3 5 20 minecraft:air minecraft:redstone_block
+change 4 commands 2 5 20 minecraft:skeleton_skull[powered=false,rotation=0] minecraft:skeleton_skull[powered=true,rotation=0]
+at 4 set 8 5 20 minecraft:redstone_block
+change 4 commands 8 5 20 minecraft:air minecraft:redstone_block
+change 4 commands 7 5 20 minecraft:player_head[powered=false,rotation=3] minecraft:player_head[powered=true,rotation=3]
+at 4 set 13 5 20 minecraft:redstone_block
+change 4 commands 13 5 20 minecraft:air minecraft:redstone_block
+change 4 commands 12 5 20 minecraft:piglin_wall_head[facing=east,powered=false] minecraft:piglin_wall_head[facing=east,powered=true]
+at 4 set 18 5 20 minecraft:redstone_block
+change 4 commands 18 5 20 minecraft:air minecraft:redstone_block
+at 4 set 23 5 20 minecraft:redstone_block
+change 4 commands 23 5 20 minecraft:air minecraft:redstone_block
+at 4 set 28 5 20 minecraft:redstone_block
+change 4 commands 28 5 20 minecraft:air minecraft:redstone_block
+change 4 commands 27 5 20 minecraft:zombie_head[powered=false,rotation=0] minecraft:zombie_head[powered=true,rotation=0]
+entity-order 4 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 4 e1 20.653959747833987 5.9023866078357425 2.643121098429706 0.009119142886204369 0.10685763199999998 0.017636442212073004 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 4 e2 38.657416579948226 6.169896928228704 8.077684503175249 0.038563421801224025 0.17249254900217054 0.09881458832418843 item=minecraft:sea_pickle count=2 age=4 pickup-delay=6 on-ground=false
+entity 4 e3 3.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e4 8.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e5 13.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e6 18.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e7 23.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e8 28.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e9 33.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e10 38.5 7.763184 26.5 0 -0.11526368 0 time=3 on-ground=false
+entity 4 e11 2.1986792777026603 5.466248575436888 2.3418097728521494 -0.09157642499795093 0.11446399999999998 0.008977772912145392 item=minecraft:ladder count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e12 8.6969187234126 5.454045343125485 2.6719928501317005 -0.017134267437036468 0.11446399999999998 0.05307406697402264 item=minecraft:lantern count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e13 14.837689613544015 5.645416423515071 2.74877034414965 0.04478385138628737 0.11446399999999998 0.0609464238486719 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e14 38.47437533247546 5.764687433911376 2.6179889766290594 0.00886015611618045 0.11446399999999998 -0.06031510793914303 item=minecraft:amethyst_shard count=2 age=2 pickup-delay=8 on-ground=false
+entity 4 e15 2.347665055460575 5.7373381244050785 7.192738635951188 -0.027051521093551183 0.11446399999999998 -0.04336262539404931 item=minecraft:oak_sign count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e16 8.625582049776728 5.74655199392751 7.829186553371008 0.020448457487845163 0.11446399999999998 0.08304926773965009 item=minecraft:oak_sign count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e17 20.547535444360133 5.668722098491945 7.155020043253039 -0.03623041967826787 0.11446399999999998 -0.056970206315073844 item=minecraft:pointed_dripstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e18 32.468874341693464 5.609187728186645 7.451093506841809 0.08608732806465294 0.11446399999999998 0.03648345217403473 item=minecraft:big_dripleaf count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e19 26.3210087834893 5.599403523323932 12.678224317100675 0.022762972129301343 0.11446399999999998 0.021445876484185635 item=minecraft:candle count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 5 e1 20.663078890720193 5.969244239835742 2.660757540641779 0.008936760202414129 0.06552047935999997 0.017283713704219984 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 5 e2 38.69598000174945 6.302389477230875 8.176499091499437 0.03779215410073844 0.1298426980221271 0.09683829844244336 item=minecraft:sea_pickle count=2 age=5 pickup-delay=5 on-ground=false
+entity 5 e3 3.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e4 8.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e5 13.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e6 18.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e7 23.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e8 28.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e9 33.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e10 38.5 7.60792032 26.5 0 -0.15215840639999997 0 time=4 on-ground=false
+entity 5 e11 2.1071028527047093 5.5407125754368876 2.3507875457642946 -0.0897448982446736 0.07297471999999998 0.008798217625139913 item=minecraft:ladder count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e12 8.679784455975563 5.528509343125485 2.7250669171057234 -0.016791582415105952 0.07297471999999998 0.052012586646849684 item=minecraft:lantern count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e13 14.882473464930301 5.719880423515071 2.809716767998322 0.0438881752127458 0.07297471999999998 0.05972749653415925 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e14 38.48323548859164 5.8391514339113755 2.5576738686899163 0.008682953162850908 0.07297471999999998 -0.05910880693077955 item=minecraft:amethyst_shard count=2 age=3 pickup-delay=7 on-ground=false
+entity 5 e15 2.320613534367024 5.811802124405078 7.1493760105571384 -0.02651049118764698 0.07297471999999998 -0.042495373713244765 item=minecraft:oak_sign count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e16 8.646030507264573 5.82101599392751 7.875 0.020039488728111635 0.07297471999999998 0 item=minecraft:oak_sign count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e17 20.511305024681864 5.743186098491945 7.098049836937965 -0.03550581197574293 0.07297471999999998 -0.05583080327539282 item=minecraft:pointed_dripstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e18 32.554961669758114 5.6836517281866445 7.487576959015843 0.08436558314534535 0.07297471999999998 0.035753783826420665 item=minecraft:big_dripleaf count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e19 26.3437717556186 5.673867523323932 12.699670193584861 0.022307713120884556 0.07297471999999998 0.021016959363549553 item=minecraft:candle count=1 age=3 pickup-delay=7 on-ground=false
+
+at 6 set 34 6 20 minecraft:stone
+change 6 commands 34 6 20 minecraft:air minecraft:stone
+change 6 commands 34 5 20 minecraft:skeleton_skull[powered=false,rotation=0] minecraft:skeleton_skull[powered=true,rotation=0]
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 6 e1 20.672015650922607 5.994764719195742 2.6780412543459993 0.00875802516882102 0.025010069772799966 0.016938039759796263 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 6 e2 38.73377215585018 6.392232175253002 8.273337389941881 0.037036311739551804 0.08804584406168456 0.09490153432063846 item=minecraft:sea_pickle count=2 age=6 pickup-delay=4 on-ground=false
+entity 6 e3 3.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e4 8.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e5 13.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e6 18.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e7 23.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e8 28.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e9 33.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e10 38.5 7.4157619136 26.5 0 -0.18831523827199997 0 time=5 on-ground=false
+entity 6 e11 2.0173579544600355 5.573687295436888 2.3595857633894344 -0.08795000199152822 0.032315225599999976 0.008622253440449798 item=minecraft:ladder count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e12 8.662992873560457 5.561484063125485 2.777079503752573 -0.01645575108707785 0.032315225599999976 0.05097233590597405 item=minecraft:lantern count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e13 14.926361640143048 5.752855143515071 2.8694442645324814 0.043010412545591396 0.032315225599999976 0.058532947742687656 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e14 38.49191844175449 5.872126153911376 2.4985650617591366 0.008509294265208078 0.032315225599999976 -0.05792663191957498 item=minecraft:amethyst_shard count=2 age=4 pickup-delay=6 on-ground=false
+entity 6 e15 2.2941030431793767 5.844776844405079 7.1068806368438935 -0.02598028186954153 0.032315225599999976 -0.0416454670495148 item=minecraft:oak_sign count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e16 8.666069995992684 5.8539907139275105 7.875 0.019638699335772315 0.032315225599999976 0 item=minecraft:oak_sign count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e17 20.47579921270612 5.776160818491945 7.042219033662572 -0.03479569641344769 0.032315225599999976 -0.05471418827477303 item=minecraft:pointed_dripstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e18 32.639327252903456 5.716626448186645 7.523330742842264 0.08267827309158425 0.032315225599999976 0.035038708831841556 item=minecraft:big_dripleaf count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e19 26.366079468739485 5.7068422433239325 12.720687152948411 0.021861559283952725 0.032315225599999976 0.020596620577145248 item=minecraft:candle count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 7 e1 20.680773676091427 5.979774788968542 2.6949792941057957 0.008582864832490673 -0.014690131622656035 0.016599279287667808 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 7 e2 38.77080846758973 6.440278019314687 8.368238924262519 0.036295586211172355 0.04708492718045087 0.09300350544432881 item=minecraft:sea_pickle count=2 age=7 pickup-delay=3 on-ground=false
+entity 7 e3 3.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e4 8.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e5 13.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e6 18.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e7 23.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e8 28.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e9 33.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e10 38.5 7.187446675328 26.5 0 -0.22374893350655997 0 time=6 on-ground=false
+entity 7 e11 1.9294079524685073 5.5660025210368875 2.3682080168298842 -0.08619100362921081 -0.007531078912000024 0.008449808536097236 item=minecraft:ladder count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e12 8.64653712247338 5.553799288725485 2.828051839658547 -0.016126636379204837 -0.007531078912000024 0.049952890160074724 item=minecraft:lantern count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e13 14.96937205268864 5.745170369115071 2.875 0.042150205115038086 -0.007531078912000024 0 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e14 38.5004277360197 5.8644413795113755 2.4406384298395616 0.008339108542205825 -0.007531078912000024 -0.0567681003860463 item=minecraft:amethyst_shard count=2 age=5 pickup-delay=5 on-ground=false
+entity 7 e15 2.268122761309835 5.837092070005078 7.065235169794379 -0.02546067672768525 -0.007531078912000024 -0.04081255850284875 item=minecraft:oak_sign count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e16 8.685708695328456 5.84630593952751 7.875 0.019245925723635333 -0.007531078912000024 0 item=minecraft:oak_sign count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e17 20.441003516292675 5.768476044091945 6.987504845387798 -0.03409978314885397 -0.007531078912000024 -0.053619905552867886 item=minecraft:pointed_dripstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e18 32.72200552599504 5.7089416737866445 7.558369451674105 0.08102470920671548 -0.007531078912000024 0.034337935323515055 item=minecraft:big_dripleaf count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e19 26.387941028023437 5.699157468923932 12.741283773525556 0.02142432851524982 -0.007531078912000024 0.020184688558451704 item=minecraft:candle count=1 age=5 pickup-delay=5 on-ground=false
+
+at 8 set 3 5 20 minecraft:stone
+change 8 commands 3 5 20 minecraft:redstone_block minecraft:stone
+change 8 commands 2 5 20 minecraft:skeleton_skull[powered=true,rotation=0] minecraft:skeleton_skull[powered=false,rotation=0]
+at 8 set 8 5 20 minecraft:stone
+change 8 commands 8 5 20 minecraft:redstone_block minecraft:stone
+change 8 commands 7 5 20 minecraft:player_head[powered=true,rotation=3] minecraft:player_head[powered=false,rotation=3]
+at 8 set 13 5 20 minecraft:stone
+change 8 commands 13 5 20 minecraft:redstone_block minecraft:stone
+change 8 commands 12 5 20 minecraft:piglin_wall_head[facing=east,powered=true] minecraft:piglin_wall_head[facing=east,powered=false]
+at 8 set 18 5 20 minecraft:stone
+change 8 commands 18 5 20 minecraft:redstone_block minecraft:stone
+change 8 commands 17 5 20 minecraft:dragon_head[powered=true,rotation=0] minecraft:dragon_head[powered=false,rotation=0]
+at 8 set 23 5 20 minecraft:stone
+change 8 commands 23 5 20 minecraft:redstone_block minecraft:stone
+change 8 commands 22 5 20 minecraft:creeper_wall_head[facing=north,powered=true] minecraft:creeper_wall_head[facing=north,powered=false]
+at 8 set 28 5 20 minecraft:stone
+change 8 commands 28 5 20 minecraft:redstone_block minecraft:stone
+change 8 commands 27 5 20 minecraft:zombie_head[powered=true,rotation=0] minecraft:zombie_head[powered=false,rotation=0]
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 8 e1 20.689356540923917 5.925084657345886 2.7115785733934636 0.008411207699546014 -0.05359632899020291 0.01626729401852058 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 8 e2 38.807104053800906 6.447362946495137 8.461242429706848 0.03556967517923228 0.00694322863684185 0.09114343710934332 item=minecraft:sea_pickle count=2 age=8 pickup-delay=2 on-ground=false
+entity 8 e3 3.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e4 8.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e5 13.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e6 18.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e7 23.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e8 28.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e9 33.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e10 38.5 6.9236977418214405 26.5 0 -0.25847395483642877 0 time=7 on-ground=false
+entity 8 e11 1.8432169488392964 5.518471442124888 2.3766578253659816 -0.08446718520058952 -0.04658045733376002 0.008280812526542598 item=minecraft:ladder count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e12 8.630410486094174 5.506268209813485 2.875 -0.015804103959211918 -0.04658045733376002 0 item=minecraft:lantern count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e13 15.011522257803676 5.697639290203071 2.875 0.041307201816688684 -0.04658045733376002 0 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e14 38.50876684456191 5.816910300599376 2.383870329453515 0.008172326530417582 -0.04658045733376002 -0.055632739461090965 item=minecraft:amethyst_shard count=2 age=6 pickup-delay=4 on-ground=false
+entity 8 e15 2.24266208458215 5.7895609910930785 7.02442261129153 -0.024951463678755417 -0.04658045733376002 -0.03999630811122955 item=minecraft:oak_sign count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e16 8.704954621052092 5.79877486061551 7.875 0.018861007576249526 -0.04658045733376002 0 item=minecraft:oak_sign count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e17 20.40690373314382 5.720944965179945 6.933884939834931 -0.03341778813627864 -0.04658045733376002 -0.05254750846452906 item=minecraft:pointed_dripstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e18 32.80303023520175 5.661410594874645 7.5927073869976205 0.07940421656800485 -0.04658045733376002 0.033651177271988894 item=minecraft:big_dripleaf count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e19 26.409365356538686 5.651626390011932 12.761468462084007 0.020995842353581463 -0.04658045733376002 0.01978099517227505 item=minecraft:candle count=1 age=6 pickup-delay=4 on-ground=false
+
+at 9 set 4 4 26 minecraft:water[level=0]
+change 9 commands 4 4 26 minecraft:glass minecraft:water[level=0]
+at 9 set 8 4 27 minecraft:water[level=3]
+change 9 commands 8 4 27 minecraft:glass minecraft:water[level=3]
+at 9 set 13 3 26 minecraft:oak_slab[type=bottom,waterlogged=true]
+change 9 commands 13 3 26 minecraft:stone minecraft:oak_slab[type=bottom,waterlogged=true]
+at 9 set 19 4 26 minecraft:oak_slab[type=bottom,waterlogged=true]
+change 9 commands 19 4 26 minecraft:glass minecraft:oak_slab[type=bottom,waterlogged=true]
+at 9 set 24 4 26 minecraft:lava[level=0]
+change 9 commands 24 4 26 minecraft:glass minecraft:lava[level=0]
+at 9 set 29 4 26 minecraft:bubble_column[drag=false]
+change 9 commands 29 4 26 minecraft:glass minecraft:bubble_column[drag=false]
+at 9 set 34 4 26 minecraft:kelp[age=3]
+change 9 commands 34 4 26 minecraft:glass minecraft:kelp[age=3]
+at 9 set 39 5 26 minecraft:water[level=0]
+change 9 commands 39 5 26 minecraft:air minecraft:water[level=0]
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 9 e1 20.697767748623463 5.831488328355683 2.7278458674119843 0.008242983705986149 -0.09172440241039885 0.015941948448424177 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 9 e2 38.84267372898014 6.414306175131979 8.552385866816191 0.03485828235408534 -0.032395635935894986 0.08932057010557956 item=minecraft:sea_pickle count=2 age=9 pickup-delay=1 on-ground=false
+entity 9 e3 3.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e4 8.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e5 13.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e6 18.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e7 23.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e8 28.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e9 33.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e10 38.5 6.6252237869850115 26.5 0 -0.2925044757397002 0 time=8 on-ground=false
+entity 9 e11 1.7587497636387068 5.431890984791128 2.384938637892524 -0.08277784310766143 -0.08484884818708481 0.00811519643395571 item=minecraft:ladder count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e12 8.614606382134962 5.419687752479725 2.875 -0.01548802218146704 -0.08484884818708481 0 item=minecraft:lantern count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e13 15.052829459620366 5.611058832869311 2.875 0.04048105856822726 -0.08484884818708481 0 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e14 38.51693917109233 5.730329843265616 2.328237589992424 0.00800888015568399 -0.08484884818708481 -0.054520085732979444 item=minecraft:amethyst_shard count=2 age=7 pickup-delay=3 on-ground=false
+entity 9 e15 2.2177106209033943 5.702980533759319 6.9844263031803 -0.02445243488109171 -0.08484884818708481 -0.03919638271187399 item=minecraft:oak_sign count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e16 8.723815628628342 5.71219440328175 7.875 0.018483787784469706 -0.08484884818708481 0 item=minecraft:oak_sign count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e17 20.37348594500754 5.634364507846185 6.881337431370402 -0.032749433010946793 -0.08484884818708481 -0.051496559297502666 item=minecraft:pointed_dripstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e18 32.88243445176976 5.574830137540885 7.6263585642696095 0.07781613375115999 -0.08484884818708481 0.03297815436839439 item=minecraft:big_dripleaf count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e19 26.430361198892268 5.5650459326781725 12.781249457256282 0.020575925906973744 -0.08484884818708481 0.01938537564612209 item=minecraft:candle count=1 age=7 pickup-delay=3 on-ground=false
+
+at 10 set 1 5 20 minecraft:redstone_torch[lit=true]
+change 10 commands 1 5 20 minecraft:air minecraft:redstone_torch[lit=true]
+change 10 commands 2 5 20 minecraft:skeleton_skull[powered=false,rotation=0] minecraft:skeleton_skull[powered=true,rotation=0]
+at 10 set 6 5 20 minecraft:redstone_torch[lit=true]
+change 10 commands 6 5 20 minecraft:air minecraft:redstone_torch[lit=true]
+change 10 commands 7 5 20 minecraft:player_head[powered=false,rotation=3] minecraft:player_head[powered=true,rotation=3]
+at 10 set 11 5 20 minecraft:redstone_torch[lit=true]
+change 10 commands 11 5 20 minecraft:air minecraft:redstone_torch[lit=true]
+change 10 commands 12 5 20 minecraft:piglin_wall_head[facing=east,powered=false] minecraft:piglin_wall_head[facing=east,powered=true]
+at 10 set 16 5 20 minecraft:stone
+change 10 commands 16 5 20 minecraft:air minecraft:stone
+at 10 set 21 5 20 minecraft:stone
+change 10 commands 21 5 20 minecraft:air minecraft:stone
+at 10 set 26 5 20 minecraft:stone
+change 10 commands 26 5 20 minecraft:air minecraft:stone
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 10 e1 20.70601073232945 5.699763925945285 2.7437878158604083 0.008078124189088863 -0.12908991436219086 0.01562310978352423 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 10 e2 38.877532011334225 6.341910539196084 8.64170643692177 0.03416111737187261 -0.07094772321717709 0.08753416040712264 item=minecraft:sea_pickle count=2 age=10 pickup-delay=0 on-ground=false
+entity 10 e3 3.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e4 8.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e5 13.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e6 18.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e7 23.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e8 28.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e9 33.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e10 38.5 6.292719311245311 26.5 0 -0.32585438622490615 0 time=9 on-ground=false
+entity 10 e11 1.6759719205310455 5.307042136604043 2.39305383432648 -0.08112228782437025 -0.12235187122334311 0.007952892660061684 item=minecraft:ladder count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e12 8.599118359953495 5.29483890429264 2.875 -0.015178262033248279 -0.12235187122334311 0 item=minecraft:lantern count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e13 15.093310518188593 5.486209984682226 2.875 0.03967143816897763 -0.12235187122334311 0 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e14 38.52494805124802 5.605480995078531 2.2737175042594444 0.007848702705327577 -0.12235187122334311 -0.053429685058207964 item=minecraft:amethyst_shard count=2 age=8 pickup-delay=2 on-ground=false
+entity 10 e15 2.1932581860223026 5.578131685572234 6.945229920468426 -0.023963386649863055 -0.12235187122334311 -0.03841245580524818 item=minecraft:oak_sign count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e16 8.742299416412813 5.587345555094665 7.875 0.018114112381330587 -0.12235187122334311 0 item=minecraft:oak_sign count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e17 20.340736511996596 5.5095156596591 6.829840872072899 -0.03209444497537372 -0.12235187122334311 -0.05046662909377153 item=minecraft:pointed_dripstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e18 32.960250585520924 5.4499812893538 7.659336718638004 0.07625981256036175 -0.12235187122334311 0.032318591910034875 item=minecraft:big_dripleaf count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e19 26.450937124799243 5.440197084491087 12.800634832902404 0.02016440778128891 -0.12235187122334311 0.018997668502946347 item=minecraft:candle count=1 age=8 pickup-delay=2 on-ground=false
+
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 11 e1 20.71408885651854 5.530674011583094 2.7594109256439325 0.007916561859385078 -0.16570811607494704 0.015310647885840916 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 11 e2 38.9116931287061 6.2309628159789066 8.729240597328893 0.03347789567600676 -0.10872876875283354 0.0857834788685618 item=minecraft:sea_pickle count=2 age=11 pickup-delay=0 on-ground=false
+entity 11 e3 3.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e4 8.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e5 13.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e6 18.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e7 23.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e8 28.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e9 33.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e10 38.5 5.926864925020405 26.5 0 -0.358537298500408 0 time=10 on-ground=false
+entity 11 e11 1.5948496327066752 5.144690265380699 2.401006726986542 -0.0794998436151677 -0.15910483379887624 0.00779383495854984 item=minecraft:ladder count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e12 8.583940097920246 5.132487033069297 2.875 -0.014874697082085686 -0.15910483379887624 0 item=minecraft:lantern count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e13 15.13298195635757 5.323858113458883 2.875 0.03887801016227071 -0.15910483379887624 0 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e14 38.53279675395334 5.443129123855187 2.2202878192012365 0.007691728800923149 -0.15910483379887624 -0.05236109237613417 item=minecraft:amethyst_shard count=2 age=9 pickup-delay=1 on-ground=false
+entity 11 e15 2.1692947993724396 5.41577981434889 6.906817464663178 -0.023484119373931123 -0.15910483379887624 -0.03764420742180267 item=minecraft:oak_sign count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e16 8.760413528794142 5.424993683871322 7.875 0.01775183047920325 -0.15910483379887624 0 item=minecraft:oak_sign count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e17 20.30864206702122 5.347163788435757 6.779374242979127 -0.031452556688019204 -0.15910483379887624 -0.04945729747447066 item=minecraft:pointed_dripstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e18 33.03651039808128 5.287629418130456 7.691655310548039 0.07473461776369501 -0.15910483379887624 0.0316722206882624 item=minecraft:big_dripleaf count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e19 26.47110153258053 5.277845213267744 12.81963250140535 0.01976112001026869 -0.15910483379887624 0.01861771549523919 item=minecraft:candle count=1 age=9 pickup-delay=1 on-ground=false
+
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 12 e1 20.722005418377925 5.3249658955081465 2.7747215735297734 0.007758230773193811 -0.2015939537534481 0.01500443522015153 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 12 e2 38.945171024382105 6.082234047226073 8.815024076197455 0.03280833840102681 -0.14575419337777687 0.08406781092738058 item=minecraft:sea_pickle count=2 age=12 pickup-delay=0 on-ground=false
+entity 12 e3 3.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e4 8.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e5 13.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e6 18.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e7 23.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e8 28.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e9 33.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e10 38.5 5.528327626519998 26.5 0 -0.3905665525303998 0 time=11 on-ground=false
+entity 12 e11 1.5153497890915075 4.945585431581823 2.4088005619450916 -0.07790984825920352 -0.1951227371228987 0.007637958408034448 item=minecraft:ladder count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e12 8.569065400838161 4.9333821992704205 2.875 -0.014577203424156304 -0.1951227371228987 0 item=minecraft:lantern count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e13 15.171859966519841 5.124753279660006 2.875 0.03810045070056449 -0.1951227371228987 0 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e14 38.54048848275426 5.244024290056311 2.1679267268251023 0.00753789437161277 -0.1951227371228987 -0.05131387152732007 item=minecraft:amethyst_shard count=2 age=10 pickup-delay=0 on-ground=false
+entity 12 e15 2.1458106799985086 5.216674980550014 6.869173257241376 -0.02301443743437653 -0.1951227371228987 -0.03689132399137289 item=minecraft:oak_sign count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e16 8.778165359273345 5.225888850072446 7.875 0.017396794208208482 -0.1951227371228987 0 item=minecraft:oak_sign count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e17 20.2771895103332 5.1480589546368805 6.729916945504657 -0.03082350615416873 -0.1951227371228987 -0.04846815246830433 item=minecraft:pointed_dripstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e18 33.11124501584498 5.08852458433158 7.7233275312363014 0.07323992683387082 -0.1951227371228987 0.03103877687859682 item=minecraft:big_dripleaf count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e19 26.4908626525908 5.078740379468868 12.838250216900589 0.019365897986976768 -0.1951227371228987 0.018245361540439146 item=minecraft:candle count=1 age=10 pickup-delay=0 on-ground=false
+
+change 13 fluid_ticks 3 4 26 minecraft:air minecraft:water[level=1]
+change 13 fluid_ticks 8 4 27 minecraft:water[level=3] minecraft:air
+change 13 fluid_ticks 38 5 26 minecraft:air minecraft:water[level=1]
+change 13 entities 38 5 26 minecraft:water[level=1] minecraft:white_concrete_powder
+entity-removed 13 entities e10 discarded
+change 13 entities 38 5 26 minecraft:white_concrete_powder minecraft:white_concrete
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 13 e1 20.72976364915112 5.083371941754699 2.789726008749925 0.007603066305706443 -0.23676207467837915 0.01470434680193539 item=minecraft:powered_rail count=1 age=13 pickup-delay=0 on-ground=false
+entity 13 e2 38.97797936278313 6.0 8.899091887124836 0.019291304919688886 0 0.04943187779604513 item=minecraft:sea_pickle count=2 age=13 pickup-delay=0 on-ground=true
+entity 13 e3 3.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e4 8.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e5 13.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e6 18.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e7 23.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e8 28.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e9 33.5 5.097761073989598 26.5 0 -0.42195522147979175 0 time=12 on-ground=false
+entity 13 e11 1.437439940832304 4.710462694458925 2.4164385203531262 -0.07635165278003188 -0.23042028238044074 0.007485199385556254 item=minecraft:ladder count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e12 8.554488197414004 4.698259462147522 2.875 -0.014285659633711268 -0.23042028238044074 0 item=minecraft:lantern count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e13 15.209960417220406 4.889630542537108 2.875 0.037338442413261626 -0.23042028238044074 0 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e14 38.54802637712588 5.008901552933413 2.1166128552977823 0.00738713662795444 -0.23042028238044074 -0.05028759507550809 item=minecraft:amethyst_shard count=2 age=11 pickup-delay=0 on-ground=false
+entity 13 e15 2.122796242564132 4.981552243427116 6.832281933250003 -0.022554149124654557 -0.23042028238044074 -0.03615349821519159 item=minecraft:oak_sign count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e16 8.795562153481553 4.990766112949547 7.875 0.01704885865586183 -0.23042028238044074 0 item=minecraft:oak_sign count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e17 20.246366004179034 4.912936217513982 6.681448793036353 -0.03020703661899708 -0.23042028238044074 -0.04749879034339489 item=minecraft:pointed_dripstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e18 33.18448494267885 4.853401847208682 7.754366308114898 0.07177512969413415 -0.23042028238044074 0.03041800193304257 item=minecraft:big_dripleaf count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e19 26.510228550577775 4.843617642345969 12.856495578441027 0.018978580396612422 -0.23042028238044074 0.017880454657633018 item=minecraft:candle count=1 age=11 pickup-delay=0 on-ground=false
+
+change 14 entities 3 4 26 minecraft:water[level=1] minecraft:white_concrete_powder
+entity-removed 14 entities e3 discarded
+change 14 entities 3 4 26 minecraft:white_concrete_powder minecraft:white_concrete
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 14 e1 20.737366715456826 4.80660986707632 2.8044303555518604 0.007451005124609295 -0.27122683318481156 0.01441026014635984 item=minecraft:powered_rail count=1 age=14 pickup-delay=0 on-ground=false
+entity 14 e2 38.99727066770282 6.0 8.948523764920882 0.01134328843342963 0 0.0290659470668731 item=minecraft:sea_pickle count=2 age=14 pickup-delay=0 on-ground=true
+entity 14 e4 8.5 4.635805852509806 26.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 14 e5 13.5 4.635805852509806 26.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 14 e6 18.5 4.635805852509806 26.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 14 e7 23.5 4.635805852509806 26.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 14 e8 28.5 4.635805852509806 26.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 14 e9 33.5 4.635805852509806 26.5 0 -0.4527161170501959 0 time=13 on-ground=false
+entity 14 e11 1.361088288052272 4.440042412078484 2.4239237197386827 -0.07482462118072344 -0.26501187673283194 0.007335495540613977 item=minecraft:ladder count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e12 8.540202537780294 4.427839179767082 2.875 -0.013999946713514377 -0.26501187673283194 0 item=minecraft:lantern count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e13 15.247298859633668 4.619210260156668 2.875 0.036591674277170666 -0.26501187673283194 0 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e14 38.555413513753834 4.738481270552972 2.0663252602222744 0.007239394036293801 -0.26501187673283194 -0.049281844133157685 item=minecraft:amethyst_shard count=2 age=12 pickup-delay=0 on-ground=false
+entity 14 e15 2.1002420934394777 4.711131961046675 6.796128435034811 -0.02210306657234772 -0.26501187673283194 -0.035430428940461015 item=minecraft:oak_sign count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e16 8.812611012137415 4.720345830569107 7.875 0.016707881807925765 -0.26501187673283194 0 item=minecraft:oak_sign count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e17 20.216158967560037 4.642515935133542 6.633950002692957 -0.029602896462770638 -0.26501187673283194 -0.04654881544249452 item=minecraft:pointed_dripstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e18 33.25626007237298 4.582981564828241 7.78478431004794 0.07033962846925342 -0.26501187673283194 0.029809642474559063 item=minecraft:big_dripleaf count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e19 26.529207130974388 4.573197359965529 12.87437603309866 0.018599009150667867 -0.26501187673283194 0.017522845905522964 item=minecraft:candle count=1 age=12 pickup-delay=0 on-ground=false
+
+entity-order 15 entities e1 e2 e4 e5 e6 e7 e8 e9 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 15 e1 20.744817720581434 4.495383033891509 2.81884061569822 0.007301985164233754 -0.3050022965211153 0.014122055218286543 item=minecraft:powered_rail count=1 age=15 pickup-delay=0 on-ground=false
+entity 15 e2 39.00861395613625 6.0 8.977589711987756 0.006669854269560399 0 0.01709077859392711 item=minecraft:sea_pickle count=2 age=15 pickup-delay=0 on-ground=true
+entity 15 e4 8.5 4.14308973545961 26.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 15 e5 13.5 4.14308973545961 26.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 15 e6 18.5 4.14308973545961 26.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 15 e7 23.5 4.14308973545961 26.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 15 e8 28.5 4.14308973545961 26.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 15 e9 33.5 4.14308973545961 26.5 0 -0.48286179470919194 0 time=14 on-ground=false
+entity 15 e11 1.2862636668715486 4.135030535345653 2.431259215279297 -0.07332813018427536 -0.29891163919817526 0.007188785769715171 item=minecraft:ladder count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e12 8.52620259106678 4.12282730303425 2.875 -0.013719948046271881 -0.29891163919817526 0 item=minecraft:lantern count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e13 15.283890533910839 4.314198383423836 2.875 0.03585984148955805 -0.29891163919817526 0 item=minecraft:rail count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e14 38.56265290779013 4.433469393820141 2.0170434160891166 0.007094606293648408 -0.29891163919817526 -0.04829620819047111 item=minecraft:amethyst_shard count=2 age=13 pickup-delay=0 on-ground=false
+entity 15 e15 2.07813902686713 4.4061200843138435 6.7606980060943505 -0.0216610056624833 -0.29891163919817526 -0.0347218210374336 item=minecraft:oak_sign count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e16 8.829318893945342 4.415333953836275 7.875 0.016373724490444806 -0.29891163919817526 0 item=minecraft:oak_sign count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e17 20.186556071097268 4.33750405840071 6.587401187250463 -0.029010839098145665 -0.29891163919817526 -0.04561784002149283 item=minecraft:pointed_dripstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e18 33.32659970084224 4.27796968809541 7.814593952522499 0.06893283724149028 -0.29891163919817526 0.02921345019364169 item=minecraft:big_dripleaf count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e19 26.547806140125058 4.268185483232697 12.891898879004183 0.018227029322402458 -0.29891163919817526 0.017172389321634268 item=minecraft:candle count=1 age=13 pickup-delay=0 on-ground=false
+
+change 16 entities 8 4 26 minecraft:air minecraft:white_concrete_powder
+entity-removed 16 entities e4 discarded
+entity-removed 16 entities e5 discarded
+entity-added 16 entities e20 minecraft:item 13.5 3.6202279407504183 26.5 -0.09507919613706338 0.2 0.085988101343727 item=minecraft:white_concrete_powder count=1
+change 16 entities 18 4 26 minecraft:air minecraft:white_concrete_powder
+entity-removed 16 entities e6 discarded
+change 16 entities 18 4 26 minecraft:white_concrete_powder minecraft:white_concrete
+change 16 entities 23 4 26 minecraft:air minecraft:white_concrete_powder
+entity-removed 16 entities e7 discarded
+change 16 entities 28 4 26 minecraft:air minecraft:white_concrete_powder
+entity-removed 16 entities e8 discarded
+change 16 entities 28 4 26 minecraft:white_concrete_powder minecraft:white_concrete
+change 16 entities 33 4 26 minecraft:air minecraft:white_concrete_powder
+entity-removed 16 entities e9 discarded
+change 16 entities 33 4 26 minecraft:white_concrete_powder minecraft:white_concrete
+draws 16 entities level 4
+entity-order 16 entities e1 e2 e4 e5 e6 e7 e8 e9 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 16 e1 20.752119705745667 4.150380737370393 2.8329626709165066 0.007155945600223393 -0.338102250590693 0.013839614383277639 item=minecraft:powered_rail count=1 age=16 pickup-delay=0 on-ground=false
+entity 16 e2 39.01528381040581 6.0 8.994680490581683 0.003921874704875375 0 0.01004937882376941 item=minecraft:sea_pickle count=2 age=16 pickup-delay=0 on-ground=true
+entity 16 e11 1.2129355366872732 3.7961188961474774 2.438448001049012 -0.07186156897921295 -0.33213340641421174 0.007045010191436075 item=minecraft:ladder count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e12 8.512482643020507 3.783915663836075 2.875 -0.013445549347033686 -0.33213340641421174 0 item=minecraft:lantern count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e13 15.319750375400396 3.9752867442256608 2.875 0.035142645343739086 -0.33213340641421174 0 item=minecraft:rail count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e14 38.56974751408378 4.094557754621965 1.9687472078986454 0.006952714303094317 -0.33213340641421174 -0.04733028494783876 item=minecraft:amethyst_shard count=2 age=14 pickup-delay=0 on-ground=false
+entity 16 e15 2.0564780212046467 4.067208445115668 6.725976185056917 -0.021227785962384532 -0.33213340641421174 -0.034027385278951106 item=minecraft:oak_sign count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e16 8.845692618435786 4.0764223146381 7.875 0.01604625031293992 -0.33213340641421174 0 item=minecraft:oak_sign count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e17 20.157545231999123 3.998592419202535 6.54178334722897 -0.028430622869520594 -0.33213340641421174 -0.04470548409115422 item=minecraft:pointed_dripstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e18 33.39553253808373 3.9390580488972344 7.843807402716141 0.06755418181145001 -0.33213340641421174 0.0286291817469712 item=minecraft:big_dripleaf count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e19 26.56603316944746 3.929273844034522 12.909071268325818 0.017862489083607404 -0.33213340641421174 0.016828941862738915 item=minecraft:candle count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e20 13.5 3.6202279407504183 26.5 -0.09507919613706338 0.2 0.085988101343727 item=minecraft:white_concrete_powder count=1 age=0 pickup-delay=10 on-ground=false
+
+entity-order 17 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 17 e1 20.75927565134589 3.7722784867797006 2.846802285299784 0.007012826824707756 -0.3705402055788791 0.013562822359581781 item=minecraft:powered_rail count=1 age=17 pickup-delay=0 on-ground=false
+entity 17 e2 39.019205685110684 6.0 9.004729869405452 0.0023060625583585736 0 0.0059090353425741505 item=minecraft:sea_pickle count=2 age=17 pickup-delay=0 on-ground=true
+entity 17 e11 1.1410739677080601 3.4239854897332656 2.445493011240448 -0.07042433897027935 -0.36469073828592746 0.006904110121980259 item=minecraft:ladder count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e12 8.499037093673472 3.411782257421863 2.875 -0.013176638616546514 -0.36469073828592746 0 item=minecraft:lantern count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e13 15.354893020744136 3.603153337811449 2.875 0.03443979310715707 -0.36469073828592746 0 item=minecraft:rail count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e14 38.576700228386876 3.722424348207753 1.9214169229508067 0.006813660149644932 -0.36469073828592746 -0.04638368015163553 item=minecraft:amethyst_shard count=2 age=15 pickup-delay=0 on-ground=false
+entity 17 e15 2.035250235242262 3.695075038701456 6.691948799777966 -0.020803230648024727 -0.36469073828592746 -0.03334683822239295 item=minecraft:oak_sign count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e16 8.861738868748725 3.7042889082238877 7.875 0.015725325612739056 -0.36469073828592746 0 item=minecraft:oak_sign count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e17 20.1291146091296 3.626459012788323 6.497077863137815 -0.02786201095440128 -0.36469073828592746 -0.04381137526202057 item=minecraft:pointed_dripstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e18 33.46308671989518 3.5669246424830225 7.872436584463112 0.06620309946371478 -0.36469073828592746 0.028056598658090084 item=minecraft:big_dripleaf count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e19 26.58389565853107 3.55714043762031 12.925900210188557 0.017505239642635197 -0.36469073828592746 0.01649236334647073 item=minecraft:candle count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e20 13.405871594917562 3.8202279407504185 26.585128221150335 -0.0922458387761467 0.196 0.0834256583510214 item=minecraft:white_concrete_powder count=1 age=1 pickup-delay=9 on-ground=false
+
+change 18 fluid_ticks 39 5 25 minecraft:air minecraft:water[level=1]
+change 18 fluid_ticks 39 5 27 minecraft:air minecraft:water[level=1]
+change 18 fluid_ticks 40 5 26 minecraft:air minecraft:water[level=1]
+entity-order 18 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 18 e1 20.766288478170598 3.3617382812008216 2.8603651076593657 0.006872570421972657 -0.4023294014673015 0.013291566171080453 item=minecraft:powered_rail count=1 age=18 pickup-delay=0 on-ground=false
+entity 18 e2 39.021511747669045 6.0 9.010638904748026 0.0013559649206672645 0 0.003474513130821905 item=minecraft:sea_pickle count=2 age=18 pickup-delay=0 on-ground=true
+entity 18 e11 1.0706496287377807 3.019294751447338 2.4523971213624285 -0.06901585353411142 -0.39659692352020887 0.0067660280512261035 item=minecraft:ladder count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e12 8.485860455056926 3.0070915191359355 2.875 -0.012913106095540021 -0.39659692352020887 0 item=minecraft:lantern count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e13 15.389332813851293 3.1984625995255214 2.875 0.03375099790190085 -0.39659692352020887 0 item=minecraft:rail count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e14 38.58351388853652 3.3177336099218255 1.8750332427991712 0.006677387076612287 -0.39659692352020887 -0.045456007433301304 item=minecraft:amethyst_shard count=2 age=16 pickup-delay=0 on-ground=false
+entity 18 e15 2.0144470045942375 3.2903843004155284 6.658601961555573 -0.020387166431854366 -0.39659692352020887 -0.03267990209398555 item=minecraft:oak_sign count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e16 8.877464194361464 3.29959816993796 7.875 0.015410819400421058 -0.39659692352020887 0 item=minecraft:oak_sign count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e17 20.1012525981752 3.2217682745023954 6.453266487875795 -0.02730477126673894 -0.39659692352020887 -0.042935148592415824 item=minecraft:pointed_dripstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e18 33.529289819358894 3.162233904197095 7.900493183121203 0.0648790387371644 -0.39659692352020887 0.027495467220065434 item=minecraft:big_dripleaf count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e19 26.601400898173704 3.1524496993343827 12.942392573535027 0.017155135183668443 -0.39659692352020887 0.016162516394108182 item=minecraft:candle count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e20 13.313625756141414 3.9762279407504186 26.668553879501356 -0.09040092376007351 0.15288 0.08175714677521913 item=minecraft:white_concrete_powder count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 19 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 19 e1 20.77316104859257 2.91940887973352 2.873656673830446 0.006735119144617082 -0.43348281343795547 0.01302573510117535 item=minecraft:powered_rail count=1 age=19 pickup-delay=0 on-ground=false
+entity 19 e2 39.022867712589715 6.0 9.014113417878848 7.973074535275845E-4 0 0.002043013926363624 item=minecraft:sea_pickle count=2 age=19 pickup-delay=0 on-ground=true
+entity 19 e11 1.0016337752036693 2.582697827927129 2.4591631494136545 -0.06763553777980214 -0.42786498504980464 0.006630707619253325 item=minecraft:ladder count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e12 8.472947348961386 2.5704945956157266 2.875 -0.012654844219927174 -0.42786498504980464 0 item=minecraft:lantern count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e13 15.423083811753195 2.7618656760053124 2.875 0.03307597858761203 -0.42786498504980464 0 item=minecraft:rail count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e14 38.59019127561314 2.8811366864016166 1.82957723536587 0.0065438394624410924 -0.42786498504980464 -0.04454688815163981 item=minecraft:amethyst_shard count=2 age=17 pickup-delay=0 on-ground=false
+entity 19 e15 1.994059838162383 2.8537873768953195 6.625922059461588 -0.01997942349207162 -0.42786498504980464 -0.032026304675425506 item=minecraft:oak_sign count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e16 8.892875013761884 2.8630012464177512 7.875 0.01510260330635069 -0.42786498504980464 0 item=minecraft:oak_sign count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e17 20.073947826908462 2.7851713509821865 6.410331339283379 -0.02675867636220134 -0.42786498504980464 -0.042076446439490475 item=minecraft:pointed_dripstone count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e18 33.59416885809606 2.725636980676886 7.927988650341268 0.06358145919989057 -0.42786498504980464 0.026945558400098543 item=minecraft:big_dripleaf count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e19 26.618556033357372 2.7158527758141737 12.958555089929135 0.016812032807203312 -0.42786498504980464 0.015839266374501552 item=minecraft:candle count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e20 13.22322483238134 4.089107940750418 26.750311026276574 -0.08859290700913283 0.11062239999999998 0.08012200539910856 item=minecraft:white_concrete_powder count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 20 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 20 e1 20.77989616773719 2.4459260662955646 2.8866824089316214 0.006600416890186943 -0.46401315716919633 0.012765220647598023 item=minecraft:powered_rail count=1 age=20 pickup-delay=0 on-ground=false
+entity 20 e2 39.022867712589715 6.0 9.014113417878848 7.973074535275845E-4 -0.04 0.002043013926363624 item=minecraft:sea_pickle count=2 age=20 pickup-delay=0 on-ground=true
+entity 20 e11 0.9339982374238671 2.1148328428773246 2.465793857032908 -0.0662828283142516 -0.45850768534880854 0.00649809359333897 item=minecraft:ladder count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e12 8.460292504741458 2.102629610565922 2.875 -0.012401747576900629 -0.45850768534880854 0 item=minecraft:lantern count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e13 15.456159790340807 2.294000690955508 2.875 0.03241445964673401 -0.45850768534880854 0 item=minecraft:rail count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e14 38.596735115075575 2.413271701351812 1.7850303472142302 0.006412962798006103 -0.45850768534880854 -0.04365595123827148 item=minecraft:amethyst_shard count=2 age=18 pickup-delay=0 on-ground=false
+entity 20 e15 1.9740804146703115 2.385922391845515 6.593895754786162 -0.019579835403307447 -0.45850768534880854 -0.03138577919277028 item=minecraft:oak_sign count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e16 8.907977617068235 2.3951362613679468 7.875 0.014800551528282975 -0.45850768534880854 0 item=minecraft:oak_sign count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e17 20.04718915054626 2.317306365932382 6.368254892843889 -0.026223503345338562 -0.45850768534880854 -0.04123491831324519 item=minecraft:pointed_dripstone count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e18 33.65775031729595 2.2577719956270816 7.954934208741366 0.062309831228612854 -0.45850768534880854 0.026406647746042313 item=minecraft:big_dripleaf count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e19 26.635368066164574 2.2479877907643693 12.974394356303636 0.016475792471723323 -0.45850768534880854 0.015522481349121552 item=minecraft:candle count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e20 13.134631925372208 4.159730340750418 26.830433031675682 -0.08682105055872577 0.06920995199999998 0.07851956681933236 item=minecraft:white_concrete_powder count=1 age=4 pickup-delay=6 on-ground=false
+
+change 21 block_ticks 29 4 26 minecraft:bubble_column[drag=false] minecraft:water[level=0]
+entity-order 21 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 21 e1 20.786496584627375 1.9419129091263683 2.8994476295792193 0.006468408678276165 -0.4939328940258124 0.012509916478123323 item=minecraft:powered_rail count=1 age=21 pickup-delay=0 on-ground=false
+entity 21 e2 39.022867712589715 6.0 9.014113417878848 7.973074535275845E-4 -0.08 0.002043013926363624 item=minecraft:sea_pickle count=2 age=21 pickup-delay=0 on-ground=true
+entity 21 e11 0.8677154091096155 1.6163251575285162 2.472291950626247 -0.06495717301221118 -0.48853753164183233 0.00636813184541349 item=minecraft:ladder count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e12 8.447890757164558 1.6041219252171137 2.875 -0.01215371286190718 -0.48853753164183233 0 item=minecraft:lantern count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e13 15.488574249987542 1.7954930056066996 2.875 0.031766171072056086 -0.48853753164183233 0 item=minecraft:rail count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e14 38.603148077873584 1.9147640160030037 1.7413743959759587 0.00628470366436354 -0.48853753164183233 -0.042782833046177235 item=minecraft:amethyst_shard count=2 age=19 pickup-delay=0 on-ground=false
+entity 21 e15 1.954500579267004 1.8874147064967066 6.562509975593392 -0.01918823906869702 -0.48853753164183233 -0.030758064207551106 item=minecraft:oak_sign count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e16 8.922778168596519 1.8966285760191384 7.875 0.014504540780015432 -0.48853753164183233 0 item=minecraft:oak_sign count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e17 20.02096564720092 1.8187986805835736 6.327019974530644 -0.025699033778605423 -0.48853753164183233 -0.04041022073347394 item=minecraft:pointed_dripstone count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e18 33.72006014852456 1.7592643102782732 7.981340856487408 0.06106363579250631 -0.48853753164183233 0.025878515294788303 item=minecraft:big_dripleaf count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e19 26.651843858636298 1.7494801054155609 12.989916837652757 0.01614627693653966 -0.48853753164183233 0.015212032018206957 item=minecraft:candle count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e20 13.125 4.188940292750417 26.875 0 0.028625752959999976 0 item=minecraft:white_concrete_powder count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-order 22 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 22 e1 20.792964993305652 1.4079800151005557 2.9119575460573426 0.006339040628085746 -0.5232542361452962 0.012259718387168578 item=minecraft:powered_rail count=1 age=22 pickup-delay=0 on-ground=false
+entity 22 e2 39.02366502004324 6.0 9.01615643180521 4.6881682981726145E-4 0 0.0012012923095007454 item=minecraft:sea_pickle count=2 age=22 pickup-delay=0 on-ground=true
+entity 22 e11 0.8027582360974044 1.0877876258866839 2.4786600824716603 -0.06365803079092672 -0.5179667810089957 0.006240769329967696 item=minecraft:ladder count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e12 8.43573704430265 1.0755843935752814 2.875 -0.011910638836482712 -0.5179667810089957 0 item=minecraft:lantern count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e13 15.520340421059597 1.2669554739648672 2.875 0.031130848256506593 -0.5179667810089957 0 item=minecraft:rail count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e14 38.60943278153795 1.3862264843611714 1.6985915629297814 0.006159009710947479 -0.5179667810089957 -0.041927177201271475 item=minecraft:amethyst_shard count=2 age=20 pickup-delay=0 on-ground=false
+entity 22 e15 1.935312340198307 1.3588771748548742 6.531751911385841 -0.018804474653309696 -0.5179667810089957 -0.0301429035100636 item=minecraft:oak_sign count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e16 8.937282709376534 1.368091044377306 7.875 0.014214450241067284 -0.5179667810089957 0 item=minecraft:oak_sign count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e17 19.995266613422316 1.2902611489417413 6.28660975379717 -0.025185053593203485 -0.5179667810089957 -0.03960201708956825 item=minecraft:pointed_dripstone count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e18 33.78112378431707 1.2307267786364409 8.007219371782197 0.05984236424135261 -0.5179667810089957 0.025360945482486043 item=minecraft:big_dripleaf count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e19 26.667990135572836 1.2209425737737285 13.005128869670964 0.01582335170577466 -0.5179667810089957 0.014907791667989303 item=minecraft:candle count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e20 13.125 4.177566045710417 26.875 0 -0.011146762099200024 0 item=minecraft:white_concrete_powder count=1 age=6 pickup-delay=4 on-ground=false
+
+change 23 fluid_ticks 39 5 24 minecraft:air minecraft:water[level=2]
+change 23 fluid_ticks 40 5 25 minecraft:air minecraft:water[level=2]
+change 23 fluid_ticks 39 5 28 minecraft:air minecraft:water[level=2]
+change 23 fluid_ticks 40 5 27 minecraft:air minecraft:water[level=2]
+change 23 fluid_ticks 41 5 26 minecraft:air minecraft:water[level=2]
+entity-order 23 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 23 e1 20.799304033933737 0.8447257789552595 2.9242172644445112 0.006212259936431637 -0.5519891514223904 0.012014524253260777 item=minecraft:powered_rail count=1 age=23 pickup-delay=0 on-ground=false
+entity 23 e2 39.02366502004324 6.0 9.01615643180521 4.6881682981726145E-4 -0.04 0.0012012923095007454 item=minecraft:sea_pickle count=2 age=23 pickup-delay=0 on-ground=true
+entity 23 e11 0.7391002053064777 0.5298208448776881 2.484900851801628 -0.06238487138928876 -0.5468074453888159 0.00611595406240157 item=minecraft:ladder count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e12 8.423826405466167 0.5176176125662856 2.875 -0.011672426286930465 -0.5468074453888159 0 item=minecraft:lantern count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e13 15.551471269316103 0.7089886929558714 2.875 0.03050823188515027 -0.5468074453888159 0 item=minecraft:rail count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e14 38.615591791248896 0.8282597033521756 1.65666438572851 0.006035829634202317 -0.5468074453888159 -0.04108863445694349 item=minecraft:amethyst_shard count=2 age=21 pickup-delay=0 on-ground=false
+entity 23 e15 1.9165078655449974 0.8009103938458785 6.501609007875778 -0.018428385518910392 -0.5468074453888159 -0.029540046014792588 item=minecraft:oak_sign count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e16 8.9514971596176 0.8101242633683102 7.875 0.013930161507365061 -0.5468074453888159 0 item=minecraft:oak_sign count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e17 19.97008155982911 0.7322943679327455 6.247007736707602 -0.02468135300170619 -0.5468074453888159 -0.03880997750312542 item=minecraft:pointed_dripstone count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e18 33.84096614855842 0.6727599976274451 8.032580317264683 0.05864551809792807 -0.5468074453888159 0.02485372705655797 item=minecraft:big_dripleaf count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e19 26.68381348727861 0.6629757927647327 13.020036661338953 0.01550688497346565 -0.5468074453888159 0.014609636118973077 item=minecraft:candle count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e20 13.125 4.1264192836112175 26.875 0 -0.050123826857216024 0 item=minecraft:white_concrete_powder count=1 age=7 pickup-delay=3 on-ground=false
+
+entity-order 24 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 24 e1 20.80551629387017 0.2527366275328691 2.9362317886977722 0.006088014856192459 -0.5801493683939426 0.011774233997354425 item=minecraft:powered_rail count=1 age=24 pickup-delay=0 on-ground=false
+entity 24 e2 39.02366502004324 6.0 9.01615643180521 4.6881682981726145E-4 -0.08 0.0012012923095007454 item=minecraft:sea_pickle count=2 age=24 pickup-delay=0 on-ground=true
+entity 24 e11 0.676715333917189 -0.056986600511127805 2.4910168058640294 -0.06113717515139998 -0.5750712964810396 0.005993635097806105 item=minecraft:ladder count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e12 8.412153979179237 -0.06918983282253033 2.875 -0.011438977983825718 -0.5750712964810396 0 item=minecraft:lantern count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e13 15.581979501201253 0.1221812475670555 2.875 0.029898067829345606 -0.5750712964810396 0 item=minecraft:rail count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e14 38.621627620883096 0.24145225796335967 1.6155757512715665 0.005915113156642585 -0.5750712964810396 -0.040266862551508124 item=minecraft:amethyst_shard count=2 age=22 pickup-delay=0 on-ground=false
+entity 24 e15 1.898079480026087 0.21410294845706257 6.472068961860985 -0.018059818160025744 -0.5750712964810396 -0.0289492456579284 item=minecraft:oak_sign count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e16 8.965427321124967 0.22331681797949432 7.875 0.013651558542914504 -0.5750712964810396 0 item=minecraft:oak_sign count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e17 19.945400206827404 0.1454869225439296 6.208197759204476 -0.024187726412431516 -0.5750712964810396 -0.03803377869330449 item=minecraft:pointed_dripstone count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e18 33.89961166665635 0.08595255223862919 8.05743404432124 0.05747260885454399 -0.5750712964810396 0.024356652989474033 item=minecraft:big_dripleaf count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e19 26.699320372252075 0.07616834737591682 13.034646297457925 0.015196747569766696 -0.5750712964810396 0.01431744367525031 item=minecraft:candle count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e20 13.125 4.036295456754002 26.875 0 -0.0883213503200717 0 item=minecraft:white_concrete_powder count=1 age=8 pickup-delay=2 on-ground=false
+
+entity-order 25 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 25 e1 20.811604308726363 -0.36741274086107356 2.9480060226951266 0.005966254675188278 -0.6077463810260638 0.011538749541983027 item=minecraft:powered_rail count=1 age=25 pickup-delay=0 on-ground=false
+entity 25 e2 39.02366502004324 6.0 9.01615643180521 4.6881682981726145E-4 -0.12 0.0012012923095007454 item=minecraft:sea_pickle count=2 age=25 pickup-delay=0 on-ground=true
+entity 25 e11 0.615578158765789 -0.6720578969921674 2.4970104409618354 -0.05991443281447105 -0.6027698705514188 0.0058737625101695 item=minecraft:ladder count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e12 8.400715001195412 -0.68426112930357 2.875 -0.011210198642330395 -0.6027698705514188 0 item=minecraft:lantern count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e13 15.611877569030598 -0.49289004891398414 2.875 0.029300107043019084 -0.6027698705514188 0 item=minecraft:rail count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e14 38.627542734039736 -0.37361903851767997 1.5753088887200584 0.005796811006331563 -0.6027698705514188 -0.03946152606850741 item=minecraft:amethyst_shard count=2 age=23 pickup-delay=0 on-ground=false
+entity 25 e15 1.8800196618660612 -0.4009683480239771 6.443119716203056 -0.017698622141288926 -0.6027698705514188 -0.028370261296932875 item=minecraft:oak_sign count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e16 8.979078879667881 -0.3917544785015453 7.875 0.01337852763243903 -0.6027698705514188 0 item=minecraft:oak_sign count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e17 19.921212480414972 -0.46958437393711006 6.170163980511171 -0.023703972345527156 -0.6027698705514188 -0.03727310384487516 item=minecraft:pointed_dripstone count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e18 33.957084275510894 -0.5291187442424105 8.081790697310714 0.05632315777365613 -0.6027698705514188 0.023869520394250842 item=minecraft:big_dripleaf count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e19 26.714517119821842 -0.5389029491051228 13.048963741133175 0.014892812908226319 -0.6027698705514188 0.01403109507482887 item=minecraft:candle count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e20 13.125 3.90797410643393 26.875 0 -0.12575492331367025 0 item=minecraft:white_concrete_powder count=1 age=9 pickup-delay=1 on-ground=false
+
+entity-order 26 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 26 e1 20.81757056340155 -1.0151591218871374 2.9595447722371095 0.00584692969548179 -0.6347914534055425 0.011307974771227549 item=minecraft:powered_rail count=1 age=26 pickup-delay=0 on-ground=false
+entity 26 e2 39.024133836873055 6.0 9.017357724114712 2.7566432365266105E-4 0 7.063599490162188E-4 item=minecraft:sea_pickle count=2 age=26 pickup-delay=0 on-ground=true
+entity 26 e11 0.555663725951318 -1.3148277675435862 2.502884203472005 -0.05871614530095874 -0.6299144731403905 0.005756287371999238 item=minecraft:ladder count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e12 8.38950480255308 -1.3270309998549887 2.875 -0.010985994883301358 -0.6299144731403905 0 item=minecraft:lantern count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e13 15.641177676073617 -1.135659919465403 2.875 0.028714105461013894 -0.6299144731403905 0 item=minecraft:rail count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e14 38.63333954504607 -1.0163889090690987 1.535847362651551 0.005680874896770327 -0.6299144731403905 -0.03867229629980614 item=minecraft:amethyst_shard count=2 age=24 pickup-delay=0 on-ground=false
+entity 26 e15 1.8623210397247723 -1.0437382185753958 6.414749454906123 -0.017344650036037575 -0.6299144731403905 -0.02780285661211401 item=minecraft:oak_sign count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e16 8.99245740730032 -1.034524349052964 7.875 0.013110957334965413 -0.6299144731403905 0 item=minecraft:oak_sign count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e17 19.897508508069446 -1.1123542444885288 6.132890876666297 -0.023229893350734006 -0.6299144731403905 -0.03652764247890569 item=minecraft:pointed_dripstone count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e18 34.01340743328455 -1.1718886147938292 8.105660217704965 0.05519669569246199 -0.6299144731403905 0.023392130441640797 item=minecraft:big_dripleaf count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e19 26.729409932730068 -1.1816728196565416 13.062994836208004 0.014594956934119656 -0.6299144731403905 0.013750473440954192 item=minecraft:candle count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e20 13.125 3.74221918312026 26.875 0 -0.16243982484739686 0 item=minecraft:white_concrete_powder count=1 age=10 pickup-delay=0 on-ground=false
+
+entity-order 27 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 27 e1 20.823417493097033 -1.68995057529268 2.9708527470083372 0.0057299912130934876 -0.6612956243374317 0.0110818154914855 item=minecraft:powered_rail count=1 age=27 pickup-delay=0 on-ground=false
+entity 27 e2 39.024133836873055 6.0 9.017357724114712 2.7566432365266105E-4 -0.04 7.063599490162188E-4 item=minecraft:sea_pickle count=2 age=27 pickup-delay=0 on-ground=true
+entity 27 e11 0.4969475806503592 -1.9847422406839768 2.5086404908440043 -0.05754182351486116 -0.6565161836775827 0.005641161734351722 item=minecraft:ladder count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e12 8.37851880766978 -1.9969454729953793 2.875 -0.010766275195176554 -0.6565161836775827 0 item=minecraft:lantern count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e13 15.66989178153463 -1.8055743926057934 2.875 0.028139823899471714 -0.6565161836775827 0 item=minecraft:rail count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e14 38.63902041994284 -1.6863033822094893 1.497175066351745 0.00556725750718901 -0.6565161836775827 -0.03789885111142553 item=minecraft:amethyst_shard count=2 age=25 pickup-delay=0 on-ground=false
+entity 27 e15 1.8449763896887348 -1.7136526917157864 6.386946598294009 -0.01699775736613977 -0.6565161836775827 -0.027246800010169134 item=minecraft:oak_sign count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e16 9.005568364635286 -1.7044388221933546 7.875 0.012848738438337769 -0.6565161836775827 0 item=minecraft:oak_sign count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e17 19.874278614718712 -1.7822687176289194 6.096363234187391 -0.02276529592679438 -0.6565161836775827 -0.03579709032603707 item=minecraft:pointed_dripstone count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e18 34.06860412897701 -1.8418030879342198 8.129052348146606 0.05409276283140617 -0.6565161836775827 0.02292428827897746 item=minecraft:big_dripleaf count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e19 26.744004889664186 -1.8515872927969321 13.076745309648958 0.014303058073813974 -0.6565161836775827 0.013475464234404575 item=minecraft:candle count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e20 13.125 3.5802793582966115 26.875 0 -0.15870102832717517 0 item=minecraft:white_concrete_powder count=1 age=11 pickup-delay=0 on-ground=false
+
+change 28 fluid_ticks 39 4 24 minecraft:air minecraft:water[level=8]
+change 28 fluid_ticks 40 4 25 minecraft:air minecraft:water[level=8]
+change 28 fluid_ticks 39 4 28 minecraft:air minecraft:water[level=8]
+change 28 fluid_ticks 40 4 27 minecraft:air minecraft:water[level=8]
+change 28 fluid_ticks 41 4 26 minecraft:air minecraft:water[level=8]
+entity-order 28 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 28 e1 20.829147484310127 -2.3912461996301118 2.9819345624998226 0.005615391498122527 -0.6872697118506831 0.010860179393024647 item=minecraft:powered_rail count=1 age=28 pickup-delay=0 on-ground=false
+entity 28 e2 39.024133836873055 6.0 9.017357724114712 2.7566432365266105E-4 -0.08 7.063599490162188E-4 item=minecraft:sea_pickle count=2 age=28 pickup-delay=0 on-ground=true
+entity 28 e11 0.43940575713549807 -2.6812584243615594 2.5142816525783562 -0.05639098814208712 -0.6825858600040311 0.005528338607261309 item=minecraft:ladder count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e12 8.367752532474602 -2.693461656672962 2.875 -0.010550949896623425 -0.6825858600040311 0 item=minecraft:lantern count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e13 15.698031605434103 -2.502090576283376 2.875 0.027577027958206827 -0.6825858600040311 0 item=minecraft:rail count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e14 38.644587677450026 -2.382819565887072 1.4592762152403194 0.00545591246323224 -0.6825858600040311 -0.03714087481206024 item=minecraft:amethyst_shard count=2 age=26 pickup-delay=0 on-ground=false
+entity 28 e15 1.827978632322595 -2.410168875393369 6.35969979828384 -0.016657802543023466 -0.6825858600040311 -0.02670186452965722 item=minecraft:oak_sign count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e16 9.018417103073624 -2.4009550058709372 7.875 0.01259176391464125 -0.6825858600040311 0 item=minecraft:oak_sign count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e17 19.851513318791916 -2.478784901306502 6.060566143861354 -0.02230999044247205 -0.6825858600040311 -0.03508114920229164 item=minecraft:pointed_dripstone count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e18 34.12269689180842 -2.5383192716118024 8.151976636425584 0.05301090860651562 -0.6825858600040311 0.02246580295064401 item=minecraft:big_dripleaf count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e19 26.758307947738 -2.5481034764745147 13.090220773883363 0.014016997185146877 -0.6825858600040311 0.013205955206740566 item=minecraft:candle count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e20 13.125 3.5 26.875 0 0 0 item=minecraft:white_concrete_powder count=1 age=12 pickup-delay=0 on-ground=true
+
+entity-order 29 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 29 e1 20.83476287580825 -3.1185159114807948 2.992794741892847 0.0055030837752651695 -0.7127243176136695 0.010642976012305638 item=minecraft:powered_rail count=1 age=29 pickup-delay=0 on-ground=false
+entity 29 e2 39.024133836873055 6.0 9.017357724114712 2.7566432365266105E-4 -0.12 7.063599490162188E-4 item=minecraft:sea_pickle count=2 age=29 pickup-delay=0 on-ground=true
+entity 29 e11 0.3830147689934109 -3.4038442843655905 2.5198099911856175 -0.05526316945481812 -0.7081341428039505 0.005417771940560773 item=minecraft:ladder count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e12 8.357201582577979 -3.416047516676993 2.875 -0.010339931099934356 -0.7081341428039505 0 item=minecraft:lantern count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e13 15.72560863339231 -3.224676436287407 2.875 0.027025487925032756 -0.7081341428039505 0 item=minecraft:rail count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e14 38.65004358991326 -3.105405425891103 1.422135340428259 0.0053467943180308675 -0.7081341428039505 -0.03639805802422501 item=minecraft:amethyst_shard count=2 age=27 pickup-delay=0 on-ground=false
+entity 29 e15 1.8113208297795715 -3.1327547353974 6.332997933754183 -0.016324646809885365 -0.7081341428039505 -0.026167827748361724 item=minecraft:oak_sign count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e16 9.031008866988264 -3.1235408658749684 7.875 0.012339928876517262 -0.7081341428039505 0 item=minecraft:oak_sign count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e17 19.829203328349443 -3.201370761310533 6.025484994659062 -0.021863791059151906 -0.7081341428039505 -0.034379526887365626 item=minecraft:pointed_dripstone count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e18 34.17570780041493 -3.2609051316158335 8.174442439376227 0.05195069144548815 -0.7081341428039505 0.022016487320132318 item=minecraft:big_dripleaf count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e19 26.77232494492315 -3.270689336478546 13.103426729090105 0.013736657508796943 -0.7081341428039505 0.01294183635448936 item=minecraft:candle count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e20 13.125 3.5 26.875 0 5.000000237487257E-4 0 item=minecraft:white_concrete_powder count=1 age=13 pickup-delay=0 on-ground=true
+
+entity-order 30 entities e1 e2 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 30 e1 20.840265959583515 -3.8712402290944645 3.0034377179051526 0.005393022204722859 -0.7376698312613962 0.010430116695058183 item=minecraft:powered_rail count=1 age=30 pickup-delay=0 on-ground=false
+entity 30 e2 39.02440950119671 6.0 9.018064084063727 1.620906386071918E-4 0 4.153396917870519E-4 item=minecraft:sea_pickle count=2 age=30 pickup-delay=0 on-ground=true
+entity 30 e11 0.3277515995385928 -4.151978427169541 2.5252277631261784 -0.054157907119783064 -0.7331714599478715 0.005309416605085357 item=minecraft:ladder count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e12 8.346861651478044 -4.164181659480944 2.875 -0.010133132675154203 -0.7331714599478715 0 item=minecraft:lantern count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e13 15.752634121317342 -3.972810579091358 2.875 0.026484978682002374 -0.7331714599478715 0 item=minecraft:rail count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e14 38.65539038423129 -3.8535395686950533 1.3857372824040342 0.005239858533652259 -0.7331714599478715 -0.03567009755797837 item=minecraft:amethyst_shard count=2 age=28 pickup-delay=0 on-ground=false
+entity 30 e15 1.794996182969686 -3.8808888782013504 6.306830106005822 -0.015998154185055586 -0.7331714599478715 -0.025644471692506193 item=minecraft:oak_sign count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e16 9.043348795864782 -3.8716750086789187 7.875 0.01209313053435238 -0.7331714599478715 0 item=minecraft:oak_sign count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e17 19.807339537290293 -3.949504904114484 5.991105467771697 -0.02142651565498759 -0.7331714599478715 -0.03369193700535575 item=minecraft:pointed_dripstone count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e18 34.227658491860424 -4.009039274419784 8.196458926696359 0.05091167860745919 -0.7331714599478715 0.02157615799366084 item=minecraft:big_dripleaf count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e19 26.786061602431946 -4.018823479282497 13.116368565444594 0.013461924620626953 -0.7331714599478715 0.012682999874245511 item=minecraft:candle count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e20 13.125 3.5 26.875 0 0.0010000000474974513 0 item=minecraft:white_concrete_powder count=1 age=14 pickup-delay=0 on-ground=true
