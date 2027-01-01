@@ -96,7 +96,10 @@ struct Host {
         options.overworld_floor_y = -1;
         if (data) {
             options.data = data->game;
-            options.load_entity = [data, load = server::entity_loader(*data)](const auto&... with) { return load(with...); };
+            // The loader keeps a reference to the data.
+            const auto load = server::entity_loader(*data);
+            options.load_entity.summon = [data, f = load.summon](const auto&... with) { return f(with...); };
+            options.load_entity.edit = [data, f = load.edit](const auto&... with) { return f(with...); };
         }
         engine = factory(bundle, 7, options, state ? state : &initial);
         sessions.restore(engine->dump());

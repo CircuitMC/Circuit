@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // `data merge entity` and its relatives as the simulation runs them: both engines, a checkpoint and the players who watch.
+#include "../../src/gameplay/entity_travel.hpp"
 #include "../../src/server/entity_data.hpp"
 #include "../../src/server/snbt.hpp"
 #include "../sim/species_scene.hpp"
@@ -103,9 +104,20 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         says("data modify entity @e[tag=z,limit=1] Health set value 0f", "commands.data.entity.modified");
         says("data get entity @e[tag=z,limit=1] Health", "argument.entity.notfound.entity");
         says("data merge entity @s {Silent:1b}", "commands.data.entity.invalid");
+        // What sits on the entity stays there.
+        (void)server.command("summon cow 9 -60 5 {Tags:[\"c\"],NoAI:1b,Passengers:[{id:\"chicken\",NoAI:1b},{id:\"armor_stand\"}]}");
+        const auto riders = [&] {
+            for (const auto& e : server.engine->dump().overworld().entities)
+                if (e.kind == EntityKind::cow) return gameplay::detail::travel::riders(e);
+            return std::vector<EntityId>{};
+        };
+        const auto before = riders();
+        require(before.size() == 2, "two riders");
+        says("data merge entity @e[tag=c,limit=1] {CustomName:'\"Bob\"',Invulnerable:1b,Passengers:[]}", "commands.data.entity.modified");
+        require(riders() == before, "the riders stay");
         (void)server.command("scoreboard objectives add n dummy");
         (void)server.command("scoreboard players set #a n 90");
-        (void)server.command("execute store result entity @e[type=armor_stand,limit=1] Rotation[0] float 0.5 run scoreboard players get #a n");
+        (void)server.command("execute store result entity @e[type=armor_stand,tag=t,limit=1] Rotation[0] float 0.5 run scoreboard players get #a n");
         bool turned{};
         for (const auto& e : server.engine->dump().overworld().entities)
             if (e.kind == EntityKind::armor_stand) turned = e.mob().yaw == 45.f && e.position.y == -58. && e.mob().glowing;
