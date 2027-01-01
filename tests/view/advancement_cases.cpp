@@ -83,6 +83,19 @@ CIRCUIT_TEST("named alternatives and unresolved pack entries survive without rei
             !counts("@a[advancements={demo:a={absent=false}}]"), "unavailable criteria cannot establish a negative");
 }
 
+CIRCUIT_TEST("missing advancement tags cannot establish a match even under inversion") {
+    const data::DataPacks packs{};
+    adv::Entity actor;
+    actor.type = "minecraft:player";
+    adv::Event event{"minecraft:tick"};
+    event.packs = &packs;
+    event.player = &actor;
+    const auto direct = auth::Json::parse(R"({"player":{"type":"#demo:missing"}})").value();
+    const auto inverted = auth::Json::parse(R"({"player":[{"condition":"minecraft:inverted","term":{
+        "condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"#demo:missing"}}}]})").value();
+    require(!adv::matches(direct, event) && !adv::matches(inverted, event), "no tag membership evidence");
+}
+
 CIRCUIT_TEST("event predicates use matching items, original equipment, location and a confirmed damage source") {
     adv::Location here;
     here.position = {1, 73, 1};
