@@ -263,7 +263,7 @@ bool read_spawner_plan(const Tag& t, contracts::PassiveSpawner& cage, contracts:
     if (!kind || !gameplay::set_spawner_target(cage, *kind)) return false;
     contracts::cage_plan::Candidate plain;
     plain.creature.id = target.creature.id;
-    const bool alone = target == plain && plan.drawn() && (plan.potentials.empty() ||
+    const bool alone = target == plain && plan.drawn() && (!t.find("SpawnPotentials") ||
         (plan.potentials.size() == 1 && plan.potentials.front().weight == 1 && plan.potentials.front().data == plain));
     out = alone ? contracts::cage_plan::Record{} : contracts::cage_plan::Record(std::move(plan));
     return true;

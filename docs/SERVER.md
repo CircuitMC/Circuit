@@ -718,7 +718,7 @@ Use a quoted, fully qualified identifier for one of these species.
 - Hostile and neutral mobs include `minecraft:endermite`, `minecraft:creeper`, `minecraft:spider`, `minecraft:cave_spider`, `minecraft:warden`, `minecraft:enderman`, `minecraft:silverfish`, `minecraft:iron_golem`, `minecraft:zombie`, `minecraft:drowned`, `minecraft:zombified_piglin`, `minecraft:husk`, `minecraft:skeleton`, `minecraft:wither_skeleton`, `minecraft:stray`, `minecraft:bogged`, `minecraft:slime` and `minecraft:magma_cube`.
 - Fish include `minecraft:cod`, `minecraft:salmon`, `minecraft:tropical_fish` and `minecraft:pufferfish`.
 
-Provide all eight fields without spaces, in any order. End each decimal number with `s`. Delay accepts -1 through 32767. Use a positive minimum and maximum up to 32767 with the maximum at least the minimum. The other four fields permit 1–16 spawns, a spawn range of 1–8, an activation range of 1–32 and a nearby limit of 1–64. The command rejects `fill` with spawner data.
+Provide all eight fields without spaces, in any order. On 1.21.8, a command with just `SpawnData` uses the default times, ranges and counts. If supplying any numbers, give all seven and end each decimal number with `s`. Delay accepts -1 through 32767. Use a positive minimum and maximum up to 32767 with the maximum at least the minimum. The other four fields permit 1–16 spawns, a spawn range of 1–8, an activation range of 1–32 and a nearby limit of 1–64. The command rejects `fill` with spawner data.
 
 A spawner can also choose from several candidates. Give them in `SpawnPotentials`, each with a `weight` and `data`. Every pulse draws the creature of the next one. `SpawnData` is the first creature and may be missing. In this form the timing fields are optional.
 
@@ -1515,7 +1515,7 @@ Use the matching egg on an adult or young farm animal to create a baby at its fe
 
 Clicking a zombie, husk, drowned or zombified piglin with the matching egg produces an unequipped infant at its feet. This also works on a baby. A direct child takes the egg's item name and skips its embedded placement fields. Other monsters and fish have no direct offspring action.
 
-Use any of the supported spawn eggs on a configured spawner to change its species. Both releases keep its current delay and other settings. Java 1.21.4 still requires a block change when replacing the configuration by command. A plain spawner with no supported configuration cannot be changed this way.
+Use any of the supported spawn eggs on a configured spawner to change its species. Both releases keep its current delay and other settings. Java 1.21.4 still requires a block change when replacing the configuration by command. On a plain empty spawner the first egg sets `SpawnData` and leaves `SpawnPotentials` empty. A list of several candidates or extra data on the creature still prevents a change.
 
 Survival players spend one egg per successful use. Creative players keep the stack. Adventure players can still use matching eggs on farm animals. Eggs can carry inert custom data and a custom cooldown. The cooldown starts on direct liquid use.
 

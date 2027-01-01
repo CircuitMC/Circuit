@@ -423,6 +423,18 @@ CIRCUIT_TEST("a function that removes its own source can still turn it") {
     }
 }
 
+CIRCUIT_TEST("a blank writable book loaded on a lectern keeps page -1 across a checkpoint") {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
+        (void)server.command(R"(setblock 0 -60 2 lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}})");
+        const auto cell = server.engine->block_entity(DimensionId::overworld, {0, -60, 2});
+        require(cell && *cell && (**cell).cook_time == -1, "no pages in the loaded book");
+        reopen(server, 1);
+    }
+}
+
 CIRCUIT_TEST("strict placement creates the block entity of every block that has one") {
     constexpr std::array names{
         "chest", "trapped_chest", "hopper", "oak_sign", "oak_wall_sign", "oak_hanging_sign", "campfire", "soul_campfire", "jukebox", "furnace",

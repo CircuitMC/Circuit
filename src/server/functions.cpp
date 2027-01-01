@@ -207,9 +207,9 @@ struct Placement {
     }
 };
 
-// The command subset describes one unmodified species. Require the full
-// shape rather than silently discarding nested data or inferring defaults.
-std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
+// One plain species, with a complete clock if one is supplied. The
+// configured cages in clicks.txt on 1.21.8 supply just SpawnData.
+std::optional<PassiveSpawner> parse_spawner(std::string_view input, bool default_clock) {
     if (!input.starts_with('{') || !input.ends_with('}')) return {};
     input.remove_prefix(1);
     input.remove_suffix(1);
@@ -251,7 +251,8 @@ std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
         input.remove_prefix(separator + 1);
         if (input.empty()) return {};
     }
-    if (!entity || std::ranges::find(seen, false) != seen.end() || !result.valid()) return {};
+    if (!entity || !result.valid()) return {};
+    if (std::ranges::contains(seen, false) && (!default_clock || std::ranges::contains(seen, true))) return {};
     return result;
 }
 
@@ -360,7 +361,7 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
             cell_data.emplace(std::move(*value));
         } else {
             if (result.fill || (id != "spawner" && id != "minecraft:spawner")) return {};
-            result.spawner = parse_spawner(token.substr(brace));
+            result.spawner = parse_spawner(token.substr(brace), bundle.protocol == 772);
             if (!result.spawner && !capture) {
                 const auto data = storage_literal(token.substr(brace), bundle.protocol == 772);
                 if (data) result.spawner = parse_spawner(*data, result.plan);

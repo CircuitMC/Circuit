@@ -20,6 +20,7 @@
 #include "anvil_animals.hpp"
 #include "anvil_locator.hpp"
 #include <circuit/gameplay/spawner.hpp>
+#include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/campfire.hpp>
@@ -3810,7 +3811,12 @@ private:
             if (const auto* book = child(be, "Book", TagType::compound)) {
                 if (auto stack = read_item(*book)) {
                     out.slots = {std::move(*stack)};
-                    out.cook_time = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(be, "Page").value_or(0), 0, 32767));
+                    // Loading a blank writable book without Page selects
+                    // -1. Inserting it by hand starts on 0 (clicks.txt).
+                    const auto& held = out.slots.front();
+                    const int first = bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                        held.item == gameplay::items::writable_book && held.count == 1 && held.components.empty() ? -1 : 0;
+                    out.cook_time = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(be, "Page").value_or(first), first, 32767));
                 }
             }
         } else if (id == "minecraft:brewing_stand" && expect(BlockType::brewing_stand)) {
