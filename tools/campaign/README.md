@@ -8,6 +8,7 @@ A campaign plays on a real server process with protocol clients. Commands help o
 | `journey` | One player from the first tree to a beacon: tools, iron, diamonds, the Nether, blazes, the stronghold, the dragon, the outer islands and the wither. A restart or a kill follows every stage |
 | `crowd` | Many players do ordinary things in no sensible order in three dimensions, leave, return and die |
 | `farms` | Sugar cane machines, hoppers, a zombie cage, fields, animals and villagers over several days |
+| `explore` | Players fly fixed lines over new ground, then back and forth over the same ground. Once a minute the report lists memory, entities, tick times and ground that stays loaded far from everybody |
 
 They need Node.js with `mineflayer`, `minecraft-protocol` and `vec3`. Set `CIRCUIT_PROBE_NODE_MODULES` to their `node_modules`, and the variables of the [probe toolkit](../probe/README.md) for the official jars. A journey and a crowd on generated terrain need the biome reports as well.
 

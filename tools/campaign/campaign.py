@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Plays campaigns on a real server with protocol clients and judges what is left at the end.
 
-  campaign.py run short|journey|crowd|farms --circuit PATH [--version 1.21.8] [--work DIR] [options]
+  campaign.py run short|journey|crowd|farms|explore --circuit PATH [--version 1.21.8] [--work DIR] [options]
 """
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -169,6 +170,51 @@ def farms(run):
         run.check(all(again[k] >= v for k, v in last.items()), f"generation {n + 1}: the chests held {last}, now {again}")
 
 
+def explore(run):
+    """Players fly fixed lines over new ground and then back and forth over the same ground, where memory must stop growing."""
+    speed, lane, options = 8, 1024, run.options
+    host = run.open(settings={"view-distance": options.view or 6})
+    names = [f"Scout{n}" for n in range(options.players)]
+    run.bots = hosts.Bots(host, "crowd.cjs", names, view=options.view or 6)
+    host.start()
+    run.bots.ask("join", timeout=1800)
+    for name in names:
+        host.say(f"gamemode creative {name}")
+    run.report["minutes"] = []
+
+    def minute(leg, places):
+        """`places` gives the distance along the line for every second. The ground left behind must be unloaded."""
+        begin = time.monotonic()
+        for second, x in enumerate(places):
+            for n, name in enumerate(names):
+                host.say(f"execute in overworld run tp {name} {x} 130 {n * lane}")
+            time.sleep(max(0, begin + second + 1 - time.monotonic()))
+        host.alive()
+        sample = {"leg": leg, "x": places[-1], **host.measure()}
+        found = re.search(r"count: (\d+)|(failed)", host.ask("execute if entity @e[type=!player]", r"^Test (passed|failed)", 300))
+        sample["entities"] = int(found[1] or 0)
+        # A point of every lane each 256 blocks; those within 256 blocks of a player may be loaded.
+        at = len(host.lines)
+        far = [(x, n * lane) for n in range(len(names)) for x in range(0, options.leg * 60 * speed, 256) if abs(x - places[-1]) > 256]
+        for x, z in far:
+            host.say(f"execute in overworld if loaded {x} 64 {z}")
+        host.say("execute if entity @a")
+        host.wait(r"^Test passed, count", at, 300)
+        sample["far_loaded"] = sum(line.startswith("Test passed") for line in host.lines[at:]) - 1
+        sample["far_asked"] = len(far)
+        run.report["minutes"].append(sample)
+        run.tell(json.dumps(sample))
+
+    for leg in range(options.legs):
+        line = [speed * (second + 1) for second in range(options.leg * 60)]
+        if leg % 2:
+            line = [options.leg * 60 * speed - x for x in line]
+        for n in range(options.leg):
+            minute(leg, line[60 * n:60 * (n + 1)])
+    for _ in range(5):
+        minute("rest", [0] * 60)
+
+
 def short(run):
     """About a minute: four players at play on a flat world, one restart, one crash and a day of a small farm."""
     run.options.players, run.options.minutes = 4, .5
@@ -183,7 +229,7 @@ def short(run):
         run.again(kill=n == 1)
 
 
-CAMPAIGNS = {"short": short, "journey": journey, "crowd": crowd, "farms": farms}
+CAMPAIGNS = {"short": short, "journey": journey, "crowd": crowd, "farms": farms, "explore": explore}
 
 
 def main():
@@ -201,6 +247,8 @@ def main():
     parser.add_argument("--day", type=int, help="ticks of a generation, default 24000")
     parser.add_argument("--players", type=int, default=12)
     parser.add_argument("--minutes", type=float, default=60)
+    parser.add_argument("--legs", type=int, default=6, help="how often the explorers fly along their lines")
+    parser.add_argument("--leg", type=int, default=8, help="minutes of one leg")
     parser.add_argument("--growth", type=int, default=400, help="MiB an hour a run may still grow in its second half")
     parser.add_argument("--stages", help="only these stages of the journey, separated by commas")
     options = parser.parse_args()
