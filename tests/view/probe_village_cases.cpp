@@ -155,9 +155,10 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
     int tier{};
     words >> job >> tier >> type;
     const bool trader = name == "wandering trader";
-    const bool wide = job == "librarian" || (job == "fletcher" && tier == 5) || (job == "mason" && tier == 4) ||
-                      (job == "shepherd" && (tier == 2 || tier == 3));
-    const int samples = trader ? 400 : wide ? 300 : 60;
+    // Goods with many kinds need more sellers (topics/villages/offers.py).
+    const bool wide = job == "librarian" || (job == "mason" && tier == 4) || (job == "shepherd" && (tier == 2 || tier == 3));
+    const bool widest = (job == "fletcher" && tier == 5) || (job == "shepherd" && tier == 4);
+    const int samples = trader ? 400 : widest ? 600 : wide ? 300 : 60;
     std::set<std::string> seen;
     std::string problem;
     for (int n = 0; n < samples; n += 20) {
@@ -186,12 +187,16 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
             if (e.kind != (trader ? EntityKind::wandering_trader : EntityKind::villager)) return;
             ++count;
             const auto& offers = e.resident().profile.offers;
-            if (trader && offers.size() != 6) problem = "wrong number of trader offers";
+            if (trader && offers.size() != (h.bundle.protocol == 769 ? 6U : 9U)) problem = "wrong number of trader offers";
             for (const auto& offer : offers) {
                 const auto id = [](ItemStack stack) { return std::string(items::info(stack.item)->name).substr(10); };
-                std::string key = "buy " + id(offer.buy);
+                const auto potion = [&](const ItemStack& stack) {
+                    const auto name = h.options.data->potion_of(stack.components);
+                    return name ? std::format(" [\"potion_contents={{'potion': '{}'}}\"]", *name) : "";
+                };
+                std::string key = "buy " + id(offer.buy) + potion(offer.buy);
                 if (!offer.second.empty()) key += "; buyB " + id(offer.second);
-                key += "; sell " + id(offer.sell);
+                key += "; sell " + id(offer.sell) + potion(offer.sell);
                 if (!offer.sell.components.empty() && id(offer.sell).starts_with("leather_")) key += " ['dyed_color']";
                 if (offer.sell.item == items::suspicious_stew) {
                     const auto& patch = offer.sell.components;

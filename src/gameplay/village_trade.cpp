@@ -6,15 +6,19 @@
 #include <circuit/gameplay/merchant.hpp>
 #include "internal.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/potions.hpp>
 #include <circuit/gameplay/reward_loot.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string_view>
+#include <vector>
 
 namespace circuit::gameplay::detail::village {
 namespace {
+using namespace std::string_view_literals;
 using Job = contracts::Profession;
-enum class Style : std::uint8_t { plain, gear, book, dyed, provider, chart, stew };
+enum class Style : std::uint8_t { plain, gear, book, dyed, provider, chart, stew, tipped };
 struct Quote {
     Job job;
     std::uint8_t tier;
@@ -165,6 +169,7 @@ constexpr Quote candidates[]{
     {Job::fletcher, 3, items::string, 14, items::emerald, 1, 0, 0, 16, 20, 0.05f},
     {Job::fletcher, 4, items::emerald, 7, items::bow, 1, 0, 0, 3, 15, 0.05f, Style::gear},
     {Job::fletcher, 4, items::feather, 24, items::emerald, 1, 0, 0, 16, 30, 0.05f},
+    {Job::fletcher, 5, items::emerald, 2, items::tipped_arrow, 5, items::arrow, 5, 12, 30, 0.05f, Style::tipped},
     {Job::fletcher, 5, items::emerald, 8, items::crossbow, 1, 0, 0, 3, 15, 0.05f, Style::gear},
     {Job::fletcher, 5, items::tripwire_hook, 8, items::emerald, 1, 0, 0, 12, 30, 0.05f},
     {Job::leatherworker, 1, items::emerald, 7, items::leather_chestplate, 1, 0, 0, 12, 1, 0.2f, Style::dyed},
@@ -420,6 +425,18 @@ constexpr Quote local_maps[]{
     {Job::cartographer, 5, items::emerald, 14, items::filled_map, 1, items::compass, 1, 12, 30, .2f, Style::chart, 772, 127, "mansion"},
 };
 
+// Each potion with an effect but luck (probe villages/offers).
+std::string_view arrow_potion(LevelRandom& random) {
+    static const auto sold = [] {
+        std::vector<std::string_view> out;
+        for (const auto name : potions::names())
+            if (!std::ranges::contains(std::array{"water"sv, "mundane"sv, "thick"sv, "awkward"sv, "luck"sv}, name.substr(name.find(':') + 1)))
+                out.push_back(name);
+        return out;
+    }();
+    return sold[random.next_int(static_cast<int>(sold.size()))];
+}
+
 std::optional<contracts::MerchantOffer> offer(const Quote& q, const GameData* data, LevelRandom& random,
                                                contracts::VillagerType village, RuleContext& ctx, BlockPos source) {
     contracts::MerchantOffer out;
@@ -435,6 +452,13 @@ std::optional<contracts::MerchantOffer> offer(const Quote& q, const GameData* da
         return out;
     }
     if (!data) return {};
+    if (q.style == Style::tipped) {
+        if (!data->with_potion) return {};
+        auto patch = data->with_potion({}, arrow_potion(random));
+        if (!patch) return {};
+        out.sell.components = std::move(*patch);
+        return out;
+    }
     const auto type = static_cast<std::size_t>(village);
     if (type >= std::size(contracts::villager_types)) return {};
     if (q.style == Style::chart) {
