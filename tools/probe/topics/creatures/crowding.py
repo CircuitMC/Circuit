@@ -8,7 +8,7 @@ Rows per trial: name of the body, then [turn, x, y, z, vx, vy, vz] of every turn
 from probekit import field
 
 LARGE = ("ender_dragon", "wither", "ghast", "giant")
-OTHERS = ("boat", "oak_boat", "minecart", "chest_minecart", "armor_stand", "item", "arrow", "marker", "interaction", "item_display", "tnt",
+OTHERS = ("oak_boat", "minecart", "chest_minecart", "armor_stand", "item", "arrow", "marker", "interaction", "item_display", "tnt",
           "experience_orb", "end_crystal", "falling_block", "fireball", "shulker_bullet", "area_effect_cloud")
 LIVING = ("allay", "armadillo", "axolotl", "bat", "bee", "blaze", "bogged", "breeze", "camel", "cat", "cave_spider", "chicken", "cod", "cow",
           "creaking", "creeper", "dolphin", "donkey", "drowned", "elder_guardian", "enderman", "endermite", "evoker", "fox", "frog",
@@ -43,7 +43,8 @@ def run(context):
 
     def trial(groups, ticks=8, before=(), step=8, build=None):
         """A group is a list of (kind, offset, extra data)."""
-        s.setup("?kill @e[type=!player]", "?fill -48 -60 -48 47 -52 -1 air", "?fill -48 -60 0 47 -52 47 air", *before)
+        field.clear(s)
+        s.setup("?fill -48 -60 -48 47 -52 -1 air", "?fill -48 -60 0 47 -52 47 air", *before)
         width = 88 // step
         for i, group in enumerate(groups):
             x, z = -44 + step * (i % width), -44 + step * (i // width)
@@ -55,12 +56,13 @@ def run(context):
 
     at, near = (0, 0, 0), (.2, 0, .1)
     still = ("zombie", at, STILL)
-    kinds = [kind for kind in LIVING if kind in context.reports.names("entity_type")]
+    known = context.reports.names("entity_type").values()
+    kinds, others = ([kind for kind in names if kind in known] for names in (LIVING, OTHERS))
     context.case("zombie, then each", lambda: {"kinds": kinds, **trial([[still, (kind, near, STILL)] for kind in kinds])})
     context.case("each, then zombie", lambda: {"kinds": kinds, **trial([[(kind, near, STILL), still] for kind in kinds])})
     context.case("two of each", lambda: {"kinds": kinds, **trial([[(kind, at, STILL), (kind, near, STILL)] for kind in kinds])})
     context.case("large ones", lambda: {"kinds": LARGE, **trial([[still, (kind, (1, 0, .5), STILL)] for kind in LARGE], step=44)})
-    context.case("zombie, then others", lambda: {"kinds": OTHERS, **trial([[still, (kind, near, "NoGravity:1b")] for kind in OTHERS])})
+    context.case("zombie, then others", lambda: {"kinds": others, **trial([[still, (kind, near, "NoGravity:1b")] for kind in others])})
     spans = [(0, 0), (.005, 0), (.0099, 0), (.01, 0), (.0101, 0), (.02, .01), (.1, 0), (.1, .1), (.3, 0), (.3, .2), (0, -.4), (.5, .5), (.59, 0), (.5999, 0),
              (.6, 0), (.61, 0), (.59, .59), (-.3, .1)]
     context.case("distances", lambda: {"spans": spans, **trial([[still, ("zombie", (dx, 0, dz), STILL)] for dx, dz in spans])})
@@ -99,7 +101,8 @@ def run(context):
     alice = s.join("alice")
     for mode, sneak in (("survival", False), ("creative", False), ("survival", True), ("spectator", False)):
         def beside():
-            s.setup("?kill @e[type=!player]", f"gamemode {mode} alice", "effect give alice resistance infinite 4 true", "tp alice 4.5 -60 4.5 0 0")
+            field.clear(s)
+            s.setup(f"gamemode {mode} alice", "effect give alice resistance infinite 4 true", "tp alice 4.5 -60 4.5 0 0")
             s.step(5)
             alice.sneak(sneak)
             s.step(3)
