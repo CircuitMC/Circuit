@@ -918,15 +918,16 @@ CIRCUIT_TEST("configuration keeps the last valid server listing choice and defau
         const auto release = version == 769 ? "java-1.21.4" : "java-1.21.8";
         probe({.version = release, .offline_login = true, .compression_threshold = -1},
               [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-            const auto choice = [](bool allow) {
-                return bytes({15, 0, 5, 'e', 'n', '_', 'U', 'S', 2, 0, 1, 127, 1, 0, static_cast<unsigned>(allow), 0});
+            const auto choice = [](unsigned allow) {
+                return bytes({15, 0, 5, 'e', 'n', '_', 'U', 'S', 2, 0, 1, 127, 1, 0, allow, 0});
             };
-            const std::array<std::optional<bool>, 4> choices{true, false, true, std::nullopt};
+            // Any byte above 0 is a yes, as in the recorded inputs.
+            const std::array<std::optional<unsigned>, 4> choices{1, 0, 3, std::nullopt};
             for (const auto expected : choices) {
                 Client client{co_await pace::tcp::connect(endpoint), -1};
                 co_await client.login(version);
                 Writer batch;
-                if (expected) batch.raw(choice(!*expected));
+                if (expected) batch.raw(choice(*expected ? 0 : 1));
                 const auto selection = client.frame(Writer().varint(7).varint(0));
                 co_await client.socket.write_all(batch.raw(selection).bytes());
                 co_await client.registries(version, false);
@@ -935,21 +936,21 @@ CIRCUIT_TEST("configuration keeps the last valid server listing choice and defau
                 const auto ack = client.frame(Writer().varint(3));
                 co_await client.socket.write_all(finish.raw(ack).bytes());
                 co_await client.closed();
-                require(!host.joins.empty() && host.joins.back().allow_server_listings == expected.value_or(false),
+                require(!host.joins.empty() && host.joins.back().allow_server_listings == (expected.value_or(0) != 0),
                         "latest completed settings apply to this connection only");
             }
             require(host.joins.size() == 4, "all four valid configurations admitted");
-            for (auto field : {14, 15, 16}) {
+            for (auto field : {15, 16}) {
                 Client client{co_await pace::tcp::connect(endpoint), -1};
                 co_await client.login(version);
-                auto invalid = choice(true);
+                auto invalid = choice(1);
                 if (field == 16) {
                     invalid.front() = std::byte{16};
                     invalid.push_back(std::byte{0});
                 } else invalid[field] = std::byte{3};
                 co_await client.socket.write_all(invalid);
                 const auto reply = co_await client.next();
-                require(!reply.empty() && reply.front() == std::byte{2}, "bad consent, particles or trailing bytes rejected");
+                require(!reply.empty() && reply.front() == std::byte{2}, "bad particles or trailing bytes rejected");
                 co_await client.closed();
             }
             require(host.joins.size() == 4, "invalid settings publish no new join");
