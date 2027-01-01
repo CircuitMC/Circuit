@@ -5,6 +5,8 @@
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/maps.hpp>
+#include <circuit/gameplay/sign.hpp>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -485,6 +487,15 @@ bool spawn_uses_neighbors(DimensionId dimension, BlockState s) {
            (dimension == DimensionId::overworld && bed(s).has_value());
 }
 
+// Whether a body may return into the cell at a point that the command chose
+// (travel/bedside): a cobweb or an open gate is refused, a fire is not.
+static bool leaves_room(BlockState s) {
+    const auto type = s.type();
+    if (type == BlockType::water || is_lava(s)) return false;
+    return type == BlockType::pressure_plate || type == BlockType::weighted_plate || is_sign(s) || is_banner(s) ||
+           !registry::solid(s.registry_state());
+}
+
 Result<std::optional<SpawnLanding>> personal_spawn(RuleContext& ctx, const PlayerAvatar& avatar) {
     if (!avatar.respawn) return std::nullopt;
     const auto& point = *avatar.respawn;
@@ -514,8 +525,7 @@ Result<std::optional<SpawnLanding>> personal_spawn(RuleContext& ctx, const Playe
         if (!ctx.world().contains_y(pos.y)) continue;
         const auto cell = ctx.block(pos);
         if (cell.is_unloaded()) return std::unexpected(ErrorCode::unloaded_chunk);
-        if (!physics::collision_boxes(cell, ctx.bundle().schema.content_release).empty() ||
-            cell.type() == BlockType::water || is_lava(cell)) return std::nullopt;
+        if (!leaves_room(cell)) return std::nullopt;
     }
     return SpawnLanding{{at.x + 0.5, at.y + 0.1, at.z + 0.5}, point.angle};
 }

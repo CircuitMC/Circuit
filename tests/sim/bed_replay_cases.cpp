@@ -159,14 +159,23 @@ CIRCUIT_TEST("a player returns beside a bed or an anchor to the place that the o
             if (anchor) words >> word;
             words >> text;
             BlockPos at{16, anchor ? 100 : -60, 7};
-            if (word == "on") at.y -= 1;
+            const bool forced = word == "forced"; // no bed, only the cells of the body
+            std::string floor = "stone";
+            if (forced) {
+                at.z = 8;
+                std::string skip;
+                int up{};
+                if (text == "over") words >> floor, text = "light";
+                else words >> skip >> up;
+                at.y += up;
+            } else if (word == "on") at.y -= 1;
             else if (word == "below") {
                 std::string skip;
                 int up{};
                 words >> skip >> up;
                 at.y += up;
             } else if (word != "in") return;
-            const auto& body = anchor || word == "below" ? value : value.items().front();
+            const auto& body = anchor || forced || word == "below" ? value : value.items().front();
             if (&body != &value && !value.items().at(1).items().front().as_string().starts_with("Test passed")) return; // it broke
             const auto level = anchor ? nether : DimensionId::overworld;
             Bedroom world(version);
@@ -174,7 +183,8 @@ CIRCUIT_TEST("a player returns beside a bed or an anchor to the place that the o
             const BlockPos home{16, anchor ? 100 : -60, 8};
             for (int x = 10; x <= 22; ++x)
                 for (int z = 2; z <= 14; ++z) room.push_back(place({x, home.y - 1, z}, blocks::stone()));
-            if (anchor) room.push_back(place(home, recorded::block("respawn_anchor[charges=4]")));
+            if (forced) room.push_back(place({16, -61, 8}, recorded::block(floor)));
+            else if (anchor) room.push_back(place(home, recorded::block("respawn_anchor[charges=4]")));
             else room.push_back(place({15, -60, 8}, Bedroom::half("foot"))), room.push_back(place(home, Bedroom::half("head")));
             room.push_back(place(at, recorded::block(text)));
             world.step(std::move(room), level);
@@ -189,7 +199,16 @@ CIRCUIT_TEST("a player returns beside a bed or an anchor to the place that the o
             const auto back = world.strict->dump().players.front().avatar.value();
             const auto here = back.dimension == level ? std::format("{} {} {}", back.position.x, back.position.y, back.position.z) : "the world spawn";
             const auto& pos = recorded::at(body, "Pos").items();
-            const auto expected = std::format("{} {} {}", pos.at(0).as_number(), pos.at(1).as_number(), pos.at(2).as_number());
+            auto expected = std::format("{} {} {}", pos.at(0).as_number(), pos.at(1).as_number(), pos.at(2).as_number());
+            if (forced) {
+                // A portal takes the player on, and the ground of the world spawn is drawn.
+                const auto point = std::format("{} {} {}", 16.5, -60 + .1, 8.5);
+                const bool there = (pos.at(0).as_number() == 16.5 && pos.at(2).as_number() == 8.5) ||
+                                   recorded::at(body, "Dimension").as_string() == "minecraft:the_end";
+                if (there != (here == point)) wrong += std::format("\n  {} {}: {}, recorded {}", version, name, here, expected);
+                ++compared;
+                return;
+            }
             ++compared;
             if (here != expected) wrong += std::format("\n  {} {}: {}, recorded {}", version, name, here, expected);
         });

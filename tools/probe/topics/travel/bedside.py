@@ -105,5 +105,11 @@ def run(context):
                   "bamboo_sapling", "scaffolding[distance=0]", "tripwire", "vine[south=true]", "lever[face=floor]", "redstone_wire", "rail", "flower_pot"):
         for dy in (0, 1):
             context.case(f"forced {block} at {dy}", lambda: forced(block, dy))
+    for block in ("water[level=7]", "lava[level=7]", "bubble_column", "kelp", "oak_wall_sign", "oak_hanging_sign", "oak_wall_hanging_sign", "white_wall_banner",
+                  "light_weighted_pressure_plate", "stone_slab[type=bottom,waterlogged=true]", "ladder[waterlogged=true]", "cactus", "campfire", "lantern",
+                  "chain", "oak_leaves", "soul_fire", "moving_piston", "big_dripleaf", "small_dripleaf", "pointed_dripstone", "turtle_egg", "sea_pickle",
+                  "cake", "conduit", "candle", "end_rod", "lightning_rod", "iron_bars", "chorus_flower", "bell", "sculk_sensor", "sculk_vein", "cocoa",
+                  "decorated_pot", "skeleton_skull", "azalea", "heavy_core", "tripwire_hook", "amethyst_cluster", "honey_block", "structure_void"):
+        context.case(f"forced {block} at 0", lambda: forced(block, 0))
     for floor in ("air", "lava", "water", "magma_block"):
         context.case(f"forced over {floor}", lambda: forced("light", 0, floor))
