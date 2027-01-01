@@ -390,9 +390,9 @@ private:
             else if (block->id == "minecraft:decorated_pot" || block->id == "minecraft:jukebox" ||
                      state->is(gameplay::BlockType::beacon) || state->is(gameplay::BlockType::lectern))
                 line.contents->set("id", Tag::string(block->id));
-            else if (state->is(gameplay::BlockType::chest) || state->is(gameplay::BlockType::furnace) ||
-                     state->is(gameplay::BlockType::chiseled_bookshelf)) {
-                line.contents->set("id", Tag::string(block->id));
+            else if (gameplay::is_container(state->type())) {
+                // Every color of shulker box has one kind of block entity.
+                line.contents->set("id", Tag::string(state->is(gameplay::BlockType::shulker_box) ? "minecraft:shulker_box" : block->id));
                 // The old release reads an omitted last slot as zero when
                 // loading a shelf. A shelf placed without data starts at -1.
                 if (bundle.protocol == 769 && state->is(gameplay::BlockType::chiseled_bookshelf) &&
