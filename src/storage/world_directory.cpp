@@ -878,6 +878,8 @@ Status WorldDirectory::checkpoint(const Checkpoint& c) {
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
     if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
         return std::unexpected("checkpoint identity does not match this world");
+    if (std::ranges::any_of(c.packed, [](const auto& blocks) { return static_cast<bool>(blocks); }))
+        return std::unexpected("packed blocks require a file per column");
     if (const auto format = detail::saving_format(c); !format) return std::unexpected(format.error());
     auto pending = begin_checkpoint(c.state.time);
     if (!pending) return std::unexpected(pending.error());

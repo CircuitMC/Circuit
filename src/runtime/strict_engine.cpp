@@ -173,6 +173,12 @@ public:
         require_complete();
         return world_.snapshot();
     }
+    PackedSnapshot packed_snapshot() const {
+        require_complete();
+        PackedSnapshot out;
+        out.state = world_.snapshot(&out.blocks);
+        return out;
+    }
     gameplay::BossSnapshot boss_snapshot() const override {
         require_complete();
         return world_.current.bossbars;
@@ -514,6 +520,11 @@ std::vector<gameplay::Ticket> saved_tickets(const Engine& engine) {
 Snapshot snapshot(const Engine& engine) {
     if (const auto* strict = dynamic_cast<const detail::StrictEngine*>(&engine)) return strict->snapshot();
     return [state = engine.dump()]() mutable { return std::move(state); };
+}
+
+PackedSnapshot packed_snapshot(const Engine& engine) {
+    if (const auto* strict = dynamic_cast<const detail::StrictEngine*>(&engine)) return strict->packed_snapshot();
+    return {snapshot(engine)};
 }
 
 EngineFactory strict_engine_factory() {

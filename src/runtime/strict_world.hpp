@@ -214,8 +214,9 @@ public:
     WorldDump current;
     Published published;
     [[nodiscard]] WorldDump dump() const;
-    [[nodiscard]] Snapshot snapshot() const;
-    using PackedLevels = std::array<ColumnStore::PackedBlocks, contracts::dimension_count>;
+    // With `blocks` the levels are handed out packed and the state has none.
+    [[nodiscard]] Snapshot snapshot(decltype(PackedSnapshot::blocks)* blocks = nullptr) const;
+    using PackedLevels = std::array<std::shared_ptr<const PackedColumns>, contracts::dimension_count>;
     [[nodiscard]] WorldDump capture(PackedLevels* deferred) const;
     [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
     [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;

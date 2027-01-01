@@ -195,6 +195,73 @@ CIRCUIT_TEST("a live save and fallback replay to the same oracle bytes after lat
     }
 }
 
+// Counts what a save asks for, and refuses a second column beside the first.
+struct Asked : circuit::gameplay::ColumnBlocks {
+    std::shared_ptr<const circuit::gameplay::ColumnBlocks> blocks;
+    std::vector<ChunkPos>* columns;
+    Asked(std::shared_ptr<const circuit::gameplay::ColumnBlocks> blocks, std::vector<ChunkPos>* columns)
+        : blocks(std::move(blocks)), columns(columns) {}
+    void append(ChunkPos pos, std::vector<std::pair<BlockPos, std::uint32_t>>& out) const override {
+        require(out.empty(), "a column of its own");
+        blocks->append(pos, out);
+        columns->push_back(pos);
+    }
+};
+
+CIRCUIT_TEST("a save unpacks only changed columns, one at a time, into the files of a complete state") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const std::string rule(bundle.rules->id);
+        MemoryFilesystem complete, packed;
+        WorldDirectory a(complete, root, id, rule), b(packed, root, id, rule);
+        auto engine = circuit::runtime::strict_engine_factory()(bundle, 7, {}, nullptr);
+        Admissions admit;
+        std::vector<ChunkPos> columns;
+        const auto save = [&] {
+            columns.clear();
+            a.checkpoint_columns({id, rule, 7, engine->dump(), {}}).value();
+            auto taken = circuit::runtime::packed_snapshot(*engine);
+            Checkpoint c{id, rule, 7, taken.state(), {}, {}};
+            for (const auto& level : c.state.levels) require(level.blocks.empty(), "no blocks in the state");
+            for (std::size_t i = 0; i < c.packed.size(); ++i)
+                if (taken.blocks[i]) c.packed[i] = std::make_shared<const Asked>(std::move(taken.blocks[i]), &columns);
+            b.checkpoint_columns(std::move(c)).value();
+            const auto names = complete.list(root).value();
+            require(packed.list(root).value() == names, "the same files");
+            for (const auto& name : names)
+                require(complete.read_file(root / name).value() == packed.read_file(root / name).value(), "the bytes of " + name);
+        };
+        save();
+        const auto advance = [&](std::vector<CommandBody> commands) {
+            TickInput in{engine->time() + 1, admit(std::move(commands))};
+            a.append(in, true).value();
+            b.append(in, true).value();
+            engine->advance(in.commands);
+            a.mark_dirty(in.tick, engine->persistence().columns);
+            b.mark_dirty(in.tick, engine->persistence().columns);
+        };
+        advance({ticket(1, {}, 2)});
+        advance({place({-1, 1, -1}, blocks::stone()), place({-16, 40, -3}, blocks::glass()), place({0, 0, 0}, blocks::stone()),
+                 place({15, 255, 15}, blocks::stone()), place({17, 7, 3}, blocks::redstone_block()), place({17, 7, -3}, blocks::hopper())});
+        save();
+        require(columns.size() == engine->dump().overworld().chunks.size() && columns.size() > 4, "every new column");
+        advance({place({17, 8, 3}, blocks::stone())});
+        save();
+        // The hopper that has just been placed changes its column as well.
+        require(columns == std::vector{ChunkPos{1, -1}, ChunkPos{1, 0}}, "only the changed columns");
+        // What was saved opens again.
+        auto disk = packed.crashed();
+        WorldDirectory reader(disk, root, id, rule);
+        const auto r = reader.recover().value().value();
+        require(r.checkpoint.state.overworld().blocks == engine->dump().overworld().blocks, "the blocks of the world");
+        // A single file needs them all.
+        auto taken = circuit::runtime::packed_snapshot(*engine);
+        MemoryFilesystem single;
+        WorldDirectory other(single, root, id, rule);
+        require(!other.checkpoint({id, rule, 7, taken.state(), {}, std::move(taken.blocks)}), "refused instead of lost");
+    }
+}
+
 CIRCUIT_TEST("a live save keeps a change to the same column after the cut") {
     MemoryFilesystem disk;
     const auto id = versions[1];

@@ -1611,9 +1611,9 @@ void World::start() {
 }
 
 storage::LiveWriter::Snapshot World::snapshot() const {
-    return [state = runtime::snapshot(*engine_), bundle = std::string(bundle_.id), rules = std::string(bundle_.rules->id),
+    return [taken = runtime::packed_snapshot(*engine_), bundle = std::string(bundle_.id), rules = std::string(bundle_.rules->id),
             seed = config_.seed, extras = extras_]() mutable {
-        return storage::Checkpoint{std::move(bundle), std::move(rules), seed, state(), std::move(extras)};
+        return storage::Checkpoint{std::move(bundle), std::move(rules), seed, taken.state(), std::move(extras), std::move(taken.blocks)};
     };
 }
 

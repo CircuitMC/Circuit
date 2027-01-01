@@ -268,7 +268,13 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
         std::map<ChunkPos, LevelDump> changed;
         if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
         if (!level.entities.empty() && result.version == original) result.version = with_awaiting;
-        for (auto& [pos, column] : changed) {
+        const auto packed = c.packed[std::to_underlying(level.dimension)];
+        // One column after another, so that few are unpacked at a time.
+        while (!changed.empty()) {
+            auto taken = changed.extract(changed.begin());
+            const auto pos = taken.key();
+            auto& column = taken.mapped();
+            if (packed) packed->append(pos, column.blocks);
             if (background && count++ % 32 == 0) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now >= next_check) {

@@ -856,29 +856,59 @@ void ColumnStore::append_blocks(LevelDump& level) const {
     }
 }
 
+// One column of the same walk.
+void ColumnStore::append_blocks(ChunkPos pos, decltype(LevelDump::blocks)& out) const {
+    const auto it = columns_.find(pos);
+    if (it == columns_.end()) return;
+    std::vector<gameplay::SectionView> layers(shape_.sections());
+    std::size_t count = out.size();
+    for (int i = 0; i < shape_.sections(); ++i)
+        if (const auto* s = section_of(it->second.blocks, it->second.generated, (shape_.min_y >> 4) + i)) {
+            layers[i] = s->view();
+            count += s->block_count();
+        }
+    out.reserve(count);
+    for (int dx = 0; dx < 16; ++dx)
+        for (int i = 0; i < shape_.sections(); ++i) {
+            if (!layers[i].bits) continue;
+            for (int dy = 0; dy < 16; ++dy)
+                for (int dz = 0; dz < 16; ++dz) {
+                    const auto state = layers[i].at(contracts::section_local_index({dx, dy, dz}));
+                    if (state != gameplay::blocks::air())
+                        out.emplace_back(BlockPos{pos.x * 16 + dx, shape_.min_y + i * 16 + dy, pos.z * 16 + dz}, state.raw());
+                }
+        }
+}
+
 void ColumnStore::append_to(LevelDump& level, Tick now) const {
     append_blocks(level);
     append_records(level, now);
 }
 
-ColumnStore::PackedBlocks ColumnStore::snapshot(LevelDump& level, Tick now) const {
+std::shared_ptr<const PackedColumns> ColumnStore::snapshot(LevelDump& level, Tick now) const {
     append_records(level, now);
-    // Keep the same column walk as dump(), but no pointers into the live
-    // store. Even the last release of a snapshot cannot affect a live write.
-    const auto copy = [](const Sections& from, Sections& to) {
+    return std::make_shared<const PackedColumns>(*this);
+}
+
+// Keep the same column walk as dump(), but no pointers into the live
+// store. Even the last release of a snapshot cannot affect a live write.
+PackedColumns::PackedColumns(const ColumnStore& live) : store_(live.shape_) {
+    const auto copy = [](const ColumnStore::Sections& from, ColumnStore::Sections& to) {
         to.entries.reserve(from.entries.size());
         for (const auto& [y, section] : from.entries) to.entries.push_back({y, section.clone()});
     };
-    auto blocks = std::make_unique<ColumnStore>(shape_);
-    copy(flat_, blocks->flat_);
-    blocks->columns_.reserve(columns_.size());
-    for (const auto& [pos, column] : columns_) {
-        auto& saved = blocks->columns_[pos];
+    copy(live.flat_, store_.flat_);
+    store_.columns_.reserve(live.columns_.size());
+    for (const auto& [pos, column] : live.columns_) {
+        auto& saved = store_.columns_[pos];
         saved.generated = column.generated;
         copy(column.blocks, saved.blocks);
     }
-    return [blocks = std::move(blocks)](LevelDump& out) { blocks->append_blocks(out); };
 }
+
+void PackedColumns::append(ChunkPos pos, decltype(LevelDump::blocks)& out) const { store_.append_blocks(pos, out); }
+
+void PackedColumns::expand(LevelDump& level) const { store_.append_blocks(level); }
 
 void ColumnStore::append_records(LevelDump& level, Tick now) const {
     level.pending_structures = pending_structures_;

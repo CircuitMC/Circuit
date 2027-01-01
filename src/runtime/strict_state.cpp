@@ -439,7 +439,7 @@ WorldDump StrictWorld::dump() const {
     return out;
 }
 
-Snapshot StrictWorld::snapshot() const {
+Snapshot StrictWorld::snapshot(decltype(PackedSnapshot::blocks)* blocks) const {
     PackedLevels packed;
     auto out = capture(&packed);
     // These records edit in place once the last other owner goes away.
@@ -460,8 +460,10 @@ Snapshot StrictWorld::snapshot() const {
         }
         player.statistics = std::move(copy);
     }
+    if (blocks) std::ranges::move(packed, blocks->begin());
     return [out = std::move(out), packed = std::move(packed)]() mutable {
-        for (auto& entry : out.levels) packed[std::to_underlying(entry.dimension)](entry);
+        for (auto& entry : out.levels)
+            if (const auto cells = std::exchange(packed[std::to_underlying(entry.dimension)], nullptr)) cells->expand(entry);
         canonicalize_snapshot(out);
         return std::move(out);
     };
