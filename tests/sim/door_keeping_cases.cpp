@@ -25,7 +25,8 @@ std::string text(const Moves& moves) {
     return out;
 }
 
-// A corridor with doors, beds at its east end and the villagers on their way to them.
+// A corridor with doors, a bed at its east end and the villagers on their way to
+// it, who climb its foot.
 struct Night {
     Scene scene;
     WorldDump state;
@@ -41,8 +42,8 @@ struct Night {
     Night(std::string_view game, const std::vector<int>& doors, int bed, bool ajar = false) : scene(game) {
         state = scene.step({SetDayTime{13000}});
         std::map<BlockPos, std::uint32_t> cells;
-        for (int x = 0; x <= 15; ++x) for (int z = 7; z <= 9; ++z) for (int y = -1; y <= 2; ++y)
-            if (y == -1 || y == 2 || z != 8 || x == 0 || x == 15) cells[{base + x, 64 + y, z}] = blocks::stone().raw();
+        for (int x = 0; x <= 15; ++x) for (int z = 7; z <= 9; ++z) for (int y = -1; y <= 3; ++y)
+            if (y == -1 || y == 3 || (y == 2 && std::ranges::contains(doors, x)) || z != 8 || x == 0 || x == 15) cells[{base + x, 64 + y, z}] = blocks::stone().raw();
         for (const int x : doors) for (bool upper : {false, true}) cells[cell(x, upper)] = leaf(ajar, upper).raw();
         for (bool head : {false, true})
             cells[cell(bed - 1 + head)] = registry_block("red_bed", {{"facing", "east"}, {"occupied", "false"}, {"part", head ? "head" : "foot"}}).raw();
