@@ -333,12 +333,11 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
         return;
     }
     if (!z.no_ai) z.pitch = 0;
-    const bool alive = z.health > 0;
-    if (alive) daylight(ctx, e);
+    if (z.health) daylight(ctx, e);
     const bool archer = e.skeleton_family();
     const auto scale = !archer && e.zombie().baby ? .5f : 1.f;
     const auto follow = (archer ? 16. : 35.) * (1. + z.loadout.get().follow_bonus.value_or(0.));
-    if (piglin && alive && !z.no_ai) e.piglin().angry_speed = !e.zombie().baby && e.piglin().anger_time > 0;
+    if (piglin && z.health && !z.no_ai) e.piglin().angry_speed = !e.zombie().baby && e.piglin().anger_time > 0;
     const auto bonus = piglin && e.piglin().angry_speed ? .05 : 0.;
     const auto& dimensions = *entity_descriptor(kind);
     const HostileProfile profile{static_cast<float>(dimensions.width) * scale, static_cast<float>(dimensions.height) * scale,
@@ -348,12 +347,16 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
                                  z.no_ai, z.no_gravity, z.persistent ||
                                      (kind == EntityKind::zombie_villager &&
                                       (e.resident().curing >= 0 || e.resident().profile.data.xp > 0))};
-    if (alive && !sense_hostile(ctx, e, profile)) {
+    if (z.health && !sense_hostile(ctx, e, profile)) {
         remove(RemovalReason::despawned);
         return;
     }
+    // Thorns can kill the attacker and clear its target and cooldown
+    // during the swing. A corpse must not take a second swing at a mob.
+    auto& hunter = *ctx.entity(id);
+    const bool alive = hunter.undead().health > 0;
     std::optional<contracts::Vec3> prey;
-    if (alive) prey = targets::hunt(ctx, *ctx.entity(id), profile);
+    if (alive) prey = targets::hunt(ctx, hunter, profile);
     if (alive) {
         auto& current = *ctx.entity(id);
         auto& active = current.undead();

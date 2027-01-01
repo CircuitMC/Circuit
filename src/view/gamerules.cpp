@@ -99,6 +99,7 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
         return flag ? std::string(value ? "true" : "false") : std::to_string(value);
     };
     if (cursor == input.size()) {
+        if (!rule_set("sendCommandFeedback")) return;
         const auto value = gameplay::game_rule_value(bundle_, game_rules_, name);
         return send(translated("commands.gamerule.query", strings({name, text(value)})));
     }
@@ -132,6 +133,7 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
     if (name == "doDaylightCycle") daylight_ = *value != 0;
     if (config_.use_spawn_radius && name == "spawnRadius") spawn_radius_ = *value;
     announce_rule(set, out);
-    send(translated("commands.gamerule.set", strings({name, text(*value)})));
+    // Even without an operator menu, the new value controls its own reply.
+    if (rule_set("sendCommandFeedback")) send(translated("commands.gamerule.set", strings({name, text(*value)})));
 }
 } // namespace circuit::view

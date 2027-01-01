@@ -26,7 +26,7 @@
 > data get block 5 -60 6 Items
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":6},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
-- execute if blocks 0 -60 0 1 -59 1 5 -60 5 all
+> execute if blocks 0 -60 0 1 -59 1 5 -60 5 all
 = 1 8
 < {translate:"commands.execute.conditional.pass_count",with:[8]}
 > clone 0 -60 0 1 -59 1 5 -60 5

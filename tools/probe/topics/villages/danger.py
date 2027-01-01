@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Villagers that see something to flee from, the golems they call, and an iron golem that was hit.
 
-A threat stands without a mind behind bars. The game time is logged when a golem appears; `AngerTime` and `AngryAt`
-say whom it follows.
+A stationary threat stands in the open or behind bars. Log the game time when a golem appears.
+`AngerTime` and `AngryAt` say whom it follows.
 """
 import math
 
@@ -18,7 +18,7 @@ def run(context):
     def reset(time=3000, wide=16, deep=16):
         stage.setup("?kill @e[type=!player]", "gamemode creative alice", f"tp alice 100.5 {FLOOR} -30.5")
         server.step(1)
-        stage.setup("?kill @e[type=!player]", f"time set {time}", f"fill -1 {FLOOR - 1} -1 {wide} {FLOOR + 6} {deep} stone hollow",
+        stage.setup("?kill @e[type=!player]", f"time set {time}", f"fill -1 {FLOOR - 1} -1 {wide} {FLOOR + 6} {deep} stone",
                     f"fill 0 {FLOOR} 0 {wide - 1} {FLOOR + 4} {deep - 1} air", f"fill 0 {FLOOR + 5} 0 {wide - 1} {FLOOR + 6} {deep - 1} glass")
 
     def villagers(count, slept=None, extra=""):
@@ -27,19 +27,22 @@ def run(context):
         return [stage.summon("villager", 3.5 + number % 4, FLOOR, 5.5 + number // 4 * 2, f'Silent:1b,{brain}{extra}VillagerData:{{profession:"minecraft:nitwit",level:1,type:"minecraft:plains"}}')
                 for number in range(count)]
 
-    def threat(kind="zombie", z=2):
-        stage.setup(f"fill 3 {FLOOR} {z} 7 {FLOOR + 1} {z} iron_bars")
+    def threat(kind="zombie", z=2, bars=False):
+        # Shade the zombie without putting anything at eye level in the open trial.
+        stage.setup(f"fill 3 {FLOOR + 5} 0 7 {FLOOR + 5} {z} stone")
+        if bars:
+            stage.setup(f"fill 3 {FLOOR} {z} 7 {FLOOR + 1} {z} iron_bars")
         return stage.summon(kind, 5.5, FLOOR, z - 1.5, "NoAI:1b,Silent:1b,PersistenceRequired:1b")
 
     places = lambda handles: [snbt.answer(row) for row in server.answers([f"data get entity {one} Pos" for one in handles])]
     memories = lambda handle: sorted(key.removeprefix("minecraft:") for key in snbt.answer(server.ask(f"data get entity {handle} Brain.memories"), {}))
 
-    def panic(kind, seen=60, how="kill"):
+    def panic(kind, seen=60, how="kill", bars=False):
         """The way made every five ticks: under a threat, and after it went."""
         reset()
         one, = villagers(1)
         server.step(40)
-        other = threat(kind)
+        other = threat(kind, bars=bars)
         last, speeds = places([one])[0], []
         def measure(ticks):
             nonlocal last
@@ -56,6 +59,7 @@ def run(context):
     for number in (1, 2, 3):
         context.case(f"a zombie goes, run {number}", lambda: panic("zombie"))
     context.case("a zombie is taken away", lambda: panic("zombie", how="tp"))
+    context.case("a zombie behind bars is taken away", lambda: panic("zombie", how="tp", bars=True))
     context.case("a vindicator goes", lambda: panic("vindicator"))
 
     def hurt(by):
@@ -74,13 +78,13 @@ def run(context):
     for by in ("minecraft:cactus", "minecraft:generic", "minecraft:player_attack by alice"):
         context.case(f"hurt by {by}", lambda: hurt(by))
 
-    def called(count, slept, danger, ticks=1200, time=3000):
+    def called(count, slept, danger, ticks=1200, time=3000, bars=False):
         reset(time)
         group = villagers(count, slept)
         server.step(5)
         begin = server.game_time()
         if danger:
-            threat()
+            threat(bars=bars)
         found, seen = [], 0
         for _ in range(ticks // 10):
             server.step(10)
@@ -93,10 +97,27 @@ def run(context):
         return {"golems": found, "remember": [memories(one) for one in group][:2]}
     for count in (1, 2, 3, 4, 5):
         context.case(f"{count} rested villagers see a zombie", lambda: called(count, 100, True))
+    context.case("3 rested villagers with a zombie behind bars", lambda: called(3, 100, True, bars=True))
     for slept in (None, 23000, 24500, 30000):
         context.case(f"3 villagers that slept {slept} ticks ago see a zombie", lambda: called(3, slept, True))
     for count in (3, 4, 5, 6):
         context.case(f"{count} rested villagers are calm", lambda: called(count, 100, False, ticks=3600, time=10000))
+
+    def forget():
+        reset()
+        one, = villagers(1)
+        guard = stage.summon("iron_golem", 5.5, FLOOR, 5.5, "NoAI:1b")
+        server.step(400)
+        stage.setup(f"tp {guard} 100.5 {FLOOR} 30.5")
+        log, last = [], 0
+        for ticks in (0, 1, 2, 20, 100, 200, 300, 400, 500, 550, 599, 600, 601, 620):
+            if ticks:
+                server.step(ticks - last)
+            last = ticks
+            brain = snbt.answer(server.ask(f"data get entity {one} Brain.memories"), {})
+            log.append([ticks, brain.get("minecraft:golem_detected_recently")])
+        return log
+    context.case("a villager remembers a golem that left", forget)
 
     # An iron golem of a village, hit by a player.
     def golem(made_by_player=False):

@@ -314,8 +314,9 @@ struct Yard {
         const auto put = [&](BlockPos by, const std::string& state) {
             const auto at = place_of(by);
             const auto data = state.find('{');
-            if (data != std::string::npos && (state.starts_with("chiseled_bookshelf") ||
-                state.starts_with("lectern[has_book=true]") || state.starts_with("beacon{"))) {
+            if (data != std::string::npos && (state.starts_with("oak_sign{") || state.starts_with("chiseled_bookshelf") ||
+                state.starts_with("lectern[has_book=true]") || state.starts_with("beacon{") ||
+                state.starts_with("spawner{SpawnData:"))) {
                 h->tick();
                 h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state));
                 h->tick();
@@ -362,9 +363,12 @@ struct Yard {
             in >> kind >> x >> y >> z;
             std::getline(in, rest);
             // The recorded ones were held still, which not every kind here can be.
-            for (const std::string held : {"NoAI:1b", "NoGravity:1b", "Silent:1b"})
+            for (const std::string held : {"NoAI:1b", "NoGravity:1b", "Silent:1b"}) {
+                // A suspended stand does not tread on a plate placed at its feet.
+                if (kind == "armor_stand" && held == "NoGravity:1b") continue;
                 for (const auto& text : {held + ",", "," + held, held})
                     if (const auto cut = rest.find(text); cut != std::string::npos) rest.erase(cut, text.size());
+            }
             if (rest == " {}") rest.clear();
             const auto at = place_of({x, y, z});
             return std::tuple{kind, std::format("{} {} {}", at.x + .5, at.y, at.z + .5), rest};
@@ -484,6 +488,8 @@ struct Yard {
 
         static constexpr std::array menus{
             "generic_9x1", "generic_9x2", "generic_9x3", "generic_9x4", "generic_9x5", "generic_9x6", "generic_3x3", "crafter_3x3", "anvil", "beacon", "blast_furnace", "brewing_stand", "crafting", "enchantment", "furnace", "grindstone", "hopper", "lectern", "loom", "merchant", "shulker_box", "smithing", "smoker", "cartography_table", "stonecutter"};
+        // Compare missing windows too for spectators and lectern clicks.
+        if (c.mode == 3 || c.state.starts_with("lectern")) got["menu"] = "";
         for (const auto& packet : heard("open_screen", from)) {
             protocol::Reader in(packet);
             (void)in.varint(), (void)in.varint();
@@ -547,8 +553,11 @@ struct Yard {
 // Clicks whose result the servers draw, or that nothing but time decides: the
 // fields left out. The oracle still has to agree.
 std::set<std::string> left_out(const Click& c) {
-    // The components of these are forgotten (docs/SIMULATION.md).
-    if (c.item.contains("custom_data")) return {"data"};
+    // Compare the separate name and component map on heads, tables and
+    // banners, and both components alongside the sign's two faces.
+    if (c.item.contains("custom_data") && !c.item.starts_with("skeleton_skull[") && !c.item.starts_with("player_head[") &&
+        !c.item.starts_with("enchanting_table[") && !c.item.starts_with("white_banner[") && !c.item.starts_with("oak_sign["))
+        return {"data"};
     if (c.name.starts_with("filled_campfire")) return {"carried", "drops"}; // picked up when the recording looked
     // Of trees there is no generator here, and a dripleaf's height is drawn.
     if (c.item.starts_with("bone_meal") && (c.state == "azalea" || c.state == "brown_mushroom" || c.state == "small_dripleaf"))
@@ -571,7 +580,9 @@ std::set<std::string> left_out(const Click& c) {
         for (const auto* gone : {"pointed_dripstone[vertical_direction=down] below", "vine[up=true] below", "mangrove_propagule[hanging=true] below"})
             if (c.name.ends_with(gone)) return {"cells", "drops", "entities", "heard", "witness"};
         if (c.name.contains("coral_wall_fan")) return {"cells", "drops", "carried"}; // when it dies is drawn
-        if (c.state.starts_with("tall_grass") || c.state.starts_with("large_fern") || c.state.starts_with("decorated_pot")) return {"drops", "entities"}; // seeds are drawn, piles meet
+        if ((c.state.starts_with("tall_grass") || c.state.starts_with("large_fern")) && c.mode == 0 && c.item != "shears")
+            return {"drops", "entities"}; // seeds are drawn
+        if (c.state.starts_with("decorated_pot")) return {"drops", "entities"}; // piles meet
         if (c.name.ends_with(" below") || c.name.ends_with(" beside")) return {"drops", "carried"};
         if (c.state.starts_with("daylight_detector{")) return {"witness"}; // the time of day
         if (c.state.starts_with("player_head{") || c.state.starts_with("skeleton_skull{")) return {"drops", "witness"}; // it hangs on the wall here
@@ -580,12 +591,10 @@ std::set<std::string> left_out(const Click& c) {
     // Some kinds cannot be held in the air here, the bat flies and the slime jumps.
     if (c.name.ends_with("pig above") || c.name.ends_with("minecart above") || c.name.ends_with("bat there") || c.name.ends_with("slime there")) return {"cells", "carried", "witness", "data", "entities"};
     if (c.name.ends_with("glow_item_frame there")) return {"entities", "drops"}; // it finds no hold
-    if (c.name.ends_with("arrow above") || c.name.starts_with("oak_pressure_plate on short_grass, armor_stand")) return {"heard", "witness"}; // it was held in the air
-    if (c.name.contains(" on short_grass")) {
-        // These states follow from the surroundings here (docs/SIMULATION.md).
-        for (const auto* one : {"chest{type:", "crafter{triggered:", "scaffolding{distance:", "hopper{enabled:", "powered_rail{powered:"})
-            if (c.name.starts_with(one)) return {"cells", "heard", "witness", "data"};
-    }
+    if (c.name.ends_with("arrow above")) return {"heard", "witness"}; // it was held in the air
+    // A triggered crafter still checks its surroundings immediately.
+    if (c.name.starts_with("crafter{triggered:") && c.name.contains(" on short_grass"))
+        return {"cells", "heard", "witness", "data"};
     if (c.item.starts_with("vault")) return {"data"}; // when it saw the player
     if (c.name.ends_with(" on bubble_column")) return {"cells"}; // whether the column above was seen to go
     if (c.aside("difficulty")) return {"drops"}; // the wither was killed before they were counted
@@ -616,8 +625,9 @@ void compare(const char* release) {
     std::string report;
     for (const auto& c : clicks(release)) {
         if (const auto* only = std::getenv("CIRCUIT_CLICK"); only && !c.name.contains(only)) continue;
-        // No command gives a sign, a pot or a jukebox its data yet.
-        if (c.state.starts_with("oak_sign{") || c.state.starts_with("decorated_pot{") || c.state.starts_with("jukebox[has_record=true]")) continue;
+        // A sign face with no messages cannot be loaded as editable text.
+        if (c.state == "oak_sign{front_text:{has_glowing_text:1b}}" || c.state.starts_with("decorated_pot{") ||
+            c.state.starts_with("jukebox[has_record=true]")) continue;
         if (c.aside("dig") && c.state.starts_with("moving_piston")) continue;
         if (c.name.starts_with("jukebox{has_record") || c.name.starts_with("wrong_furnace")) continue; // refused (docs/SIMULATION.md)
         bool agrees = true;
@@ -631,7 +641,8 @@ void compare(const char* release) {
                 else if (value == want) bad += "\n    block data no longer a gap";
                 else if (std::getenv("CIRCUIT_TALK_GAPS"))
                     std::cerr << std::format("{} {} data: {} instead of {}\n", release, c.name, value, want);
-            } else if (value != (name == "drops" ? in_piles(split(want, ';')) : want) && value != "no data" && !skipped.contains(name))
+            } else if (value != (name == "drops" ? in_piles(split(want, ';')) : want) && !skipped.contains(name) &&
+                       (value != "no data" || (name == "data" && (c.item.contains("custom_data") || c.state.starts_with("oak_sign{")))))
                 bad += std::format("\n    {}: {} instead of {}", name, value, want);
         }
         ++compared;
@@ -675,7 +686,7 @@ void set_blocks(const char* release) {
         return text;
     };
     const auto& tables = *protocol::ContentTables::for_protocol(h.bundle.protocol);
-    std::size_t compared{}, wrong{};
+    std::size_t compared{}, wrong{}, hearts{};
     std::string report;
     for (const auto& [scene, cells] : scenery)
         for (std::uint16_t i = 0; i < gameplay::registry::block_count(); ++i) {
@@ -706,6 +717,14 @@ void set_blocks(const char* release) {
             h.out.flush();
             const auto found = wanted.find({scene, name});
             const auto want = found == wanted.end() ? told(BlockState::registered(block.default_state)) : found->second.first;
+            if (name == "creaking_heart") {
+                // setting.txt omits defaults. Check the release's state independently
+                // against the upright heart in placement/placement-*.txt.
+                require(want == (h.bundle.protocol == 769 ? "creaking_heart[active=false,axis=y,natural=false]"
+                                                          : "creaking_heart[axis=y,creaking_heart_state=uprooted,natural=false]"),
+                        "the heart default for this release");
+                ++hearts;
+            }
             const auto differences = [&] {
                 std::string bad;
                 const auto state = [&](BlockPos by) { return told(h.engine->block(level, scenes::offset(target, by)).value()); };
@@ -728,6 +747,7 @@ void set_blocks(const char* release) {
             if (!bad.empty()) ++wrong, report += std::format("\n{} {} {}{}", release, name, scene, bad);
         }
     require(compared > 0, "blocks to set");
+    if (!std::getenv("CIRCUIT_CLICK")) require(hearts == scenery.size(), "one creaking heart per setblock scene");
     require(!wrong, std::format("{} of {} blocks differ{}", wrong, compared, report));
 }
 CIRCUIT_TEST("/setblock joins every block to its neighbors as on the official 1.21.4 server") { set_blocks("1.21.4"); }

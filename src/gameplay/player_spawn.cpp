@@ -439,6 +439,11 @@ bool can_load_spawn(const VersionBundle& bundle, const RespawnPoint& point) noex
            center.x >= -edge && center.x < edge && center.z >= -edge && center.z < edge;
 }
 
+bool spawn_uses_neighbors(DimensionId dimension, BlockState s) {
+    return (dimension == DimensionId::the_nether && charges(s) > 0) ||
+           (dimension == DimensionId::overworld && bed(s).has_value());
+}
+
 Result<std::optional<SpawnLanding>> personal_spawn(RuleContext& ctx, const PlayerAvatar& avatar) {
     if (!avatar.respawn) return std::nullopt;
     const auto& point = *avatar.respawn;

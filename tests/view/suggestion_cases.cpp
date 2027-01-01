@@ -30,10 +30,10 @@ std::string digest(const std::vector<view::Suggestion>& matches) {
 
 // Commands the tree does not declare (docs/SERVER.md). The official lists
 // that name them are compared without them.
-constexpr std::string_view absent[]{"datapack", "reload", "test"};
+constexpr std::string_view absent[]{"datapack", "reload"};
 // Requests with a known different answer.
 constexpr std::string_view open[]{
-    "datapack ", "test ", "/test ",
+    "datapack ",
     "item ",                          // no `item modify`
     "place ", "place structure ig", "place feature oa", "place jigsaw",
     "tag @e remove ",                 // `summon pig` takes no Tags
@@ -106,6 +106,45 @@ void compare(bool modern) {
 
 CIRCUIT_TEST("suggestions follow the command tree and the names of a 1.21.4 server") { compare(false); }
 CIRCUIT_TEST("suggestions follow the command tree and the names of a 1.21.8 server") { compare(true); }
+
+CIRCUIT_TEST("game test suggestions distinguish root names from permission to follow the branch") {
+    for (const bool modern : {false, true}) {
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", {}, ranks());
+        for (const std::string who : {"bob", "op1", "op2"}) {
+            (void)server.other(who);
+            // The recorded 't' replies include restricted command names even for bob.
+            const auto roots = server.suggestions("t", who);
+            require(roots.start == 0 && roots.length == 1 &&
+                    digest(roots.matches) == (modern ? "9d180dd8768d5853" : "7c83dfc3f461af28"), who);
+            const auto verbs = server.suggestions("test ", who);
+            if (modern && who == "op2")
+                require(verbs.start == 5 && verbs.length == 0 && verbs.matches.size() == 17 &&
+                        digest(verbs.matches) == "a9100f84b648b297", "recorded game test literals");
+            else require(verbs.start == 0 && verbs.length == 0 && verbs.matches.empty(), "no visible branch");
+        }
+        if (modern) {
+            (void)server.command(R"(bossbar add t:b "x")");
+            require(std::ranges::contains(server.suggestions("bossbar get ").matches, "t:b", &view::Suggestion::text) &&
+                    !std::ranges::contains(server.suggestions("test create ").matches, "t:b", &view::Suggestion::text),
+                    "the id of a game test does not draw from the boss bars");
+        }
+
+        // Circuit has no runner. Publishing the tree must not swallow the
+        // existing private rejection or admit a command to the simulation.
+        auto& observer = server.clients.at("op2");
+        observer.chats.clear();
+        const auto before = server.queue.next_admission();
+        server.network.receive(server.id, server.play("chat_command").string("test run minecraft:always_pass").take());
+        server.sessions.process(server.network, server.out, *server.engine);
+        server.out.flush();
+        server.receive(server.clients.at("alice"));
+        server.receive(observer);
+        const auto reply = server.messages();
+        require(reply.size() == 2 && reply[0].contains("command.unknown.command") &&
+                reply[1].contains(modern ? "click_event" : "clickEvent") && observer.chats.empty() &&
+                server.queue.next_admission() == before, "declaration only");
+    }
+}
 
 CIRCUIT_TEST("a command behind any number of bare execute parts is that command") {
     for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {

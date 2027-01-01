@@ -2,6 +2,7 @@
 #include "avatar_fixture.hpp"
 #include "../support/engine_under_test.hpp"
 #include <circuit/contracts/workstation.hpp>
+#include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <algorithm>
 #include <span>
@@ -29,13 +30,14 @@ CIRCUIT_TEST("workstation sounds keep the recorded holders, category, center and
 }
 
 struct Menus : Host {
+    const gameplay::GameData& game;
     net::ConnId bob{};
     std::size_t seen{};
     int teleport_id{1};
     const std::vector<int> kinds{packet("level_event"), packet("sound")};
 
     Menus(const char* version, const std::shared_ptr<server::ServerData>& data)
-        : Host(version, portal_rules, nullptr, 0, true, data, false, 2, false, engine_under_test()) {
+        : Host(version, portal_rules, nullptr, 0, true, data, false, 2, false, engine_under_test()), game(*data->game) {
         join();
         const auto peer = network.connect(bundle.protocol);
         bob = peer->id();
@@ -71,6 +73,24 @@ struct Menus : Host {
 };
 
 ContainerClick shift(std::int16_t slot) { return {player, station, slot, 0, 1, false, {}, {}}; }
+
+void grind_book(Menus& h) {
+    const auto patch = h.game.with_enchantments({}, true, {{h.game.bane_of_arthropods.value(), 1}}, false, 0).value();
+    h.tick({place(station, registry_block("grindstone")), SetPlayerSlot{player, 9, {items::enchanted_book, 1, 0, patch}}, shift(3)});
+    const auto book = h.engine->player(player)->grind[2];
+    require(book.item == items::book && book.count == 1, "the last stored enchantment comes off");
+    // client/grindstone compares the components of the plain book as well.
+    if (h.bundle.protocol == 769) {
+        const auto added = book.components.added();
+        require(added.size() == 1 && added.front().type == h.wire.components().type_id("stored_enchantments") &&
+                !added.front().value.empty() && added.front().value.front() == std::byte{0}, "1.21.4 keeps the empty list");
+    } else {
+        require(book.components.empty(), "1.21.8 removes the component");
+    }
+    h.tick({shift(2)});
+    const auto after = h.engine->player(player).value();
+    require(after.slots[44] == book && std::ranges::all_of(after.grind, &ItemStack::empty), "take the preview unchanged");
+}
 
 void shared_table(Menus& h) {
     h.tick({place(station, registry_block("stonecutter")), SetPlayerSlot{player, 9, {items::stone, 5}},
@@ -218,6 +238,7 @@ void releases(Run run) {
     }
 }
 
+CIRCUIT_TEST("a disenchanted book keeps empty stored enchantments only in 1.21.4") { releases(grind_book); }
 CIRCUIT_TEST("workstation users and reopened windows each keep their own cutter sound") { releases(shared_table); }
 CIRCUIT_TEST("workstation sound and local event audiences use different distance origins") { releases(audience); }
 CIRCUIT_TEST("workstation output takes share table feedback with nearby players") { releases(other_results); }

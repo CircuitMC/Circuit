@@ -93,6 +93,7 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             a.mate = {};
             a.courtship = a.hit_window = a.graze = a.rear = a.mouth = a.dash = a.jump = a.charge = 0;
             a.saddled_jump = a.charging = a.dancing = false;
+            a.music.reset(); // The jukebox position belongs to the interrupted dance.
             a.celebration = a.flee = 0;
             if (raid_actor(e.kind)) {
                 a.shot_delay = a.sight = a.warmup = a.casting = 0;
@@ -129,7 +130,9 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             restore_wound(v);
             v.stop_courtship();
             v.stock_day.reset();
-            v.panic = v.golem_delay = v.assignment = 0;
+            // The saved brain keeps golem_detected_recently and its remaining
+            // ticks (f_villager1 in both official Anvil worlds).
+            v.panic = v.assignment = 0;
             v.skipped_jobs = 0;
             v.gift_delay = 0; // The saves do not hold the wait (villages/hero_breaks).
             v.returning_home = false;

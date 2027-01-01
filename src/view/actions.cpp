@@ -807,6 +807,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                     if (prior != prefix_->blocks.end()) surface = prior->second.state;
                 }
                 if (p.sneaking || gameplay::brushable(surface) || !gameplay::answers_click(surface)) {
+                    // The click has its own result even if the next ray
+                    // misses the block. Only strokes run on the frozen clock.
+                    if (!frozen && command.survival && !client.avatar->use)
+                        (void)commands_.admit(command, level);
                     start_brush(p, command.slot, engine);
                     correct(engine, out, id, at);
                     correct(engine, out, id, beside);
@@ -916,7 +920,13 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (pending || p.awaiting_position || (use->hand != 0 && use->hand != 1)) return;
         const auto slot = use->hand ? offhand_slot : hand;
         const auto& used = client.items[slot];
+        const auto yaw = std::isfinite(use->yaw) ? std::fmod(use->yaw, 360.0f) : p.yaw;
+        const auto pitch = std::isfinite(use->pitch) ? std::clamp(use->pitch, -90.0f, 90.0f) : p.pitch;
         if (used.item == gameplay::items::written_book) {
+            if (avatars() && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
+                !creative && p.profile.game_mode != 3 && (!ticking_.frozen || ticking_.steps))
+                (void)commands_.admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, 4.5, true, {}, true, false, false,
+                                                    spawn_guard(p, engine)}, p.dimension);
             out.send(id, wire_.open_book(use->hand));
             return;
         }
@@ -927,8 +937,6 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         Action action{id};
         action.hand = slot;
-        const auto yaw = std::isfinite(use->yaw) ? std::fmod(use->yaw, 360.0f) : p.yaw;
-        const auto pitch = std::isfinite(use->pitch) ? std::clamp(use->pitch, -90.0f, 90.0f) : p.pitch;
         if (avatars()) {
             // The block packet cannot supply a target for a later use. The
             // current world, pose and held item are resolved in admission order.

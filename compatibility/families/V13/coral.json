@@ -13,7 +13,7 @@
     "growth/ground_meal"
   ],
   "deviations": [
-    "currents that push entities do not see waterlogged fans' water"
+    "only circuit-reference-rules-v15 counts the water in waterlogged fans when calculating currents that push entities"
   ],
   "note": "Coral fans and wall fans of every kind die 60 to 99 ticks (a level-random draw) after they are left without water, when placed or updated; they need a sturdy top or face and leave their water when they break; pistons break living fans and move dead ones; coral blocks and corals die the same way, a block only after an update (circuit-reference-rules-v15)"
 }

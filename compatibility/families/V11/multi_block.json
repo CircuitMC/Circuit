@@ -13,8 +13,5 @@
     "trace/signs_beds",
     "trace/tall_flowers"
   ],
-  "deviations": [
-    "tall grass, large ferns and other tall plants are not modeled"
-  ],
-  "note": "Doors: the halves follow each other, a half without the other breaks (the lower one with the drop), and placed doors take their hinges as both official servers do; sunflowers, lilacs, rose bushes and peonies: placed with both halves, the lower one on soil, and both gone when either half or the soil goes (the lower one with the drop); beds: placed with both halves, the foot facing the player's way, a half leaving with the other, only the head dropping the bed"
+  "note": "Door halves follow each other and take their hinges as on both official servers. A door half without its partner breaks, with the drop from the lower half. Sunflowers, lilacs, rose bushes, peonies, tall grass and large ferns take two cells with the lower half on soil. Both halves go when either half or the soil goes. The four flowers drop from the lower half. Shearing tall grass gives two short grass items and shearing a large fern gives two ferns. Beds face the player's way and lose both halves together. Only the head drops the bed."
 }

@@ -10,6 +10,7 @@
 //   empty slot with anything else does nothing of its own.
 // - Hoppers and droppers put books into the first empty slot; hoppers below
 //   take from the first full one.
+#include "book_return.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
@@ -93,6 +94,7 @@ bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::si
     // A full slot's book comes out into the inventory (the hand first), or
     // drops at the player's feet without room.
     const auto book = be->slots[slot];
+    if (!can_return_book(ctx, inv, book, hand)) return false;
     play_block_sound(ctx, pos, enchanted_book(book) ? contracts::SoundEvent::bookshelf_pickup_enchanted : contracts::SoundEvent::bookshelf_pickup, ctx.block(pos));
     be->slots[slot] = {};
     bookshelf_slot_changed(ctx, pos, slot);

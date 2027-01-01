@@ -13,6 +13,6 @@
     "client/openers"
   ],
   "deviations": [
-    "the open and close sounds and the game events sculk sensors hear are not modeled"
+    "open and close sounds and the corresponding sculk vibrations require v15"
   ]
 }

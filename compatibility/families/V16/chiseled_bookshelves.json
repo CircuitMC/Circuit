@@ -7,12 +7,12 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Six book slots shown in the block state, filled and emptied by players by the sixth of the front they click, filled by hoppers and droppers and emptied by hoppers below; comparators read the last slot touched; the harness trace and a client scenario match both official servers",
+  "note": "The block state shows the six book slots. Players click the corresponding part of the front to insert or remove a book. Ordinary and enchanted books have separate insertion and pickup sounds. Hoppers and droppers fill the shelf and hoppers below empty it. Comparators read the last slot touched. The harness trace and client scenario match both official servers.",
   "cases": [
     "trace/bookshelves",
     "client/bookshelf"
   ],
   "deviations": [
-    "the sounds are not modeled"
+    "Players can insert and remove books with the main hand only."
   ]
 }

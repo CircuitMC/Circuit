@@ -1177,6 +1177,33 @@ pace::task<void> receive_resource(Client& client, int version, bool core, std::s
 }
 } // namespace
 
+CIRCUIT_TEST("login and configuration refusals reach EOF with pipelined input still on the socket") {
+    for (const int version : {769, 772}) {
+        net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8", .offline_login = true,
+                                   .compression_threshold = 256, .resource_pack = local_resource(true)};
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            for (bool pack : {false, true}) {
+                Client client{co_await pace::tcp::connect(endpoint), 256};
+                Writer batch;
+                if (pack) {
+                    co_await receive_resource(client, version, true, required_offer);
+                    batch.raw(disposition(client, config.resource_pack->id, 1));
+                } else batch.raw(hello(version, "Steve", 3));
+                // More than one read_packet buffer, all sent before the refusal.
+                const auto tail = protocol::encode_frame(settings(1), 256);
+                for (int i = 0; i < 100; ++i) batch.raw(tail);
+                co_await client.socket.write_all(batch.bytes());
+                const auto reply = co_await client.next();
+                if (pack) require(storage::sha256_hex(reply) == required_disconnect, "mandatory decline after compression");
+                else require(reply == Writer().u8(0).string(R"({"translate":"multiplayer.disconnect.transfers_disabled"})").take(),
+                             "transfer refused before compression");
+                co_await client.closed();
+            }
+            require(host.joins.empty() && host.leaves.empty(), "neither refusal reached play");
+        });
+    }
+}
+
 CIRCUIT_TEST("resource pack dispositions preserve the negotiated layout and only mandatory refusal disconnects") {
     struct Trial { std::vector<int> states; bool other_id{}; };
     const std::vector<Trial> trials{{{0}}, {{1}}, {{2}}, {{5}}, {{6}}, {{7}}, {{3, 4, 0}}, {{3, 2}}, {{3, 4, 6}},

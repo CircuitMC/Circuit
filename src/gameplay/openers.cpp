@@ -57,10 +57,16 @@ void count_changed(RuleContext& ctx, BlockPos pos, std::size_t before, std::size
     notify_neighbors(ctx, pos.relative(Direction::down), std::nullopt, ctx.block(pos));
 }
 
-// Whether a viewer is still in the level.
-bool still_here(RuleContext& ctx, contracts::PlayerKey player) {
+// A half can miss the close while its column is unloaded. Being in the
+// level alone does not make the player a viewer when it loads again.
+bool still_viewing(RuleContext& ctx, BlockPos pos, contracts::PlayerKey player) {
     const auto presence = ctx.presence_of(player);
-    return presence && !presence->spectator;
+    if (!presence || presence->spectator) return false;
+    const auto* inv = ctx.peek_player(player);
+    if (!inv || !inv->viewing) return false;
+    if (*inv->viewing == pos) return true;
+    const auto partner = chest_partner(ctx.block(pos));
+    return partner && *inv->viewing == pos.relative(*partner);
 }
 } // namespace
 
@@ -90,7 +96,18 @@ void stop_viewing(RuleContext& ctx, PlayerInventory& inv) {
     if (!inv.viewing) return;
     const auto pos = *inv.viewing;
     inv.viewing.reset();
-    for (const auto part : viewed_parts(ctx, pos)) {
+    auto parts = viewed_parts(ctx, pos);
+    // If the clicked half was removed, the surviving half is now a
+    // single chest. Its viewer list still identifies the closing player.
+    if (parts.empty()) {
+        for (auto dir : contracts::horizontal_directions) {
+            const auto other = pos.relative(dir);
+            if (!ctx.block(other).is(BlockType::chest)) continue;
+            const auto* be = ctx.peek_block_entity(other);
+            if (be && std::ranges::find(be->viewers, inv.player) != be->viewers.end()) parts.push_back(other);
+        }
+    }
+    for (const auto part : parts) {
         auto* be = ctx.block_entity(part);
         if (!be) continue;
         const auto it = std::ranges::find(be->viewers, inv.player);
@@ -113,7 +130,7 @@ void tick_viewers(RuleContext& ctx, BlockPos pos) {
     auto* be = ctx.block_entity(pos);
     if (!be) return;
     const auto before = be->viewers.size();
-    std::erase_if(be->viewers, [&](contracts::PlayerKey v) { return !still_here(ctx, v); });
+    std::erase_if(be->viewers, [&](contracts::PlayerKey v) { return !still_viewing(ctx, pos, v); });
     const auto now = be->viewers.size();
     if (before > 0 && now == 0) opened(ctx, pos, false);
     count_changed(ctx, pos, before, now);

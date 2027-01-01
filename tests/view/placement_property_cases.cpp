@@ -104,6 +104,7 @@ CIRCUIT_TEST("block placement applies item properties to the oriented state on b
         trial("hopper", {{"facing", "up"}}, {"facing=down"});
         trial("repeater", {{"delay", "8"}, {"facing", "east"}}, {"delay=1", "facing=east"});
         trial("repeater", {{"delay", "4"}, {"facing", "west"}}, {"delay=4", "facing=west"});
+        trial("powered_rail", {{"powered", "true"}}, {"shape=north_south", bundle.protocol == 772 ? "powered=true" : "powered=false"});
         trial("oak_door", {{"facing", "east"}, {"hinge", "right"}}, {"facing=east", "hinge=right", "half=lower"});
         trial("red_bed", {{"facing", "east"}}, {"facing=east", "part=foot"});
         trial("beehive", {{"facing", "south"}, {"honey_level", "3"}}, {"facing=south", "honey_level=3"});

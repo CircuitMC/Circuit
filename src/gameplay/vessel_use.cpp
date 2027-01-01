@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "vessel_use.hpp"
 #include "internal.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
@@ -118,7 +119,11 @@ ItemStack exchange_vessel(RuleContext& ctx, PlayerInventory& inv, const contract
         return {};
     }
     const auto selected = static_cast<std::uint8_t>(contracts::hotbar_first + inv.avatar->held);
-    if (use.survival) return exchange_container(ctx, inv, use.slot, selected, change.output);
+    if (use.survival) {
+        if (change.action == VesselUse::fill_bottle)
+            statistics::item(ctx, inv, statistics::used, items::glass_bottle);
+        return exchange_container(ctx, inv, use.slot, selected, change.output);
+    }
     // Creative keeps the original banner or box and can collect multiple
     // copies. Bottles and buckets give only a missing output.
     const auto same = [&](const ItemStack& s) { return !s.empty() && s.same_kind(change.output); };

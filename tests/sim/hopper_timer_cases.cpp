@@ -68,6 +68,133 @@ CIRCUIT_TEST("dense hopper columns keep the replacement inventory across restore
     }
 }
 
+CIRCUIT_TEST("a ready composter can still feed a hopper when its bone meal cannot drop") {
+    constexpr auto above = hopper.relative(Direction::up);
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        auto ready = run.step({place(above, blocks::composter(8))});
+        const auto popped = run.step({use_block(above)});
+        require(state_at(popped, above) == blocks::composter() && popped.overworld().entities.size() == 1 &&
+                popped.overworld().entities.front().item().stack == ItemStack{items::bone_meal, 1}, "one manual drop");
+        ready.next_entity_id = UINT64_MAX;
+        run.open(ready);
+        const auto waiting = run.step({use_block(above)});
+        require(state_at(waiting, above) == blocks::composter(8) && waiting.overworld().entities.empty(), "still ready");
+        run.open(waiting);
+        const auto taken = run.step({place(hopper, blocks::hopper())});
+        const auto* be = block_entity_at(taken, hopper);
+        require(state_at(taken, above) == blocks::composter() && be && be->slots.front() == ItemStack{items::bone_meal, 1} &&
+                taken.overworld().entities.empty(), "one direct transfer after restore");
+        timer(taken, hopper, 8, taken.time);
+    }
+}
+
+CIRCUIT_TEST("a hopper pushes into the front chest before drawing from above on each eighth tick") {
+    // hopper_chain on both releases, restored just before the first push.
+    const BlockPos top{5, 4, 5}, front{6, 3, 5};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        auto state = run.step({place(top, blocks::chest()), insert(top, 0, items::iron_ingot, 3),
+                               place(hopper, blocks::hopper(Direction::east)), place(front, blocks::chest())});
+        const auto check = [&](int above, int inside, int ahead) {
+            const auto count = [&](BlockPos pos) {
+                const auto* be = block_entity_at(state, pos);
+                require(be, "all three inventories present");
+                return be->slots.at(0).count;
+            };
+            require(count(top) == above && count(hopper) == inside && count(front) == ahead, "ingots in slot zero");
+        };
+        check(2, 1, 0);
+        for (int i = 0; i < 7; ++i) state = run.step();
+        check(2, 1, 0);
+        run.open(state);
+        state = run.step();
+        check(1, 1, 1);
+        for (int i = 0; i < 8; ++i) state = run.step();
+        check(0, 1, 2);
+        for (int i = 0; i < 8; ++i) state = run.step();
+        check(0, 0, 3);
+    }
+}
+
+CIRCUIT_TEST("hoppers draw from furnace and brewing stand bottom slots in order across a restore") {
+    const BlockPos furnace{5, 4, 5}, bottles{8, 3, 5}, stand{8, 4, 5};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        run.step({place(furnace, blocks::furnace(blocks::FurnaceKind::furnace, Direction::north)),
+                  place(stand, blocks::brewing_stand()), place(hopper, blocks::hopper()), place(bottles, blocks::hopper())});
+        auto state = run.step({insert(furnace, 1, items::bucket, 1), insert(furnace, 2, items::iron_ingot, 1),
+                               insert(stand, 3, items::glass_bottle, 1), insert(stand, 1, items::potion, 1)});
+        const auto held = [&](BlockPos p, std::size_t slot, std::uint16_t item) {
+            const auto* be = block_entity_at(state, p);
+            return be && be->slots.at(slot) == ItemStack{item, 1};
+        };
+        require(held(hopper, 0, items::iron_ingot) && held(furnace, 1, items::bucket), "result before bucket");
+        require(held(bottles, 0, items::potion) && held(stand, 3, items::glass_bottle), "potion before ingredient slot");
+        run.open(state);
+        for (int i = 0; i < 8; ++i) state = run.step();
+        require(held(hopper, 1, items::bucket) && held(bottles, 1, items::glass_bottle), "next eligible slots after cooldown");
+    }
+}
+
+CIRCUIT_TEST("replacing a hopper in a still ticking column reverses competition for the last slot") {
+    const BlockPos west{15, 0, 0}, chest{16, 0, 0}, east{17, 0, 0};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 1)});
+        std::vector<CommandBody> build{place(chest, blocks::chest()), place(east, blocks::hopper(Direction::west)),
+                                       place(west, blocks::hopper(Direction::east))};
+        for (std::uint8_t i = 0; i < 27; ++i) build.push_back(insert(chest, i, items::stone, i == 26 ? 63 : 64));
+        run.step(std::move(build));
+        auto state = run.step({insert(west, 0, items::stone, 1), insert(east, 0, items::stone, 1)});
+        const auto count = [&](BlockPos pos, std::size_t slot = 0) {
+            const auto* be = block_entity_at(state, pos);
+            require(be, "competition inventory present");
+            return be->slots.at(slot).count;
+        };
+        require(!count(east) && count(west) == 1 && count(chest, 26) == 64, "creation order beats column order");
+        run.step();
+        state = run.step({place(east, blocks::air()), place(east, blocks::hopper(Direction::west)),
+                          insert(east, 0, items::stone, 1), InsertItem{chest, 26, {items::stone, 63}, true}});
+        require(!count(west) && count(east) == 1 && count(chest, 26) == 64, "the replacement now goes last");
+    }
+}
+
+CIRCUIT_TEST("a comparator subtracts side dust from a full hopper through stone") {
+    // comparator_signal, including the change to compare mode.
+    const BlockPos source{0, 0, 7}, reader{2, 0, 7}, lever{2, 0, 3};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0), SetGameRule{"randomTickSpeed", 0}});
+        std::vector<CommandBody> build;
+        for (int z = 3; z <= 7; ++z) build.push_back(place({2, -1, z}, blocks::stone()));
+        for (int x = 0; x <= 4; ++x)
+            if (x != 2) build.push_back(place({x, -1, 7}, blocks::stone()));
+        build.push_back(place(source, blocks::hopper()));
+        build.push_back(place({1, 0, 7}, blocks::stone()));
+        build.push_back(place(reader, blocks::comparator(Direction::east, true)));
+        for (int x : {3, 4}) build.push_back(place({x, 0, 7}, blocks::wire()));
+        for (int z : {6, 5, 4}) build.push_back(place({2, 0, z}, blocks::wire()));
+        build.push_back(place(lever, blocks::lever()));
+        run.step(std::move(build));
+        std::vector<CommandBody> fill;
+        for (std::uint8_t i = 0; i < 5; ++i) fill.push_back(insert(source, i, items::stone, 64));
+        run.step(std::move(fill));
+        const auto output = [](const WorldDump& state, int level) {
+            require(state_at(state, {3, 0, 7}).level() == level && state_at(state, {4, 0, 7}).level() == level - 1,
+                    "power at both output wires");
+        };
+        output(run.step(), 15);
+        run.step();
+        run.step({use_lever(lever)});
+        output(run.step(), 2);
+        output(run.step({use_block(reader)}), 15);
+    }
+}
+
 CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
     for (auto version : versions) {
         for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),

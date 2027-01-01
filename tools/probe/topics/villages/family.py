@@ -26,12 +26,13 @@ def run(context):
     pack = lambda food: "Inventory:[" + ",".join(f'{{id:"minecraft:{item}",count:{count}}}' for item, count in food) + "],"
 
     # Two parents with food in their pockets and three beds.
-    def court(food, beds=3, third="free", ticks=2400):
-        reset()
+    def court(food, beds=3, third="free", ticks=2400, points=0):
+        reset(time=6000)
         spots = [(0, 6), (3, 6), (6, 6)][:beds]
         for x, z in spots:
             stage.setup(*bed(x, z))
-        pair = [villager(2, 2, pack(food)), villager(4, 2, pack(food))]
+        meal = f"FoodLevel:{points}b," + pack(food)
+        pair = [villager(x, 2, meal, profession="none") for x in (2, 4)]
         if third == "walled":
             stage.setup(f"fill 5 {FLOOR} 5 5 {FLOOR + 2} 7 stone", f"fill 5 {FLOOR} 5 7 {FLOOR + 2} 5 stone")
         elif third == "covered":
@@ -50,6 +51,11 @@ def run(context):
         homes = " ".join(server.ask("execute as @e[type=villager] run data get entity @s Brain.memories.\"minecraft:home\".value.pos"))
         return {"born after": born, "food points": [one.get("FoodLevel") for one in left], "ages": [one.get("Age") for one in left], "ages 200 later": ages,
                 "pockets": [[[stack["id"], stack["count"]] for stack in one.get("Inventory", [])] for one in left], "beds remembered": homes.count("entity data")}
+
+    # The food point controls from the settlement hall, now in the same room
+    # and at the same hour as the meals below.
+    for points, beds in ((12, 3), (11, 3), (12, 2)):
+        context.case(f"a pair with {points} food points each and {beds} beds", lambda: court([], beds=beds, points=points))
     meals = {"nothing": [], "3 bread": [("bread", 3)], "2 bread": [("bread", 2)], "4 bread": [("bread", 4)], "6 bread": [("bread", 6)], "12 carrots": [("carrot", 12)], "11 carrots": [("carrot", 11)],
              "12 potatoes": [("potato", 12)], "12 beetroots": [("beetroot", 12)], "24 beetroots": [("beetroot", 24)], "2 bread and 4 carrots": [("bread", 2), ("carrot", 4)],
              "20 wheat": [("wheat", 20)], "64 bread": [("bread", 64)]}
@@ -61,6 +67,34 @@ def run(context):
         context.case(f"a pair, the third bed {third}", lambda: court([("bread", 3)], third=third, ticks=1600))
     context.case("a pair with two beds", lambda: court([("bread", 3)], beds=2, ticks=1600))
     context.case("a pair without beds", lambda: court([("bread", 3)], beds=0, ticks=1600))
+
+    # Keep both in reach, with no beds or crops. Count what lies on the
+    # ground as well as what each holds when the receiver cannot pick it up.
+    def share(carrots, full=False, griefing=True):
+        reset(time=10000, wide=3, deep=1)
+        pockets = [("wheat_seeds", 64)] * 8 if full else []
+        giver = villager(0, 0, "CanPickUpLoot:1b," + pack([("carrot", carrots)]))
+        receiver = villager(2, 0, "CanPickUpLoot:1b," + pack(pockets))
+        commands = [f"data get entity {one} {path}" for one in (giver, receiver) for path in ("Inventory", "FoodLevel")]
+        commands.append("execute as @e[type=item] run data get entity @s Item")
+        server.rules(mob_griefing=griefing)
+        try:
+            log = []
+            for ticks in range(0, 2401, 20):
+                if ticks:
+                    server.step(20)
+                *fields, drops = server.answers(commands)
+                now = [snbt.answer(row) for row in fields]
+                now.append(sorted(stack["count"] for line in drops if (stack := snbt.answer([line])) and stack["id"] == "minecraft:carrot"))
+                if not log or now != log[-1][1]:
+                    log.append([ticks, now])
+            return log
+        finally:
+            server.rules(mob_griefing=True)
+    for count in (24, 25, 32, 33, 64):
+        context.case(f"sharing {count} carrots", lambda: share(count))
+    context.case("sharing 64 carrots with a full inventory", lambda: share(64, full=True))
+    context.case("sharing 64 carrots without mob griefing", lambda: share(64, griefing=False))
 
     # What a zombie leaves.
     offers = ('Offers:{Recipes:[{buy:{id:"minecraft:paper",count:24},sell:{id:"minecraft:emerald",count:1},maxUses:16,uses:3,xp:2,'
@@ -74,12 +108,12 @@ def run(context):
         for _ in range(times):
             reset()
             who = stage.summon("villager", 2.5, FLOOR, 2.5, f'{offers}Xp:70,FoodLevel:5b,{pack([("bread", 2)])}Tags:["marked"],{extra}VillagerData:{{profession:"minecraft:librarian",level:3,type:"minecraft:taiga"}}')
-            biter = stage.summon(kind, 5.5, FLOOR, 2.5, "NoAI:1b,Silent:1b")
+            biter = stage.summon(kind, 5.5, FLOOR, 2.5, 'NoAI:1b,Silent:1b,Tags:["biter"]')
             server.step(1)
             before = read(who)
             stage.setup(f"damage {who} 100 minecraft:mob_attack by {biter}")
             server.step(1)
-            after = snbt.answer(server.ask("data get entity @e[type=zombie_villager,limit=1]"))
+            after = snbt.answer(server.ask("data get entity @e[type=zombie_villager,tag=!biter,limit=1]"))
             if after:
                 turned += 1
                 if first is None:
@@ -93,6 +127,7 @@ def run(context):
     context.case("a bitten villager with a name", lambda: bitten("hard", f"CustomName:{stage.text({'text': 'Ann'})},CustomNameVisible:1b,PersistenceRequired:1b,", times=1))
     for kind in ("husk", "drowned", "zombie_villager"):
         context.case(f"bitten by a {kind}", lambda: bitten("hard", kind=kind, times=2))
+    context.case("bitten by a zombie villager on easy", lambda: bitten("easy", kind="zombie_villager", times=2))
 
     # The cure.
     def cure(around=(), wait=1200, gossip=True, again=False, by_hand=False):

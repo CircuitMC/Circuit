@@ -14,7 +14,7 @@
     "client/shulker_creative"
   ],
   "deviations": [
-    "the lid's push of entities, the neighbor updates when it finishes opening or closing, and the sounds are not modeled",
+    "the lid's push of entities and the neighbor updates when it finishes opening or closing are not modeled. Open and close sounds require v15",
     "without data packs a broken box drops its contents beside it",
     "Anvil interchange refuses items whose container component holds stacks"
   ]

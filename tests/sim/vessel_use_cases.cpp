@@ -102,6 +102,20 @@ CIRCUIT_TEST("shared cooldown permits cauldron exchanges but suppresses placemen
     }
 }
 
+CIRCUIT_TEST("drawing water from a cauldron counts both the glass bottle and the cauldron") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Station w(version);
+        const auto filled = w.step({place(target, w.state("water_cauldron", 3)),
+                                    SetPlayerSlot{owner, 36, {items::glass_bottle, 2}}, w.click()});
+        w.event(VesselUse::fill_bottle);
+        const auto& player = filled.players.at(0);
+        require(player.slots[36] == ItemStack{items::glass_bottle, 1} &&
+                player.statistics.get(StatisticKind::used, "minecraft:glass_bottle") == 1 &&
+                player.statistics.get(StatisticKind::custom, "minecraft:use_cauldron") == 1,
+                "one bottle from the stack and one use of the block");
+    }
+}
+
 CIRCUIT_TEST("cauldron exchanges cover eight fill states and all six hand containers on both protocols") {
     using enum VesselUse;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -196,9 +210,14 @@ CIRCUIT_TEST("cauldron overflow reserves an identity and recovers the complete w
             require(blocked.players.at(0).slots[45] == ItemStack{items::glass_bottle, 3} &&
                     state_at(blocked, target, host) == w.state("water_cauldron", 3) &&
                     blocked.level(host).entities.empty(), "no partial exchange when the return cannot be placed");
+            require(!blocked.players.at(0).statistics.get(StatisticKind::used, "minecraft:glass_bottle"),
+                    "a refused draw does not use a bottle");
             w.open(before);
             const auto after = w.step({PlayerPresence{owner, feet}, PlayerMove{owner, feet, 0, 30, true}, w.click(45)});
             w.event(VesselUse::fill_bottle, 45);
+            const auto& stats = after.players.at(0).statistics;
+            require(stats.get(StatisticKind::used, "minecraft:glass_bottle") == 1 &&
+                    stats.get(StatisticKind::custom, "minecraft:use_cauldron") == 1, "one bottle and one cauldron use");
             const auto& slots = after.players.at(0).slots;
             require(slots[45] == ItemStack{items::glass_bottle, 2} && after.level(host).entities.size() == 1 &&
                     state_at(after, target, host) == w.state("water_cauldron", 2), "one bottle and one level spent");

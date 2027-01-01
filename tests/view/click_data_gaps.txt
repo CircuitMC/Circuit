@@ -1,32 +1,4 @@
 # Previously unreadable block data in clicks.txt. Only the data field differs here.
-1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode adventure
-1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode creative
-1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode spectator
-1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, sneaking
-1.21.4 pig_spawn_egg on spawner, mode creative
-1.21.4 pig_spawn_egg on spawner, mode survival
 1.21.4 piston{extended:true} on short_grass
-1.21.4 stick on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.4 stick on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, sneaking
-1.21.8 book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 dirt on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 enchanted_book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode adventure
-1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode creative
-1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode spectator
-1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, sneaking
-1.21.8 pig_spawn_egg on spawner
-1.21.8 pig_spawn_egg on spawner, face up
-1.21.8 pig_spawn_egg on spawner, mode creative
-1.21.8 pig_spawn_egg on spawner, mode survival
 1.21.8 piston{extended:true} on short_grass
-1.21.8 stick on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 stick on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, sneaking
-1.21.8 writable_book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 writable_book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, sneaking
 1.21.8 written_book on lectern
-1.21.8 written_book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 zombie_spawn_egg on spawner
-1.21.8 zombie_spawn_egg on spawner, face up

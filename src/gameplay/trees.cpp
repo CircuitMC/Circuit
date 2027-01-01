@@ -253,10 +253,11 @@ bool fungus(BlockState s) {
 }
 
 std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!ctx.generator()) return std::nullopt;
     const auto n = name_of(s);
     if (n.ends_with("_mushroom")) {
-        if (static_cast<double>(ctx.random_float()) < 0.4)
+        // The first roll and use of the meal belong to the plant. Only
+        // clear the mushroom for a feature if there is a generator to try.
+        if (static_cast<double>(ctx.random_float()) < 0.4 && ctx.generator())
             (void)make(ctx, n == "brown_mushroom" ? "huge_brown_mushroom" : "huge_red_mushroom", pos, std::array{pos}, false);
         return true;
     }
@@ -268,7 +269,6 @@ std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState 
 }
 
 bool azalea_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!ctx.generator()) return false;
     if (static_cast<double>(ctx.random_float()) < 0.45) grow_tree(ctx, pos, s);
     return true;
 }

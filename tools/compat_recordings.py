@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import Path
+import json
 import re
 
 
@@ -105,17 +106,19 @@ def exchanges(root, release):
     talks = (root / "tests/view/recorded_talk_cases.cpp").read_text()
     names.update(f"{name}-{release}" for name in re.findall(r'\btalk\("([\w-]+)"', talks))
     directory = root / "tests/fixtures/commands"
-    # Conversations about data packs that no test replays yet. Remove a name with its replay.
-    waiting = {"talk_broken", "talk_packs"}
-    if waiting & {name.removesuffix("-" + release) for name in names}:
-        raise ValueError(f"{release}: a replayed conversation is still listed as waiting")
-    others = waiting | {"echo", "tree", "suggestions", "schedule-level"}
+    names.update(name for name in re.findall(r'\bpack_talk\("([\w.-]+)"', talks) if name.endswith("-" + release))
+    others = {"echo", "tree", "suggestions", "schedule-level"}
     files = {p.stem for p in directory.glob(f"*-{release}.txt") if p.stem.removesuffix("-" + release) not in others}
     if not names or names != files:
         raise ValueError(f"{release}: command replays and files differ: {sorted(names ^ files)}")
 
     # A separately checked store discrepancy has no '-' prefix in the recording.
     source = (root / "tests/view/command_exchange.hpp").read_text()
+    # The two C++ lists contain quoted command strings, including escaped SNBT.
+    exact = {}
+    for topic, label in (("life", "witch_replies"), ("irep", "loot_replies")):
+        commands = section(source, label + r'\[\]\{(.*?)\};', topic + " replies now compared")
+        exact[f"{topic}-{release}"] = set(json.loads("[" + commands + "]"))
     exception = re.search(r'bool open_roll = (.*?);\s*if \(gap \|\| open_roll\)', source, re.S)
     extra = None
     if exception and f'"clone2-{release}"' in exception[1]:
@@ -139,7 +142,8 @@ def exchanges(root, release):
                 continue
             command = line[2:].partition(" ")[2] if line[0] == "%" else line[2:]
             key = command.split()[0].removeprefix("minecraft:")
-            if line.startswith(("-", "%-")):
+            compared = line.startswith("- ") and command in exact.get(name, ())
+            if line.startswith(("-", "%-")) and not compared:
                 marked.append(f"{name}:{number} {line}")
                 if key == "loot" and "minecraft:blocks/" in command:
                     block_loot.append(marked[-1])

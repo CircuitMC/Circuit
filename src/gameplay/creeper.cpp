@@ -411,7 +411,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
     if (kind == EntityKind::tadpole || kind == EntityKind::turtle || kind == EntityKind::frog ||
         kind == EntityKind::sniffer) profile.persistent = true;
     std::optional<contracts::Vec3> prey;
-    const bool alive = c.health > 0.f;
+    bool alive = c.health > 0.f;
     if (alive && kind == EntityKind::parrot) flight::chatter(ctx, body);
     if (raid_actor(kind)) {
         if (const auto weapon = equipment::weapon(body.mob().equipped().profile.gear[0].item))
@@ -527,14 +527,18 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
             remove(RemovalReason::despawned);
             return;
         }
-        if (kind == EntityKind::creeper || ctx.peek_entity(id)->spider_family())
+        // A lethal Thorns reply clears both the player and the swing cooldown.
+        const auto* attacker = ctx.peek_entity(id);
+        const bool spider = attacker->spider_family();
+        alive = attacker->hostile_mob().health > 0.f;
+        if (alive && (kind == EntityKind::creeper || spider))
             prey = targets::hunt(ctx, *ctx.entity(id), profile);
         if (kind == EntityKind::creeper) {
             decide(ctx, *ctx.entity(id));
             if (!profile.no_ai && ctx.entity(id)->creeper().swell_dir < 0)
                 if (const auto away = avoid_predator(ctx, *ctx.entity(id))) prey = away;
         }
-        if (ctx.peek_entity(id)->spider_family() && !profile.no_ai) {
+        if (alive && spider && !profile.no_ai) {
             if (auto avoid = avoid_predator(ctx,*ctx.entity(id))) {
                 prey = avoid;
                 profile.speed *= 1.2f;
@@ -547,7 +551,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         } else if (kind == EntityKind::cat) {
             prey = cat_turn(ctx, *ctx.entity(id));
         } else if (kind != EntityKind::giant && kind != EntityKind::creaking && ctx.peek_entity(id)->uses_mob_payload()) {
-            prey = hunt_ground_mob(ctx, *ctx.entity(id), profile);
+            if (alive) prey = hunt_ground_mob(ctx, *ctx.entity(id), profile);
             if (raid_actor(kind)) {
                 auto& current = *ctx.entity(id);
                 const auto& m = current.mob();

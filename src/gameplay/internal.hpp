@@ -45,7 +45,7 @@ void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optiona
 // Reactions to a state set at `pos` (every change, `previous` was there before)
 // and to the removal of a block of another type.
 void create_contents(RuleContext& ctx, BlockPos pos, BlockState written);
-void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous);
+void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous, bool by_player = false);
 void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause);
 void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from);
@@ -77,6 +77,8 @@ std::int32_t strong_into(RuleContext& ctx, BlockPos pos, bool wires);
 // Power a component reads from the block at `from` in direction `toward`: what
 // the block gives, or for a conductor what it receives strongly.
 std::int32_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires = true);
+// Input of a diode from behind, reading dust there whatever its shape.
+std::int32_t diode_input(RuleContext& ctx, BlockPos from, BlockState source, Direction toward);
 std::uint8_t best_neighbor_signal(RuleContext& ctx, BlockPos pos, bool wires);
 bool has_neighbor_signal(RuleContext& ctx, BlockPos pos);
 
@@ -185,8 +187,6 @@ void wire_placed(RuleContext& ctx, BlockPos pos);
 void wire_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 // A player's use: a cross becomes a dot and a dot a cross.
 void toggle_wire(RuleContext& ctx, BlockPos pos, BlockState s);
-// Input of a diode from behind, reading dust there whatever its shape.
-std::int32_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s);
 bool schedule(RuleContext& ctx, TickList list, BlockPos pos, BlockType block, std::uint32_t delay, std::int8_t priority);
 bool queue_block_event(RuleContext& ctx, const BlockEvent& event);
 
@@ -327,7 +327,7 @@ bool washed_away(BlockType t) noexcept;
 
 // ---- rails (rail.cpp) ----
 // A rail appeared (placed, set or moved in): its shape and its neighbors'.
-void rail_placed(RuleContext& ctx, BlockPos pos);
+void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item);
 // A neighbor update from a block `cause`.
 void check_rail(RuleContext& ctx, BlockPos pos, BlockState cause);
 void rail_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
@@ -517,7 +517,7 @@ void tick_daylight_detector(RuleContext& ctx, BlockPos pos, BlockState s);
 void use_daylight_detector(RuleContext& ctx, BlockPos pos, BlockState s);
 
 void check_hopper(RuleContext& ctx, BlockPos pos);
-void tick_hopper(RuleContext& ctx, BlockPos pos);
+void tick_hopper(RuleContext& ctx, BlockPos pos, BlockState s);
 // One item of the kind of `stack` into the container at `pos`, at the first
 // slot that takes it (in combined order); an empty hopper that receives it
 // waits 8 ticks. Returns whether it went in.
@@ -527,6 +527,8 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
 // As much of `stack` as the container takes, slot by slot in its order (a
 // crafter's result); returns what is left.
 ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face = std::nullopt);
+bool can_deliver_craft(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& result,
+                       std::span<const ItemStack> remainders);
 // Furnaces (furnace.cpp).
 std::int32_t burn_time(std::uint16_t item);
 // The cooking time of an input; without a recipe 200, or 0 with `recipe_only`.
@@ -621,7 +623,7 @@ bool composter_ready(BlockState s);
 // `face`: only the top takes items.
 bool compost_through(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& stack);
 void empty_composter(RuleContext& ctx, BlockPos pos);
-void pop_bone_meal(RuleContext& ctx, BlockPos pos);
+bool pop_bone_meal(RuleContext& ctx, BlockPos pos);
 
 // ---- lecterns (lectern.cpp) ----
 // Whether a lectern takes the held item (the item tag lectern_books); a book
@@ -638,14 +640,14 @@ ItemStack take_lectern_book(RuleContext& ctx, BlockPos pos);
 void tick_lectern(RuleContext& ctx, BlockPos pos, BlockState s);
 void drop_lectern_book(RuleContext& ctx, BlockPos pos, BlockState lectern, const ItemStack& book);
 void tick_furnace(RuleContext& ctx, BlockPos pos, BlockState s);
-std::vector<std::size_t> furnace_slots(Direction face);
+std::span<const std::size_t> furnace_slots(Direction face);
 bool furnace_accepts(const BlockEntity& be, std::size_t slot, const ItemStack& stack);
 bool furnace_gives(std::size_t slot, const ItemStack& stack, Direction face);
 // Brewing stands (brewing.cpp): the block-entity tick; the slots a face
 // reaches, in order; whether a slot takes an item (`fuel`: what fuels them,
 // GameData::brewing_fuel, or blaze powder without data) and gives one.
 void tick_brewing_stand(RuleContext& ctx, BlockPos pos, BlockState s);
-std::vector<std::size_t> brewing_slots(Direction face);
+std::span<const std::size_t> brewing_slots(Direction face);
 bool brewing_accepts(const GameData* data, const BlockEntity& be, std::size_t slot, const ItemStack& stack);
 // Whether a slot of a brewing stand's (bottles 0-2, the ingredient, the
 // fuel) takes an item, full or not: what its window lets players put there.
@@ -814,7 +816,7 @@ std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aa
 // first); empty if `pos` holds no container.
 std::vector<BlockPos> container_parts(RuleContext& ctx, BlockPos pos);
 // Comparator reading of a container: 0 when empty, else 1 + 14 * fullness.
-std::uint8_t container_signal(RuleContext& ctx, BlockPos pos);
+std::uint8_t container_signal(RuleContext& ctx, BlockPos pos, BlockState state);
 // Notifies comparators that read a container whose contents changed.
 void container_changed(RuleContext& ctx, BlockPos pos);
 void check_chest(RuleContext& ctx, BlockPos pos);

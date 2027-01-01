@@ -349,7 +349,9 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
             if (!arrow.shot) return false;
             pierced = arrow.shot->piercing();
             archer = arrow.shot->mob && ctx.find_skeleton(arrow.shot->mob_owner());
-            if (arrow.fire && !animal::immune_to_fire(body.kind) && c.activity.arrow_fire < 100) c.activity.arrow_fire = 100;
+            // Rain leaves an extinguished arrow at -1 in 769 and zero in 772.
+            if (arrow.fire > 0 && !animal::immune_to_fire(body.kind) && c.activity.arrow_fire < 100)
+                c.activity.arrow_fire = 100;
             if (c.health) apply_arrow_effects(ctx, body, *projectile);
             const auto horizontal = std::hypot(v.x, v.z);
             if (arrow.shot->punch && horizontal >= 1e-4 && scale > 0.) {

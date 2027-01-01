@@ -321,6 +321,7 @@ void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
                    BlockEntity::initial_cooldown(kind, bundle())};
     auto& entry = data.block_entities.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
     if (data.by_position) data.by_position->emplace(pos, entry.second.get());
+    lv.block_order_stale = true;
     lv.update_activity(chunk_of(pos));
 }
 
@@ -339,6 +340,7 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
         lv.store.touch(c);
         if (data->by_position) data->by_position->erase(pos);
         data->block_entities.erase(it);
+        lv.block_order_stale = true;
         lv.update_activity(c);
     }
 }

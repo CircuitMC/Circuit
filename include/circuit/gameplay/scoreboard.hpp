@@ -77,6 +77,7 @@ public:
     };
     using Teams = std::map<std::string, Team, std::less<>>;
     [[nodiscard]] const Teams& teams() const noexcept { return teams_; }
+    [[nodiscard]] std::size_t member_count() const noexcept { return membership_.size(); }
     [[nodiscard]] std::string_view membership(std::string_view holder) const noexcept;
     [[nodiscard]] const Team* team_for(std::string_view holder) const noexcept {
         const auto id = membership(holder);

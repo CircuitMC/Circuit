@@ -20,9 +20,9 @@ constexpr std::string_view modern_tree =
 #include "command_tree_1_21_8.inc"
     ;
 
-// Paths without a declaration in Circuit. Both menus declare the complete
-// loot branch, including tool suggestions and the optional count paths.
-constexpr std::string_view missing[]{"test"};
+// tools/compat_recordings.py reads the quoted paths without a declaration.
+// Keep an empty entry so the array is valid when there are no omissions.
+constexpr std::string_view missing[]{{}};
 
 struct Row {
     Node node;
@@ -117,7 +117,7 @@ std::vector<Node> recorded_tree(const contracts::VersionBundle& bundle, const Ex
         if (parent < 0) return;
         if (const auto last = child(parent, path); last >= 0) std::erase(rows[parent].node.children, last);
     };
-    for (const auto path : missing) hide(path);
+    for (const auto path : missing) if (!path.empty()) hide(path);
     if (!extra.packs) for (auto path : {"reload", "datapack"}) hide(path);
     if (!extra.recipes) for (auto path : {"recipe", "advancement"}) hide(path);
     if (!extra.loot) hide("loot");

@@ -162,11 +162,10 @@ void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
                 const BlockPos q{pos.x + dx, pos.y + dy, pos.z + dz};
                 if (ctx.world().contains_y(q.y) && holds_water_fluid(ctx.block(q))) wet = true;
             }
-    int moisture = 0;
-    for (const auto& [k, v] : registry::properties(s.registry_state()))
-        if (k == "moisture") moisture = std::stoi(v);
+    const auto value = registry::property_value(s.registry_state(), "moisture");
+    const int moisture = value ? value->front() - '0' : 0; // 0 through 7
     const auto with_moisture = [&](int m) {
-        const std::vector<registry::Property> props{{"moisture", std::to_string(m)}};
+        const std::array props{registry::Property{"moisture", std::to_string(m)}};
         return BlockState::registered(registry::state_of(*registry::block_of(s.registry_state()), props).value());
     };
     if (wet) {

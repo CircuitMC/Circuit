@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Conversations of tools/probe (commands/talk_*) against the same commands here.
-#include "command_exchange.hpp"
-#include "../../src/server/world_generator.hpp"
+#include "pack_exchange.hpp"
 
 namespace circuit::test::exchange {
 namespace {
@@ -28,6 +27,43 @@ void talk(const std::string& name, const std::string& pack, Prepare prepare) {
     }
     require(failures.empty(), failures);
 }
+
+void pack_talk(const std::string& name, bool modern) {
+    const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!jar) return;
+    const char* version = modern ? "java-1.21.8" : "java-1.21.4";
+    const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+    PackExchange files;
+    files.options.vanilla_jar = jar;
+    const bool placement = name.starts_with("talk_place-");
+    const auto source = fs::path(CIRCUIT_SOURCE_DIR "/tests/fixtures/commands") / (placement ? "talk_place" : "talk_packs");
+    const std::vector<std::string> packs = placement ? std::vector<std::string>{"lab"} : std::vector<std::string>{"one", "two"};
+    for (const auto& pack : packs) {
+        const auto dir = files.root / pack;
+        fs::copy(source / pack, dir, fs::copy_options::recursive);
+        files.options.packs.push_back(dir);
+    }
+    files.active = std::make_shared<server::ServerData>(server::load_server_data(bundle, files.options).value());
+    Server server(version, files.active, {}, false, [&](view::Sessions::Config& config) {
+        config.local_seed = 0;
+        files.configure(config);
+    });
+    files.host = &server;
+    server.edit_pack = [&](std::string_view line) { files.edit(line); };
+    if (placement) {
+        server.options.generator = server::world_generator(bundle, *files.active->packs, {}, 0);
+        // Position of the recorded player for commands with no coordinates.
+        (void)server.command(modern ? "tp @s -2.5 -60 -5.5" : "tp @s -6.5 -60 3.5");
+    }
+    auto state = server.engine->dump();
+    require(server::rebind_packs(state, *files.active, *files.active).has_value(), "initial load");
+    server.engine = runtime::server_engine_factory()(bundle, 0, server.options, &state);
+    replay(server, name);
+}
+
+CIRCUIT_TEST("pack conversation with broken winning entries (1.21.4)") { pack_talk("talk_broken-1.21.4", false); }
+CIRCUIT_TEST("pack conversation with reload and selection (1.21.4)") { pack_talk("talk_packs-1.21.4", false); }
+CIRCUIT_TEST("pack conversation with reload and selection (1.21.8)") { pack_talk("talk_packs-1.21.8", true); }
 
 CIRCUIT_TEST("item modify answers for players, creatures and chests like the official servers") {
     talk("talk_modify", "talk_modify/modify", [](Server&, const server::ServerData&, bool) {});
@@ -67,13 +103,8 @@ CIRCUIT_TEST("scoreboard players set assigns negative scores to the walkers of t
     }
 }
 
-CIRCUIT_TEST("place answers for features, structures, templates and jigsaws like the official servers") {
-    talk("talk_place", "talk_place/lab", [](Server& server, const server::ServerData& data, bool modern) {
-        server.options.generator = server::world_generator(server.bundle, *data.packs, {}, 0);
-        // Where the recorded player stood, for the commands that name no place.
-        (void)server.command(modern ? "tp @s -2.5 -60 -5.5" : "tp @s -6.5 -60 3.5");
-    });
-}
+CIRCUIT_TEST("place answers for features, structures, templates and jigsaws (1.21.4)") { pack_talk("talk_place-1.21.4", false); }
+CIRCUIT_TEST("place answers for features, structures, templates and jigsaws (1.21.8)") { pack_talk("talk_place-1.21.8", true); }
 
 } // namespace
 } // namespace circuit::test::exchange

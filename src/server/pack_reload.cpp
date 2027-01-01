@@ -54,6 +54,11 @@ storage::Status check(const contracts::VersionBundle& bundle, const ServerData& 
             }
             const auto why = std::format("Circuit cannot compile {} {}", kind, id);
             const auto node = auth::Json::parse(text);
+            // In talk_broken on 1.21.4, a malformed replacement removes
+            // the advancement. The lower definition stays masked. Keep the
+            // refusal for new files and valid JSON we cannot compile.
+            if (!node && bundle.protocol == 769 && kind == "advancement" &&
+                active.recipe_book->advancement_ids.contains(id)) continue;
             if (!node) return std::unexpected(why);
             if (kind == "loot_table" && id.starts_with("minecraft:blocks/")) {
                 const auto block = gameplay::registry::find_block(bundle.schema.content_release, "minecraft:" + id.substr(17));

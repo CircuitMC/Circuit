@@ -200,7 +200,8 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         const auto& client = clients_.at(id);
         if (client.avatar && !client.avatar->known.empty()) known_attributes_[uuid] = client.avatar->known;
         const bool moving = client.motion || client.awaiting_resume || (client.avatar && client.avatar->fruit);
-        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving};
+        const bool respawning = client.avatar && client.avatar->respawning && !client.avatar->waiting_for_spawn;
+        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving, client.transfer || respawning};
     }
     park_book(uuid);
     online_.erase(uuid);
@@ -403,7 +404,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     std::optional<gameplay::PlayerAvatar> saved;
     if (avatars()) {
         if (inventory) saved = inventory->avatar;
-        if (saved && !projects(saved->dimension)) {
+        // The fallback sends just the Overworld type, at local index zero.
+        if (saved && (!projects(saved->dimension) ||
+                      (saved->dimension != level && request.registry_layout == net::RegistryLayout::minimal))) {
             out.kick(id, "This saved player needs a dimension transfer");
             return;
         }
@@ -445,6 +448,12 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         leave(former, out);
     }
     const auto previous = departures_.find(*uuid);
+    if (previous != departures_.end() && previous->second.changing_body) {
+        // A pending respawn or transfer can change both the dimension and
+        // whether a presence is needed. Resume only from its committed result.
+        waiting_joins_.push_back({id, std::move(request), 1, engine->time()});
+        return;
+    }
     auto mode = previous != departures_.end() ? previous->second.mode : saved ? saved->game_mode : config_.initial_game_mode;
     if (engine && bundle_.rules->id == portal_rules &&
         (config_.force_game_mode || (!saved && previous == departures_.end()))) {
@@ -509,7 +518,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.presence_dirty = false;
     }
 
-    auto login = player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr);
+    const auto overworld = request.registry_layout == net::RegistryLayout::standard ? dimension_type_ : 0;
+    auto login = player_level(bundle_, config_, overworld, p, saved ? &*saved : nullptr);
     if (config_.chunk_projection == ChunkProjection::current) {
         login.reduced_debug_info = rule_set("reducedDebugInfo");
         login.respawn_screen = !rule_set("doImmediateRespawn");
@@ -528,13 +538,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto roster = [&] {
         std::vector<server::PlayerListEntry> entries;
         entries.reserve(players_.size() + !current);
-        const bool initialize = current && current_roster(p);
+        const bool initialize = current && current_roster(p, client.live_settings);
         bool initialize_all = initialize;
         if (current) {
             for (const auto peer : listing_order_) {
                 const auto& other = players_.at(peer);
                 entries.push_back(other.profile);
-                initialize_all &= current_roster(other);
+                initialize_all &= current_roster(other, clients_.at(peer).live_settings);
             }
         } else {
             for (const auto& [_, other] : players_) entries.push_back(other.profile);
@@ -548,7 +558,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         net::Frame basic;
         if (initialize && !initialize_all) basic = out.share(wire_.player_info_add({p.profile}));
         for (const auto& [peer, other] : players_)
-            out.send(peer, basic && !current_roster(other) ? basic : joined);
+            out.send(peer, basic && !current_roster(other, clients_.at(peer).live_settings) ? basic : joined);
     };
     if (synchronize) {
         out.send(id, wire_.player_abilities(ability_flags(mode, client.avatar && client.avatar->flying), 0.05f, 0.1f));
@@ -849,7 +859,8 @@ void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::opt
 bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, const runtime::Engine& engine,
                                net::Outbox& out, bool respawn) {
     const auto from = p.dimension;
-    if (!projects(avatar.dimension) || !relocate_camera(p, avatar.position, avatar.dimension)) return false;
+    if (!projects(avatar.dimension) || !view_.columns().standard_registry(p.id) ||
+        !relocate_camera(p, avatar.position, avatar.dimension)) return false;
     // Ticket IDs are global. Admit both removals and the new pair as
     // one group even when the destination has the same chunk coordinate.
     auto& c = clients_.at(p.id);
@@ -1110,6 +1121,15 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             c.motion.reset();
             c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
             c.avatar->flight = {};
+        } else if (!changed_level && !commanded && avatar.dimension == DimensionId::the_end &&
+                   avatar.seen_credits && avatar.portal.cooldown == gameplay::PlayerPortalState::cooldown_ticks &&
+                   (previous ? previous->portal.end_entry : avatar.position != p.position)) {
+            // A repeat End exit can land at a forced point in the End itself.
+            // Reconcile the camera even with no move from the client. A saved
+            // contact can complete on login, before we have a previous body.
+            c.awaiting_resume = true;
+            c.turn_after_load = false;
+            c.avatar->flight = {};
         }
         const bool died = previous && !previous->living.dead && avatar.living.dead;
         const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&
@@ -1236,6 +1256,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
+            // Both releases remove and show nearby entities again, including
+            // the player's own experience drops. A level change cleared them.
+            if (fallen && !changed_level) view_.refresh(id, out);
             if (ghost && p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
             c.avatar->retiring |= fallen && config_.host_rules.hardcore;
         }
@@ -1473,11 +1496,12 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);
         p.skin_parts = settings->skin_parts;
         const bool hat = (p.skin_parts & hat_layer) != 0;
-        if (std::exchange(p.profile.show_hat, hat) != hat && current_roster(p)) {
+        if (std::exchange(p.profile.show_hat, hat) != hat && current_roster(p, turn.live_settings)) {
             const auto update = out.share(wire_.player_info_hat(p.profile.uuid, hat));
             for (const auto& [peer, other] : players_)
-                if (current_roster(other)) out.send(peer, update);
+                if (current_roster(other, clients_.at(peer).live_settings)) out.send(peer, update);
         }
+        p.locale = settings->locale;
         p.main_hand = settings->main_hand;
         if (config_.query_enabled && p.allow_server_listings && !settings->allow_server_listings)
             listed_at_.reset();
@@ -1559,7 +1583,10 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
     }
     if (batch.cutoff != expected) throw std::logic_error("incorrect play cutoff");
     if (engine)
-        for (auto& late : std::exchange(waiting_joins_, {})) join(late.id, std::move(late.request), out, engine, late.turns);
+        for (auto& late : std::exchange(waiting_joins_, {})) {
+            if (late.after == engine->time()) waiting_joins_.push_back(std::move(late));
+            else join(late.id, std::move(late.request), out, engine, late.turns);
+        }
     for (auto& event : batch.events) {
         if (auto* request = std::get_if<net::JoinRequest>(&event.payload)) join(event.from, std::move(*request), out, engine);
         else if (std::holds_alternative<net::Leave>(event.payload)) leave(event.from, out);

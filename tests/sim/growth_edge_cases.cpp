@@ -49,6 +49,19 @@ struct Pair {
     BlockState at(BlockPos p) const { return strict->block(level, p).value(); }
 };
 
+CIRCUIT_TEST("random tick selection of every modeled state agrees with its registry equivalent") {
+    using namespace circuit::gameplay;
+    for_each_modeled_state([](BlockState s) {
+        const auto state = registry_equivalent(s);
+        const bool expected = state && takes_random_ticks(BlockState::registered(*state));
+        require(takes_random_ticks(s) == expected, "modeled random tick eligibility");
+    });
+    require(!takes_random_ticks(blocks::water_source()) && ticks_section_randomly(blocks::water_source()),
+            "water still advances the section's picks");
+    require(takes_random_ticks(blocks::door(blocks::DoorKind::copper, Direction::north, true)),
+            "the upper half counts even though only the lower half weathers");
+}
+
 CIRCUIT_TEST("the order of random ticks is built again only for other chunks") {
     // Fifty players over 120 by 120 chunks: all move in every tick, by a
     // hair, and one in ten ticks each goes a third of a block on.
@@ -146,6 +159,74 @@ CIRCUIT_TEST("cactus flowers and leaf litter drop on losing support without loot
     require(count_items(s.strict->dump(), items::leaf_litter) == 2, "two segments");
     s.step({place({11, 64, 3}, blocks::air())});
     require(count_items(s.strict->dump(), items::leaf_litter) == 3, "one more segment");
+}
+
+CIRCUIT_TEST("plants losing support after a restart drop their fixed stacks without loot tables") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(game);
+        const auto release = s.bundle.schema.content_release;
+        s.step({ticket(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0}, SetDayTime{6000}});
+        const auto field = named(release, "farmland"), log = named(release, "jungle_log");
+        s.step({place({2, 64, 2}, field), place({5, 64, 2}, field), place({8, 64, 2}, field),
+                place({11, 64, 2}, field), place({14, 64, 2}, field), place({2, 65, 7}, log), place({5, 65, 7}, log),
+                place({8, 64, 8}, named(release, "dirt")), place({11, 64, 8}, field)});
+        s.step({place({2, 65, 2}, named(release, "potatoes", {{"age", "2"}})),
+                place({5, 65, 2}, named(release, "beetroots", {{"age", "1"}})),
+                place({8, 65, 2}, named(release, "torchflower_crop", {{"age", "1"}})),
+                place({11, 65, 2}, named(release, "pitcher_crop", {{"half", "lower"}, {"age", "0"}})),
+                place({14, 65, 2}, named(release, "pitcher_crop", {{"half", "lower"}, {"age", "1"}})),
+                place({2, 65, 8}, named(release, "cocoa", {{"facing", "north"}, {"age", "1"}})),
+                place({5, 65, 8}, named(release, "cocoa", {{"facing", "north"}, {"age", "2"}})),
+                place({8, 65, 8}, named(release, "pitcher_plant", {{"half", "lower"}})),
+                place({8, 66, 8}, named(release, "pitcher_plant", {{"half", "upper"}}))});
+        if (release == "1.21.8") s.step({place({11, 65, 8}, named(release, "cactus_flower"))});
+        s.open(s.strict->dump());
+        const auto air = blocks::air();
+        s.step({place({2, 64, 2}, air), place({5, 64, 2}, air), place({8, 64, 2}, air),
+                place({11, 64, 2}, air), place({14, 64, 2}, air), place({2, 65, 7}, air), place({5, 65, 7}, air),
+                place({8, 64, 8}, air), place({11, 64, 8}, air)});
+        const auto state = s.strict->dump();
+        require(count_items(state, items::potato) == 1 && count_items(state, items::beetroot_seeds) == 1 &&
+                count_items(state, items::torchflower_seeds) == 1, "one planting item per field crop");
+        require(count_items(state, items::pitcher_pod) == 2 && count_items(state, items::pitcher_plant) == 1 &&
+                s.at({8, 66, 8}).is_air(), "one pod per young crop and one plant for both halves");
+        require(count_items(state, items::cocoa_beans) == 4, "one bean from young cocoa and three from ripe cocoa");
+        if (release == "1.21.8") require(count_items(state, items::cactus_flower) == 1, "the flower falls");
+    }
+}
+
+CIRCUIT_TEST("bone meal on mushrooms, fungi and azaleas takes its first roll without a generator") {
+    constexpr PlayerKey gardener{12, 18};
+    constexpr BlockPos plant{8, 65, 8};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(game);
+        const auto release = s.bundle.schema.content_release;
+        s.step({ticket(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0},
+                place({8, 64, 10}, blocks::stone()), PlayerPresence{gardener, {8.5, 65, 10.5}}, PlayerMode{gardener, 0}});
+        const auto try_meal = [&](std::string_view name, std::string_view ground, bool accepts) {
+            const auto before = named(release, name);
+            s.step({place(plant, blocks::air()), place(plant.relative(Direction::down), named(release, ground)),
+                    place(plant, before), SetPlayerSlot{gardener, hotbar_first, {items::bone_meal, 5}}});
+            s.step({PlayerUse{gardener, hotbar_first, plant, Direction::up, Direction::north, Direction::north, false, true, 3, 3}});
+            const auto effects = of_kind(s.strict->events(), TraceKind::level_event);
+            require(effects.size() == unsigned(accepts) && (!accepts || (effects.front().pos == plant &&
+                    effects.front().a == 1505 && effects.front().b == 15)), "particles on accepted uses");
+            require(s.strict->player(gardener)->slots[hotbar_first].count == (accepts ? 4 : 5), "survival cost");
+            std::uint64_t draws = 0;
+            for (const auto& event : s.strict->trace())
+                if (event.key.phase == Phase::commands && event.kind == TraceKind::level_random_draw) draws += event.a;
+            require(draws == unsigned(accepts), "one growth roll when eligible");
+            require(s.at(plant) == before && of_kind(s.strict->trace(), TraceKind::block_changed).empty(),
+                    "no temporary removal without a feature");
+        };
+        try_meal("brown_mushroom", "mycelium", true);
+        try_meal("red_mushroom", "mycelium", true);
+        try_meal("crimson_fungus", "warped_nylium", false);
+        try_meal("crimson_fungus", "crimson_nylium", true);
+        try_meal("warped_fungus", "warped_nylium", true);
+        try_meal("azalea", "grass_block", true);
+        try_meal("flowering_azalea", "grass_block", true);
+    }
 }
 
 CIRCUIT_TEST("arrows stick in bamboo where it stands") {

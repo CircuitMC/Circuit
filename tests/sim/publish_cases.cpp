@@ -83,6 +83,86 @@ CIRCUIT_TEST("a column changed without its dirty mark is caught by the audit and
     }
 }
 
+CIRCUIT_TEST("publishing a hopper clock retains independent slots and the start of a piston move") {
+    ColumnStore store({-64, 384});
+    const BlockPos hopper{5, 0, 1}, piston{3, 0, 1};
+    const auto drop = [] {};
+    store.set_levels({}, {31, 31}, 1, drop);
+    store.write(hopper, blocks::hopper(), drop);
+    auto& entries = store.ensure_payload({}).block_entities;
+    auto& clock = *entries.emplace_back(hopper, std::make_unique<BlockEntity>()).second;
+    clock.kind = BlockType::hopper;
+    clock.slots.resize(5);
+    clock.slots[0] = {1, 2};
+    store.track(1, true);
+    const auto publish = [&](Tick tick, std::size_t changes, BlockState before) {
+        Published out;
+        store.publish(tick, out);
+        require(out.feed.block_entities.size() == changes && out.dirty.columns.size() == (changes ? 1u : 0u),
+                "the feed and persistence follow the live changes");
+        ColumnStore start({-64, 384});
+        start.share_start({}, store);
+        require(start.section(piston)->at(section_local_index(piston)) == before, "blocks before the tick");
+    };
+    store.touch({});
+    clock.ticked = 2;
+    publish(2, 1, blocks::air());
+    store.touch({});
+    --clock.slots[0].count;
+    publish(3, 1, blocks::air());
+    const auto moving = blocks::moving_piston(Direction::east, false);
+    store.write(piston, moving, drop);
+    auto& motion = *entries.emplace_back(piston, std::make_unique<BlockEntity>()).second;
+    motion.kind = BlockType::moving_piston;
+    motion.motion = 4;
+    ++clock.ticked;
+    publish(4, 2, blocks::air());
+    require(!store.start_piston(piston), "new piston has no earlier motion");
+    store.touch({});
+    motion.motion = 5;
+    publish(5, 1, moving);
+    require(store.start_piston(piston) == 4, "motion changed without a section edit");
+    store.write(piston, blocks::air(), drop);
+    entries.pop_back();
+    publish(6, 1, moving);
+    require(store.start_piston(piston) == 5, "removed piston remains visible at the start");
+    publish(7, 0, blocks::air()); // audit the retained image
+}
+
+CIRCUIT_TEST("scheduled ticks and torch history keep their live order without saving permutations") {
+    ColumnStore store({-64, 384});
+    store.set_levels({}, {31, 31}, 1, [] {});
+    for (int x = 0; x < 3; ++x)
+        store.schedule(TickList::block, {{x, 0, 1}, BlockType::repeater, 80, 0, static_cast<std::uint64_t>(x)});
+    auto& data = *store.payload({});
+    data.turn_offs = {{{1, 1, 1}, 1}, {{2, 1, 1}, 1}};
+    store.track(1, true);
+    const auto publish = [&](Tick now, bool dirty) {
+        Published out;
+        store.publish(now, out);
+        require(out.dirty.columns.size() == (dirty ? 1u : 0u), "only a change of contents needs saving");
+        Published idle;
+        store.publish(now + 1, idle); // the audit checks the exact stored order
+        require(idle.dirty.columns.empty(), "the image is current");
+    };
+    store.touch({});
+    std::swap(data.ticks[0][1], data.ticks[0][2]); // the head and drain order stay the same
+    std::ranges::reverse(data.turn_offs);
+    publish(2, false);
+    store.touch({});
+    data.turn_offs.front().second = 4;
+    publish(4, true);
+    store.touch({});
+    data.ticks[0][1].due = 81;
+    publish(6, true);
+    store.schedule(TickList::fluid, {{4, 0, 1}, BlockType::water, 90, 0, 3});
+    std::ranges::reverse(data.turn_offs);
+    publish(8, true);
+    const auto drained = store.drain(TickList::block, 80, 3);
+    require(drained.size() == 2 && drained[0].suborder == 0 && drained[1].suborder == 1, "the live heap drains in order");
+    publish(80, true);
+}
+
 CIRCUIT_TEST("an unloaded column changed before its dirty mark is refused by the audit") {
     const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
     const auto before = furnished(bundle, false);

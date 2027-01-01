@@ -61,6 +61,7 @@
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/enchantment_names.hpp>
+#include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
@@ -206,9 +207,9 @@ struct Placement {
     }
 };
 
-// The command subset describes one unmodified species. Require the full
-// shape rather than silently discarding nested data or inferring defaults.
-std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
+// One plain species, with a complete clock if one is supplied. The
+// configured cages in clicks.txt on 1.21.8 supply just SpawnData.
+std::optional<PassiveSpawner> parse_spawner(std::string_view input, bool default_clock) {
     if (!input.starts_with('{') || !input.ends_with('}')) return {};
     input.remove_prefix(1);
     input.remove_suffix(1);
@@ -250,7 +251,8 @@ std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
         input.remove_prefix(separator + 1);
         if (input.empty()) return {};
     }
-    if (!entity || std::ranges::find(seen, false) != seen.end() || !result.valid()) return {};
+    if (!entity || !result.valid()) return {};
+    if (std::ranges::contains(seen, false) && (!default_clock || std::ranges::contains(seen, true))) return {};
     return result;
 }
 
@@ -274,6 +276,10 @@ std::optional<PassiveSpawner> parse_spawner(const protocol::nbt::Tag& data, cage
     cell.plan = plan;
     if (!cell.valid_spawner()) return {};
     return result;
+}
+
+bool configured_spawner(std::string_view token) {
+    return token.starts_with("spawner{") || token.starts_with("minecraft:spawner{");
 }
 
 bool heart_id(std::string_view id) {
@@ -358,8 +364,8 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
             if (!value) return {};
             cell_data.emplace(std::move(*value));
         } else {
-            if (result.fill || (id != "spawner" && id != "minecraft:spawner")) return {};
-            result.spawner = parse_spawner(token.substr(brace));
+            if (result.fill || !configured_spawner(token)) return {};
+            result.spawner = parse_spawner(token.substr(brace), bundle.protocol == 772);
             if (!result.spawner && !capture) {
                 const auto data = storage_literal(token.substr(brace), bundle.protocol == 772);
                 if (data) result.spawner = parse_spawner(*data, result.plan);
@@ -729,12 +735,28 @@ struct DataTest {
     nbt_path::Path path;
 };
 
+// The two random_chance endpoints in talk_packs have a known result
+// independent of the draw. Other chances need the command's random stream.
+struct PredicateTest {
+    bool passed;
+
+    static std::optional<PredicateTest> parse(std::string_view text) {
+        const auto node = auth::Json::parse(text);
+        if (!node || node->members().size() != 2) return {};
+        const auto* kind = node->string("condition");
+        const auto* chance = node->find("chance");
+        if (!kind || (*kind != "minecraft:random_chance" && *kind != "random_chance") ||
+            !chance || chance->kind() != auth::Json::Kind::number) return {};
+        if (chance->as_number() != 0 && chance->as_number() != 1) return {};
+        return PredicateTest{chance->as_number() == 1};
+    }
+};
+
 struct FunctionTest { std::size_t id; };
 struct Condition {
     Position pos;
-    // A loaded-position check, block, dimension, score, inventory, data or online player test.
     std::variant<std::monostate, evidence::StateSpec, std::shared_ptr<const BlockArgument>, DimensionId, ScoreCondition, EntityTest,
-                 InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest> target;
+                 InventoryTest, DataTest, BiomeTest, AreaTest, PredicateTest, FunctionTest> target;
     bool unless{};
 };
 
@@ -1019,9 +1041,10 @@ struct InventoryLine {
 struct SummonLine {
     std::string text;
 };
-// `seed` and `list`, which the session answers.
+// Queries and staged commands answered by the session.
 struct SessionRead {
     std::string text;
+    bool grant_criterion{};
 };
 struct Locate {
     std::string name;
@@ -1030,7 +1053,7 @@ struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
                  DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
-                 std::shared_ptr<const OperationLine>> action;
+                 std::shared_ptr<const OperationLine>, CommandFailure> action;
     std::shared_ptr<const CallInput> arguments{};
 };
 
@@ -1039,7 +1062,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false,
-                                                std::uint8_t permission = 4, bool asks_world = false) {
+                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     // Any part of the text can become one NBT string.
@@ -1260,7 +1283,25 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "function") {
+            if (args[1] == "predicate") {
+                const auto id = function_name(args[2]);
+                if (!current || !id) return std::unexpected("expected a named predicate under v15");
+                const auto* files = packs ? packs->resources("predicate") : nullptr;
+                if (!files || !files->contains(*id)) {
+                    if (error) {
+                        const auto end = static_cast<std::size_t>(args[2].data() - text.data()) + args[2].size();
+                        if (bundle.protocol == 772)
+                            error->failure = CommandFailure{"argument.resource_or_id.no_such_element", {*id, "minecraft:predicate"}, end};
+                        else error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
+                            {"Failed to get element ResourceKey[minecraft:predicate / " + *id + "]"}, end};
+                    }
+                    return std::unexpected("unknown predicate");
+                }
+                const auto test = PredicateTest::parse(files->at(*id));
+                if (!test) return std::unexpected("unsupported execute predicate");
+                condition.target = *test;
+                args = args.subspan(3);
+            } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
                 if (!current || !id || args.size() == 3)
                     return std::unexpected("expected a known v15 function and a following modifier or run");
@@ -1449,13 +1490,44 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         step.action = std::move(line);
         return step;
     }
-    if ((args.front() == "seed" && args.size() == 1) ||
+    if (error && permission >= 3 && args.front() == "debug" && bundle.rules && bundle.rules->id == portal_rules) {
+        CommandReader in(text, static_cast<std::size_t>(args.front().data() - text.data()));
+        (void)in.token();
+        in.need();
+        const auto verb = in.literal({"start", "stop", "function"});
+        if (verb == 2) {
+            in.need();
+            (void)in.token();
+        }
+        in.finish();
+        if (!in.ok()) {
+            error->failure = in.failure();
+            return std::unexpected("invalid debug command");
+        }
+        if (verb != 2 && !std::ranges::all_of(step.modifiers, store_modifier))
+            return std::unexpected("expected an unbranched profile command");
+        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
+    // Single session actions may have stores. Never run a session change
+    // speculatively in a fork or while compiling a pack function.
+    const bool session_action = error && permission >= 2 && std::ranges::all_of(step.modifiers, store_modifier) &&
+        (args.front() == "reload" || args.front() == "datapack" ||
+         (args.front() == "recipe" && args.size() == 4 && (args[1] == "give" || args[1] == "take") &&
+          args[2] == "@s" && protocol::valid_identifier(args[3])) ||
+         (args.front() == "advancement" && (args.size() == 5 || args.size() == 6) &&
+          (args[1] == "grant" || args[1] == "revoke") && args[2] == "@s" && args[3] == "only" &&
+          protocol::valid_identifier(args[4])));
+    const bool grant = !error && !expanded && step.modifiers.empty() && args.size() == 6 &&
+        args[0] == "advancement" && args[1] == "grant" && args[2] == "@s" && args[3] == "only" &&
+        protocol::valid_identifier(args[4]);
+    if (session_action || grant || (args.front() == "seed" && args.size() == 1) ||
         (bundle.protocol == 772 && args.front() == "version" && args.size() == 1 && permission >= 2 &&
          !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "help" && !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "list" && (args.size() == 1 || (args.size() == 2 && args[1] == "uuids")))) {
         if (!bundle.rules || bundle.rules->id != portal_rules) return std::unexpected("expected a v15 session query");
-        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data()))};
+        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data())), grant};
         return step;
     }
     if (args.front() == "tp" || args.front() == "teleport" || args.front() == "rotate") {
@@ -1727,8 +1799,15 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     if (args.front() == "function") {
         if (args.size() < 2) return std::unexpected("expected one function name");
         const auto id = function_id(args[1], ids);
+        // In talk_packs a missing function fails at execution, so both
+        // stores receive zero. Static pack dependencies still have to resolve.
+        if (!id && spoken && args.size() == 2 && bundle.rules && bundle.rules->id == portal_rules) {
+            if (auto name = function_name(args[1])) {
+                step.action = CommandFailure{"arguments.function.unknown", {*name}};
+                return step;
+            }
+        }
         // Dynamic names are resolved when the expanded instruction runs.
-        // The out-of-range sentinel can only occur in an instantiated line.
         if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
             return std::unexpected("references an unknown function");
         step.action = id.value_or(ids.size());
@@ -1783,8 +1862,13 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         step.action = *parsed;
     } else if (auto placement = parse_placement(args, bundle, capture)) {
         step.action = *placement;
-    } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) return operation();
-    else {
+    } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) {
+        // A compiled placement must validate the cage before any writes.
+        // The live operation parser accepts arbitrary block data.
+        if (!asks_world && args.front() == "setblock" && args.size() == 5 && configured_spawner(args.back()))
+            return std::unexpected("invalid spawner data");
+        return operation();
+    } else {
         return std::unexpected("uses an unsupported or malformed command");
     }
     return step;
@@ -1801,7 +1885,7 @@ struct Program {
     std::vector<std::string> lines; // the commands of the steps, as text
     std::size_t work{}, depth{1};
     std::string error;
-    bool tag{}, macro{};
+    bool tag{}, macro{}, forbidden{};
 
     void reject(std::size_t line, std::string_view reason) {
         if (error.empty()) error = std::format("{} {} {}", tag ? "member" : "line", line, reason);
@@ -2010,6 +2094,9 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             }
             auto step = parse_step(text, words, bundle, index->ids, index->models, &packs, components);
             if (!step) {
+                // A function file cannot call the level-three tracer. Such
+                // a file is absent even to an operator asking to trace it.
+                program.forbidden = words.size() >= 2 && words[0] == "debug" && words[1] == "function";
                 program.reject(line, step.error());
                 break;
             }
@@ -2066,7 +2153,11 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
     return result;
 }
 
-bool Functions::known(std::string_view name) const { return index_ && index_->ids.contains(std::string(name)); }
+bool Functions::known(std::string_view name) const {
+    if (!index_) return false;
+    const auto found = index_->ids.find(std::string(name));
+    return found != index_->ids.end() && !index_->programs[found->second].forbidden;
+}
 
 std::size_t Functions::size() const noexcept { return index_ ? index_->available : 0; }
 const std::vector<std::string>* Functions::lines(std::string_view name) const {
@@ -2174,6 +2265,8 @@ struct Invocation {
     const Invocation* parent{};
     bool needs_value{};
     std::optional<Branch> branch{};
+    bool placements_only{};
+    bool grants_only{};
 };
 
 struct Frame {
@@ -2840,6 +2933,11 @@ struct Plan {
     }
 
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
+        if (const auto* predicate = std::get_if<PredicateTest>(&guard.target)) {
+            if (!source.packs || source.packs->fingerprint() != source.fingerprint)
+                return std::unexpected("Predicate data does not match the active world.");
+            return predicate->passed != guard.unless;
+        }
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
             const auto& program = programs[call->id];
@@ -4578,6 +4676,24 @@ struct Plan {
             Invocation scope{{}, condition ? 0 : caller.stores,
                              !condition && caller.forwarding ? caller.invocation : nullptr,
                              aggregate && caller.stores != 0};
+            // A straight-line body of live placements has no deferred
+            // writes. Each placement and the final return see the changes
+            // made by the preceding one.
+            scope.placements_only = source.live && caller.invocation == root_invocation && !condition &&
+                !program.tag && !body.macro && std::ranges::all_of(body.steps, [](const Step& step) {
+                    const auto* op = std::get_if<std::shared_ptr<const OperationLine>>(&step.action);
+                    return op && (*op)->placement && (step.modifiers.empty() ||
+                        (step.modifiers.size() == 1 && std::holds_alternative<ReturnRun>(step.modifiers.front())));
+                });
+            // Stage the criteria together only for a direct call by the
+            // player receiving them. No other command can read halfway.
+            scope.grants_only = source.spoken && source.permission >= 2 && caller.invocation == root_invocation &&
+                !condition && !caller.stores && !caller.forwarding && !caller.entity &&
+                (!caller.actor || caller.actor == this->caller()) && !program.tag && !body.macro &&
+                std::ranges::all_of(body.steps, [](const Step& step) {
+                    const auto* read = std::get_if<SessionRead>(&step.action);
+                    return read && read->grant_criterion;
+                });
             Frame frame = caller;
             frame.stores = 0;
             frame.forwarding = false;
@@ -5098,6 +5214,17 @@ struct Plan {
                 if (!remaining) break;
             }
         }
+        if (top && source.spoken && !request->give && players->size() == 1) {
+            const auto& target = *players->front();
+            if (!total) return refuse({"clear.failed.single", {std::string(target.name)}}, frame, top, false);
+            const bool modern = source.bundle.protocol == 772;
+            auto reply = view::command_feedback::typed_arguments(
+                request->count ? "commands.clear.success.single" : "commands.clear.test.single",
+                {Tag::int_(total), view::player_label(source.scores, {target.key.hi, target.key.lo},
+                                                       std::string(target.name), modern)}, modern);
+            if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
+            report.feedback.push_back(std::move(reply));
+        }
         if (top) report.reply = Reply::group;
         return deliver(frame, total > 0, total);
     }
@@ -5595,6 +5722,50 @@ struct Plan {
         return {};
     }
 
+    // A replayed fill carries a state mask. Narrow it on the world thread,
+    // immediately before the fill runs. If two cells of the very same state
+    // disagree, no such mask exists. Never let that broaden a replacement.
+    std::expected<void, std::string> filter_contents(FillBlocks& op, const Tag& pattern, const Frame& frame) {
+        if (!source.live) {
+            if (source.item_error) source.item_error->live = true;
+            return std::unexpected("A fill with block data needs the running world.");
+        }
+        if (frame.invocation != root_invocation || !report.placements.empty() || !source.read_block)
+            return std::unexpected("Block data needs a single live fill.");
+        const auto a = op.first, b = op.last;
+        if (!within_border(a) || !within_border(b) || !source.bundle.shape(frame.level).contains_y(a.y) ||
+            !source.bundle.shape(frame.level).contains_y(b.y))
+            return std::unexpected("The fill crosses the world limits.");
+        const auto volume = (std::int64_t{1} + std::abs(a.x - b.x)) * (1 + std::abs(a.y - b.y)) * (1 + std::abs(a.z - b.z));
+        if (std::cmp_greater(volume, max_source_modifiers - area_work))
+            return std::unexpected("Block comparison work limit exceeded.");
+        area_work += static_cast<std::size_t>(volume);
+        std::map<std::uint32_t, bool> accepted;
+        for (int y = std::min(a.y, b.y); y <= std::max(a.y, b.y); ++y)
+            for (int z = std::min(a.z, b.z); z <= std::max(a.z, b.z); ++z)
+                for (int x = std::min(a.x, b.x); x <= std::max(a.x, b.x); ++x) {
+                    const BlockPos pos{x, y, z};
+                    const auto state = source.engine.block(frame.level, pos);
+                    if (!state || state->is_unloaded()) return std::unexpected("The fill needs loaded blocks.");
+                    const auto id = gameplay::registry_equivalent(*state);
+                    if (!id || !op.filter.contains(*id)) continue;
+                    const auto box = source.engine.block_entity(frame.level, pos);
+                    if (!box) return std::unexpected("Block contents are unavailable.");
+                    const auto root = *box ? source.read_block(**box, *state, pos, {}) :
+                        implicit_block_data(*state, pos, source.bundle.protocol == 772);
+                    if (!root && (*box || !gameplay::registry::block_entity_type(*id).empty()))
+                        return std::unexpected("Block contents are unavailable.");
+                    const bool hit = root && nbt_path::matches(*root, pattern);
+                    const auto [it, fresh] = accepted.try_emplace(*id, hit);
+                    if (!fresh && it->second != hit)
+                        return std::unexpected("Cannot filter different contents of the same state.");
+                }
+        std::vector<std::uint32_t> states;
+        for (const auto& [id, hit] : accepted) if (hit) states.push_back(id);
+        op.filter = *StateFilter::of(states);
+        return {};
+    }
+
     std::expected<void, std::string> operation_action(const OperationLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.allow_operations) return std::unexpected("An authorized world operation source is required.");
         std::vector<std::vector<EntityTarget>> groups;
@@ -5678,6 +5849,10 @@ struct Plan {
         } else if (auto* fill = std::get_if<FillBlocks>(&op)) {
             if (!operation_corner(line.positions.front(), frame, fill->first) || !operation_corner(line.positions.back(), frame, fill->last))
                 return std::unexpected("The placement needs a settled source.");
+            if (line.filter_data) {
+                if (fork) return std::unexpected("A fill with block data cannot fork.");
+                if (auto ok = filter_contents(*fill, *line.filter_data, frame); !ok) return ok;
+            }
         } else if (auto* biome = std::get_if<FillBiome>(&op)) {
             if (!operation_corner(line.positions[0], frame, biome->first) || !operation_corner(line.positions[1], frame, biome->last))
                 return std::unexpected("The biome region needs a settled source.");
@@ -5705,7 +5880,8 @@ struct Plan {
             return std::unexpected("This command needs the running world.");
         }
         // The lines before it are not in the world yet.
-        if (frame.invocation != root_invocation) return std::unexpected("Generation needs the live level.");
+        if (frame.invocation != root_invocation && !frame.invocation->placements_only)
+            return std::unexpected("Generation needs the live level.");
         auto at = block_of(origin(frame));
         if (!line.positions.empty() && !operation_corner(line.positions.front(), frame, at))
             return std::unexpected("The placement needs a settled source.");
@@ -5932,6 +6108,8 @@ struct Plan {
     }
 
     std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {
+        if (const auto* failure = std::get_if<CommandFailure>(&step.action))
+            return refuse(*failure, frame, top, fork);
         if (const auto* line = std::get_if<std::shared_ptr<const OperationLine>>(&step.action))
             return operation_action(**line, frame, top, fork);
         if (const auto* status = std::get_if<StatusLine>(&step.action))
@@ -6026,6 +6204,8 @@ struct Plan {
         }
         if (const auto* read = std::get_if<SessionRead>(&step.action)) {
             if (!authorized_actor()) return std::unexpected("Unauthorized query.");
+            if (read->text.starts_with("debug function ") && frame.forwarding)
+                return refuse({"commands.debug.function.noReturnRun"}, frame, top, fork);
             if (read->text == "version") {
                 if (top) report.reply = Reply::group;
                 if (top || fork) for (auto& line : view::command_feedback::version_reply()) {
@@ -6036,14 +6216,21 @@ struct Plan {
             }
             if (!source.read_session) return std::unexpected("This query has no session to answer it.");
             const auto before = report.feedback.size();
-            const auto value = source.read_session(read->text, top || fork ? &report.feedback : nullptr);
+            if (read->grant_criterion && !frame.invocation->grants_only)
+                return std::unexpected("Expected a direct call granting criteria to the sender.");
+            const auto value = source.read_session(read->text, !read->grant_criterion && (top || fork) ? &report.feedback : nullptr);
             for (std::size_t i = before; i < report.feedback.size(); ++i)
                 if (!feedback_budget.spend(report.feedback[i])) return std::unexpected("Query output too large.");
             if (!value && (read->text == "help" || read->text.starts_with("help ")))
                 return refuse({"commands.help.failed"}, frame, top, fork);
+            if (!value && source.item_error && source.item_error->failure) {
+                if (source.item_error->failure->cursor) return std::unexpected("Invalid session command.");
+                return deliver(frame, false, 0);
+            }
             if (!value) return std::unexpected("This query is disabled.");
             if (top) report.reply = Reply::group;
-            return deliver(frame, true, *value);
+            const bool book = read->text.starts_with("recipe ") || read->text.starts_with("advancement ");
+            return deliver(frame, !book || *value != 0, *value);
         }
         if (const auto* literal = std::get_if<LiteralReturn>(&step.action)) {
             if (!source.sender.allowed) return std::unexpected("An authorized return is required.");
@@ -6060,6 +6247,10 @@ struct Plan {
             };
             if (*call >= programs.size()) return fail();
             const auto& program = programs[*call];
+            if (program.forbidden) {
+                if (top && source.spoken) return refuse({"arguments.function.unknown", {program.name}}, frame, top, fork);
+                return fail();
+            }
             if (source.split_call && !step.arguments && !frame.capturing() && frame.invocation == root_invocation &&
                 source.split_call(program.name)) {
                 CallFrame from{origin(frame), frame.level, frame.rotation, frame.eyes, frame.entity};
@@ -6397,13 +6588,15 @@ std::expected<CommandReport, std::string> Functions::execute(
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                             false, source.permission, source.live || source.item_error);
+                             false, source.permission, source.live || source.item_error,
+                             source.spoken && source.sender.allowed && !source.block_source);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;
-    if (const auto* call = std::get_if<std::size_t>(&root->action)) {
+    if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
         const auto& program = index.programs[*call];
-        if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
+        if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
+            return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
         work = program.work;
     }
     for (const auto& modifier : root->modifiers) {

@@ -4131,7 +4131,12 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
             if (!b.get(b.r.i32(), be.lit_time) || !b.get(b.r.i32(), be.lit_total) || !b.get(b.r.i32(), be.cook_time)
                 || !b.get(b.r.i32(), be.cook_total))
                 return false;
-            if (be.lit_time < 0 || be.lit_total < 0 || be.cook_time < 0 || be.cook_total < 0) return false;
+            // A lectern stores the page number here. A loaded book with
+            // no pages can have page -1.
+            const bool blank = b.base == detail::player_format && be.kind == gameplay::BlockType::lectern &&
+                be.slots.size() == 1 && be.slots.front().item == gameplay::items::writable_book &&
+                be.slots.front().count == 1 && be.slots.front().components.empty();
+            if (be.lit_time < 0 || be.lit_total < 0 || be.cook_time < (blank ? -1 : 0) || be.cook_total < 0) return false;
         }
         if (b.base >= 32) {
             if (!b.get(b.r.u16(), be.disabled) || !b.get(b.r.i32(), be.crafting_ticks)) return false;

@@ -53,13 +53,15 @@ bool Sessions::request_respawn(Player& p, const runtime::Engine& engine) {
         if (!projects(dim)) return false;
         // Only the committed simulation decides if a point is blocked.
         // Load the column first, including neighbours for a bed or anchor.
+        const auto& shape = bundle_.shape(dim);
+        const int y = std::clamp(at.y, shape.min_y, shape.min_y + shape.height - 1);
+        const auto center = engine.block(dim, {at.x, y, at.z});
         const auto ready = [&](int dx, int dz) {
-            const BlockPos cell{at.x + dx, std::clamp(at.y, bundle_.shape(dim).min_y,
-                bundle_.shape(dim).min_y + bundle_.shape(dim).height - 1), at.z + dz};
+            const BlockPos cell{at.x + dx, y, at.z + dz};
             return !within_border(cell) || static_cast<bool>(engine.block(dim, cell));
         };
-        const bool loaded = point->forced ? ready(0, 0) :
-            ready(-2, -2) && ready(-2, 2) && ready(2, -2) && ready(2, 2);
+        const bool neighbors = !point->forced || (center && y == at.y && gameplay::detail::spawn_uses_neighbors(dim, *center));
+        const bool loaded = center && (!neighbors || (ready(-2, -2) && ready(-2, 2) && ready(2, -2) && ready(2, 2)));
         if (!loaded) {
             if (a.waiting_for_spawn || next_ticket_ >= INT32_MAX) return false;
             const AddTicket load{static_cast<std::uint32_t>(next_ticket_), chunk_of(at), 0, TicketType::post_teleport, 32, 5};
@@ -444,7 +446,13 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             return true;
         }
         if (instrument) {
-            if (current->slots[slot] == item) start_instrument(p, slot, item, out);
+            if (current->slots[slot] != item) return true;
+            if (item.item == gameplay::items::spyglass && p.profile.game_mode != 1 && (!ticking_.frozen || ticking_.steps)) {
+                const PlayerUseItem look{p.key(), slot, p.position, yaw, pitch, 4.5, true, {}, true, false, false,
+                                         spawn_guard(p, engine)};
+                if (!commands_.admit(look, p.dimension)) return true;
+            }
+            start_instrument(p, slot, item, out);
             return true;
         }
         if (thrown || rod) {

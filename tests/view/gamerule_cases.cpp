@@ -167,6 +167,29 @@ CIRCUIT_TEST("gamerule uses restored values, respects the command gate and check
     }
 }
 
+CIRCUIT_TEST("local game rule and clock replies follow sendCommandFeedback without an operator menu") {
+    // tests/fixtures/commands/talk_quiet-*.txt on both official servers.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.selected({});
+        h.command("gamerule sendCommandFeedback false");
+        h.command("time query daytime");
+        h.command("gamerule sendCommandFeedback");
+        h.tick();
+        require(messages(h).empty() && h.engine->dump().game_rules.at("sendCommandFeedback") == 0,
+                "the write and both queries are quiet");
+        h.command("gamerule doDaylightCycle maybe");
+        h.command("gamerule sendCommandFeedback true");
+        h.tick();
+        const auto replies = messages(h);
+        require(replies.size() == 3 && translation(red_part(replies[0])) == "parsing.bool.invalid maybe" &&
+                translation(replies[2]) == "commands.gamerule.set sendCommandFeedback true",
+                "errors stay visible and enabling feedback confirms itself");
+    }
+}
+
 CIRCUIT_TEST("gamerule queries share admitted changes between players but replies stay with the sender") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, identity_rules, nullptr, 0, true);

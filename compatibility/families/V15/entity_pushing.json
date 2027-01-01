@@ -9,7 +9,7 @@
   "deviations": [
     "living creatures do not push each other, boats or minecarts",
     "a body pushed without an end keeps a speed of at most 64 blocks a tick; the official 1.21.8 server lets it grow (150 after 1500 ticks beside a full boat)",
-    "players are pushed as the other kinds but have not been compared",
+    "the piston push and honey carry loops omit player avatars, which have not been compared",
     "a body that a retracting base touches can end 2e-8 of a block away"
   ],
   "cases": [
@@ -36,5 +36,5 @@
     "machine/carts_meet",
     "machine/carts_and_stands"
   ],
-  "note": "Entities pushed out of the space a moving block sweeps through each step (0.01 beyond it, at most 0.51 a tick on each axis); moving blocks collide where they stand, and what moves along with a structure lets its passengers through; moving slime blocks set the speed along their motion to one block a tick; slime blocks bounce what lands on them at 80%; compared for one entity of each kind that both servers push, and between boats, minecarts and armor stands"
+  "note": "Moving blocks push entities 0.01 beyond the swept space, at most 0.51 per tick on each axis. Blocks moving together let their passengers through. Moving slime sets speed along its motion to one block per tick. In v15 living bodies bounce off slime at full vertical speed and items at 80%. Comparisons cover one entity of each kind that both servers push and contacts between boats, minecarts and armor stands."
 }

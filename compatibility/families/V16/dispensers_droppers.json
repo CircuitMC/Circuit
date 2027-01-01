@@ -15,10 +15,11 @@
     "client/armor2"
   ],
   "deviations": [
-    "dispensed projectiles, fire, shears, boats, bottles, honeycomb, glowstone and water bottles at their targets, golem and wither heads, other fluids, other minecarts, spawn eggs, armor stands and shulker boxes are not modeled: those items stay",
+    "Brushes, axolotl and tadpole buckets and unsupported spawn eggs stay in the dispenser.",
     "before v15, armor goes onto the first non-spectator player by key whose standing box meets the cell in front, including a dead player who has not respawned. Heads and saddles eject under those rules",
     "the recordings show saddles ejected into empty space. Under v15 a dispenser can saddle an eligible adult mount in both releases and fit a harness to an adult happy ghast in 1.21.8. These uses on mounts still need recordings",
-    "level events are sent for items a dispenser ejects (not minecarts off rails) and armor put on only, not for droppers, the other uses or a dispenser that fails"
+    "Equipment support depends on the wearer and protocol. In 1.21.8 an undead target without a body or saddle slot leaves that item in the dispenser.",
+    "Circuit sends no dispenser click or smoke for TNT, bone meal or minecarts ejected off rails. These effects need recordings."
   ],
-  "note": "Fired 4 ticks after power reaches them or the block above them, from a random filled slot (level-random draws); droppers fill the container in front or eject; dispensers eject items (position, motion and draws exact), prime TNT, pour and fill water and lava buckets, set minecarts on rails, put armor and elytras on the player in front whose slot for it is empty (else eject them), with their sound and smoke (level events 1000 and 2000)"
+  "note": "Power at the block or the block above schedules a pulse 4 ticks later. The level random selects a filled slot. Droppers transfer one item or eject it if there is no container. In v15 dispensers also launch projectiles and fireworks, prime TNT, place vehicles, armor stands, heads and shulker boxes, use supported spawn eggs, and equip eligible players and mobs in section and arrival order. They handle water, lava, powder snow and four fish buckets, bottles, mud, wax, anchor charges, bone meal, ignition and shearing. Sound and smoke depend on the action. Earlier rules support fewer uses."
 }

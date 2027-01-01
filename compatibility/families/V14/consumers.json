@@ -13,8 +13,8 @@
     "trace/note_play"
   ],
   "deviations": [
-    "bells, copper bulbs and the other consumers are not modeled",
+    "bell strikes do not model raid resonance",
     "player heads with a note block sound of their own play nothing"
   ],
-  "note": "Doors, trapdoors and fence gates of every kind open and close with the power around them and by hand (iron ones only by power), quietly, with a level-random draw for the sound; note blocks take the instrument of the block below or a head above and play on a rising signal and when used, as block events that draw for the sound"
+  "note": "Power operates doors, trapdoors and fence gates. Non-iron ones also open and close by hand. Note blocks take their instrument from the block below or a head above and play on a rising signal, a use or a hit. In v15 a rising signal rings a bell or toggles a copper bulb. A player or projectile can strike a bell on a side allowed by its mount. A lit bulb gives comparators a signal of 15."
 }

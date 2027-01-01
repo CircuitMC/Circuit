@@ -95,8 +95,10 @@ Bytes Wire::vibration(const TraceRecord& source, const TraceRecord& travel) cons
         travel.c > 15) throw std::invalid_argument("invalid vibration path");
     --prior.seq;
     const auto state = sensor_state(travel.a, !travel.c);
-    if (source.key != prior || travel.b > (sensor::calibrated(state) ? 16U : 8U) ||
-        (travel.c && sensor::read(state).stage != sensor::Stage::inactive)) throw std::invalid_argument("invalid vibration travel");
+    // Selection requires an inactive sensor. The same listener can change
+    // phase before its block entity emits the particle for that selection.
+    if (source.key != prior || travel.b > (sensor::calibrated(state) ? 16U : 8U))
+        throw std::invalid_argument("invalid vibration travel");
 
     protocol::Writer w;
     w.boolean(false).boolean(false).f64(from.x).f64(from.y).f64(from.z)

@@ -297,7 +297,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         if (*chat < 0 || *chat > 2 || *hand < 0 || *hand > 1 || *particles < 0 || *particles > 2 || r.remaining())
             return std::unexpected(CodecError::malformed);
         return done(intent::ClientInformation{*parts, static_cast<std::uint8_t>(*hand), *listings, *distance,
-                                              static_cast<std::uint8_t>(*chat)});
+                                              static_cast<std::uint8_t>(*chat), std::move(*locale)});
     }
     if (id == i.sb_container_close) {
         TRY(window, r.varint());

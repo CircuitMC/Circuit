@@ -14,5 +14,5 @@
     "placement/clicks",
     "growth/placement_replaces"
   ],
-  "note": "17 item cases, building blocks on both versions (client/building), and every placed state of every block item in fifteen contexts (placement/official_items), and what clicks with 111 items do in the scenes chosen from 175 (placement/clicks)"
+  "note": "Both releases have building cases (client/building) and a report of every block item in fifteen contexts (placement/official_items). The 1.21.8 click recording covers 116 items in selections from 372 scenes. The 1.21.4 recording lists the differences and omissions (placement/clicks)."
 }

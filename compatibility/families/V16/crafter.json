@@ -6,7 +6,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Crafters triggered by power at the block craft their grid 4 ticks later by the official data packs' crafting recipes, deliver the result and the remainders to the container in front or throw them out whole as dispensers throw items, show that they crafted for 6 ticks, fill evenly from hoppers and droppers, give items to hoppers and drive comparators by their filled slots, as both official servers do tick by tick",
+  "note": "Power at the block triggers a craft 4 ticks later using the official data packs' recipes. The result and then the remainders go to the container in front. Each stack's overflow ejects whole. Crafters show a successful craft for up to 6 ticks, fill evenly from hoppers and droppers and give items to hoppers. Comparators count both occupied and disabled slots.",
   "cases": [
     "trace/crafters",
     "trace/crafters_more",

@@ -33,6 +33,6 @@
     "each level keeps its own random sequences; the official servers keep one set for the world",
     "tables that copy components or name dynamic contents (shulker boxes, banners, decorated pots) are not used",
     "modeled blocks ignore their tables, so silk touch does not change their drops",
-    "built-in creature deaths and shearing use dedicated rules, though the reward compiler also loads their tables"
+    "creature deaths and shearing use loaded tables when available, with separate rules for equipment, cargo and experience"
   ]
 }

@@ -93,21 +93,11 @@ void tick_crafter(RuleContext& ctx, BlockPos pos, BlockState s) {
     auto result = made ? made->result : special ? special->result : ItemStack{};
     if (result.empty()) return; // it fails
     // An extended map goes out as its new map, one id each (client/crafter_map).
-    if (special && special->kind == recipes::Special::Kind::map_extending) {
-        const auto marked = result;
-        result = taken_marked_map(ctx, marked);
-        add_marked_map(ctx, marked);
-    }
-    be->crafting_ticks = crafting_ticks;
-    set_crafter(ctx, pos, s.with_extra(1));
+    const bool extending = special && special->kind == recipes::Special::Kind::map_extending;
+    if (extending) result = taken_marked_map(ctx, result);
     std::vector<ItemStack> remainders;
     for (std::size_t k = 0; k < grid.size(); ++k) {
         if (grid[k].empty()) continue;
-        auto next = be->slots[k];
-        next.count = static_cast<std::uint8_t>(next.count - 1);
-        if (next.count == 0) next = {};
-        ctx.record(TraceKind::inventory_changed, pos, k, contracts::pack_stack(be->slots[k]), contracts::pack_stack(next));
-        be->slots[k] = next;
         if (special && special->kept == k) {
             auto kept = grid[k];
             kept.count = 1;
@@ -115,6 +105,18 @@ void tick_crafter(RuleContext& ctx, BlockPos pos, BlockState s) {
         } else if (const auto left = recipes::remainder(grid[k].item); !left.empty()) {
             remainders.push_back(left);
         }
+    }
+    if (ctx.bundle().rules->id == contracts::portal_rules &&
+        !can_deliver_craft(ctx, pos.relative(s.facing()), contracts::opposite(s.facing()), result, remainders)) return;
+    if (extending) add_marked_map(ctx, special->result);
+    be->crafting_ticks = crafting_ticks;
+    set_crafter(ctx, pos, s.with_extra(1));
+    for (std::size_t k = 0; k < grid.size(); ++k) {
+        if (grid[k].empty()) continue;
+        auto next = be->slots[k];
+        if (--next.count == 0) next = {};
+        ctx.record(TraceKind::inventory_changed, pos, k, contracts::pack_stack(be->slots[k]), contracts::pack_stack(next));
+        be->slots[k] = next;
     }
     container_changed(ctx, pos);
     deliver(ctx, pos, s.facing(), result);
@@ -125,9 +127,9 @@ void tick_crafter(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void tick_crafter_entity(RuleContext& ctx, BlockPos pos, BlockState s) {
-    auto* be = ctx.block_entity(pos);
+    const auto* be = ctx.peek_block_entity(pos);
     if (!be || be->crafting_ticks <= 0) return;
-    if (--be->crafting_ticks == 0) set_crafter(ctx, pos, s.with_extra(0));
+    if (--ctx.block_entity(pos)->crafting_ticks == 0) set_crafter(ctx, pos, s.with_extra(0));
 }
 
 } // namespace circuit::gameplay::detail

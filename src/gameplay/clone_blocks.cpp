@@ -128,13 +128,13 @@ Planned clone(RuleContext& ctx, const CloneAction& op, const PlacementBudget& bu
             BlockPos pos;
             BlockState before;
         };
-        const auto notify = [&](const std::vector<Update>& updates) {
+        const auto notify = [&](const std::vector<Update>& updates, bool removed) {
             for (const auto& [pos, before] : updates) {
                 // A strict copy still arrives: sand falls and water flows.
                 detail::on_placed(ctx, pos, ctx.block(pos), before);
                 if (op.strict) continue;
                 detail::notify_neighbors(ctx, pos, std::nullopt, before);
-                detail::shape_updates(ctx, pos, before, ctx.block(pos));
+                if (removed) detail::shape_updates(ctx, pos, before, ctx.block(pos));
             }
         };
         std::vector<Update> cleared, placed;
@@ -149,14 +149,20 @@ Planned clone(RuleContext& ctx, const CloneAction& op, const PlacementBudget& bu
                 const BlockPos pos{to.low.x + (cell.from.x - from.low.x), to.low.y + (cell.from.y - from.low.y),
                                    to.low.z + (cell.from.z - from.low.z)};
                 if (!ctx.world().contains_y(pos.y)) continue;
-                if (const auto before = exchange(ctx, pos, cell.state, cell.box ? &*cell.box : nullptr)) placed.push_back({pos, *before});
+                if (const auto before = exchange(ctx, pos, cell.state, cell.box ? &*cell.box : nullptr)) {
+                    placed.push_back({pos, *before});
+                    // Update the shapes present at the time of the write.
+                    // A chest copied below a torch must not dislodge the
+                    // torch that will be copied onto it later.
+                    if (!op.strict) detail::shape_updates(ctx, pos, *before, cell.state);
+                }
             }
-            notify(placed);
+            notify(placed, false);
         }
         if (!cleared.empty()) {
             const CommandActorLevel scope(ctx, op.source);
             std::erase_if(cleared, [&](const Update& u) { return !ctx.block(u.pos).is_air(); });
-            notify(cleared);
+            notify(cleared, true);
         }
     };
     return plan;

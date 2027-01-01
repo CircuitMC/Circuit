@@ -7,7 +7,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Furnaces, smokers and blast furnaces burn their fuel and cook by the official data packs' recipes (the first by the id's path, then its namespace), light and go out, fill and empty through hoppers by their faces and drive comparators, as both official servers do tick by tick; every item's burn time as both report it",
+  "note": "Furnaces, smokers and blast furnaces use the first matching data pack recipe ordered by path and then namespace. Every item's burn time matches both reports. Tick comparisons cover lighting, cooking, hopper transfers by face and comparator output. Under v15 rules, campfires and soul campfires cook up to four items independently using campfire recipes. Each slot saves its own progress and cooking time. While unlit, progress falls by two ticks per tick until it reaches zero.",
   "cases": [
     "trace/furnaces",
     "trace/furnaces_more",
@@ -20,7 +20,6 @@
   ],
   "deviations": [
     "an experience's rest below 1 comes by a random of Circuit's own, where the official servers draw from an unseeded random",
-    "several recipes give their experience in recipe id order, the official servers in a hash order",
-    "campfires do not cook"
+    "several recipes give their experience in recipe id order, the official servers in a hash order"
   ]
 }

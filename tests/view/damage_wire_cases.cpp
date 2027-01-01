@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
 #include "../../src/server/wire.hpp"
+#include "../../src/view/item_numbers.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/content.hpp>
 #include <stdexcept>
@@ -8,6 +9,17 @@
 namespace circuit::test {
 namespace {
 namespace items = gameplay::items;
+
+CIRCUIT_TEST("inventory item numbers match the named registry in each release") {
+    for (int version : {769, 772, 769}) {
+        const auto& tables = *protocol::ContentTables::for_protocol(version);
+        for (std::uint16_t item = 1; item <= items::max_id; ++item)
+            require(view::wire_item_number(tables, item) == tables.item_id(items::info(item)->name),
+                    "including items absent from one release");
+        require(!view::wire_item_number(tables, 0) && !view::wire_item_number(tables, UINT16_MAX),
+                "invalid rule ids have no wire number");
+    }
+}
 
 CIRCUIT_TEST("creative input projects damage once and inventory output writes its original VarInt once") {
     for (int version : {769, 772}) {

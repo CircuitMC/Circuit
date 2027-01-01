@@ -326,10 +326,15 @@ void rail_neighbor_changed(RuleContext& ctx, BlockPos pos, std::optional<BlockSt
 }
 } // namespace
 
-void rail_placed(RuleContext& ctx, BlockPos pos) {
+void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item) {
     Track(ctx, pos).place(has_neighbor_signal(ctx, pos), true);
-    // The others check themselves at once, as a neighbor update would.
     const auto s = ctx.block(pos);
+    // Only an item with a block_state override starts powered in hand.
+    // On an isolated rail the 1.21.8 click keeps that bit. The 1.21.4
+    // click samples power immediately (clicks.txt, powered_rail{powered:true}).
+    if (powered_item && ctx.bundle().protocol == 772 && ctx.bundle().rules->id == contracts::portal_rules &&
+        is_rail(s) && s.variant() == static_cast<std::uint8_t>(RailKind::powered) && s.flag() &&
+        !unsupported(ctx, pos, shape_of(s)) && Track(ctx, pos).potential_sides() == 0) return;
     if (is_rail(s) && !curves(s)) rail_neighbor_changed(ctx, pos, std::nullopt);
     if (const auto now = ctx.block(pos); is_detector(now)) check_detector(ctx, pos, now);
 }

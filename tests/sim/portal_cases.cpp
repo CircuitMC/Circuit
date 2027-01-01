@@ -293,6 +293,31 @@ CIRCUIT_TEST("flint and charges can ignite an elevated side only on a full frame
                 }
 }
 
+CIRCUIT_TEST("flint and steel counts successful ignition even on its last use") {
+    constexpr PlayerKey player{11, 17};
+    constexpr BlockPos pos{0, 63, 0};
+    constexpr auto target = pos.relative(Direction::up);
+    const auto use = PlayerUse{player, 36, pos, Direction::up, south, south, false, true, 3, 3};
+    for (const auto id : releases) {
+        Frames world(id, surface, portal_rules);
+        world.step({PlayerPresence{player, {0.5, 64, 2.5}}, PlayerMode{player, 0},
+                    place(pos, blocks::stone()), place(target, blocks::stone()),
+                    SetPlayerSlot{player, 36, {items::flint_and_steel, 1}}, use});
+        const auto check = [&](int used, int broken, ItemStack held) {
+            const auto inv = world.strict->player(player);
+            require(inv && inv->slots[36] == held &&
+                    inv->statistics.get(StatisticKind::used, "minecraft:flint_and_steel") == used &&
+                    inv->statistics.get(StatisticKind::broken, "minecraft:flint_and_steel") == broken,
+                    "only successful ignition counts and only the final use breaks the tool");
+        };
+        check(0, 0, {items::flint_and_steel, 1});
+        world.step({place(target, blocks::air()), use});
+        check(1, 0, {items::flint_and_steel, 1, 1});
+        world.step({place(target, blocks::air()), SetPlayerSlot{player, 36, {items::flint_and_steel, 1, 63}}, use});
+        check(2, 1, {});
+    }
+}
+
 CIRCUIT_TEST("only an accepted ignition sounds at the target and fire charges also reach their users") {
     constexpr PlayerKey player{11, 17};
     constexpr BlockPos pos{0, 63, 0};

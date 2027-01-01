@@ -434,7 +434,10 @@ Condition Compiler::condition(const Json& node, int depth) {
         }
         return [tests = std::move(tests)](Draw& d) { return !d.context.damage.empty() && pass(d, tests); };
     }
-    unsupported("condition minecraft:" + kind);
+    // Both releases have the 19 condition types above. An unknown type
+    // invalidates this entry. Unsupported fields of a known type still
+    // report Circuit's limitation at the point where they are read.
+    invalid("unknown condition minecraft:" + kind);
 }
 
 } // namespace circuit::server::rewards

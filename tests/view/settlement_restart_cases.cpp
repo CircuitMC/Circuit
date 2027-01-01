@@ -158,6 +158,32 @@ CIRCUIT_TEST("villagers resume gossip and call a single golem while calm") {
     }
 }
 
+CIRCUIT_TEST("villagers keep the remaining golem memory when their column returns") {
+    for (const auto* version : versions) {
+        Village h(version);
+        h.tick({SpawnResident{.position = {7.5,64.,8.5}}});
+        auto state = h.strict->dump();
+        auto& actor = state.level(level).entities.front();
+        auto& v = actor.edit_resident();
+        // As saved for f_villager1, including after the official upgrade.
+        v.last_slept = 77;
+        v.golem_delay = 55;
+        v.gift_delay = 400;
+        h.open(state);
+        h.tick({RemoveTicket{11}});
+        h.tick();
+        h.tick({ticket(12, {}, 0)});
+        h.tick();
+        const auto back = h.strict->dump().overworld().entities.at(0);
+        require(back.uuid == actor.uuid && back.id != actor.id && !back.tick_count &&
+                back.resident().last_slept == 77 && back.resident().golem_delay == 55 &&
+                !back.resident().gift_delay, "only the saved memories return with the villager");
+        h.tick();
+        require(h.strict->entity(level, back.id).value().resident().golem_delay == 54,
+                "the first active turn uses one tick of the memory");
+    }
+}
+
 CIRCUIT_TEST("villagers resume panic after the threat leaves") {
     for (const auto* version : versions) for (auto kind : {GroundSpecies::vindicator, GroundSpecies::zoglin, GroundSpecies::illusioner}) {
         Village h(version);
@@ -291,6 +317,37 @@ CIRCUIT_TEST("a villager offers a gift to a creative hero and ignores a spectati
                     gift->item_thrower() == h.strict->entity(level, {1})->uuid, "the villager threw seeds");
         }
     }
+}
+
+CIRCUIT_TEST("villagers give gifts to creative heroes and skip spectators and resting hours") {
+    // villages/hero_gifts, with the wait shortened to the first possible throw.
+    auto game = std::make_shared<GameData>();
+    const std::string table = "minecraft:gameplay/hero_of_the_village/unemployed_gift";
+    game->reward_tables.emplace(table, std::make_shared<const GiftTable>(table, 1));
+    const auto hero = effects::id("hero_of_the_village").value();
+    struct Scene { int time; std::uint8_t mode; bool gives; };
+    for (const auto* version : versions)
+        for (const auto scene : {Scene{6000,1,true}, Scene{6000,3,false}, Scene{0,0,false}, Scene{13000,0,false}}) {
+            Village h(version);
+            h.options.data = game;
+            h.open(h.strict->dump());
+            SpawnResident giver{.position = {7.5,64.,8.5}};
+            giver.profile.data.level = 2;
+            giver.profile.data.xp = 20;
+            h.tick({SetDayTime{scene.time}, giver, PlayerPresence{customer,{5.5,64.,8.5},scene.mode == 3},
+                    PlayerMode{customer,scene.mode}});
+            h.tick({PlayerEffect{customer, hero, 0, -1}});
+            auto ready = h.strict->dump();
+            auto& actor = ready.level(level).entities.front();
+            actor.edit_resident().gift_delay = VillageState::gift_attempt - 19;
+            h.open(ready);
+            h.tick();
+            const auto after = h.strict->dump();
+            const auto count = std::ranges::count_if(after.overworld().entities, [&](const Entity& e) {
+                return e.kind == EntityKind::item && e.item_thrower() == actor.uuid;
+            });
+            require(count == (scene.gives ? 1 : 0), std::format("gift at {} in mode {}", scene.time, scene.mode));
+        }
 }
 
 CIRCUIT_TEST("villagers resume the wait for a gift and throw it to the hero they see") {
