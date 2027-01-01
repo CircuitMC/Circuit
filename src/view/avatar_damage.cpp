@@ -30,7 +30,9 @@ protocol::Bytes Sessions::presence(const Player& p, std::string_view key) const 
     auto with = Tag::list(protocol::nbt::TagType::compound);
     with.push(display_name(p, bundle_.protocol == 772));
     auto line = Tag::compound();
-    line.set("with", std::move(with)).set("color", Tag::string("yellow")).set("translate", Tag::string(std::string(key)));
+    line.set("with", std::move(with));
+    line.set("color", Tag::string("yellow"));
+    line.set("translate", Tag::string(std::string(key)));
     return wire_.system_chat(line);
 }
 
