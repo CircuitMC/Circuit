@@ -3,6 +3,7 @@
 Compare the surface below each landing to separate rejected ground from a
 different sampling radius. Seed 1729, sixteen fresh players per layout, radius
 ten. Record the first position sent and the settled position separately.
+The last spawn is eight blocks inside the border to test a 48-block margin.
 """
 import math
 
@@ -15,9 +16,9 @@ SEEN = ("position", "respawn", "game_state_change", "game_event", "death_combat_
 def run(context):
     s = context.server
     s.setup("tick rate 100", "setworldspawn 0 64 0")
-    load(s, "the_end", 96, 0)
-    s.setup(END + "fill 96 79 0 104 79 8 obsidian", END + "fill 96 80 0 104 84 8 air",
-            END + "setblock 100 80 4 end_portal")
+    load(s, "the_end", -16, -16, 15, 15)
+    s.setup(END + "fill -4 99 -4 4 99 4 obsidian", END + "fill -4 100 -4 4 104 4 air",
+            END + "setblock 0 100 0 end_portal")
 
     def trip(name):
         c = s.join(name)
@@ -34,7 +35,7 @@ def run(context):
         c.send("client_command", actionId="perform_respawn")
         c.request(op="settle")
         second = landing(death)
-        s.setup(f"{END}tp {name} 100.5 80 4.5")
+        s.setup(f"{END}tp {name} 0.5 100 0.5")
         s.step(5)
         credits = c.rows()
         c.send("client_command", actionId="perform_respawn")
@@ -43,7 +44,7 @@ def run(context):
         c.quit()
         return [first, second, third]
 
-    for i, layout in enumerate(("water", "leaves", "cliff", "border")):
+    for i, layout in enumerate(("water", "leaves", "cliff", "border", "offset")):
         def area():
             s.setup("?fill -15 64 -15 15 74 15 air", "?fill -15 63 -15 15 63 15 stone")
             if layout == "water":
@@ -52,7 +53,11 @@ def run(context):
                 s.setup("fill 1 64 -15 15 64 15 oak_leaves[persistent=true]")
             elif layout == "cliff":
                 s.setup("fill 1 64 -15 15 72 15 stone")
-            else:
+            elif layout == "border":
                 s.setup("worldborder set 14")
+            else:
+                s.setup("worldborder set 256")
+                s.load(64, -16, 143, 15)
+                s.setup("fill 64 63 -15 143 63 15 stone", "setworldspawn 120 64 0")
             return [trip(f"guest{i}_{j}") for j in range(16)]
         context.case(layout, area)

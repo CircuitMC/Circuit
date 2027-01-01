@@ -3,7 +3,8 @@
 from deciding the next trial. Keep the packets before sending the response
 separate from those afterwards. A missing passenger with a surviving mount
 is a dismount. Compare links, surface and return gateway in opposite directions
-with and without a constructed island. Seed 1729, one of each fixed setup.
+with and without a constructed island. Test exact links on both sides of
+the 48-block border margin. Seed 1729, one of each fixed setup.
 """
 import math
 
@@ -56,7 +57,7 @@ def run(context):
         context.case(f"first exit {kind}", lambda: leave(kind))
 
     def gateway(sign):
-        # Use a 5 by 5 column window at the projected exit. Record the
+        # Use a 4 by 4 column window at the projected exit. Record the
         # actual linked coordinates even when the search goes past the window.
         center = 1024 * sign
         load(s, "the_end", center-32, -32, center+31, 31)
@@ -89,3 +90,14 @@ def run(context):
         return {"ticks": result, "return": other, "surface": surface}
     context.case("west cleared window", lambda: gateway(-1))
     context.case("east built island", lambda: gateway(1))
+
+    def exact(x):
+        s.setup("?kill @e[tag=token]", f"?{END} run setblock 64 90 0 air",
+                f"{END} run setblock 64 90 0 end_gateway{{exit_portal:[I;{x},90,0],ExactTeleport:1b}}",
+                f'{END} run summon item 64.5 90 0.5 {{Tags:[token],Item:{{id:"minecraft:apple",count:1}}}}')
+        return samples(s, 5, lambda t: [body(s, "@e[tag=token,limit=1]", optional=True),
+                                         data(s.ask(f"{END} run data get block 64 90 0"))])
+    load(s, "the_end", 64, 0, 127, 15)
+    s.setup("worldborder set 256", f"?{END} run fill 64 90 0 120 91 0 air")
+    for x in (79, 80, 81, 120):
+        context.case(f"exact exit x={x}", lambda: exact(x))

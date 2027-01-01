@@ -36,7 +36,8 @@ def run(context):
     def one(y):
         # A forced ticket in column 3 keeps column 1 at the border without 0.
         s.load(0, 0, 63, 15)
-        s.setup(f"?fill 12 {y} 4 20 {y} 12 air")
+        ceiling = min(319, y + 3)
+        s.setup(f"?fill 12 {y} 4 20 {ceiling} 12 air")
         viewers = [join(name) for name in ("alice", "bob")]
 
         def read(t):
@@ -45,9 +46,9 @@ def run(context):
         if any(not any(name in WANT[:2] for name, _ in rows) for rows in result["initial"]):
             raise ProbeError("no initial columns with light")
         for action, command in (("on", f"setblock 15 {y} 8 glowstone"),
-                                ("roof", f"fill 12 {y} 4 20 {y} 12 stone replace air"),
+                                ("roof", f"fill 12 {ceiling} 4 20 {ceiling} 12 stone replace air"),
                                 ("off", f"setblock 15 {y} 8 air"),
-                                ("clear", f"fill 12 {y} 4 20 {y} 12 air"),
+                                ("clear", f"fill 12 {ceiling} 4 20 {ceiling} 12 air"),
                                 ("return", f"setblock 15 {y} 8 glowstone")):
             s.setup(command)
             result[action] = samples(s, 6, read)

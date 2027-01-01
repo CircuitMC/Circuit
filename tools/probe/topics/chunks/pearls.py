@@ -40,7 +40,7 @@ def run(context):
         c = s.join(name)
         s.load(0, -16, 31, 15)
         throw(c, wet)
-        course = samples(s, 2 if wet else 1, read)
+        course = samples(s, 2, read)
         if wet:
             s.setup(nether + f"tp {name} 5.5 64 5.5")
             c.look(0, 0)

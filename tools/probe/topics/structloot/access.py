@@ -5,7 +5,7 @@ spectator, blocked lid, hopper or break identifies the actual trigger. Compare
 the halves with the two menus to infer ordering and access to a missing half.
 Only count the detached test if its loaded witnesses are [true, false].
 """
-from probekit.containers import IGLOO, WATCH, contents, dig, prepare
+from probekit.containers import IGLOO, WATCH, contents, dig, occupied, prepare
 from probekit.scene import drops, packets, passed, samples, window
 from probekit.stage import Stage
 
@@ -37,8 +37,12 @@ def run(context):
             stage.hold("alice", "diamond_axe")
         result = {"sealed": state(), "actions": []}
 
+        slots = []
+
         def see(label):
             rows = stage.read()
+            for r in rows.values():
+                slots.extend(occupied(r, 54 if double else 27))
             result["actions"].append([label, state(), {n: packets(context, r, WATCH) for n, r in rows.items()},
                                       stage.events(), drops(s)])
             return {n: window(r) for n, r in rows.items()}
@@ -62,7 +66,7 @@ def run(context):
             other.use_on(16 if double else 15, -60, 2, face=2)
             two = see(other.name)[other.name]
             if one is not None:
-                first.click(one, 0, mode=1)
+                first.click(one, slots[0] if slots else 0, mode=1)
                 first.request(op="settle")
                 s.step()
                 see("transfer")

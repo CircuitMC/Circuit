@@ -3,7 +3,8 @@
 rounding from fractional growth. Compare the first adult tick with the unfed
 control. Equal heal intervals above and below cover point to altitude, a
 difference to precipitation. Eight copies of every feeding and four of each
-height/weather pair, seed 1729. Ambient sounds are samples, silence is censored.
+height/weather pair, seed 1729. Two are inert and two have AI, returned
+to their original position before each tick. Silence is a bounded sample.
 """
 from probekit.scene import HEARD, body, data, packets
 from probekit.stage import Stage
@@ -17,6 +18,8 @@ def prepare(context):
         "function_tag:minecraft/tick.json": {"values": ["growth:tick"]},
         "function:growth/tick.mcfunction": "\n".join([
             "scoreboard players add #t growth 1",
+            *(f"execute as @e[tag=h{height}_{j}] run tp @s {i*5-1.5} {height} {j*5-4.5}"
+              for i, height in enumerate(HEIGHTS) for j in (1, 3, 5, 7)),
             "execute as @e[tag=patient] run function growth:health",
             "execute as @e[tag=baby] run function growth:age"]) + "\n",
         "function:growth/health.mcfunction": "\n".join([
@@ -69,9 +72,8 @@ def run(context):
         alice.rows()
         for i, height in enumerate(HEIGHTS):
             for j in range(8):
-                # No AI and the actual Pos at each change check for drift.
                 s.setup(f'summon happy_ghast {i*5-1.5} {height} {j*5-4.5} '
-                        f'{{Tags:["patient","h{height}_{j}"],Health:5f,NoGravity:1b,NoAI:1b}}')
+                        f'{{Tags:["patient","h{height}_{j}"],Health:5f,NoGravity:1b,NoAI:{1 - j % 2}b}}')
         s.step(1220)
         rows = alice.rows()
         # Count by index in batches. A missing first row would hide a broken pack.

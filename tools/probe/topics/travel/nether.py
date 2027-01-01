@@ -4,6 +4,8 @@ Reverse equal candidates to test creation order. On the way out compare x=120
 with the actual border at 128 and Circuit's 48-block margin. A fast item tests
 the separate 32-block relative offset. Seed 1729, eight fresh searches per
 layout at the same site, alternating construction order. One border control.
+If the summon clamps velocity, a separate displacement between contact and
+departure still tests which position is used, provided transfer survives it.
 """
 from probekit.crossing import crossing, light
 from probekit.scene import load, passed, samples
@@ -52,6 +54,15 @@ def run(context):
         s.setup('summon item 1.5 65 0.5 {Tags:[fast],Item:{id:"minecraft:apple",count:1},Motion:[0d,0d,40d]}')
         return samples(s, 4, lambda t: crossing(s, "fast"))
     context.case("fast across plane", fast)
+
+    def offset(z):
+        s.load(0, -48, 15, 47)
+        s.setup("?kill @e[tag=fast]", 'summon item 1.5 65 0.5 {Tags:[fast],Item:{id:"minecraft:apple",count:1}}')
+        contact = samples(s, 1, lambda t: crossing(s, "fast"))
+        s.setup(f"?tp @e[tag=fast] 1.5 65 {z + .5}")
+        return [contact, samples(s, 3, lambda t: crossing(s, "fast"))]
+    for z in (-40, -32, -31, 31, 32, 40):
+        context.case(f"moved by {z}", lambda: offset(z))
 
     def edge():
         s.load(64, -16, 127, 15)

@@ -16,6 +16,12 @@ def contents(s, x=0, y=-60, z=2):
     return data(s.ask(f"data get block {x} {y} {z}"), optional=True)
 
 
+def occupied(rows, count):
+    """Pick real cargo slots. The last 36 slots belong to the customer."""
+    return [i for way, packet, p in rows if way == "rx" and packet == "window_items"
+            for i, stack in enumerate(p["items"][:count]) if stack and stack.get("itemCount")]
+
+
 def sequences(s, prefix):
     s.setup("save-all flush")
     path = s.world / "data/random_sequences.dat"

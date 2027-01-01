@@ -27,7 +27,8 @@ def run(context):
         s.setup("?kill @e[tag=traveller]", "?kill @e[type=item]", "?clear alice")
         s.step(21)
         stage.read()
-        who = stage.summon(kind, .9, 64.25, .4, "Tags:[traveller],NoAI:1b,Rotation:[33f,0f]")
+        stage.summon(kind, .9, 64.25, .4, "Tags:[traveller],NoAI:1b,Rotation:[33f,0f]")
+
         def read(t):
             return [crossing(s, "traveller", "Health InLove Age"),
                     [packets(context, c.rows(), RIDING) for c in (alice, bob)]]
@@ -75,20 +76,21 @@ def run(context):
         alice.rows()
         s.setup("tp alice 1.5 64 0.5 0 30")
         s.step()
-        if action == "sleep":
+        if action.startswith("sleep"):
             alice.use_on(1, 64, 1, face=2)
             alice.request(op="settle")
         if action == "death":
             s.setup("kill alice")
+
         def read(t):
             return {"player": body(s, "alice", "Pos Dimension PortalCooldown SleepingX sleeping_pos Health", optional=True),
                     "bed": passed(s.ask("execute if block 2 64 1 red_bed[occupied=true]")),
                     "seen": packets(context, alice.rows(), RIDING + ("action_bar", "system_chat"))}
         before = read(0)
-        if action != "intact":
+        if action not in ("intact", "sleep intact"):
             s.setup("?setblock 1 64 0 air")
         if action == "death":
             alice.send("client_command", actionId="perform_respawn")
         return [before, samples(s, 8, read)]
-    for action in ("intact", "remove", "death", "sleep"):
+    for action in ("intact", "remove", "death", "sleep removed", "sleep intact"):
         context.case(action, lambda: interrupt(action))

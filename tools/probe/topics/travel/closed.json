@@ -4,7 +4,7 @@
   "families": ["V10", "V12", "V21"],
   "needs": ["console", "ticks"],
   "requires": ["tick_command"],
-  "minutes": 2,
+  "minutes": 3,
   "seed": 1729,
   "samples": 1,
   "world": {"load": [0, 0, 31, 31],"properties": {"allow-nether": false}},

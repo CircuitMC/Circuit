@@ -22,7 +22,9 @@ def run(context):
                 "summon tnt 0.5 -59 2.5 {fuse:1s}")
         s.step(3)
         result = {"dropped": drops(s)}
-        s.setup("tp alice 0.5 -60 0.5", '?tp @e[type=item,nbt={Item:{id:"minecraft:shulker_box"}}] alice')
+        box = '@e[type=item,nbt={Item:{id:"minecraft:shulker_box"}}]'
+        s.setup("tp alice 0.5 -60 0.5", f"?execute as {box} run data merge entity @s {{Motion:[0d,0d,0d],PickupDelay:0s}}",
+                f"?tp {box} alice")
         s.step(16)
         result["held"] = body(s, "alice", "SelectedItem Inventory", optional=True)
         if not passed(s.ask("execute if items entity alice weapon.mainhand shulker_box")):

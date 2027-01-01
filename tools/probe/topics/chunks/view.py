@@ -32,16 +32,17 @@ def run(context):
             c.look(0, 0)
         s.setup("forceload remove all")
         s.step(300)
-        # Give the loaded ones a new pulse immediately before the crossing.
-        for x in columns:
-            if passed(s.ask(f"execute if loaded {x} -60 0")):
-                s.setup(f"?setblock {x} -60 4 air", f"?setblock {x} -61 4 stone", f"?setblock {x-1} -60 4 air",
-                        f"setblock {x} -60 4 repeater[facing=west,delay=3]", f"setblock {x-1} -60 4 redstone_block",
-                        f"?setblock {x} -62 8 stone", f"setblock {x} -62 8 chest", f"?setblock {x} -61 8 stone",
-                        f'setblock {x} -61 8 hopper{{TransferCooldown:6,Items:[{{Slot:0b,id:"minecraft:stick",count:12}}]}}',
-                        f"summon pig {x}.5 -45 10.5 {{NoAI:1b,Tags:[walk{x}]}}")
         for c in (alice, bob):
             seen(c)
+        armed = {}
+
+        def arm(x, t):
+            armed[x] = t
+            s.setup(f"?setblock {x} -60 4 air", f"?setblock {x} -61 4 stone", f"?setblock {x-1} -60 4 air",
+                    f"setblock {x} -60 4 repeater[facing=west,delay=3]", f"setblock {x-1} -60 4 redstone_block",
+                    f"?setblock {x} -62 8 stone", f"setblock {x} -62 8 chest", f"?setblock {x} -61 8 stone",
+                    f'setblock {x} -61 8 hopper{{TransferCooldown:6,Items:[{{Slot:0b,id:"minecraft:stick",count:12}}]}}',
+                    f"summon pig {x+.5} -45 10.5 {{NoAI:1b,Tags:[walk{x}]}}")
 
         def read(t):
             if t < 7:
@@ -51,9 +52,11 @@ def run(context):
             result = {"pos": body(s, "alice", "Pos"), "alice": seen(alice), "bob": seen(bob)}
             for x in columns:
                 if passed(s.ask(f"execute if loaded {x} -60 0")):
+                    if x not in armed:
+                        arm(x, t)
                     answers = s.answers([f"execute if block {x} -60 4 repeater[powered=true]",
                                          f"data get block {x} -62 8 Items", f"data get entity @e[tag=walk{x},limit=1] Pos"], asking=True)
-                    result[str(x)] = [passed(answers[0]), data(answers[1], True), data(answers[2], True)]
+                    result[str(x)] = [armed[x], passed(answers[0]), data(answers[1], True), data(answers[2], True)]
             return result
         return samples(s, 22, read)
     for sign in (-1, 1):

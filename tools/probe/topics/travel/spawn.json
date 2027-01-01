@@ -4,7 +4,7 @@
   "families": ["V10", "V22", "V32"],
   "needs": ["client", "ticks"],
   "requires": ["tick_command"],
-  "minutes": 6,
+  "minutes": 7,
   "seed": 1729,
   "samples": 1,
   "world": {"load": [-32, -32, 31, 31]},

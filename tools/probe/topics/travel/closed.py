@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """A body advancing on both tracks still has ordinary physics. A missing step
 on the lit track alone means a refused departure consumed its turn. Watch the
-sand landing and portal cooldown. Seed 1729, four copies of each trajectory.
+sand landing and portal cooldown. Seed 1729, four copies of each trajectory,
+plus four actual bow and trident releases on each track.
 """
 from probekit.crossing import light
-from probekit.scene import body, passed, samples
+from probekit.scene import RIDING, body, packets, passed, samples
 
 
 def run(context):
@@ -27,3 +28,24 @@ def run(context):
             [f"execute if block {x} 60 {z} sand" for x in (3, 11) for z in range(7, 16)], asking=True)]}
     for kind in ("arrow", "trident", "falling_block"):
         context.case(kind, lambda: [one(kind) for _ in range(4)])
+
+    s.setup("fill 1 63 0 13 63 4 stone")
+    alice = s.join("alice")
+
+    def shoot(kind, x):
+        weapon = "bow" if kind == "arrow" else "trident"
+        s.setup("?kill @e[type=!player]", "?clear alice", f"tp alice {x}.5 64 0.5 0 0",
+                f"item replace entity alice weapon.mainhand with {weapon}", "give alice arrow")
+        alice.look(0, 0)
+        s.step(3)
+        alice.rows()
+        alice.use(0, 0)
+        alice.request(op="settle")
+        s.step(25)
+        alice.send("block_dig", status=5, location={"x": 0, "y": 0, "z": 0}, face=0, sequence=0)
+        alice.request(op="settle")
+        return samples(s, 10, lambda t: [body(s, f"@e[type={kind},limit=1]", "Pos Motion PortalCooldown inGround Owner",
+                                             optional=True), packets(context, alice.rows(), RIDING)])
+    for kind in ("arrow", "trident"):
+        for x in (3, 11):
+            context.case(f"release {kind} at {x}", lambda: [shoot(kind, x) for _ in range(4)])

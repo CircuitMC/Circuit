@@ -5,7 +5,7 @@ or portal clears LootTable, it triggers generation. If the player break
 advances the sequence without credit, distinguish attribution from filling.
 Both viewers try to move cargo on the last and first ticks around removal.
 """
-from probekit.containers import IGLOO, WATCH, prepare, sequences
+from probekit.containers import IGLOO, WATCH, occupied, prepare, sequences
 from probekit.crossing import crossing, light
 from probekit.scene import RIDING, body, check, data, load, packets, passed, samples, window
 from probekit.stage import Stage
@@ -39,6 +39,7 @@ def run(context):
         who = new(kind, True)
         target = stage.id(who)
         result = {"start": state()}
+        slots = []
 
         def see():
             return {name: packets(context, rows, WATCH + RIDING) for name, rows in stage.read().items()}
@@ -49,6 +50,8 @@ def run(context):
                 c.sneak(True)
             c.send("use_entity", target=target, mouse=0, hand=0, sneaking=sneak)
             rows = c.rows()
+            if name == "first":
+                slots.extend(occupied(rows, 5 if kind == "hopper_minecart" else 27))
             win = window(rows)
             result[name] = [state(), packets(context, rows, WATCH), stage.events()]
             if win is not None and close:
@@ -64,18 +67,19 @@ def run(context):
         try_open(b, "opened spectator", True)
         s.setup("gamemode survival bob")
         wb = try_open(b, "second", False)
-        for c, win in ((a, wa), (b, wb)):
+        result["slots"] = slots[:4]
+        for i, (c, win) in enumerate(((a, wa), (b, wb))):
             if win is not None:
-                c.click(win, 0, mode=1)
+                c.click(win, slots[i] if len(slots) > i else i, mode=1)
                 c.request(op="settle")
         result["moved"] = [see(), state()]
         s.setup(f"tp {who} 1.5 -59.9 4.5" if portal else f"damage {who} 100 player_attack by alice")
 
         def observe(t):
             if t == 1:
-                for c, win in ((a, wa), (b, wb)):
+                for i, (c, win) in enumerate(((a, wa), (b, wb)), 2):
                     if win is not None:
-                        c.click(win, 1, mode=1)
+                        c.click(win, slots[i] if len(slots) > i else i, mode=1)
             return [see(), state(), body(s, "alice", "Inventory"), body(s, "bob", "Inventory")]
         result["gone"] = samples(s, 6, observe)
         for c, win in ((a, wa), (b, wb)):
