@@ -792,7 +792,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     std::size_t admissions = 1;
                     for (auto a : grants->earned) {
                         const auto& award = book.advancements[a];
-                        if (award.experience > 0) ++admissions;
+                        if (award.experience) ++admissions;
                         if (!award.loot.empty()) ++admissions;
                     }
                     if (!commands_.can_admit(admissions) || !server::save_book(book, *grants)) return {};

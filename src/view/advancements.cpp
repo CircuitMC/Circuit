@@ -20,7 +20,8 @@ protocol::nbt::Tag Sessions::advancement_name(const server::BookAdvancement& ent
     const bool modern = bundle_.protocol == 772;
     const auto color = Tag::string(display.frame == 1 ? "dark_purple" : "green");
     auto tooltip = label;
-    tooltip.set("color", color);
+    // A title of its own color keeps it, and the description below follows.
+    if (!tooltip.find("color")) tooltip.set("color", color);
     std::vector<Tag> lines;
     if (const auto* extra = tooltip.find("extra"))
         for (const auto& part : extra->items()) lines.push_back(protocol::nbt::list_element(part));

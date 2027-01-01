@@ -83,7 +83,7 @@ void Sessions::advancement_command(const Player& p, std::string_view text, const
         ++admissions;
         for (auto a : next.earned) {
             const auto& award = book.advancements[a];
-            if (award.experience > 0) ++admissions;
+            if (award.experience) ++admissions;
             if (!award.loot.empty()) ++admissions;
         }
         if (!commands_.can_admit(admissions) || !server::save_book(book, next))

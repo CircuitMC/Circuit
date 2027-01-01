@@ -185,7 +185,7 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
     auto& state = books_.at(p.profile.uuid);
     for (const auto a : std::exchange(state.earned, {})) {
         const auto& entry = config_.data->recipe_book->advancements.at(a);
-        if (entry.experience > 0) admit(ChangeExperience{p.key(), entry.experience}, {p.id});
+        if (entry.experience) admit(ChangeExperience{p.key(), entry.experience}, {p.id});
         if (!entry.loot.empty()) admit(LootGrant{p.key(), entry.loot}, {p.id});
         if (!entry.function.empty()) pending_reward_functions_.emplace_back(p.key(), a);
         announce_advancement(p, entry, out);
@@ -280,7 +280,7 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
             if (count || named) ++admissions;
             for (auto a : next.earned) {
                 const auto& grant = book.advancements.at(a);
-                if (grant.experience > 0) ++admissions;
+                if (grant.experience) ++admissions;
                 if (!grant.loot.empty()) ++admissions;
             }
             if (count > max_known_recipes || !commands_.can_admit(admissions) ||

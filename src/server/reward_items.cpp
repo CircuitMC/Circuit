@@ -465,7 +465,7 @@ Bytes Compiler::component_value(std::string_view name, const Json& value) {
             if (!parsed) invalid("text that is not JSON");
             inner = std::move(*parsed);
         }
-        out = item_metadata::text_value(codec, *type, plain_text(inner ? *inner : value, tables), context, false);
+        out = item_metadata::text_value(codec, *type, plain_text(inner ? *inner : value, tables), context, true);
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
