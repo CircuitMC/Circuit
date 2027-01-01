@@ -46,7 +46,13 @@
       "trader_spawning": "doTraderSpawning",
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
-      "command_blocks_changed": "commandModificationBlockLimit"
+      "command_blocks_changed": "commandModificationBlockLimit",
+      "spawn_radius": "spawnRadius",
+      "sleeping_percentage": "playersSleepingPercentage",
+      "spectator_chunks": "spectatorsGenerateChunks",
+      "pearl_death": "enderPearlsVanishOnDeath",
+      "portal_delay": "playersNetherPortalDefaultDelay",
+      "keep_inventory": "keepInventory"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:splash_potion",
@@ -79,6 +85,7 @@
     "player_loaded_packet": true,
     "equipment_field": true,
     "sheared_equipment_trigger": true,
-    "tooltip_display_component": true
+    "tooltip_display_component": true,
+    "dried_ghast": true
   }
 }

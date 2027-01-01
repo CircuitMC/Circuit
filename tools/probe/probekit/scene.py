@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Read a frozen scene. Keep packet order, omit chat markers and resolve registry numbers."""
+from . import ProbeError, snbt
+from .clicking import HEARD, text_of, told
+from .client import simple
+from .placing import TARGET, changed_cells
+from .server import REFUSED
+
+MOVES = ("rel_entity_move", "entity_move_look", "entity_look", "entity_teleport", "entity_head_rotation",
+         "entity_velocity", "sync_entity_position", "move_minecart", "vehicle_move", "move_vehicle")
+RIDING = MOVES + ("set_passengers", "entity_destroy", "spawn_entity", "entity_metadata", "attach_entity",
+                  "entity_equipment", "entity_status", "position", "respawn", "game_state_change", "death_combat_event")
+WINDOW = ("open_window", "close_window", "window_items", "set_slot", "set_cursor_item", "set_player_inventory")
+BODY = "Pos Motion Rotation PortalCooldown"
+
+
+def check(lines):
+    for line in lines:
+        if REFUSED in line:
+            raise ProbeError(line)
+    return lines
+
+
+def passed(lines):
+    for line in check(lines):
+        if line.startswith("Test passed"):
+            return True
+        if line.startswith("Test failed"):
+            return False
+    raise ProbeError(f"no conditional result in {lines!r}")
+
+
+def data(lines, optional=False):
+    for line in check(lines):
+        try:
+            value = snbt.answer([line])
+        except (ValueError, IndexError) as error:
+            raise ProbeError(f"bad data reply {line[:100]}") from error
+        if value is not None:
+            return value
+    if optional and any(line.startswith(("No entity", "No player", "Found no elements", "The target block",
+                                         "That position is not loaded")) for line in lines):
+        return None
+    raise ProbeError(f"no data result in {lines!r}")
+
+
+def fields(server, target, paths, *, optional=False, level=None):
+    prefix = f"execute in minecraft:{level} run " if level else ""
+    commands = [f"{prefix}data get {target} {path}" for path in paths.split()]
+    answers = server.answers(commands, asking=True)
+    return {key: data(answer, optional or index > 0)
+            for index, (key, answer) in enumerate(zip(paths.split(), answers, strict=True))}
+
+
+def body(server, who, paths=BODY, **options):
+    return fields(server, f"entity {who}", paths, **options)
+
+
+def drops(server):
+    return [data([line]) for line in check(server.ask("execute as @e[type=item] run data get entity @s Item"))
+            if "entity data: " in line]
+
+
+def samples(server, ticks, read):
+    """State before the first step and after every step. Omit identical successors."""
+    result = []
+    for t in range(ticks + 1):
+        if t:
+            server.step()
+        now = read(t)
+        if not result or now != result[-1][1]:
+            result.append([t, now])
+    return result
+
+
+def packets(context, rows, keep):
+    """The numeric ids of live entities join a spawn to later packets in the same recording."""
+    result = []
+    for kind, packet, params in rows:
+        if kind == "status" and packet in ("error", "throw", "uncaught"):
+            raise ProbeError(str(params))
+        if kind != "rx" or packet not in keep:
+            continue
+        if packet in HEARD:
+            result.append([packet, told(params, packet, context.reports.names("sound_event")),
+                           {key: params[key] for key in ("x", "y", "z", "entityId", "location") if key in params}])
+        elif packet in ("block_change", "multi_block_change"):
+            for offset, state in changed_cells([(kind, packet, params)], context.reports.states()):
+                result.append(["block", [a + b for a, b in zip(TARGET, offset)], state])
+        elif packet in ("system_chat", "action_bar"):
+            result.append([packet, text_of(params.get("content", params.get("text")))])
+        elif packet == "spawn_entity":
+            result.append([packet, params["entityId"], context.reports.names("entity_type")[params["type"]],
+                           *[params[key] for key in "xyz"]])
+        elif packet == "open_window":
+            result.append([packet, context.reports.names("menu")[params["inventoryType"]]])
+        elif packet in WINDOW:
+            def stack(item):
+                if item and item.get("itemCount"):
+                    return [items[item["itemId"]], item["itemCount"], simple(item.get("components", []))]
+                return None
+            items = context.reports.names("item")
+            if packet == "window_items":
+                result.append([packet, {str(i): stack(item) for i, item in enumerate(params["items"]) if item.get("itemCount")},
+                               stack(params.get("carriedItem"))])
+            else:
+                result.append([packet, params.get("slot", params.get("slotId")), stack(params.get("item", params.get("contents")))])
+        else:
+            result.append([packet, simple(params)])
+    return result
+
+
+def window(rows):
+    return next((p["windowId"] for way, name, p in rows if way == "rx" and name == "open_window"), None)
+
+
+def load(server, level, x, z, east=None, south=None):
+    east, south = east if east is not None else x, south if south is not None else z
+    command = f"execute in minecraft:{level}"
+    server.setup(f"?{command} run forceload add {x} {z} {east} {south}")
+    checks = [f"{command} if loaded {i * 16} 64 {j * 16}"
+              for i in range(x >> 4, (east >> 4) + 1) for j in range(z >> 4, (south >> 4) + 1)]
+    for _ in range(200):
+        if all(passed(row) for row in server.answers(checks, asking=True)):
+            return
+    raise ProbeError(f"{level} at {x} {z} did not load")
+
+
+def portal(x, y, z, level="overworld", size=3):
+    """A square opening in the X/Y plane. Build the entire frame before lighting it."""
+    command = f"execute in minecraft:{level} run"
+    return [f"?{command} fill {x - 1} {y - 1} {z} {x + size} {y + size} {z} obsidian",
+            f"{command} fill {x} {y} {z} {x + size - 1} {y + size - 1} {z} air",
+            f"{command} setblock {x} {y} {z} fire"]
+
+
+def restart(server):
+    """Keep the world, including its game rules. No old client survives the stop."""
+    server.stop()
+    if server.kind == "circuit":
+        server.operator = None
+    server.start()
+    server.freeze()
+    server.setup("tick rate 100")

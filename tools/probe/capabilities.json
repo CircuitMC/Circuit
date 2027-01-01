@@ -18,6 +18,10 @@
       "question": "Are thrown splash and lingering potions two entity types?",
       "detect": {"command": "summon minecraft:splash_potion 0 300 0", "accepted": true, "refused": false}
     },
+    "dried_ghast": {
+      "question": "Can a dried ghast be placed with hydration and waterlogging states?",
+      "detect": {"command": "setblock 0 300 0 dried_ghast[hydration=0,waterlogged=true]", "accepted": true, "refused": false}
+    },
     "happy_ghast": {
       "question": "Does the happy ghast exist?",
       "detect": {"command": "summon minecraft:happy_ghast 0 300 0", "accepted": true, "refused": false}
@@ -73,7 +77,7 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed", "spawn_radius", "sleeping_percentage", "spectator_chunks", "pearl_death", "portal_delay", "keep_inventory"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",
