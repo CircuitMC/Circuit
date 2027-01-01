@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ground that gives way under a player (survival/landings, survival/egg_steps).
 #include "player_court.hpp"
+#include <circuit/gameplay/entity_bounds.hpp>
 
 namespace {
 using namespace circuit::test;
