@@ -16,6 +16,7 @@
 #include "internal.hpp"
 #include "leash.hpp"
 #include "precipitation.hpp"
+#include "regional_difficulty.hpp"
 #include "item_wear.hpp"
 #include "plate_internal.hpp"
 #include <circuit/contracts/animal_health.hpp>
@@ -278,14 +279,29 @@ void prepare_loadout(Entity& body, LevelRandom random, const contracts::VersionB
     if (!z.loadout.set(std::move(p))) throw std::logic_error("invalid prepared zombie");
     keep_random(body, random);
 }
+
+// More of them break doors or pick up loot where the difficulty is high, and
+// none below a regional difficulty of 2 (probe creatures/spawn_flags). Another
+// stream than the one that the creature keeps.
+void prepare_talents(RuleContext& ctx, Entity& body, LevelRandom random) {
+    const auto local = regional_difficulty(ctx.difficulty(), ctx.sky().day_time,
+                                           ctx.inhabited_time(contracts::chunk_of(contracts::block_of(body.position))));
+    const float share = std::clamp((local - 2.f) / 2.f, 0.f, 1.f);
+    auto& z = body.zombie();
+    z.can_pick_up_loot = random.next_float() < .55f * share;
+    // Every tenth, and every leader, of which there are half as many.
+    const bool tenth = random.next_float() < .1f * share, leader = random.next_float() < .05f * share;
+    z.can_break_doors = tenth || leader;
+}
 } // namespace
 
 void prepare_undead(RuleContext& ctx, Entity& body) {
     // The optional spawn preparation is distinct from an explicit {}.
     // Sample the observed modifiers on a separate stream. Its initial
     // seed and exact choices are local to Circuit.
-    LevelRandom random(ctx.random_draws([](auto& r) { return r.next_long(); }));
-    prepare_loadout(body, random, ctx.bundle(), !body.skeleton_family() && ctx.difficulty() == 3);
+    const auto seed = ctx.random_draws([](auto& r) { return r.next_long(); });
+    prepare_loadout(body, LevelRandom(seed), ctx.bundle(), !body.skeleton_family() && ctx.difficulty() == 3);
+    if (!body.skeleton_family()) prepare_talents(ctx, body, LevelRandom(seed ^ 0x5851f42d4c957f2dLL));
     if (body.kind == EntityKind::zombie_villager) prepare_resident(ctx, body, true, true);
 }
 
