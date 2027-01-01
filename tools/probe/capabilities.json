@@ -4,7 +4,10 @@
   "creature_trials": {
     "creatures/pounces": ["field", "courses"],
     "creatures/banks": ["field", "courses"],
-    "creatures/strolling": ["field", "courses"]
+    "creatures/strolling": ["field", "courses"],
+    "creatures/equipment": ["field"],
+    "creatures/attention": ["field"],
+    "creatures/bottles": ["field"]
   },
   "capabilities": {
     "tick_command": {
@@ -78,7 +81,7 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "natural_regeneration", "immediate_respawn", "command_chain_length", "command_blocks_changed"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

@@ -347,8 +347,9 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
-        if "difficulty" in wanted:
-            lines["difficulty"] = wanted["difficulty"]
+        for key in ("difficulty", "spawn-monsters", "spawn-water-ambient", "experimental-passive-spawning"):
+            if key in wanted:
+                lines[key] = str(wanted[key]).lower()
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")

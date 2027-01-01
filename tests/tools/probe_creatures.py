@@ -15,6 +15,15 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 class Commands:
     """tree-* gives permission, root and a digest. Check the argument forms used here separately."""
     forms = {
+        "tellraw": r'@a "field-turn"',
+        "difficulty": r"peaceful|easy|normal|hard",
+        "gamemode": r"(?:survival|spectator|creative) \w+",
+        "tp": r"\S+ (?:-?[\d.]+ ){2}-?[\d.]+(?: -?[\d.]+ -?[\d.]+)?",
+        "effect": r"clear \S+|give \S+ \w+ (?:infinite|\d+) \d+ true",
+        "attribute": r"\S+ \w+ base set [\d.]+",
+        "spawnpoint": r"\S+ -?\d+ -?\d+ -?\d+",
+        "item": r"replace entity \S+ [\w.]+ with \S+(?: \d+)?",
+        "damage": r"\S+ [\d.]+ \w+(?: by \S+)?",
         "tick": r"freeze|(?:step|rate|sprint) \d+",
         "time": r"set (?:midnight|day|night|noon|\d+)|query (?:gametime|daytime)",
         "gamerule": r"\w+ (?:true|false|\d+)",
@@ -25,7 +34,7 @@ class Commands:
         "data": (r"get (?:storage|entity) \S+(?: \S+)?|remove storage \S+ \S+|"
                  r"modify storage \S+ \S+ (?:set|append) (?:value .+|from (?:entity|storage) \S+(?: \S+)?)"),
         "execute": (r"(?:(?:as|at|in) \S+ |on target |(?:if|unless) (?:entity \S+|data storage \S+ \S+) |"
-                    r"store result storage \S+ \S+ int 1 )+run .+|if loaded (?:-?\d+ ){2}-?\d+|if entity \S+"),
+                    r"store result storage \S+ \S+ int 1 )+run .+|if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+"),
         "setblock": r"(?:-?\d+ ){3}\S+",
         "fill": r"(?:-?\d+ ){6}\S+(?: hollow)?",
         "summon": r"\S+ (?:-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?(?: \{.*\})?",
@@ -60,8 +69,15 @@ class DryServer(server.Server):
     kind = "official"
 
     def __init__(self, version):
-        self.version, self.commands, self.now = version, Commands(version), 0
+        self.version, self.commands, self.now, self.turns = version, Commands(version), 0, 0
         self.cases, self.functions = [], set()
+        self.clients = []
+        self.started = None
+
+    def join(self, name):
+        viewer = SimpleNamespace(name=name, rows=lambda: [["rx", "system_chat", {"content": field.MARK}]] * self.turns)
+        self.clients.append(viewer)
+        return viewer
 
     def pack(self, name, files):
         for path, content in files.items():
@@ -73,6 +89,10 @@ class DryServer(server.Server):
     def answers(self, commands, **kwargs):
         for line in commands:
             self.commands.check(line)
+            if line.startswith("data modify storage field:log running"):
+                self.started = self.now
+            if line == "data remove storage field:log running":
+                self.turns = self.now - self.started
         return [["Test passed"] for _ in commands]
 
     def step(self, ticks=1):
@@ -86,7 +106,7 @@ class DryServer(server.Server):
     def log(self, server, saved):
         self.commands.check("save-all flush" if saved else "data get storage field:log")
         return {"t": self.now, "rows": [{"Tags": [role], "t": self.now, "Pos": [9, 1, 9 + 48 * i],
-                                         "Motion": [0, 0, 0]} for role in ("subject", "mate") for i in range(8)]}
+                                         "Motion": [0, 0, 0], "UUID": [0, 0, 0, i]} for role in ("subject", "mate") for i in range(8)]}
 
     def row(self, name, status, value=None, **kwargs):
         assert status == "observed", (name, kwargs)
@@ -104,7 +124,7 @@ class CreatureTopics(unittest.TestCase):
             for version in versions.load().values():
                 with self.subTest(name=name, version=version):
                     s = DryServer(version)
-                    ctx = probes.Context(probe, version, s, s)
+                    ctx = probes.Context(probe, version, s, s, SimpleNamespace(names=lambda key: {}))
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(ctx)

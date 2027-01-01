@@ -45,6 +45,8 @@
       "patrol_spawning": "doPatrolSpawning",
       "trader_spawning": "doTraderSpawning",
       "insomnia": "doInsomnia",
+      "natural_regeneration": "naturalRegeneration",
+      "immediate_respawn": "doImmediateRespawn",
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
     },

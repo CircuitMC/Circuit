@@ -104,7 +104,7 @@ def read_log(server, saved):
     return data(server, "storage field:log")
 
 
-def measure(context, ticks, *, viewers=(), actions=None, saved=False, subject=False):
+def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=False):
     """Actions act after the indicated number of ticks. The last sample has t=ticks."""
     s = context.server
     for client in viewers:
