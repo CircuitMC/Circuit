@@ -16,7 +16,7 @@ from . import ProbeError, Unsupported, nbt, snbt
 from .clicking import told
 from .client import simple
 from .placing import TARGET, changed_cells
-from .server import offline_uuid
+from .server import core, offline_uuid
 
 MARK = "encounter-tick"
 PART = 10
@@ -36,12 +36,6 @@ def robust(server, name, health):
     return f"attribute {name} max_health base set {health}"
 
 
-def core(version):
-    """The answer of a client that knows the core pack of its release."""
-    words = [b"minecraft", b"core", version.client_version.encode()]
-    return bytes([version.name("configuration_input", "select_known_packs"), 1]) + b"".join(bytes([len(w)]) + w for w in words)
-
-
 def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None):
     """Group by type even when replacement loses tags. A block or check can name a dimension.
     'actions' run after the snapshot, before the entities move. The storage is local to this probe.
@@ -51,8 +45,11 @@ def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None)
               f"execute store result {FRAME}.day int 1 run time query daytime"]
     for kind in kinds.split():
         sample.append(f"execute as @e[type={kind}] run data modify {FRAME}.{kind} append from entity @s")
-    for name in context.data.get("players", []):
-        sample += [f"execute as @a[name={name}] run function watch:{name}"]
+    players = context.data.get("players", [])
+    # Circuit bounds the reads of one call and copies single fields of a player, never the whole.
+    whole = context.server.kind != "circuit"
+    if whole:
+        sample += [f"execute as @a[name={name}] run function watch:{name}" for name in players]
     for key, place in (blocks or {}).items():
         where, _, pos = place.rpartition(" in ")
         prefix = f"execute in {where} run " if where else ""
@@ -66,8 +63,11 @@ def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None)
             f'tellraw @a "{MARK}"', "function watch:sample", *actions, ""]),
         "function:watch/sample.mcfunction": "\n".join(sample) + "\n",
     }
-    # Circuit copies single fields of a player, never the whole.
-    whole = context.server.kind != "circuit"
+    if not whole:
+        pack["function_tag:minecraft/tick.json"]["values"] += [f"watch:gate_{name}" for name in players]
+        for name in players:
+            pack[f"function:watch/gate_{name}.mcfunction"] = \
+                f"execute if data {LOG} on as @a[name={name}] run function watch:{name}\n"
     source = "storage watch:now p." if whole else "entity @s "
     for name in context.data.get("players", []):
         pack[f"function:watch/{name}.mcfunction"] = "\n".join([
