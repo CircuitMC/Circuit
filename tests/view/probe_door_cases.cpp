@@ -125,7 +125,8 @@ struct Lane : Host {
     }
     void run(int ticks) {
         for (int i = 0; i < ticks; ++i) {
-            if (set.pursuit && !placed && entity_in(engine->dump(), walker)->position.x >= 5.5) {
+            const auto actor = engine->entity(level, walker);
+            if (set.pursuit && !placed && actor && actor->position.x >= 5.5) {
                 tick({place(door, leaf(set, false)), place(door.relative(Direction::up), leaf(set, true))});
                 placed = true;
             } else tick();
