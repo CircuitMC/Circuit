@@ -381,6 +381,27 @@ CIRCUIT_TEST("a fatal mace smash keeps its damage type on the death screen and i
     }
 }
 
+CIRCUIT_TEST("a fatal wind charge uses the recorded mob death key") {
+    // commands/dtypes2 records death.attack.mob for minecraft:wind_charge.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick({SetGameRule{"naturalRegeneration", 0}, PlayerHurt{player, 19, static_cast<std::uint8_t>(Harm::magic)}});
+        for (int i = 0; i < 12; ++i) h.tick();
+        require(h.engine->player(player)->avatar->living.health == 1, "one point left after the hurt cooldown");
+        h.selected({});
+        SummonEntity shot{"minecraft:wind_charge", {2.5, 1, .5}, {-1, 0, 0}};
+        shot.projectile.emplace().directional.emplace().acceleration = 0;
+        h.tick({shot});
+        for (int i = 0; i < 3; ++i) h.tick();
+        const auto death = h.selected({h.packet("player_combat_kill"), h.packet("system_chat")});
+        constexpr std::string_view key = "death.attack.mob";
+        require(death.size() == 2 && std::ranges::all_of(death, [&](const Bytes& packet) {
+            return !std::ranges::search(packet, std::as_bytes(std::span{key})).empty();
+        }), "death screen and announcement use the wind charge damage type's key");
+    }
+}
+
 CIRCUIT_TEST("avatar presentation associates swings with hits within and across input batches") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);

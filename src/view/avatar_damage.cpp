@@ -378,7 +378,7 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
         "fall", "outOfWorld", "starve", "genericKill", "magic", "wither", "inFire", "inFire", "onFire",
         "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns",
         "badRespawnPoint.message", "arrow", "fall", "mob", "fireworks", "trident", "lightningBolt", "flyIntoWall",
-        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "wind_charge", "mob", "witherSkull", "mob", "indirectMagic",
+        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "mob", "mob", "witherSkull", "mob", "indirectMagic",
         "generic", "cramming", "inFire", "outsideBorder", "dryout", "stalagmite", "anvil", "fallingBlock", "fallingStalactite",
         "sting", "thrown", "mace_smash",
         "arrow", "badRespawnPoint.message", "dragonBreath", "fall", "explosion", "fireball", "fireworks",
