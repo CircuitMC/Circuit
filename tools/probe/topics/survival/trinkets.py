@@ -6,7 +6,7 @@ identifies the disc, and a "double" inserts the same disc again. Songs are long,
 ends are not waited for, except for the shortest. The debug stick shows its property and
 value in the action bar. A bundle's contents are compared after each click.
 """
-from probekit.survival import Trial, passed
+from probekit.survival import Trial
 
 BUNDLES = ("bundle", "white_bundle", "black_bundle")
 CLICKED = ("oak_stairs[facing=east]", "oak_log[axis=x]", "redstone_wire", "repeater[facing=west]", "stone",
@@ -34,7 +34,7 @@ def run(context):
     discs = sorted(name for name in trial.items.values() if name.startswith("music_disc_"))
 
     def level():
-        return [power for power in range(16) if passed(server.ask(f"execute if block 1 -60 2 comparator run execute if data block 1 -60 2 {{OutputSignal:{power}}}"))]
+        return server.ask("data get block 1 -60 2 OutputSignal")
 
     def record(disc):
         clean()
@@ -57,7 +57,7 @@ def run(context):
 
     def shortest():
         clean()
-        server.setup("setblock 0 -60 2 jukebox", "setblock 1 -60 2 comparator[facing=west]", "setblock 0 -61 2 stone",
+        server.setup("setblock 0 -60 2 jukebox", "setblock 1 -60 2 comparator[facing=west]", "?setblock 0 -61 2 stone",
                      "item replace entity alice weapon.mainhand with music_disc_11")
         server.step(2)
         alice.use_on(0, -60, 2, face=2)
