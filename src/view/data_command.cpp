@@ -246,7 +246,12 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
     else if (key == "foodSaturationLevel") value = Tag::float_(avatar.saturation);
     else if (key == "foodExhaustionLevel") value = Tag::float_(avatar.exhaustion);
     else if (key == "foodTickTimer") value = Tag::int_(avatar.food_timer);
-    else if (key == "SleepTimer") value = Tag::short_(avatar.sleep_timer);
+    else if (key == "sleeping_pos" || key == "SleepingX" || key == "SleepingY" || key == "SleepingZ") {
+        // One position since 1.21.5, three numbers before.
+        if (!avatar.sleeping_at || modern != (key == "sleeping_pos")) return Tag::compound();
+        const auto at = *avatar.sleeping_at;
+        value = modern ? coordinates(at) : Tag::int_(key == "SleepingX" ? at.x : key == "SleepingY" ? at.y : at.z);
+    } else if (key == "SleepTimer") value = Tag::short_(avatar.sleep_timer);
     else if (key == "playerGameType") value = Tag::int_(avatar.game_mode);
     else if (key == "Dimension") value = Tag::string(std::string(dimension_name(avatar.dimension)));
     else if (key == "OnGround") value = Tag::byte(avatar.on_ground);

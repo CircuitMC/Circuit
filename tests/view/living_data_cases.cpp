@@ -321,6 +321,21 @@ CIRCUIT_TEST("player data exposes signed UUID words and only recoverable frozen 
                 !source("UUID", false), "UUID is an int array and its paths use signed indices");
         require(!source("TicksFrozen")->find("TicksFrozen") && !source("active_effects")->find("active_effects") &&
                 !source("Motion") && !source("HurtTime"), "missing optional values and absent state differ");
+        const bool modern = bundle.protocol == 772;
+        const auto bed = [&](std::string_view key) {
+            const auto root = source(key);
+            require(root.has_value(), "where somebody sleeps can always be read");
+            const auto* found = root->find(key);
+            return found ? std::optional{*found} : std::nullopt;
+        };
+        require(!bed("sleeping_pos") && !bed("SleepingX"), "nobody sleeps yet");
+        player.avatar->sleeping_at = gameplay::BlockPos{16, -56, 8};
+        require(bed("sleeping_pos") == (modern ? std::optional{Tag::int_array({16, -56, 8})} : std::nullopt) &&
+                bed("SleepingX") == (modern ? std::nullopt : std::optional{Tag::int_(16)}) &&
+                bed("SleepingY") == (modern ? std::nullopt : std::optional{Tag::int_(-56)}) &&
+                bed("SleepingZ") == (modern ? std::nullopt : std::optional{Tag::int_(8)}),
+                "each release names the bed in its own way");
+        player.avatar->sleeping_at.reset();
         living.frozen_ticks = 91;
         living.effects.push_back({0, {{1, -1, false, false, false}}});
         const auto frozen = source("TicksFrozen"), records = source("active_effects");
