@@ -54,7 +54,7 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
         require(find(state, cow).animal_name().empty(), "the name is gone");
 
         // Into another chunk, and back with a value that is no place.
-        state = s.step({edit(find(state, stand), "{Pos:[70.5d,66d,8.5d],Tags:[\"a\",\"b\"]}")});
+        state = s.step({edit(find(state, stand), "{NoGravity:1b,Pos:[70.5d,66d,8.5d],Tags:[\"a\",\"b\"]}")});
         require(find(state, stand).position == Vec3{70.5, 66., 8.5} && find(state, stand).tags().values().size() == 2, "moved and tagged");
         s.save(state);
         // Recorded: what is no place is the middle of the world. 1.21.8 takes whole numbers as well.

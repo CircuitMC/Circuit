@@ -82,7 +82,7 @@ void bodies(const std::string& name, bool modern) {
                                                 : Tag::compound();
             auto made = loader.summon(bundle, {"minecraft:" + std::string(words[1]), {8, -60, 8}, network(given)}, origin);
             if (!made) got = "refused";
-            else if (const auto* tags = given.find("Tags"); tags && !made->empty()) {
+            else if (const auto* tags = given.find("Tags"); tags && !tags->items().empty() && !made->empty()) {
                 auto& body = known[tags->items().front().text()] = std::move(made->front().body);
                 body.id = {7};
                 body.uuid = {3, 4};

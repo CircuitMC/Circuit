@@ -4066,7 +4066,15 @@ struct Plan {
                 name = player ? std::string(player->name) : found->front().uuid.text();
             }
             const auto value = (*board)->get({name, objective});
-            return value ? std::optional(*value) : std::nullopt;
+            if (!value) return std::nullopt;
+            const auto& settings = (*board)->objectives().find(objective)->second.settings;
+            const auto row = settings.rows.find(name);
+            using Format = ScoreFormat::Kind;
+            const auto& format = row != settings.rows.end() && row->second.format.kind != Format::inherited ? row->second.format : settings.format;
+            auto shown = format.value;
+            if (format.kind == Format::blank) shown = {};
+            else if (format.kind != Format::fixed) shown.text = std::to_string(*value);
+            return styled_literal(shown);
         };
         out.values = [this, &frame](std::string_view kind, std::string_view where, std::string_view path) -> std::optional<std::vector<Tag>> {
             auto steps = nbt_path::parse(path);
@@ -4286,7 +4294,8 @@ struct Plan {
                 return std::unexpected("This command needs the running world.");
             }
             if (frame.invocation != root_invocation) return std::unexpected("The lines before it are not in the world yet.");
-            if (!source.write_contents(frame.level, at, *next)) return std::unexpected("Unsupported block data change.");
+            // A block that cannot hold the data stays as it is, and the source hears so.
+            if (!source.write_contents(frame.level, at, *next)) return fail();
             if (top || fork) {
                 auto reply = view::command_feedback::statement(action_reply::block_data(at), {}, version == 772);
                 if (!feedback_budget.spend(reply)) return std::unexpected("Data output too large.");
