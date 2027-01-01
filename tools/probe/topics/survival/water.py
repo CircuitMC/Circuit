@@ -21,7 +21,9 @@ def run(context):
             s.require(f"block {cell} bubble_column[drag=true]")
         s.flush()
         s.setup(f"setblock 8 -60 8 {replacement}")
-        states = ("bubble_column[drag=true]", "bubble_column[drag=false]", "water[level=0]", replacement, "air")
+        states = ("bubble_column[drag=true]", "bubble_column[drag=false]", "water", "water[level=0]", replacement, "air")
+        if "waterlogged" in replacement:
+            states += (replacement.replace("false", "true"),)
         out = []
         for tick in range(11):
             if tick:

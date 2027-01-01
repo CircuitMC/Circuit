@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Start and send an early finish together. The first air sample bounds the delayed break.
+"""Start and send an early finish together. The first air sample or loss of stone bounds the delayed break.
 Compare the witness's crack stages, the hand's damage component and the drops independently.
 A continuing crack or a late break after interruption means the pending dig survived it.
 Compare each wet course to air and ordinary water. A dry rate, air refill or lingering fire
@@ -14,7 +14,7 @@ a lower bound only. The scripted player sends no client-side buoyancy or piston 
 """
 from probekit import ProbeError
 from probekit.client import simple
-from topics.survival.scene import Scene, changes, dig, enchanted, move, record_draw, sequence, value
+from topics.survival.scene import Scene, changes, dig, enchanted, move, record_draw, sequence, travel, value
 
 TARGET = "8 -60 8"
 EYES = {"dry": "air", "water": "water", "seagrass": "tall_seagrass[half=upper]",
@@ -32,6 +32,7 @@ def prepare(context):
             'tellraw @a "lab.tick"', f"{log} append value {{}}",
             "execute store result storage lab:dig frames[-1].time int 1 run time query gametime",
             f"execute if loaded {TARGET} store success storage lab:dig frames[-1].gone byte 1 if block {TARGET} air",
+            f"execute if loaded {TARGET} store success storage lab:dig frames[-1].stone byte 1 if block {TARGET} stone",
             *(f"{log}[-1].{key} set from entity alice {key}"
               for key in ("Health", "Air", "Fire", "SelectedItem", "Pos", "OnGround", "Dimension"))]) + "\n"})
 
@@ -85,22 +86,27 @@ def run(context):
         return {"frames": frames, **result}
 
     def pool(kind):
-        if kind == "dry":
-            return
-        s.setup("fill 7 -60 10 9 -58 12 glass", "fill 8 -60 11 8 -58 11 water")
-        if kind == "bubbles":
-            s.setup("setblock 8 -61 11 soul_sand")
-            s.step(24)
-        elif kind == "seagrass":
-            s.setup("setblock 8 -60 11 tall_seagrass[half=lower]", "?setblock 8 -59 11 tall_seagrass[half=upper]")
-        elif kind in ("slab", "stairs"):
-            # The head fits below the upper half and, for stairs, south of the riser.
-            s.setup("setblock 8 -60 11 stone_slab[type=bottom,waterlogged=true]", f"setblock 8 -58 11 {EYES[kind]}")
         high = kind in ("slab", "stairs")
-        s.require(f"block 8 {-58 if high else -59} 11 {EYES[kind]}")
-        s.setup(f"tp alice 8.5 {-59.5 if high else -60} 11.81 180 20")
-        s.alice.rows()
-        move(s.alice, 8.5, -59.5 if high else -60, 11.81)
+        if kind != "dry":
+            # Leave the ray to the top of the stone unobstructed and allow the player's
+            # back to extend beyond z=12 while standing clear of the stair's riser.
+            s.setup("fill 7 -60 7 7 -58 13 glass", "fill 9 -60 7 9 -58 13 glass",
+                    "fill 8 -60 7 8 -58 7 glass", "fill 8 -60 13 8 -58 13 glass",
+                    "fill 8 -59 8 8 -58 12 water", "fill 8 -60 9 8 -60 12 water")
+            if kind == "bubbles":
+                s.setup("setblock 8 -61 11 soul_sand")
+                s.step(24)
+            elif kind == "seagrass":
+                s.setup("setblock 8 -60 11 tall_seagrass[half=lower]", "?setblock 8 -59 11 tall_seagrass[half=upper]")
+            elif high:
+                s.setup("setblock 8 -60 11 stone_slab[type=bottom,waterlogged=true]", f"setblock 8 -58 11 {EYES[kind]}")
+            s.require(f"block 8 {-58 if high else -59} 11 {EYES[kind]}")
+        return -59.5 if high else -60.125 if kind == "bubbles" else -60
+
+    def enter(y, z=11.81):
+        s.setup(f"tp alice 8.5 {y} {z} 180 20")
+        s.alice.request(op="settle")
+        move(s.alice, 8.5, y, z)
         s.alice.request(op="settle")
 
     def mine(block, tool, ticks, water="dry", affinity=False, fatigue=False, mode="survival",
@@ -121,7 +127,10 @@ def run(context):
             s.setup("setblock 8 -59 8 torch")
         s.step(3)
         s.require(f"block {TARGET} {block.split('{')[0]}")
-        pool(water)
+        if water != "dry":
+            s.step(40)  # recover air from the preceding immersion
+        enter(pool(water))
+        s.require(f"block {TARGET} {block.split('{')[0]}")
         table = block.split("{")[0]
         s.setup(sequence(table, 5), record_draw(table))
         untouched = s.data("storage lab:draw next")
@@ -137,12 +146,15 @@ def run(context):
         if interrupt == "kill alice":
             s.alice.send("client_command", actionId=0)
             s.alice.rows()
+            if s.version.can("player_loaded_packet"):
+                s.alice.send("player_loaded")
             s.step(5)
         if interrupt:
-            s.setup("execute in minecraft:overworld run tp alice 8.5 -60 11.5", "?gamemode survival alice")
-            s.step(4)
+            travel(s, s.alice, "overworld", "8.5 -60 11.5")
+            s.setup("?gamemode survival alice")
         s.setup(record_draw(table))
-        out.update(air=s.check(f"block {TARGET} air"), inventory=s.data("entity alice Inventory"),
+        out.update(target=s.blocks(f"{TARGET} air", f"{TARGET} {table}", f"{TARGET} water"),
+                   inventory=s.data("entity alice Inventory"),
                    drops=s.items(), draws=[untouched, s.data("storage lab:draw next")])
         s.alice.batch(dig(s.alice, 1))
         s.alice.request(op="settle")
@@ -169,24 +181,25 @@ def run(context):
 
     def burn(kind):
         s.setup("tick rate 20")
-        s.clear("effect give alice instant_health 1 9", "setblock 6 -60 8 fire", "tp alice 6.5 -60 8.5")
-        s.step(6)
+        s.clear("effect give alice instant_health 1 9", "setblock 6 -61 8 netherrack",
+                "setblock 6 -60 8 fire", "tp alice 6.5 -60 8.5")
+        floor = {"seagrass": "seagrass", "slab": "stone_slab[type=bottom,waterlogged=true]",
+                 "bubbles": "bubble_column", "dry": "air"}.get(kind, "water")
+        if kind == "bubbles":
+            s.setup("setblock 8 -61 11 soul_sand")
+        if kind != "dry":
+            s.setup("fill 7 -60 10 9 -60 12 glass", f"setblock 8 -60 11 {floor}")
+        s.step(25)
+        s.require(f"block 8 -60 11 {floor}")
         before = s.fields("entity alice", "Fire", "Health", "Air")
         if before["Fire"] <= 0:
             raise ProbeError("player never caught fire")
-        s.setup("setblock 6 -60 8 air")
-        if kind == "dry":
-            s.setup("tp alice 8.5 -60 11.5")
-        else:
-            floor = {"seagrass": "seagrass", "slab": "stone_slab[type=bottom,waterlogged=true]",
-                     "bubbles": "bubble_column"}.get(kind, "water")
-            if kind == "bubbles":
-                s.setup("setblock 8 -61 11 soul_sand")
-            s.setup(f"setblock 8 -60 11 {floor}", f"tp alice 8.5 {-59.5 if kind == 'slab' else -60} 11.5")
-        feet = course(lambda: None, 6)
-        s.setup("tick rate 20", "tp alice 6.5 -60 8.5", "?fill 8 -60 11 8 -58 11 air", "?setblock 8 -61 11 stone")
-        pool(kind)
-        return {"burning": before, "feet": feet, "eyes": course(lambda: None, 30)}
+        s.setup("?setblock 6 -60 8 air")
+        feet_y = -59.5 if kind == "slab" else -60.125 if kind == "bubbles" else -60
+        feet = course(lambda: enter(feet_y, 11.5), 10)
+        s.setup("tp alice 6.5 -60 8.5", "?fill 7 -60 7 9 -58 13 air", "?setblock 8 -61 11 stone")
+        eye_y = pool(kind)
+        return {"burning": before, "feet": feet, "eyes": course(lambda: enter(eye_y), 30)}
 
     for kind in ("dry", "water", "slab", "seagrass", "bubbles"):
         context.case(f"burning into {kind}", lambda: burn(kind))

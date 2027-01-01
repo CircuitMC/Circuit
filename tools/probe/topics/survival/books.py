@@ -35,7 +35,8 @@ def run(context):
         s.flush()
 
         def read():
-            return {"block": s.data("block 8 -60 8"), "inventory": s.data("entity alice Inventory"),
+            alive = action != "die" or s.check("entity @e[type=player,name=alice]")
+            return {"block": s.data("block 8 -60 8"), "inventory": s.data("entity alice Inventory") if alive else None,
                     "items": s.items(), "packets": s.watch(*WINDOW)}
 
         def use(client):
@@ -75,7 +76,10 @@ def run(context):
             if action == "die":
                 s.alice.send("client_command", actionId=0)
                 s.alice.rows()
+                if s.version.can("player_loaded_packet"):
+                    s.alice.send("player_loaded")
                 s.step(4)
+                s.setup("tp alice 8.5 -60 11.5")
             if action == "leave":
                 travel(s, s.alice, "overworld", "8.5 -60 11.5")
             for client in s.players:

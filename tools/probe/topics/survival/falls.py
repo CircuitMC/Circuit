@@ -81,7 +81,7 @@ def run(context):
         untouched = s.data("storage lab:draw next")
         s.setup(sequence("wheat", salt))
         if actor == "cow":
-            s.setup(f'summon cow 8.5 {y + height} 8.5 {{NoAI:1b,Tags:["fall"]}}')
+            s.setup(f'summon cow 8.5 {y + height} 8.5 {{Silent:1b,Tags:["fall"]}}')
         course = []
         for tick in range(1, 15):
             if actor != "cow":
@@ -94,7 +94,8 @@ def run(context):
             if state["OnGround"] and (actor == "cow" or dy == height):
                 break
         s.setup(record_draw("wheat"))
-        out = {"salt": salt, "course": course, "drops": s.items(), "draws": [untouched, s.data("storage lab:draw next")]}
+        out = {"salt": salt, "course": course, "drops": s.items(), "picked up": s.data("entity alice Inventory"),
+               "draws": [untouched, s.data("storage lab:draw next")]}
         if actor == "cow":
             s.setup("kill @e[tag=fall]")
             s.step(21)
