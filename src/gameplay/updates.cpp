@@ -312,10 +312,11 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
     set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
 }
 
-void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(RuleContext&, BlockPos, BlockState)) {
+void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(RuleContext&, BlockPos, BlockState), bool loose = false) {
     const auto gone = ctx.block(pos);
-    // Dust, repeaters, comparators and rails go without a word.
-    const bool silent = gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail);
+    // Dust, repeaters, comparators and rails go without a word, unless only
+    // the shape of the block below changed (waves).
+    const bool silent = !loose && (gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail));
     if (told && growth::live(ctx) && !silent && !gone.is_air() && !gone.is_unloaded() && ctx.updater().unheard != pos)
         ctx.record(TraceKind::level_event, pos, 2001, gone.raw());
     destroy(ctx, pos, drop);
@@ -327,6 +328,10 @@ void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(
 
 void destroy_block(RuleContext& ctx, BlockPos pos, bool told) {
     destroy_and_notify(ctx, pos, told, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
+}
+
+void break_loose(RuleContext& ctx, BlockPos pos) {
+    destroy_and_notify(ctx, pos, true, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); }, growth::live(ctx));
 }
 
 void growth::lose_support(RuleContext& ctx, BlockPos pos) {
@@ -375,7 +380,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     case BlockType::redstone_wire: wire_shape_update(ctx, target, *d); break;
     case BlockType::repeater: repeater_shape_update(ctx, target, *d); break;
     case BlockType::comparator:
-        if (*d == Direction::down && !can_survive(ctx, target, s)) destroy_block(ctx, target);
+        if (*d == Direction::down && !can_survive(ctx, target, s)) break_loose(ctx, target);
         break;
     case BlockType::lever: case BlockType::button: case BlockType::redstone_torch: case BlockType::redstone_wall_torch:
         if (*d == attachment(s) && !can_survive(ctx, target, s)) destroy_block(ctx, target);
@@ -513,7 +518,8 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
             break;
         }
         if (ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(state)) {
-            if (!same_block(previous, state)) schedule(ctx, TickList::block, pos, state.type(), 1, 0);
+            // It looks again after each of its own changes, before its neighbors do (scaffolding_steps).
+            schedule(ctx, TickList::block, pos, state.type(), 1, 0);
             break;
         }
         if (ctx.bundle().rules->id == contracts::portal_rules && hooks::strand(state) && !same_block(previous, state)) {

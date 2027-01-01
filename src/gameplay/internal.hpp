@@ -39,6 +39,8 @@ void set_block_quiet(RuleContext& ctx, BlockPos pos, BlockState state);
 // `told`: the players near it see and hear it break. Not so where a caller
 // tells them itself, or where no recording shows that they are told.
 void destroy_block(RuleContext& ctx, BlockPos pos, bool told = true);
+// Breaks a diode or dust that a shape update finds unsupported.
+void break_loose(RuleContext& ctx, BlockPos pos);
 // Output update of a diode-like component: its front block, then the front
 // block's neighbors except the component itself.
 void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optional<BlockState> cause = std::nullopt);
@@ -855,6 +857,8 @@ std::optional<BlockState> with_water(BlockState s, bool wet);
 // Plan an automatic use without changing the cell or taking an item.
 bool accepts_bucket(BlockState state, bool lava);
 bool breaks_for_water(BlockState state);
+// Whether poured water goes into the block as its property.
+bool floods(BlockState state);
 std::optional<std::uint16_t> filled_bucket(BlockState state);
 bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava);
 std::optional<std::uint16_t> take_fluid(RuleContext& ctx, BlockPos pos);

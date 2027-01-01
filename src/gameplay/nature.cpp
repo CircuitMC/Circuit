@@ -179,10 +179,17 @@ BlockState new_liquid(RuleContext& ctx, const Fluid& f, BlockPos pos) {
     return flowing(f, k);
 }
 
+// A dry block that can hold water takes it where a source would form
+// (flooded_blocks).
+bool soaks(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState s) {
+    return !f.lava && growth::live(ctx) && floods(s) && is_source(f, new_liquid(ctx, f, pos));
+}
+
 // The fluid could flow down from `pos`.
 bool is_hole(RuleContext& ctx, const Fluid& f, BlockPos pos) {
     const auto below = ctx.block(pos.relative(Direction::down));
-    return (holds(f, below) || (f.lava && below.is(BlockType::water))) && passes(ctx.block(pos), Direction::down, below);
+    // Water heads for lava as for a hole, though it only hardens it (lava_shores).
+    return (holds(f, below) || (f.lava ? below.is(BlockType::water) : growth::live(ctx) && is_lava(below))) && passes(ctx.block(pos), Direction::down, below);
 }
 
 // Steps from `pos` to the nearest hole within reach, not going back the way it came.
@@ -207,6 +214,10 @@ void spread_to(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState fluid)
         set_block(ctx, pos, blocks::stone());
         return;
     }
+    if (!f.lava && growth::live(ctx) && is_source(f, fluid) && floods(there)) {
+        pour_fluid(ctx, pos, false);
+        return;
+    }
     if (!f.lava && !there.is_air() && !is_of(f, there)) drop_items(ctx, pos, there);
     set_block(ctx, pos, fluid);
 }
@@ -220,7 +231,7 @@ void spread_to_sides(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState 
     for (const auto d : plane) {
         const auto p = pos.relative(d);
         const auto there = ctx.block(p);
-        if (!passable(f, there) || !passes(s, d, there)) continue;
+        if ((!passable(f, there) && !soaks(ctx, f, p, there)) || !passes(s, d, there)) continue;
         const auto fresh = new_liquid(ctx, f, p);
         const int j = is_hole(ctx, f, p) ? 0 : slope_distance(ctx, f, p, 1, contracts::opposite(d));
         if (j < best) out.clear();
@@ -235,7 +246,7 @@ void spread_to_sides(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState 
 void spread(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState s) {
     const auto below = pos.relative(Direction::down);
     const auto under = ctx.block(below);
-    if (passable(f, under, true) && replaceable_by_flow(f, under) && passes(s, Direction::down, under)) {
+    if ((passable(f, under, true) || soaks(ctx, f, below, under)) && replaceable_by_flow(f, under) && passes(s, Direction::down, under)) {
         spread_to(ctx, f, below, new_liquid(ctx, f, below));
         int sources = 0;
         for (const auto d : plane) {

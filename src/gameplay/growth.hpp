@@ -99,7 +99,7 @@ std::optional<bool> ground_bone_meal(RuleContext& ctx, BlockPos pos, BlockState 
 bool water_bone_meal(RuleContext& ctx, BlockPos pos);
 bool bamboo_stalk(BlockState s);
 bool stands_on(BlockState s, BlockState below, std::string_view release);
-// Whether a cluster, lichen or pointed dripstone has what it holds on.
+// Whether a cluster, lichen, candle or pointed dripstone has what it holds on.
 bool holds(RuleContext& ctx, BlockPos pos, BlockState s);
 void attached_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 // Support loss of attached plants and carpets. Resin uses the same drops
