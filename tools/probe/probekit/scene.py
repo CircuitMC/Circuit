@@ -169,7 +169,8 @@ def load(server, level, x, z, east=None, south=None):
     checks = [f"{command} if loaded {i * 16} 64 {j * 16}"
               for i in range(x >> 4, (east >> 4) + 1) for j in range(z >> 4, (south >> 4) + 1)]
     for _ in range(200):
-        if all(passed(row) for row in server.answers(checks, asking=True)):
+        # Any tick will do for an answer: nothing of the scene runs yet.
+        if all(passed(row) for row in server.answers(checks)):
             return
     raise ProbeError(f"{level} at {x} {z} did not load")
 

@@ -79,7 +79,7 @@ def loaded(server, dimension, x, z, last_x, last_z):
     pending = [f"execute in {dimension} if loaded {a*16} 64 {b*16}" for a in range(x >> 4, (last_x >> 4) + 1)
                for b in range(z >> 4, (last_z >> 4) + 1)]
     for _ in range(60):
-        pending = [cmd for cmd, answer in zip(pending, server.answers(pending, asking=True), strict=True)
+        pending = [cmd for cmd, answer in zip(pending, server.answers(pending), strict=True)
                    if not passed(answer)]
         if not pending:
             return

@@ -16,7 +16,9 @@ struct Questions : Live {
     }
     std::string answer() {
         std::string text;
-        for (const auto& packet : selected(id, seen, "system_chat")) text.append(reinterpret_cast<const char*>(packet.data()), packet.size());
+        for (const auto& packet : selected(id, seen, "system_chat"))
+            for (const auto b : packet)
+                if (const auto c = static_cast<char>(b); c >= ' ' && c <= '~') text += c;
         return text;
     }
     std::string ask(std::string_view question) {
@@ -37,15 +39,15 @@ CIRCUIT_TEST("blocks and entities are readable while a frozen world holds only t
         h.freeze();
         for (const auto when : {"first turn", "second turn", "third turn"}) {
             require(h.frozen_turn(), when);
-            h.expect("execute if block 9 2 9 stone", "commands.execute.conditional.pass", when);
-            h.expect("execute if loaded 9 2 9", "commands.execute.conditional.pass", when);
-            h.expect("execute if entity @e[type=cow]", "commands.execute.conditional.pass", when);
+            h.expect("execute if block 9 2 9 stone", "Test passed", when);
+            h.expect("execute if loaded 9 2 9", "Test passed", when);
+            h.expect("execute if entity @e[type=cow]", "Test passed", when);
             h.expect("data get entity @e[type=cow,limit=1] Health", "commands.data.entity.query", when);
-            h.expect("execute if entity @a[level=0]", "commands.execute.conditional.pass", when);
+            h.expect("execute if entity @a[level=0]", "Test passed", when);
         }
         // A step is a turn of the player as well.
         h.input(h.packets.play("move_player_pos").f64(8.6).f64(middle.y).f64(8.5).u8(1).take());
-        h.expect("execute if block 9 2 9 stone", "commands.execute.conditional.pass", "after a step");
+        h.expect("execute if block 9 2 9 stone", "Test passed", "after a step");
     }
 }
 
@@ -62,7 +64,7 @@ CIRCUIT_TEST("a frozen world withholds its blocks once a change waits for the ne
         h.turn();
         h.freeze();
         (void)h.answer();
-        h.expect("execute if block 9 2 9 glass", "commands.execute.conditional.pass", "after the tick");
+        h.expect("execute if block 9 2 9 glass", "Test passed", "after the tick");
     }
 }
 
@@ -78,7 +80,7 @@ CIRCUIT_TEST("the word of a loading client passes while the world is frozen") {
         h.network->receive(peer, h.packets.play("player_loaded").take());
         require(h.frozen_turn(), "the word belongs to the players' own turns");
         (void)h.answer();
-        h.expect("execute if block 9 2 9 stone", "commands.execute.conditional.pass", "after the word");
+        h.expect("execute if block 9 2 9 stone", "Test passed", "after the word");
         h.freeze(false);
         h.turn();
         require(h.world->read_engine().player(bob)->avatar->loading == 0, "the protection is over");
