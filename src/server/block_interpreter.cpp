@@ -400,6 +400,7 @@ struct Script;
 struct LineResult {
     std::optional<std::pair<bool, std::int32_t>> answer{}; // the line returns
     bool stopped{};                                        // or ends its function without a result
+    bool cut{};                                            // at the end of the chain
     std::vector<CommandReport::Call> calls{};              // run before the next line
 };
 struct Receipt {
@@ -492,6 +493,11 @@ struct Script {
                 leave({});
                 continue;
             }
+            if (!top.counted) {
+                if (!chain.left) return {};
+                --chain.left;
+                top.counted = true;
+            }
             if (!chain.left || stack.size() > max_calls || expanded > max_expanded) return {};
             if (cut = source.work.spent(); cut) return {};
             source.work.take(1);
@@ -512,7 +518,6 @@ struct Script {
             }
             if (const auto id = called(words); !id.empty())
                 if (auto members = data.functions.members(named(id)); !members.empty()) {
-                    --chain.left;
                     push({.members = std::move(members), .start = top.call.start});
                     continue;
                 }
@@ -526,6 +531,7 @@ struct Script {
             (void)invoke(data, source, memory, codecs, {true, top.call.start ? &*top.call.start : nullptr, this, &result});
             // A command that the planner did not reach counts as well.
             if (chain.left == before && !chain.free) --chain.left;
+            if (!chain.left && result.cut) return {};
             const bool forwards = !result.calls.empty() && result.calls.front().forwards;
             for (auto& call : result.calls | std::views::reverse) push(std::move(call));
             if (forwards) continue;
@@ -540,6 +546,7 @@ private:
         Call call;
         std::size_t member{}, next{}, macro{};
         std::optional<Exit> result{};
+        bool counted{};
     };
     static std::size_t size(const Call& call) {
         std::size_t bytes{};
@@ -734,7 +741,6 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     if (const auto id = Script::called(words); !id.empty() && !from.receipt && !from.result)
         if (auto members = data.functions.members(Script::named(id)); !members.empty()) {
             std::vector<CommandReport::Call> calls;
-            --script.chain.left;
             calls.push_back({.members = std::move(members), .start = from.start ? std::optional(*from.start) : std::nullopt});
             return run(std::move(calls), 0, false);
         }
@@ -1045,7 +1051,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     }
     apply_until(writes.size());
     if (from.result) {
-        *from.result = {planned->answer, planned->stopped, std::move(planned->calls)};
+        *from.result = {planned->answer, planned->stopped, planned->cut, std::move(planned->calls)};
         if (!from.result->calls.empty()) return Reply{successes};
     } else if (!planned->calls.empty()) return run(std::move(planned->calls), successes, !planned->scheduled.empty());
     // The broadcast is not the command block's own LastOutput.

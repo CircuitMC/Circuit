@@ -1000,7 +1000,7 @@ CIRCUIT_TEST("function loading isolates bad dependencies and refuses invalid cal
         const auto chat = h.packet("system_chat");
         h.selected({chat});
         const auto first = h.queue.next_admission();
-        for (auto id : {"bad", "caller", "unknown", "macro", "slash", "invalid", "wide", "out", "loop", "other", "recur",
+        for (auto id : {"bad", "unknown", "macro", "slash", "invalid", "wide", "out", "loop", "other", "recur",
                         "not_utf8", "zero", "long", "missing", "../good", "good with data", "GOOd", ""}) {
             h.command(std::string("function probe:") + id);
             h.sessions.process(h.network, h.out, *h.engine);
@@ -1008,7 +1008,7 @@ CIRCUIT_TEST("function loading isolates bad dependencies and refuses invalid cal
             require(h.queue.size() == 0 && h.queue.next_admission() == first && h.selected({chat}).size() == 1, id);
         }
         h.command("function probe:empty");
-        h.command("function probe:good");
+        h.command("function probe:caller"); // its second line calls nothing
         h.tick();
         require(h.engine->block(level, {0, 1, 3}) == blocks::stone(), "independent sibling remains executable");
 
@@ -1121,7 +1121,8 @@ CIRCUIT_TEST("execute validates disabled branches and never treats an unavailabl
     pack.add("skip", "execute if block 1 2 3 stone run setblock 2 2 3 stone\nsetblock 2 2 4 glass");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version);
-        require(data->functions.size() == 1 && data->functions.notes().size() == 3, "all branch targets must compile");
+        // A call may name a function that is not there or calls itself.
+        require(data->functions.size() == 2 && data->functions.notes().size() == 2, "all branches must compile");
         Host h(version, player_rules, nullptr, 1, true, data);
         h.join();
         h.tick();
@@ -1289,9 +1290,11 @@ CIRCUIT_TEST("function tags share the caller's work budget, position and atomic 
         };
         const auto stale = invoke("function #probe:stale");
         require(!stale && stale.error().contains("Retry after a complete tick"), "no stale read across tag members");
-        require(!invoke("function #probe:pair", 3) && !queue.size() && queue.next_admission() == 101,
-                "each member counts as a call, in addition to its body");
-        const auto pair = invoke("function #probe:pair", 4);
+        // The call of a tag counts once, whatever the number of its members
+        // (tests/fixtures/commands/talk_costs-*).
+        require(!invoke("function #probe:pair", 2) && !queue.size() && queue.next_admission() == 101,
+                "the call counts in addition to the lines");
+        const auto pair = invoke("function #probe:pair", 3);
         require(pair && pair->steps == 4 && pair->writes == 2 && pair->function == "#probe:pair", "budget at equality");
         require(!invoke("function probe:call") && queue.size() == 2 && queue.next_admission() == 103,
                 "two tag calls overflow the remaining queue space without leaking a prefix");
@@ -1299,7 +1302,8 @@ CIRCUIT_TEST("function tags share the caller's work budget, position and atomic 
         require(original[0].admission == 101 && original[1].admission == 102 &&
                 contracts::get<SetBlock>(original[0].body).pos == BlockPos{3, 0, 0} &&
                 contracts::get<SetBlock>(original[1].body).pos == BlockPos{2, 0, 0}, "first-occurrence order is stable");
-        const auto repeated = invoke("function probe:call", 10);
+        require(!invoke("function probe:call", 7) && !queue.size(), "one call, one modifier, two tags and four lines");
+        const auto repeated = invoke("function probe:call", 8);
         require(repeated && repeated->steps == 10 && repeated->writes == 4, "each explicit tag call executes again");
         const auto writes = queue.drain();
         require(writes.size() == 4 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{9, 2, -2} &&
@@ -1334,12 +1338,15 @@ CIRCUIT_TEST("function tags isolate invalid members, mixed cycles and expanded w
         const auto invoke = [&](std::string_view command) {
             return data->functions.execute(command, {{}, bundle, data->fingerprint(), {}, *engine, 0, 201}, queue);
         };
-        for (auto command : {"function #probe:mixed", "function probe:outer", "function #probe:loop",
+        for (auto command : {"function #probe:loop",
                              "function probe:cycle", "function #probe:excess", "function #probe:absent",
-                             "function #", "function ##good", "function #good extra", "function #../good",
-                             "execute if block 0 1 2 glass run function #probe:mixed"}) {
+                             "function #", "function ##good", "function #good extra", "function #../good"}) {
             require(!invoke(command) && !queue.size() && queue.next_admission() == 201, command);
         }
+        // A member that does not load is left out.
+        require(invoke("function #probe:mixed").value().writes == 1 && invoke("function probe:outer").value().writes == 2 &&
+                invoke("execute if block 0 1 2 glass run function #probe:mixed").value().writes == 0 && queue.drain().size() == 3,
+                "the valid members run");
         require(invoke("function probe:exact").value().steps == 4096 && invoke("function #good").value().writes == 1,
                 "unrelated empty calls and the default namespace still work");
         for (const auto& group : data->tags) require(group.registry != "minecraft:function", "server-only tag registry");
@@ -1463,15 +1470,16 @@ CIRCUIT_TEST("execute chains stage function tag effects and reject a read after 
             const std::map<std::string, std::int32_t> rules{{"maxCommandChainLength", limit}};
             return functions.execute(input, {{}, bundle, data->fingerprint(), rules, *engine, 0, 2}, queue);
         };
-        const auto overflow = invoke(name, 4);
+        const auto overflow = invoke(name, 20);
         require(!overflow && overflow.error().contains("queue") && !queue.size() && queue.next_admission() == 2,
                 "a later tag member does not fit");
         queue = CommandQueue(5, 2);
         const auto stale = invoke("function probe:stale", 20);
-        require(!stale && stale.error().contains("Retry") && !invoke("function probe:broken", 20) && !invoke(name, 3) &&
+        require(!stale && stale.error().contains("Retry") && !invoke("function probe:broken", 20) && !invoke(name, 10) &&
                 !queue.size() && queue.next_admission() == 2, "no clock or placement prefix escaped");
-        const auto ok = invoke(name, 4);
-        require(ok && ok->steps == 4 && ok->writes == 3 && !invoke("execute unless loaded 99999 2 1", 1),
+        // Seven modifiers, one call and three commands.
+        const auto ok = invoke(name, 11);
+        require(ok && ok->steps == 11 && ok->writes == 3 && !invoke("execute unless loaded 99999 2 1", 1),
                 "a later invocation cannot inspect the previous input snapshot after a queued write");
         const auto writes = queue.drain();
         require(writes.size() == 3 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{2, 2, 1} &&
@@ -1732,9 +1740,14 @@ CIRCUIT_TEST("execute groups retain every original branch and apply each modifie
         rules["maxCommandForkCount"] = 3;
         require(!run(group), "enforce the maximum active group after each modifier");
         rules["maxCommandForkCount"] = 4;
+        // Each of the two modifiers counts once and the command once for
+        // each source (tests/fixtures/commands/talk_costs-*).
         rules["maxCommandChainLength"] = 3;
-        require(!run(group), "expanded actions count against the chain");
-        rules["maxCommandChainLength"] = 4;
+        {
+            auto queue = h.queue;
+            require(functions.execute(group, source, queue).value().admissions == 1, "the chain ends behind the first source");
+        }
+        rules["maxCommandChainLength"] = 6;
         h.queue = CommandQueue(3, next);
         require(!run(group) && h.queue.next_admission() == next && !h.queue.size(), "the group cannot partially fit");
         h.queue = CommandQueue(4, next);
@@ -2170,7 +2183,7 @@ CIRCUIT_TEST("function data conditions own parsed paths and borrow storage only 
     pack.add("limit", "setblock 4 5 6 stone\n" + bounded);
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version, portal_rules);
-        require(!pack.load(version)->functions.size(), "legacy rules exclude data conditions");
+        require(pack.load(version)->functions.size() == 1, "legacy rules exclude data conditions, not the call of their function");
         Host h(version, portal_rules);
         const std::array online{server::CommandPlayer{{1, 1}, "Alice", {}, 1}, server::CommandPlayer{{1, 2}, "bob", {}, 0}};
         const auto fingerprint = data->fingerprint();
@@ -2708,7 +2721,7 @@ CIRCUIT_TEST("function returns distinguish zero, failure, skipped calls and side
             require(!data->functions.execute(cmd, source, queue) && !queue.size() && queue.next_admission() == 1, cmd);
         };
         for (auto cmd : {"return", "return -2147483649", "return +3", "return 3.0", "return fail 1", "return run",
-                         "return run function probe:unknown", "execute unless function probe:positive",
+                         "execute unless function probe:positive",
                          "execute if function probe:invalid run return 8", "execute if function probe:cycle run return fail",
                          "function probe:too_late", "execute if entity @a[name=absent] run return run missing"})
             reject(cmd);

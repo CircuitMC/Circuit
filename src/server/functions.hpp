@@ -317,6 +317,7 @@ struct CommandReport {
     std::vector<Call> calls{};
     std::optional<std::pair<bool, std::int32_t>> answer{}; // the line returned from its function
     bool stopped{}; // or ended it without a result
+    bool cut{};     // the chain ended within the line
     struct FunctionResult {
         std::string name;
         bool success;

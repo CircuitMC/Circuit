@@ -1699,7 +1699,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     if (args.front() == "attribute") {
         const auto tail = text.substr(args.front().data() - text.data());
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) || !view::parse_attribute(tail, args))
+            !view::parse_attribute(tail, args))
             return std::unexpected("expected a supported player attribute query");
         step.action = AttributeLine{std::string(tail)};
         return step;
@@ -1921,7 +1921,8 @@ private:
         ++taken;
         const auto end = rest.find_first_of("\r\n");
         auto text = rest.substr(0, end);
-        done = end == rest.npos;
+        // A line end at the end of the file begins no other line.
+        done = end == rest.npos || end + (rest.substr(end).starts_with("\r\n") ? 2 : 1) == rest.size();
         if (!done) rest.remove_prefix(end + (rest.substr(end).starts_with("\r\n") ? 2 : 1));
         const auto blank = [](char c) { return static_cast<unsigned char>(c) <= ' '; };
         while (!text.empty() && blank(text.front())) text.remove_prefix(1);
@@ -1929,6 +1930,19 @@ private:
         return text;
     }
 };
+
+// The servers take no longer text for chat, also from a function.
+bool overlong_message(std::string_view text, std::span<const std::string_view> words) {
+    std::size_t at{};
+    if (words.front() == "execute")
+        for (at = 1; at < words.size() && words[at - 1] != "run"; ++at) {}
+    if (at >= words.size()) return false;
+    const auto root = words[at];
+    const auto skipped = root == "say" || root == "me" || root == "teammsg" || root == "tm" ? 1u :
+                         root == "msg" || root == "tell" || root == "w" ? 2u : 0u;
+    if (!skipped || at + skipped >= words.size()) return false;
+    return contracts::utf16_length(text.substr(static_cast<std::size_t>(words[at + skipped].data() - text.data()))) > 256;
+}
 
 struct Program {
     std::string name;
@@ -2097,6 +2111,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             const auto text = *next;
             if (source_lines.open) {
                 program.reject(line, "continues on a line that does not exist");
+                program.forbidden = program.mistaken = true;
                 break;
             }
             if (text.size() > 3 * max_line || contracts::utf16_length(text) > max_line) {
@@ -2114,6 +2129,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 auto raw = text.substr(words.front().data() - text.data());
                 auto compiled = function_macro::compile(raw);
                 if (!compiled || compiled->slots.size() > modifiers) {
+                    program.forbidden = program.mistaken = !compiled;
                     program.reject(line, "invalid macro parameters or source budget");
                     break;
                 }
@@ -2125,12 +2141,21 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 program.lines.emplace_back(raw);
                 continue;
             }
+            if (overlong_message(text, words)) {
+                program.reject(line, "has more than 256 characters to say");
+                program.forbidden = program.mistaken = true;
+                break;
+            }
             auto step = parse_step(text, words, bundle, index->ids, index->models, &packs, components);
             if (!step) {
                 // A function file cannot call the level-three tracer. Such
                 // a file is absent even to an operator asking to trace it.
-                program.forbidden = words.size() >= 2 && words[0] == "debug" && words[1] == "function";
+                // So is one with a line that is no command, or with a test
+                // of a function and nothing to run after it.
                 program.mistaken = view::unknown_command(bundle, text);
+                program.forbidden = program.mistaken || (words.size() >= 2 && words[0] == "debug" && words[1] == "function") ||
+                    (words.size() >= 4 && words[0] == "execute" && words[words.size() - 2] == "function" &&
+                     (words[words.size() - 3] == "if" || words[words.size() - 3] == "unless"));
                 program.reject(line, step.error());
                 break;
             }
@@ -4341,10 +4366,10 @@ struct Plan {
                 return ok;
             }
             // A function condition counts once for each source, where it runs.
-            if (!function_test(modifier) && !pay()) {
-                if (top) report.reply = Reply::skipped;
-                return {};
-            }
+            // At the end of the chain the others still find the sources of a
+            // function, which is announced and does not run.
+            if (!function_test(modifier) && !pay() &&
+                (std::holds_alternative<Birth>(modifier) || std::holds_alternative<std::monostate>(step.action))) return {};
             const auto* player = std::get_if<ExecutionPlayer>(&modifier);
             const auto* relation = std::get_if<Relation>(&modifier);
             if ((player && player->group) || (relation && *relation == Relation::passengers)) {
@@ -4375,10 +4400,7 @@ struct Plan {
                 std::size_t size{};
                 for (auto& current : frames) {
                     const auto match = modify(modifier, current);
-                    if (cut) {
-                        if (top) report.reply = Reply::skipped;
-                        return {};
-                    }
+                    if (cut && function_test(modifier)) return {};
                     if (pending_guard) {
                         const auto gate = *std::exchange(pending_guard, std::nullopt);
                         if (!match || !guard || current.forwarding || frames.size() != 1 ||
@@ -4449,10 +4471,13 @@ struct Plan {
             frames = frames.first(1);
         const bool group = frames.size() > 1;
         if (top && group) report.reply = Reply::group;
-        const bool free = costs_nothing(step);
+        // The interpreter counts a call when it begins.
+        const bool call = source.split_calls && std::holds_alternative<std::size_t>(step.action) &&
+                          frames.front().invocation == root_invocation;
+        const bool free = call || costs_nothing(step);
         if (free && top && chain) chain->free = true;
         for (const auto& branch : frames) {
-            if (cut || (!free && !pay())) break;
+            if (!call && (cut || (!free && !pay()))) break;
             const bool record = source.block_source && top;
             if (record) block_result.reset();
             if (auto ok = action(step, branch, top && !group, top && group); !ok) return ok;
@@ -6157,7 +6182,8 @@ struct Plan {
             !source.open_inventory((*player)->key, inventory) || !inventory.avatar)
             return std::unexpected("Wait for earlier player changes.");
         const auto values = gameplay::player::attributes(inventory, source.inventory_data);
-        auto reply = view::attribute_reply(*query, (*player)->name, values[static_cast<std::size_t>(query->attribute)]);
+        const auto& current = values[static_cast<std::size_t>(query->attribute)];
+        auto reply = view::attribute_reply(*query, (*player)->name, current);
         if (top) report.reply = Reply::group;
         if (top || (fork && reply)) {
             auto output = reply ? std::move(*reply) :
@@ -6165,7 +6191,7 @@ struct Plan {
             if (!feedback_budget.spend(output)) return std::unexpected("Attribute output too large.");
             report.feedback.push_back(std::move(output));
         }
-        return deliver(frame, reply.has_value(), 0);
+        return deliver(frame, reply.has_value(), view::attribute_number(*query, current).value_or(0));
     }
 
     std::expected<void, std::string> bar_action(const BarLine& line, const Frame& frame, bool top, bool fork) {
@@ -6707,7 +6733,18 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
         return std::unexpected(planned.error());
     }
     auto& report = plan.report;
-    if (invocation.answer && invocation.answer->failed_call) report.stopped = true;
+    if (plan.cut) {
+        // A typed command with functions runs again in the world, which
+        // does its lines one after the other up to the end of the chain.
+        if (!source.split_calls && (std::holds_alternative<std::size_t>(root->action) ||
+                                    std::ranges::any_of(root->modifiers, [](const Modifier& m) { return function_test(m) != nullptr; }))) {
+            if (source.item_error) source.item_error->planning = true;
+            return std::unexpected("The chain of commands ends in a function.");
+        }
+        report.cut = report.silent_return = true;
+        report.calls.clear();
+    }
+    else if (invocation.answer && invocation.answer->failed_call) report.stopped = true;
     else if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
     // A storage-only destination needs no extra scoreboard marker.
     if (report.direct_score == report.last_score) report.direct_score = 0;
