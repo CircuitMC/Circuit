@@ -4,6 +4,7 @@
 #include "../support/check.hpp"
 #include "format_records.hpp"
 #include "memory_fs.hpp"
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -119,6 +120,23 @@ std::vector<Record> records() {
         return true;
     }});
     out.push_back({"leash", [](Entity& e, int) { return e.set_leash(Leash{.holder = {31, 5}}); }});
+    // Health far above the limit of the kind, a modifier of its own and one
+    // that the payload holds, and an attribute that is only listed.
+    out.push_back({"attributes", [](Entity& e, int protocol) {
+        using enum AttributeKey;
+        using enum AttributeOperation;
+        const double own = e.own_health();
+        const float high = e.own_health() + 25.f;
+        std::vector<SavedAttribute> list{
+            {max_health, own + 20.25, {{"ev:m", 4.75, add_value}, {"ev:nothing", 0., add_multiplied_total}}},
+            {follow_range, 40., {{"minecraft:random_spawn_bonus", -.0125, add_multiplied_base}}},
+            {armor, {}, {}}, {scale, 1. / 3, {}}};
+        if (!import_attributes(e, std::move(list), protocol)) return false;
+        if (animal_species(e.kind)) return e.set_animal_health(high, 0);
+        (e.undead_family() ? e.undead().health : e.fish_family() ? e.fish().health :
+         e.kind == EntityKind::endermite ? e.endermite().health : e.hostile_mob().health) = high;
+        return true;
+    }});
     out.push_back({"tags", [](Entity& e, int) {
         auto tags = EntityTags::make({"kept"}).value();
         if (e.fish_family()) e.fish().tags = tags;

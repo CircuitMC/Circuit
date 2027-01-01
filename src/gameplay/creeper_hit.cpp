@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "zombie_combat.hpp"
 #include "creaking.hpp"
 #include "woodland.hpp"
 #include "bees.hpp"
@@ -186,8 +187,7 @@ bool wound_hostile_mob(Entity& body, float amount, bool credited, bool bypass, b
         marine::attacked(body, previous_health - c.health);
     // A wound can precede the first living turn. Only an untouched
     // summon may still have more health than its rolled maximum.
-    if (body.slime_family()) c.health = std::min(c.health, body.mob().slime.maximum());
-    if (equine(body.kind)) c.health = std::min(c.health, body.mob().equipped().profile.maximum(ground_species(body.kind)));
+    if (body.slime_family() || equine(body.kind)) c.health = std::min(c.health, body.maximum_health());
     if (body.kind == EntityKind::wither && c.health) {
         auto& state = body.mob().edit_equipped().aim.edit();
         if (!state.break_delay) state.break_delay = 20;
@@ -337,7 +337,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
     if (projectile && !blast.radial && projectile->kind != EntityKind::creeper) {
         const auto v = impact_direction(*projectile, body, !guarded);
         auto& speed = body.velocity;
-        const auto scale = 1. - ground_mob_profile(body.kind)->knockback_resistance;
+        const auto scale = 1. - push_resistance(body);
         if (!guarded && scale > 0. && !stray) {
             const auto force = damage::knock({speed.x, speed.y, speed.z}, .4f * scale, v.x, v.z, body.on_ground);
             speed = {force.x, force.y, force.z};
