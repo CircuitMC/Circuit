@@ -1,0 +1,1240 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Recipes of a pack, one file for each way to write them",
+  "families": [
+    "V04"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "defaults": {
+    "packs": {
+      "lab": {
+        "recipe:lab/shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_full.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 5,
+            "components": {
+              "minecraft:custom_name": "x",
+              "minecraft:lore": [
+                "a"
+              ],
+              "minecraft:max_stack_size": 16
+            }
+          },
+          "group": "g",
+          "category": "equipment",
+          "show_notification": false
+        },
+        "recipe:lab/shaped_name_json.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "minecraft:custom_name": "{\"text\":\"x\"}"
+            }
+          }
+        },
+        "recipe:lab/shaped_tag.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "#minecraft:planks"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_list.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": [
+              "minecraft:apple",
+              "minecraft:stick"
+            ]
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_list_one.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": [
+              "minecraft:apple"
+            ]
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_list_tag.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": [
+              "#minecraft:planks",
+              "minecraft:stick"
+            ]
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_list_empty.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": []
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_old_item.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": {
+              "item": "minecraft:apple"
+            }
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_old_tag.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": {
+              "tag": "minecraft:planks"
+            }
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_unused.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple",
+            "b": "minecraft:stick"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_undefined.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "ab"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_space_key.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple",
+            " ": "minecraft:stick"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_long_key.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "aa": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_no_key.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {},
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_uneven.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa",
+            "a"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_wide.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aaaa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_tall.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "a",
+            "a",
+            "a",
+            "a"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_empty.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_blank.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "  "
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_margin.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "   ",
+            " a ",
+            "   "
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_air.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:air"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_unknown_item.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:nope"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_unknown_tag.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "#lab:nope"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_result_text.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": "minecraft:diamond"
+        },
+        "recipe:lab/shaped_old_result.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "item": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_result_air.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:air"
+          }
+        },
+        "recipe:lab/shaped_result_unknown.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:nope"
+          }
+        },
+        "recipe:lab/shaped_count_0.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 0
+          }
+        },
+        "recipe:lab/shaped_count_64.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 64
+          }
+        },
+        "recipe:lab/shaped_count_65.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 65
+          }
+        },
+        "recipe:lab/shaped_count_99.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 99
+          }
+        },
+        "recipe:lab/shaped_count_100.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 100
+          }
+        },
+        "recipe:lab/shaped_count_sword.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:iron_sword",
+            "count": 2
+          }
+        },
+        "recipe:lab/shaped_bad_component.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "minecraft:nope": 1
+            }
+          }
+        },
+        "recipe:lab/shaped_bad_value.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "minecraft:damage": -1
+            }
+          }
+        },
+        "recipe:lab/shaped_removed_component.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "!minecraft:lore": {}
+            }
+          }
+        },
+        "recipe:lab/shaped_both.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "minecraft:max_stack_size": 5,
+              "minecraft:max_damage": 5,
+              "minecraft:damage": 0
+            }
+          }
+        },
+        "recipe:lab/shaped_category.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "category": "odd"
+        },
+        "recipe:lab/shaped_group.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "group": 5
+        },
+        "recipe:lab/shaped_extra.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "odd": 1
+        },
+        "recipe:lab/shaped_no_result.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ]
+        },
+        "recipe:lab/shaped_no_type.json": {
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_bare_type.json": {
+          "type": "crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_odd_type.json": {
+          "type": "minecraft:nope",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shaped_notify.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:apple"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "show_notification": "no"
+        },
+        "recipe:lab/shapeless.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:apple",
+            "minecraft:stick"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shapeless_none.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shapeless_nine.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shapeless_ten.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple",
+            "minecraft:apple"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shapeless_list.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            [
+              "minecraft:apple",
+              "minecraft:stick"
+            ],
+            "#minecraft:planks"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shapeless_one.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/shapeless_name.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:apple",
+            "minecraft:stick"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "minecraft:item_name": {
+                "text": "x",
+                "color": "red"
+              }
+            }
+          }
+        },
+        "recipe:lab/smelting.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "experience": 0.5,
+          "cookingtime": 50
+        },
+        "recipe:lab/smelting_short.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/blasting.json": {
+          "type": "minecraft:blasting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "experience": 0.5,
+          "cookingtime": 50
+        },
+        "recipe:lab/blasting_short.json": {
+          "type": "minecraft:blasting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/smoking.json": {
+          "type": "minecraft:smoking",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "experience": 0.5,
+          "cookingtime": 50
+        },
+        "recipe:lab/smoking_short.json": {
+          "type": "minecraft:smoking",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/campfire_cooking.json": {
+          "type": "minecraft:campfire_cooking",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "experience": 0.5,
+          "cookingtime": 50
+        },
+        "recipe:lab/campfire_cooking_short.json": {
+          "type": "minecraft:campfire_cooking",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/smelting_count.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3,
+            "components": {
+              "minecraft:rarity": "epic"
+            }
+          }
+        },
+        "recipe:lab/smelting_text.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": "minecraft:diamond"
+        },
+        "recipe:lab/smelting_list.json": {
+          "type": "minecraft:smelting",
+          "ingredient": [
+            "minecraft:apple",
+            "minecraft:stick"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/smelting_category.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "category": "blocks"
+        },
+        "recipe:lab/smelting_bad_category.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "category": "equipment"
+        },
+        "recipe:lab/smelting_time_0.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 0
+        },
+        "recipe:lab/smelting_time_below.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": -1
+        },
+        "recipe:lab/smelting_time_fraction.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 1.5
+        },
+        "recipe:lab/smelting_time_large.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 40000
+        },
+        "recipe:lab/smelting_experience.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "experience": -1
+        },
+        "recipe:lab/smelting_experience_text.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "experience": "1"
+        },
+        "recipe:lab/smelting_none.json": {
+          "type": "minecraft:smelting",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/cutting.json": {
+          "type": "minecraft:stonecutting",
+          "ingredient": "minecraft:stone",
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 4
+          }
+        },
+        "recipe:lab/cutting_old.json": {
+          "type": "minecraft:stonecutting",
+          "ingredient": "minecraft:stone",
+          "result": "minecraft:diamond",
+          "count": 4
+        },
+        "recipe:lab/transform.json": {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:stick",
+          "base": "minecraft:iron_sword",
+          "addition": "minecraft:diamond",
+          "result": {
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "recipe:lab/transform_no_template.json": {
+          "type": "minecraft:smithing_transform",
+          "base": "minecraft:iron_sword",
+          "addition": "minecraft:diamond",
+          "result": {
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "recipe:lab/transform_no_addition.json": {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:stick",
+          "base": "minecraft:iron_sword",
+          "result": {
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "recipe:lab/transform_no_base.json": {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:stick",
+          "addition": "minecraft:diamond",
+          "result": {
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "recipe:lab/transform_components.json": {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:stick",
+          "base": "minecraft:iron_sword",
+          "addition": "minecraft:diamond",
+          "result": {
+            "id": "minecraft:diamond_sword",
+            "components": {
+              "minecraft:custom_data": {
+                "a": 1
+              }
+            }
+          }
+        },
+        "recipe:lab/transform_tags.json": {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:stick",
+          "base": "#minecraft:swords",
+          "addition": "minecraft:diamond",
+          "result": {
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "recipe:lab/transform_empty_template.json": {
+          "type": "minecraft:smithing_transform",
+          "template": [],
+          "base": "minecraft:iron_sword",
+          "addition": "minecraft:diamond",
+          "result": {
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "recipe:lab/trim.json": {
+          "type": "minecraft:smithing_trim",
+          "template": "minecraft:stick",
+          "base": "#minecraft:trimmable_armor",
+          "addition": "#minecraft:trim_materials"
+        },
+        "recipe:lab/trim_pattern.json": {
+          "type": "minecraft:smithing_trim",
+          "template": "minecraft:stick",
+          "base": "#minecraft:trimmable_armor",
+          "addition": "#minecraft:trim_materials",
+          "pattern": "minecraft:coast"
+        },
+        "recipe:lab/trim_odd_pattern.json": {
+          "type": "minecraft:smithing_trim",
+          "template": "minecraft:stick",
+          "base": "#minecraft:trimmable_armor",
+          "addition": "#minecraft:trim_materials",
+          "pattern": "minecraft:nope"
+        },
+        "recipe:lab/trim_own_pattern.json": {
+          "type": "minecraft:smithing_trim",
+          "template": "minecraft:stick",
+          "base": "#minecraft:trimmable_armor",
+          "addition": "#minecraft:trim_materials",
+          "pattern": {
+            "asset_id": "minecraft:coast",
+            "description": "x",
+            "decal": false
+          }
+        },
+        "recipe:lab/trim_no_addition.json": {
+          "type": "minecraft:smithing_trim",
+          "template": "minecraft:stick",
+          "base": "#minecraft:trimmable_armor",
+          "pattern": "minecraft:coast"
+        },
+        "recipe:lab/transmute.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "#minecraft:shulker_boxes",
+          "material": "minecraft:apple",
+          "result": "minecraft:red_shulker_box"
+        },
+        "recipe:lab/transmute_object.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "#minecraft:shulker_boxes",
+          "material": "minecraft:apple",
+          "result": {
+            "id": "minecraft:red_shulker_box"
+          }
+        },
+        "recipe:lab/transmute_components.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "#minecraft:shulker_boxes",
+          "material": "minecraft:apple",
+          "result": {
+            "id": "minecraft:red_shulker_box",
+            "count": 2,
+            "components": {
+              "minecraft:rarity": "epic"
+            }
+          }
+        },
+        "recipe:lab/transmute_no_material.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "#minecraft:shulker_boxes",
+          "result": "minecraft:red_shulker_box"
+        },
+        "recipe:lab/special_armordye.json": {
+          "type": "minecraft:crafting_special_armordye"
+        },
+        "recipe:lab/special_bannerduplicate.json": {
+          "type": "minecraft:crafting_special_bannerduplicate"
+        },
+        "recipe:lab/special_bookcloning.json": {
+          "type": "minecraft:crafting_special_bookcloning"
+        },
+        "recipe:lab/special_firework_rocket.json": {
+          "type": "minecraft:crafting_special_firework_rocket"
+        },
+        "recipe:lab/special_firework_star.json": {
+          "type": "minecraft:crafting_special_firework_star"
+        },
+        "recipe:lab/special_firework_star_fade.json": {
+          "type": "minecraft:crafting_special_firework_star_fade"
+        },
+        "recipe:lab/special_mapcloning.json": {
+          "type": "minecraft:crafting_special_mapcloning"
+        },
+        "recipe:lab/special_mapextending.json": {
+          "type": "minecraft:crafting_special_mapextending"
+        },
+        "recipe:lab/special_repairitem.json": {
+          "type": "minecraft:crafting_special_repairitem"
+        },
+        "recipe:lab/special_shielddecoration.json": {
+          "type": "minecraft:crafting_special_shielddecoration"
+        },
+        "recipe:lab/special_shulkerboxcoloring.json": {
+          "type": "minecraft:crafting_special_shulkerboxcoloring"
+        },
+        "recipe:lab/special_suspiciousstew.json": {
+          "type": "minecraft:crafting_special_suspiciousstew"
+        },
+        "recipe:lab/special_tippedarrow.json": {
+          "type": "minecraft:crafting_special_tippedarrow"
+        },
+        "recipe:lab/special_category.json": {
+          "type": "minecraft:crafting_special_repairitem",
+          "category": "equipment"
+        },
+        "recipe:lab/special_bad_category.json": {
+          "type": "minecraft:crafting_special_repairitem",
+          "category": "odd"
+        },
+        "recipe:lab/decorated_pot.json": {
+          "type": "minecraft:crafting_decorated_pot",
+          "category": "misc"
+        },
+        "recipe:lab/cut_off.json": "{\"type\":"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "shaped",
+      "lines": [
+        "> recipe give @s lab:shaped",
+        "> recipe give @s lab:shaped_full",
+        "> recipe give @s lab:shaped_name_json",
+        "> recipe give @s lab:shaped_tag",
+        "> recipe give @s lab:shaped_list",
+        "> recipe give @s lab:shaped_list_one",
+        "> recipe give @s lab:shaped_list_tag",
+        "> recipe give @s lab:shaped_list_empty",
+        "> recipe give @s lab:shaped_old_item",
+        "> recipe give @s lab:shaped_old_tag",
+        "> recipe give @s lab:shaped_unused",
+        "> recipe give @s lab:shaped_undefined",
+        "> recipe give @s lab:shaped_space_key",
+        "> recipe give @s lab:shaped_long_key",
+        "> recipe give @s lab:shaped_no_key",
+        "> recipe give @s lab:shaped_uneven",
+        "> recipe give @s lab:shaped_wide",
+        "> recipe give @s lab:shaped_tall",
+        "> recipe give @s lab:shaped_empty",
+        "> recipe give @s lab:shaped_blank",
+        "> recipe give @s lab:shaped_margin",
+        "> recipe give @s lab:shaped_air",
+        "> recipe give @s lab:shaped_unknown_item",
+        "> recipe give @s lab:shaped_unknown_tag",
+        "> recipe give @s lab:shaped_result_text",
+        "> recipe give @s lab:shaped_old_result",
+        "> recipe give @s lab:shaped_result_air",
+        "> recipe give @s lab:shaped_result_unknown",
+        "> recipe give @s lab:shaped_count_0",
+        "> recipe give @s lab:shaped_count_64",
+        "> recipe give @s lab:shaped_count_65",
+        "> recipe give @s lab:shaped_count_99",
+        "> recipe give @s lab:shaped_count_100",
+        "> recipe give @s lab:shaped_count_sword",
+        "> recipe give @s lab:shaped_bad_component",
+        "> recipe give @s lab:shaped_bad_value",
+        "> recipe give @s lab:shaped_removed_component",
+        "> recipe give @s lab:shaped_both",
+        "> recipe give @s lab:shaped_category",
+        "> recipe give @s lab:shaped_group",
+        "> recipe give @s lab:shaped_extra",
+        "> recipe give @s lab:shaped_no_result",
+        "> recipe give @s lab:shaped_no_type",
+        "> recipe give @s lab:shaped_bare_type",
+        "> recipe give @s lab:shaped_odd_type",
+        "> recipe give @s lab:shaped_notify"
+      ]
+    },
+    {
+      "name": "shapeless",
+      "lines": [
+        "> recipe give @s lab:shapeless",
+        "> recipe give @s lab:shapeless_none",
+        "> recipe give @s lab:shapeless_nine",
+        "> recipe give @s lab:shapeless_ten",
+        "> recipe give @s lab:shapeless_list",
+        "> recipe give @s lab:shapeless_one",
+        "> recipe give @s lab:shapeless_name"
+      ]
+    },
+    {
+      "name": "smelting",
+      "lines": [
+        "> recipe give @s lab:smelting",
+        "> recipe give @s lab:smelting_short",
+        "> recipe give @s lab:smelting_count",
+        "> recipe give @s lab:smelting_text",
+        "> recipe give @s lab:smelting_list",
+        "> recipe give @s lab:smelting_category",
+        "> recipe give @s lab:smelting_bad_category",
+        "> recipe give @s lab:smelting_time_0",
+        "> recipe give @s lab:smelting_time_below",
+        "> recipe give @s lab:smelting_time_fraction",
+        "> recipe give @s lab:smelting_time_large",
+        "> recipe give @s lab:smelting_experience",
+        "> recipe give @s lab:smelting_experience_text",
+        "> recipe give @s lab:smelting_none"
+      ]
+    },
+    {
+      "name": "others",
+      "lines": [
+        "> recipe give @s lab:blasting",
+        "> recipe give @s lab:blasting_short",
+        "> recipe give @s lab:smoking",
+        "> recipe give @s lab:smoking_short",
+        "> recipe give @s lab:campfire_cooking",
+        "> recipe give @s lab:campfire_cooking_short",
+        "> recipe give @s lab:cutting",
+        "> recipe give @s lab:cutting_old",
+        "> recipe give @s lab:decorated_pot",
+        "> recipe give @s lab:cut_off"
+      ]
+    },
+    {
+      "name": "transform",
+      "lines": [
+        "> recipe give @s lab:transform",
+        "> recipe give @s lab:transform_no_template",
+        "> recipe give @s lab:transform_no_addition",
+        "> recipe give @s lab:transform_no_base",
+        "> recipe give @s lab:transform_components",
+        "> recipe give @s lab:transform_tags",
+        "> recipe give @s lab:transform_empty_template"
+      ]
+    },
+    {
+      "name": "trim",
+      "lines": [
+        "> recipe give @s lab:trim",
+        "> recipe give @s lab:trim_pattern",
+        "> recipe give @s lab:trim_odd_pattern",
+        "> recipe give @s lab:trim_own_pattern",
+        "> recipe give @s lab:trim_no_addition"
+      ]
+    },
+    {
+      "name": "transmute",
+      "lines": [
+        "> recipe give @s lab:transmute",
+        "> recipe give @s lab:transmute_object",
+        "> recipe give @s lab:transmute_components",
+        "> recipe give @s lab:transmute_no_material"
+      ]
+    },
+    {
+      "name": "special",
+      "lines": [
+        "> recipe give @s lab:special_armordye",
+        "> recipe give @s lab:special_bannerduplicate",
+        "> recipe give @s lab:special_bookcloning",
+        "> recipe give @s lab:special_firework_rocket",
+        "> recipe give @s lab:special_firework_star",
+        "> recipe give @s lab:special_firework_star_fade",
+        "> recipe give @s lab:special_mapcloning",
+        "> recipe give @s lab:special_mapextending",
+        "> recipe give @s lab:special_repairitem",
+        "> recipe give @s lab:special_shielddecoration",
+        "> recipe give @s lab:special_shulkerboxcoloring",
+        "> recipe give @s lab:special_suspiciousstew",
+        "> recipe give @s lab:special_tippedarrow",
+        "> recipe give @s lab:special_category",
+        "> recipe give @s lab:special_bad_category"
+      ]
+    },
+    {
+      "name": "crafter",
+      "lines": [
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:apple\",count:1},{Slot:1b,id:\"minecraft:apple\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,sort=nearest,limit=1] run data get entity @s Item"
+      ]
+    },
+    {
+      "name": "furnace",
+      "lines": [
+        "> setblock 4 -60 0 furnace{Items:[{Slot:0b,id:\"minecraft:apple\",count:1},{Slot:1b,id:\"minecraft:coal\",count:1}]}",
+        ". 210",
+        "> data get block 4 -60 0 Items"
+      ]
+    }
+  ]
+}
