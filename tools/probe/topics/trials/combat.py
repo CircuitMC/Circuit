@@ -21,7 +21,7 @@ def run(context):
     watch = encounter.Watch(context)
     alice = watch.players["alice"]
     server.setup("gamemode spectator bob", "tp bob 12.5 -59 10.5", "time set midnight",
-                 "attribute alice max_health base set 200")
+                 encounter.robust(server, "alice", 200))
     owner = encounter.uuid(server, "alice")
 
     def reset():

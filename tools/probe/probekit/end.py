@@ -34,9 +34,7 @@ def enter(watch):
         if name == "cara":
             server.setup("gamemode spectator cara")
         else:
-            # Only the official servers raise a player's health by command; elsewhere they are out of harm's reach.
-            server.setup(*([f"attribute {name} max_health base set 1000", f"effect give {name} instant_health 1 10"]
-                           if server.kind == "official" else [f"effect give {name} resistance infinite 4 true"]))
+            server.setup(encounter.robust(server, name, 1000), f"effect give {name} instant_health 1 10")
     server.step(4)
     watch.discard()
     for i, name in enumerate(watch.players):
@@ -56,6 +54,15 @@ def enter(watch):
 
 
 def arrow(watch, power):
+    if watch.server.kind == "circuit":
+        # It summons no arrow that belongs to a player: alice strikes the body herself.
+        watch.server.setup("item replace entity alice weapon.mainhand with diamond_sword",
+                           *(["effect give alice strength 10 255 true"] if power > 100 else []),
+                           f"execute at {BOSS} run tp alice ~ ~1 ~2")
+        watch.server.step(1)
+        watch.discard()
+        watch.players["alice"].send("use_entity", target=watch.latest["ender_dragon"] + 3, mouse=1, sneaking=False)
+        return
     owner = encounter.uuid(watch.server, "alice")
     watch.server.setup(f"execute at {BOSS} run summon arrow ~ ~3.5 ~ "
                        f"{{Owner:{owner},Motion:[0d,-2d,0d],damage:{power}d}}")
@@ -79,7 +86,9 @@ def kill(watch, leave=False):
         if n % 4 == 0 and boss.get("Health", 0) > 1:
             arrow(watch, 1000)
     else:
-        raise ProbeError("no lethal hit within 960 ticks")
+        raise ProbeError("no lethal hit within 960 ticks: " + str([
+            (boss["Health"], boss["DragonPhase"], [arrow["Pos"] for arrow in part["frames"][1].get("arrow", [])], boss["Pos"])
+            for part in result["flight"] for boss in part["frames"][1].get("ender_dragon", [])]))
     if not seen:
         raise ProbeError("there was no dragon to kill")
     if leave:

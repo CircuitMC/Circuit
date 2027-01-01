@@ -125,7 +125,7 @@ class Player {
     const target = (dimension || before).replace('minecraft:', '')
     await this.command(`execute in minecraft:${target} run tp ${this.name} ${x} ${y} ${z}`)
     await until(() => this.bot.game.dimension.replace('minecraft:', '') === target &&
-      Math.hypot(this.at.x - x, this.at.z - z) < 24, `${this.name} to arrive in ${target}`, 120000)
+      Math.hypot(this.at.x - x, this.at.z - z) < 24, `${this.name} to arrive in ${target}`, 600000)
     await this.settled()
   }
 

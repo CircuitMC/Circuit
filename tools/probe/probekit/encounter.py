@@ -28,6 +28,13 @@ SKIP = {"system_chat", "player_chat", "profileless_chat", "declare_recipes", "ti
         "playerlist_header"}
 
 
+def robust(server, name, health):
+    """Commands that raise a player's health, for a fight that must not end early. Circuit lends the same by an effect."""
+    if server.kind == "circuit":
+        return f"effect give {name} health_boost infinite {(health - 20) // 4 - 1} true"
+    return f"attribute {name} max_health base set {health}"
+
+
 def core(version):
     """The answer of a client that knows the core pack of its release."""
     words = [b"minecraft", b"core", version.client_version.encode()]
@@ -159,7 +166,7 @@ class Watch:
         self.effects = context.reports.names("mob_effect")
         self.damage = damage_types(context.version)
         self.states = context.reports.states()
-        self.players = {}
+        self.players, self.latest = {}, {}    # the network id of the last body of each kind
         self.server.setup("tick rate 200")
         if join:
             for name in context.data.get("players", []):
@@ -198,11 +205,17 @@ class Watch:
 
     def discard(self):
         for client in self.players.values():
-            client.rows()
+            for way, packet, params in client.rows():
+                self.notice(way, packet, params)
+
+    def notice(self, way, packet, params):
+        if way == "rx" and packet == "spawn_entity":
+            self.latest[self.kinds[params["type"]].removeprefix("minecraft:")] = params["entityId"]
 
     def packets(self, client, ticks, chat):
         tick, events = 0, []
         for way, packet, params in client.rows():
+            self.notice(way, packet, params)
             if way != "rx" or ":" in packet:
                 continue
             if packet == "system_chat":
@@ -275,13 +288,14 @@ class Watch:
             return {name: self.packets(client, ticks, chat) for name, client in self.players.items()}
 
         if server.kind == "circuit":
-            # A frozen Circuit answers after its next tick. That tick takes the last sample at its start and passes
-            # unseen between two intervals.
+            # A frozen Circuit answers after its next tick, and only with no change left to make. So two ticks pass unseen
+            # between two intervals; the first takes the last sample at its start.
             views = views()
             server.setup(f"data modify {LOG} on set value 1b")
             server.step(1)
             self.discard()
             server.setup(f"data remove {LOG} on")
+            server.step(1)
         else:
             server.setup("function watch:sample")
             views = views()

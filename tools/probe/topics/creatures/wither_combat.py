@@ -24,7 +24,7 @@ def run(context):
     server, alice = context.server, watch.players["alice"]
     owner = encounter.uuid(server, "alice")
     server.setup("gamemode spectator bob", "gamemode creative cara", "time set midnight",
-                 "attribute alice max_health base set 200", "tp alice 8.5 -60 5.5",
+                 encounter.robust(server, "alice", 200), "tp alice 8.5 -60 5.5",
                  "tp bob 8.5 -58 12.5", "tp cara 12.5 -60 8.5", "?fill 0 -61 0 23 -61 16 obsidian")
     server.step(65)
 
