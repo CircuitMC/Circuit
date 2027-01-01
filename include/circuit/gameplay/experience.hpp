@@ -27,7 +27,6 @@ constexpr auto last_point_level = 30 + (std::numeric_limits<std::int32_t>::max()
 struct Balance {
     std::int32_t level{}, total{};
     float progress{};
-    std::int32_t points{}; // what the score of the player rises by
     void apply(PlayerInventory& player) const noexcept;
 };
 [[nodiscard]] std::optional<Balance> after_points(const PlayerInventory* player, std::int32_t points) noexcept;

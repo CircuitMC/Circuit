@@ -126,5 +126,34 @@ CIRCUIT_TEST("a walking player is heard by others alone, every five thirds of a 
         require(h.selected({h.packet("sound")}).empty(), "the walker hears the own steps without the server");
     }
 }
+
+CIRCUIT_TEST("the score follows points, not levels, and both players are told") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        Pair s(version, view::operator_menu(bundle, 2, true, true, {.operations = true}).help);
+        auto& h = s.h;
+        for (int i = 0; i < 5; ++i) h.tick();
+        h.selected(s.bob, s.read, {});
+        h.selected({});
+        // The steps of seen/score with the value that index 16 had after them.
+        for (const auto& [command, score] : std::initializer_list<std::pair<const char*, std::optional<int>>>{
+                 {"xp add Alice 10 points", 10}, {"xp add Alice 2 levels", {}}, {"xp add Alice -4 points", 6},
+                 {"xp add Alice -1000 points", -994}, {"xp set Alice 5 points", {}}}) {
+            h.command(command);
+            h.tick();
+            h.tick();
+            server::Wire::PlayerData data;
+            data.score = score;
+            for (const auto& frames : {h.selected({h.packet("set_entity_data")}), h.selected(s.bob, s.read, {h.packet("set_entity_data")})}) {
+                if (!score) require(frames.empty(), command);
+                else {
+                    require(frames.size() == 1, command);
+                    auto packet = protocol::open_packet(frames[0]).value();
+                    require(frames[0] == h.wire.player_data(packet.fields.varint().value(), data), command);
+                }
+            }
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar
