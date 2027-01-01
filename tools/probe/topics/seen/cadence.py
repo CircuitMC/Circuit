@@ -114,3 +114,47 @@ def run(context):
             context.case(f"{mode} {kind}", lambda: summary(of(rows, numbers[n])) if n in numbers else "never shown")
         server.ask(f"kill @e[tag={mode}]")
         time.sleep(1)
+
+    def spawned(action):
+        """The entity numbers of what an action adds, by the last byte of the chosen UUID."""
+        begin, found = len(bob.rows), {}
+        action()
+        time.sleep(1)
+        bob.fence()
+        for _, name, fields in bob.rows[begin:]:
+            if name == "add_entity":
+                number, rest = unvar(fields)
+                if rest[:15] == bytes(15):
+                    found[rest[15]] = number
+        return found
+
+    # A vehicle with a rider, first at rest and then moved by a command in every tick.
+    for kind, extra in (("oak_boat", ""), ("minecart", ""), ("pig", "NoAI:1b,"), ("camel", "NoAI:1b,")):
+        for rider in ("alice", "@e[tag=guest,limit=1]"):
+            if kind == "camel" and rider != "alice":
+                continue
+            numbers = spawned(lambda: server.setup(
+                f'?summon {kind} 2.5 -60 8.5 {{{extra}Tags:["ridden"],UUID:[I;0,0,0,101]}}',
+                '?summon zombie 4.5 -60 8.5 {NoAI:1b,Tags:["guest"],UUID:[I;0,0,0,102]}',
+                f"?ride {rider} mount @e[tag=ridden,limit=1]"))
+            who = "player" if rider == "alice" else "zombie"
+            other = alice.entity if rider == "alice" else numbers.get(102)
+            for state, ticks in (("still", 130), ("carried", 130)):
+                if state == "carried":
+                    server.setup("?tag @e[tag=ridden] add carried")
+                rows = watched(ticks)
+                context.case(f"{kind} under {who} {state}", lambda: summary(of(rows, numbers.get(101))))
+                context.case(f"{who} on {kind} {state}", lambda: summary(of(rows, other)))
+            server.setup("?ride alice dismount", "?kill @e[tag=ridden]", "?kill @e[tag=guest]", "?tp alice 0.5 -60 0.5")
+            step(.5)
+            time.sleep(1)
+
+    # One command each, from a place at rest.
+    for kind, extra in (("pig", "NoAI:1b,"), ("item", 'Age:-32768,PickupDelay:32767,Item:{id:"minecraft:stone",count:1},'), ("minecart", "")):
+        for name, to in (("3 blocks", "~3 ~ ~"), ("7.99 blocks", "~7.99 ~ ~"), ("8.01 blocks", "~8.01 ~ ~"), ("3 blocks and turned", "~3 ~ ~ 90 20"),
+                         ("turned", "~ ~ ~ 90 20"), ("up 2 blocks", "~ ~2 ~")):
+            numbers = spawned(lambda: server.setup(f'?summon {kind} 1.5 -60 8.5 {{{extra}Tags:["sent"],UUID:[I;0,0,0,101]}}'))
+            time.sleep(1)
+            context.case(f"{kind} sent {name}", lambda: summary(of(
+                watched(45, lambda: server.setup(f"?execute as @e[tag=sent] at @s run tp @s {to}")), numbers.get(101))))
+            server.setup("?kill @e[tag=sent]")

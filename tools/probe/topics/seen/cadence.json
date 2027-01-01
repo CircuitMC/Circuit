@@ -4,7 +4,7 @@
   "families": ["V32"],
   "needs": ["client"],
   "requires": [],
-  "minutes": 4,
+  "minutes": 7,
   "seed": 0,
   "samples": 1,
   "world": {"load": [0, 0, 47, 47], "operators": {"alice": 4}, "properties": {"view-distance": 4, "simulation-distance": 4, "spawn-monsters": false, "allow-flight": true, "enable-command-block": true}},
