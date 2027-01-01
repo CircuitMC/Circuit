@@ -10,6 +10,7 @@ enum class PredicateForm { command, saved };
 [[nodiscard]] constexpr bool block_predicate_key(std::string_view key) {
     return key == "can_place_on" || key == "can_break";
 }
+[[nodiscard]] bool valid_damage_match(const protocol::nbt::Tag&, PredicateForm);
 [[nodiscard]] std::optional<protocol::Bytes> block_predicate_from_tag(
     const protocol::ComponentCodec&, std::uint16_t, const protocol::nbt::Tag&, const protocol::ComponentContext&,
     PredicateForm, ItemFilter* filter = nullptr);

@@ -12,10 +12,9 @@ namespace circuit::server {
 // closes its connection, so such text must not enter the world. Returns the
 // text to keep, or nothing when the release refuses it.
 //
-// Three parts are replaced by what a client shows for them, because they are
-// not checked here: a selector with options becomes its pattern, and a hover
-// or click event is left out when its item components or its dialog cannot be
-// verified.
+// Slot admission and presentation are separate. A selector with options
+// becomes its pattern. A legacy item string, an inline dialog and item
+// components without a verified network form can lose their event.
 [[nodiscard]] std::optional<protocol::nbt::Tag> admit_text(const protocol::nbt::Tag& text,
                                                            const protocol::ComponentCodec& codec,
                                                            const protocol::ComponentContext& context);

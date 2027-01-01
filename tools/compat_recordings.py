@@ -179,20 +179,20 @@ def loot(root, release):
 
 
 def admission(root, protocol):
-    """These cases allow two outcomes. They cannot certify the stricter comparison."""
     text = (root / "tests/view/client_data_cases.cpp").read_text()
-    exceptions = {outcome: strings(section(text, name + r'\{(.*?)\};', name))
-                  for outcome, name in (("kept", "stricter"), ("refused", "repaired"))}
-    limited = []
+    if "if (kept != o.kept)" not in text:
+        raise ValueError("creative slot comparison must check every decision")
     count = 0
     for line in (root / f"tests/fixtures/component_admission/{protocol}.tsv").read_text().splitlines():
         if not line or line.startswith("#"):
             continue
         outcome, component, name, value = line.split("\t")
+        if outcome not in ("kept", "refused"):
+            raise ValueError(f"{protocol}: unknown creative slot outcome for {component} {name}")
         count += 1
-        if name in exceptions[outcome]:
-            limited.append(f"{outcome} {component} {name}")
-    return dict(checked=count - len(limited), allowed=len(limited)), limited
+    if not count:
+        raise ValueError(f"{protocol}: no creative slot comparisons")
+    return dict(checked=count, allowed=0), []
 
 
 def collect(root, manifest):
@@ -265,7 +265,7 @@ def comparisons(bundle, manifest, results):
         yield case("villages/" + group, ["V28." + target, "entity/minecraft:villager"], "tests/view/settlement_cases.cpp",
                    title, dict(different=len(names), answers=names), names)
     yield case("admission", ["V03.item_components"], f"tests/fixtures/component_admission/{manifest['protocol']}.tsv",
-               "Creative slot decisions with named exceptions", results["admission"])
+               "Creative slot decisions for recorded component values", results["admission"])
     yield case("exchanges", ["V31.grammar"], commands, "Command replies and stored results",
                results["commands"], gaps["commands"] or gaps["stores"])
     yield case("suggestions", ["V31.grammar"], commands + f"suggestions-{release}.txt",

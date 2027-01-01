@@ -1036,8 +1036,8 @@ def summary(ledger, manifests):
     w("- **Loot.** The [drop test](../tests/content/content_tests.cpp) accepts a random outcome if at least one "
       "controlled sequence produces the recorded stack. Exact draw order remains open. The block loot command differences "
       "are a subset of the marked exchanges.")
-    w("- **Creative inventory.** The [admission check](../tests/view/client_data_cases.cpp) permits either result "
-      "for specific text and component inputs. The comparison concerns the stack that remains in the slot.")
+    w("- **Creative inventory.** The [admission check](../tests/view/client_data_cases.cpp) compares whether the "
+      "stack stays in the slot. Circuit keeps the connection open after a refusal. The saved form is outside this check.")
     w("")
     w("### Open observations")
     w("")
