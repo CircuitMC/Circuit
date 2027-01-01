@@ -884,6 +884,7 @@ public:
         // A missing optional leaves the side alone. A null value clears it.
         using Shoulder = std::optional<std::shared_ptr<const Bytes>>;
         Shoulder left_shoulder{}, right_shoulder{};
+        std::optional<std::int32_t> score{}; // of a player, index 16
     };
     // Append the complete tracked effect list at index 10. An empty list clears it.
     void write_particles(protocol::Writer& out, std::span<const gameplay::effects::Particle> particles) const;

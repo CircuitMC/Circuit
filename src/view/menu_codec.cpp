@@ -567,7 +567,7 @@ Bytes Wire::player_data(std::int32_t id, const PlayerData& d, const contracts::C
                  swell_direction, powered, ignited, climbing, player_created, slime_size,
                  carried_block, aggressive, stared, warden_anger, blaze_charge, ghast_charge,
                  witch_drinking, kitten, pet_flags, cat_variant, collar, pet_owner,
-                 citizen, infected, refusal, child, curing, left_shoulder, right_shoulder] = d;
+                 citizen, infected, refusal, child, curing, left_shoulder, right_shoulder, score] = d;
     if (mob_flags && absorption) throw std::invalid_argument("conflicting entity metadata at index 15");
     const bool undead = zombie_baby || converting || skeleton_converting || bogged_sheared;
     const bool fish = from_bucket || fish_variant;
@@ -674,6 +674,12 @@ Bytes Wire::player_data(std::int32_t id, const PlayerData& d, const contracts::C
          .varint(std::to_underlying(data.job)).varint(data.level);
     }
     if (absorption) w.u8(15).varint(3).f32(*absorption); // index 15 (a player's absorption), type Float
+    if (score) {
+        if (actor || mob_flags || undead || fish || creeper || climbing || player_created || slime_size || enderman || warden_anger ||
+            merchant || patient || pet || witch_drinking || blaze_charge || ghast_charge)
+            throw std::invalid_argument("score on non-player");
+        w.u8(16).varint(1).varint(*score);
+    }
     if (skin_parts) w.u8(17).varint(0).u8(*skin_parts); // index 17 (the skin parts shown), type Byte
     if (main_hand) w.u8(18).varint(0).u8(*main_hand); // index 18 (the main hand), type Byte
     const auto shoulder = [&](std::uint8_t index, const PlayerData::Shoulder& field) {

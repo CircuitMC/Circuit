@@ -74,6 +74,7 @@ Data initial() {
     data.particles.emplace();
     data.ambient = false;
     data.absorption = 0;
+    data.score = 0;
     return data;
 }
 
@@ -97,6 +98,7 @@ std::optional<Data> difference(const Data& before, Data now, bool repeat_particl
     else visit(&Data::particles);
     visit(&Data::ambient);
     visit(&Data::absorption);
+    visit(&Data::score);
     visit(&Data::health);
     visit(&Data::arrows);
     if (changed) return now;
@@ -846,6 +848,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (tick.sprint_hit) client.sprinting = false;
     const bool shown_sprint = a.effects_before_attack ? (a.data.flags.value_or(0) & 8) != 0 : client.sprinting;
     auto data = describe(p, fresh ? avatar : *a.previous, a, shown_sprint);
+    data.score = inventory.profile.score;
     // Perched bodies have no actor turns. Build their complete network NBT
     // once on attachment, then share the immutable packet field with viewers.
     for (unsigned i = 0; i < 2; ++i) {
