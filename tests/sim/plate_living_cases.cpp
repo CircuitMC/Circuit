@@ -90,6 +90,27 @@ CIRCUIT_TEST("living pressure plates sense animal bodies below the quarter-block
     }
 }
 
+CIRCUIT_TEST("a suspended armor stand stays quiet when an oak plate is placed at its feet") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Plates p(game);
+        constexpr auto kind = GroundSpecies::armor_stand;
+        const auto stand = [](double x, bool suspended) {
+            return SpawnGroundMob{.species = kind, .position = {x, 64, .5}, .health = 20, .no_gravity = suspended,
+                                  .equipment = EquipmentProfile::initial(kind)};
+        };
+        // clicks.txt puts a plate under a held stand. In sensor_hears a
+        // stand with gravity arrives on a stone plate and presses it at once.
+        p.install({{4, stone}});
+        auto state = p.step({place({0, 63, 0}, blocks::stone()), stand(.5, true)});
+        require(state.overworld().entities.size() == 1, "held stand summoned");
+        p.open(state);
+        state = p.step({place({0, 64, 0}, wood), stand(4.5, false)});
+        require(state.overworld().entities.size() == 2, "both stands present");
+        require(state_at(state, {0, 64, 0}) == wood, "no tread from a suspended stand");
+        require(state_at(state, {4, 64, 0}) == stone.with_flag(true), "ordinary stand presses stone");
+    }
+}
+
 CIRCUIT_TEST("light and heavy plates recount livestock on the original ten tick schedule") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Plates p(game);
