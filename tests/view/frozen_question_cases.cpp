@@ -9,10 +9,14 @@ struct Questions : Live {
     std::size_t seen{};
     explicit Questions(const char* version) : Live(version, nullptr) {
         turn({SetBlock{{9, 2, 9}, blocks::stone().raw()}});
-        command("summon cow 10.5 2 10.5 {NoAI:1b,NoGravity:1b}");
-        turn();
-        turn();
-        (void)answer();
+        // The column needs some turns before it takes a creature.
+        for (int i = 0; i < 20 && world->read_engine().dump().levels[0].entities.empty(); ++i) {
+            command("summon cow 10.5 2 10.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}");
+            turn();
+            turn();
+        }
+        const auto said = answer();
+        require(!world->read_engine().dump().levels[0].entities.empty(), "a cow: " + said);
     }
     std::string answer() {
         std::string text;
