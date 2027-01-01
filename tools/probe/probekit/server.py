@@ -333,7 +333,7 @@ class CircuitServer(Server):
     # Refusals that only say 'not in this tick'.
     LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
 
-    def __init__(self, version, work, binary, jar, builtin=None, **options):
+    def __init__(self, version, work, binary, jar, builtin=None, turns=False, **options):
         super().__init__(version, work, **options)
         self.binary, self.jar = Path(binary).resolve(), jar
         self.builtin = builtin
@@ -341,7 +341,8 @@ class CircuitServer(Server):
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
         self.operator, self.packs, self.frozen = None, [], False
-        self.patient = False   # whether an answer may come from a later tick than the question
+        self.turns = turns      # whether what a client sends takes effect while the clock is frozen
+        self.patient = turns    # whether an answer may come from a later tick than the question
         if not jar:
             raise ProbeError(f"Circuit's answers need the texts in the jar of {version}")
         self.language = language(jar, version)
@@ -452,6 +453,8 @@ class CircuitServer(Server):
         sender = client
         if "operators" in self.settings and client is not self.operator:
             client.request(op="settle")
+            if self.frozen and self.turns:
+                self.step(3)   # one takes the input, the next ones show what it did
             sender = self._operator()
         sender.send("chat_command", command=f"say {early}")
         client.until(early)

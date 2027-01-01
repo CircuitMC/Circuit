@@ -152,6 +152,8 @@ class Tree:
             return int(word.startswith("{") and isinstance(snbt.read(word), dict))
         elif parser == 45 and node.name == "entity":
             return int(word.removeprefix("minecraft:") in self.entities)
+        elif parser in (43, 44):
+            return int(bool(re.fullmatch(r"#?[a-z0-9_./:-]+", word)))
         elif parser in (35, 36, 40, 45, 46):
             return int(bool(re.fullmatch(r"[a-z0-9_./:-]+", word)))
         return 0

@@ -39,8 +39,12 @@ def check(server, *commands):
 
 
 def inventory(server, *players):
-    return check(server, *(f"data get entity {who} Inventory" for who in players),
-                 "execute as @e[type=item] run data get entity @s Item")
+    drops = "execute as @e[type=item] run data get entity @s Item"
+    held = [f"data get entity {who} Inventory" for who in players]
+    # Without drops the command is silent, and Circuit's silence counts as a refusal.
+    if server.ask("execute if entity @e[type=item]") == ["Test failed"]:
+        return check(server, *held) | {drops: []}
+    return check(server, *held, drops)
 
 
 def window(rows):
