@@ -48,11 +48,12 @@ CIRCUIT_TEST("the tick functions run in every tick, after typed commands and bef
         m.step();
         auto seen = take(m.step());
         require(seen.size() == before + 4, "both functions run once in each tick");
-        m.step({Machine::order(ScheduleFunction{"p:due", false, 1, false})});
+        m.step({Machine::order(ScheduleFunction{"p:due", false, 2, false})});
         const auto from = take(m.strict->dump()).size();
         seen = take(m.step({m.run("function p:typed")}));
-        require(std::vector(seen.begin() + std::ptrdiff_t(from), seen.end()) ==
-                std::vector<std::string>{"typed", "first", "second", "due"}, "the order of one tick");
+        std::string order;
+        for (auto i = from; i < seen.size(); ++i) order += seen[i] + " ";
+        require(order == "typed first second due ", "the order of one tick: " + order);
         m.kept("tick functions", 3);
     }
 }

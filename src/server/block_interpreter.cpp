@@ -652,6 +652,8 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             }
             if (!names.empty()) {
                 report(view::command_feedback::function_schedule(names));
+                // The call counts as a command of its own, for a tag the call of each member.
+                if (!from.script && !name.starts_with('#') && script.steps) --script.steps;
                 // Only a returned value counts as a success.
                 const auto result = script.run(*lines, from.start);
                 if (script.cut) return exhausted(result && result->success);

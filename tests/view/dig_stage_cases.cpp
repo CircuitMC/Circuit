@@ -163,6 +163,8 @@ CIRCUIT_TEST("a walking player digs what both ends of the step reach") {
         // From x 0.5 the sixth block is in reach, the seventh only after the step.
         constexpr BlockPos near{5, 0, 0}, far{6, 0, 0};
         h.tick({place(near, moss), place(far, moss)});
+        require(!h.engine->block(level, near)->is_air() && !h.engine->block(level, far)->is_air(), "two blocks that break at once");
+        require(h.sessions.find(h.id)->position.x == 0.5, std::format("starts at {}", h.sessions.find(h.id)->position.x));
         h.move(0.7);
         h.dig(0, near);
         h.dig(0, far);
