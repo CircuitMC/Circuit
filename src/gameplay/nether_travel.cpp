@@ -189,8 +189,9 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
         if (from->height > height) above = std::clamp((p.y - corner.y) / (from->height - height), 0., 1.);
         // A fast body can be past the opening, and both official servers keep
         // that distance. One moved further away since it touched the portal
-        // has to land in the columns the arrival ticket loads.
-        constexpr double reach = 32.;
+        // has to land in the three columns beside its own that the arrival
+        // ticket loads (probe travel/nether: 40 blocks).
+        constexpr double reach = 48.;
         depth = std::clamp(along == Direction::east ? z : x, -reach, reach);
     }
     const auto u = across * (to.width - width) + width / 2;
