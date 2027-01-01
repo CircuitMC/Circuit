@@ -40,5 +40,5 @@ def portal(s):
             prefix + "fill 0 64 0 3 68 0 obsidian", prefix + "fill 1 65 0 2 67 0 air", prefix + "setblock 1 65 0 fire",
             "?fill 11 -61 0 14 -57 0 obsidian", "fill 12 -60 0 13 -58 0 air", "setblock 12 -60 0 fire")
     s.step(3)
-    if not field.passed(s, "block 12 -60 0 nether_portal"):
+    if not field.passed(s, "block 12 -60 0 nether_portal") or not field.passed(s, "block 1 65 0 nether_portal", NETHER):
         raise ProbeError("portal did not light")

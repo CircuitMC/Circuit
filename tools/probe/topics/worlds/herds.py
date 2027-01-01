@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Seed 543209, two independent 8 by 8 areas per habitat with the same coordinates. Generate the
 west or east half first. Compare initial groups at t=0 by column, biome and position. A reversal
-effect would rule out a purely per-column seed. Later arrivals over 16 passive intervals measure
+effect would rule out a purely per-column seed. Check how much of the opposite half was already
+loaded before its ticket. Later arrivals over 16 passive intervals measure
 the separate live pass. The mixed area's common grass isolates the biome boundary from soil.
 """
 from probekit import field, population
@@ -34,8 +35,11 @@ def run(context):
 
     def sweep(area, first):
         dimension = f"field:{area}_{first}"
-        for x in ((640, 704) if first == "west" else (704, 640)):
-            population.load(s, dimension, x, 640, 4, 8)
+        one, two = (640, 704) if first == "west" else (704, 640)
+        population.load(s, dimension, one, 640, 4, 8)
+        loaded = [[x, z] for x in range(two, two + 64, 16) for z in range(640, 768, 16)
+                  if field.passed(s, f"loaded {x} 64 {z}", dimension)]
+        population.load(s, dimension, two, 640, 4, 8)
         s.setup(f"execute in {dimension} run setblock 704 66 704 glass",
                 f"execute in {dimension} run tp alice 704.5 67 704.5")
         alice.look(0, 0)
@@ -45,7 +49,7 @@ def run(context):
         s.setup("execute in minecraft:overworld run tp alice 0 -60 0", f"execute in {dimension} run forceload remove all")
         alice.look(0, 0)
         s.step(20)
-        return {"generated": initial, "live": later}
+        return {"already loaded": loaded, "generated": initial, "live": later}
 
     for area in AREAS:
         for direction in ("west", "east"):

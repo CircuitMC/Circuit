@@ -23,8 +23,9 @@ def data(server, source):
     return value
 
 
-def passed(server, condition):
-    answer = server.ask("execute if " + condition)
+def passed(server, condition, dimension=None):
+    where = f"in {dimension} " if dimension else ""
+    answer = server.ask(f"execute {where}if {condition}")
     for line in answer:
         if line == "Test failed":
             return False
@@ -119,7 +120,8 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
         context.clock_ready = True
     s.setup("scoreboard players set #turn field 0")
     start = s.game_time()
-    s.setup("?data modify storage field:log rows set value []", "data modify storage field:log running set value 1b")
+    s.setup("?data modify storage field:log rows set value []", "?data modify storage field:log frames set value 0",
+            "data modify storage field:log running set value 1b")
     done = 0
     received = {client.name: [] for client in viewers}
     triggered = False

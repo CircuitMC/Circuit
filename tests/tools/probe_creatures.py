@@ -72,7 +72,8 @@ class Commands:
                     r"(?:if|unless) (?:biome|block) ~ ~(?:-1)? ~ \S+ |if block (?:-?\d+ ){3}\S+ |"
                     r"if predicate \S+ |if dimension \S+ |if loaded (?:-?\d+ ){3}|"
                     r"store result storage \S+ \S+ int 1 )+run .+|store success storage \S+ \S+ byte 1 if predicate \S+|"
-                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+|if block (?:-?\d+ ){3}\S+|if items entity \S+ weapon.offhand \w+"),
+                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+|"
+                    r"(?:in \S+ )?if block (?:-?\d+ ){3}\S+|if items entity \S+ weapon.offhand \w+"),
         "setblock": r"(?:-?\d+ ){3}\S+",
         "fill": r"(?:-?\d+ ){6}\S+(?: hollow)?",
         "summon": r"\S+ (?:-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?(?: \{.*\})?",
@@ -242,8 +243,11 @@ class CreatureTopics(unittest.TestCase):
             self.assertIn("one", nbt.read(path)["data"]["contents"])
 
     def test_navigation(self):
+        known = probes.load()
         for group, count in (("pounces", 20), ("banks", 13), ("strolling", 22)):
-            self.assertEqual(len(list(courses.trials(group))), count)
+            probe = known["creatures/" + group]
+            self.assertEqual(len(list(courses.trials(probe.data["cases"]))), count)
+            self.assertTrue(probe.revision)
         base = {"Motion": [0, 0, 0], "Pos": [9, 1, 9], "t": 0}
         rows = [dict(base, Tags=["subject"]), dict(base, Tags=["mate"]), dict(base, Age=-24000, t=62)]
         self.assertEqual(courses.courses(rows, 1)[0]["born"][0][:2], [62, [1, 1, 1]])

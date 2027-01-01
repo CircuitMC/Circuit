@@ -8,8 +8,9 @@ SOURCE = Path(__file__).resolve().parents[3] / "tests/fixtures/behavior/navigati
 STRIDE = 48
 
 
-def trials(group):
-    builds, starts, bodies = {}, {}, {}
+def trials(cases):
+    """Read just the inputs. Resolving a case in the fixture must not change the experiment."""
+    builds, starts, bodies, duration = {}, {}, {}, {}
     for line in SOURCE.read_text().splitlines():
         if line.startswith("body "):
             _, name, kind, body, target, other = line.split(" ", 5)
@@ -22,19 +23,11 @@ def trials(group):
         elif line.startswith(("fill ", "setblock ", "after ")):
             builds[scene].append(line)
         elif line.startswith("try "):
-            _, name, who, ticks, question, *rest = line.split()
-            if "open:" not in line:
-                continue
-            if who == "fox":
-                category = "pounces"
-            elif question == "route" and "ring" in rest and who in ("cow", "pig", "rabbit", "strider"):
-                category = "strolling"
-            elif name.startswith(("shapes/climb3_ladder/", "shapes/scaffold_up3/", "water/pool_", "water/deep_bubble_up/")):
-                category = "banks"
-            else:
-                continue
-            if category == group:
-                yield name, who, int(ticks), builds[name], starts[name], bodies[who]
+            _, name, who, ticks, _ = line.split(maxsplit=4)
+            duration[name, who] = int(ticks)
+    for case in cases:
+        name, who = case["name"].split()
+        yield name, who, duration[name, who], builds[name], starts[name], bodies[who]
 
 
 def prepare(context):
@@ -57,7 +50,7 @@ def summon(kind, data, position, z, role):
     # Use the original health as in creatures/ways. An invulnerable target prevents pursuit.
     fields = data[1:-1].replace("Invulnerable:1b,", "")
     x, y, offset = position
-    return (f'summon {kind} {x + 8} {y} {z + offset} {{{fields},Tags:["{role}","known"],'
+    return (f'summon {kind} {x + 8} {y} {z + offset} {{{fields},Tags:["{role}","known","lane{z // STRIDE}"],'
             'attributes:[{id:"minecraft:max_health",base:1024}],Health:1024f}')
 
 
@@ -65,12 +58,14 @@ def courses(rows, copies):
     result = [{"subject": [], "mate": [], "born": []} for _ in range(copies)]
     for row in rows:
         x, y, z = row["Pos"]
-        lane = int((z + 8) // STRIDE)
-        pos = [x - 8, y, z - 8 - lane * STRIDE]
         tags = row.get("Tags", [])
         role = "subject" if "subject" in tags else "mate" if "mate" in tags else "born"
         if role == "born" and row.get("Age", 0) >= 0:
             continue
+        lane = next((int(tag[4:]) for tag in tags if tag.startswith("lane")), int((z + 8) // STRIDE))
+        if not 0 <= lane < copies:
+            raise ProbeError("birth outside the observed lanes")
+        pos = [x - 8, y, z - 8 - lane * STRIDE]
         # Keep the start tick of each run of equal frames, and each age transition around birth.
         path = result[lane][role]
         frame = [pos, row["Motion"], row.get("OnGround"), row.get("Health"), row.get("HurtTime"),
@@ -101,5 +96,5 @@ def run(context):
         log = field.measure(context, ticks, saved=True, subject=True)
         return {"ticks": ticks, "copies": courses(log["rows"], copies)}
 
-    for name, who, ticks, commands, points, pair in trials(context.probe.id.split("/")[1]):
+    for name, who, ticks, commands, points, pair in trials(context.data["cases"]):
         context.case(f"{name} {who}", one)

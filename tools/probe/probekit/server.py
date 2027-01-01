@@ -347,7 +347,7 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
-        for key in ("difficulty", "spawn-monsters", "spawn-water-ambient", "experimental-passive-spawning"):
+        for key in ("difficulty", "spawn-monsters", "spawn-water-ambient", "experimental-passive-spawning", "generate-structures"):
             if key in wanted:
                 lines[key] = str(wanted[key]).lower()
         config = self.directory / "circuit.properties"

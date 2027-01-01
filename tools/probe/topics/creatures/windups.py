@@ -28,7 +28,8 @@ def run(context):
         s.setup("?gamemode survival alice", "tp alice 0.5 -60 0.5", "tp bob 4.5 -57 3.5",
                 "effect give alice instant_health 1 8 true", "?fill -4 -60 -5 10 -54 5 air")
         if kind == "guardian":
-            s.setup("fill 7 -61 -1 9 -60 1 water", "setblock 8 -61 0 stone")
+            # Keep the pool away from the portal used by the next species.
+            s.setup("fill 10 -60 -5 10 -60 5 glass", "fill 7 -60 -1 9 -60 1 water")
         if kind == "warden":
             s.setup("fill 6 -60 -2 6 -56 2 stone")
         s.step(3)

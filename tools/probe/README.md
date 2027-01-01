@@ -31,6 +31,16 @@ A probe's result is the worst of its cases, in the order `failed`, `differs`, `u
 
 A recording is a file of JSON lines: a header with the probe, its revision, version, seed, sample size, tool commit and the hash of the jar or binary; one row per case and sample; and an end line. Without the end line the run counts as failed. The revision is a hash of the probe's files and `LIBRARY_REVISION`, so a changed probe has to be recorded again on both sides.
 
+### Reading the creature trials
+
+Each id under `creature_trials` in `capabilities.json` runs alone. Its list names shared Python files that count toward its revision. For navigation the revision also includes the selected corridors, starting positions, summons and durations from `tests/fixtures/behavior/navigation.txt`. Changing a verdict or closing a question leaves the scene intact.
+
+In a timed section `t = 0` is the first sample, before the first turn. The last sample is taken with the clock stopped. A client event labeled 1 belongs to the first turn. Events before its boundary carry 0. A census only lists first sightings, so an empty list with a complete clock is meaningful. A navigation row gives the first tick of a frame, position relative to the lane, motion, ground contact, health, hurt and fire timers, crouching, sitting, age and love timer. Equal consecutive frames share one row.
+
+Read the script's opening note before interpreting a result. In particular, check `triggered` before counting an interruption, `crossed` for a transfer and the observed occupancy or light for spawn tests. Compare like trials across runs. A single missed random event gives no cutoff. The separate `streams` rows contain saved named sequences and the next draw after the observation. They cannot reveal the level's unnamed random draws.
+
+Run `python3 tests/tools/probe_tests.py CreatureTopics` for a dry check. It exercises the generated commands for each release, including functions at permission level two. The recorded command trees give roots and digests. Argument checks use the forms of these scenes and the available registry, command and world recordings. Only a live run exercises the server parsers and measures elapsed time.
+
 ## Layout
 
 | Path | Content |

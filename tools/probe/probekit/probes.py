@@ -54,6 +54,9 @@ class Probe:
         # Shared measurements can evolve without invalidating unrelated recordings.
         for helper in versions.catalogue()["creature_trials"].get(self.id, ()):
             digest.update(b"\0" + Path(__file__).with_name(helper + ".py").read_bytes())
+            if helper == "courses":
+                from .courses import trials
+                digest.update(b"\0" + json.dumps(list(trials(self.data["cases"]))).encode())
         return digest.hexdigest()[:16]
 
     def module(self):

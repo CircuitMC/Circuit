@@ -10,6 +10,7 @@ from probekit import field
 def prepare(context):
     potion = context.version.name("entity", "thrown_splash_potion")
     field.prepare(context, (*field.BODY, "active_effects", "Item", *field.GEAR), targets=True, events=True,
+                  kinds=(potion, "small_fireball", "item", "witch", "blaze"),
                   selectors=("@e[tag=subject]", f"@e[type={potion}]", "@e[type=small_fireball]", "@e[type=item]"))
 
 

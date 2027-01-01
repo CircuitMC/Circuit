@@ -12,7 +12,9 @@ def prepare(context):
     field.prepare(context, (*field.BODY, "Brain", "hive_pos", "flower_pos", "HasNectar", "DuplicationCooldown",
                             "CanDuplicate", "PortalCooldown", "Item"), selectors=("@e[tag=subject]", "@e[type=llama_spit]"),
                   events=True, targets=True, kinds=("bee", "allay", "llama", "llama_spit"),
-                  extra=("execute if dimension minecraft:the_nether run data modify storage field:tmp r.nether set value 1b",))
+                  extra=("execute if dimension minecraft:the_nether run data modify storage field:tmp r.nether set value 1b",
+                         "execute if loaded 64 -60 0 run data modify storage field:tmp r.hiveLoaded set value 1b",
+                         "execute if loaded -63 -60 0 run data modify storage field:tmp r.flowerLoaded set value 1b"))
 
 
 def run(context):

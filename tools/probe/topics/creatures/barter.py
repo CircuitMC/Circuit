@@ -61,13 +61,14 @@ def run(context):
             if interrupt == "unload":
                 result["leaving"] = journeys.unload(context, places)
             if interrupt == "portal":
-                s.setup(f"tp {handle} 12.5 -60 0.5")
+                s.setup("execute in minecraft:the_nether run tp bob 3 67 3", f"tp {handle} 12.5 -60 0.5")
             if interrupt in ("damage", "death"):
                 s.setup(f"damage {handle} {1 if interrupt == 'damage' else 1000} player_attack by alice")
             result["interruption"] = field.packets(context, bob.rows())
-        result["after"] = field.measure(context, 150, viewers=(bob,))
+        result["after"] = field.measure(context, 150, viewers=(alice, bob) if interrupt == "portal" else (bob,))
         if interrupt == "portal":
             result["crossed"] = journeys.crossed(result["after"])
+            s.setup("execute in minecraft:overworld run tp bob 3.5 -58 2.5")
         s.setup(f"execute store result storage field:draw n int 1 run random value 1..1000000000 {SEQUENCE}")
         result["next"] = field.data(s, "storage field:draw n")
         return result
