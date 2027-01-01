@@ -7,7 +7,7 @@ Rows per trial: name of the body, then [turn, x, y, z, vx, vy, vz] of every turn
 """
 from probekit import field
 
-LARGE = ("ender_dragon", "wither", "ghast", "giant")
+LARGE = ("ender_dragon", "ghast", "giant")
 OTHERS = ("oak_boat", "minecart", "chest_minecart", "armor_stand", "item", "arrow", "marker", "interaction", "item_display", "tnt",
           "experience_orb", "end_crystal", "falling_block", "fireball", "shulker_bullet", "area_effect_cloud")
 LIVING = ("allay", "armadillo", "axolotl", "bat", "bee", "blaze", "bogged", "breeze", "camel", "cat", "cave_spider", "chicken", "cod", "cow",
@@ -16,7 +16,7 @@ LIVING = ("allay", "armadillo", "axolotl", "bat", "bee", "blaze", "bogged", "bre
           "mule", "ocelot", "panda", "parrot", "phantom", "pig", "piglin", "piglin_brute", "pillager", "polar_bear", "pufferfish", "rabbit",
           "ravager", "salmon", "sheep", "shulker", "silverfish", "skeleton", "skeleton_horse", "slime", "sniffer", "snow_golem", "spider",
           "squid", "stray", "strider", "tadpole", "trader_llama", "tropical_fish", "turtle", "vex", "villager", "vindicator",
-          "wandering_trader", "warden", "witch", "wither_skeleton", "wolf", "zoglin", "zombie", "zombie_horse", "zombie_villager",
+          "wandering_trader", "warden", "witch", "wither", "wither_skeleton", "wolf", "zoglin", "zombie", "zombie_horse", "zombie_villager",
           "zombified_piglin", "happy_ghast")
 STILL = "NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Invulnerable:1b"
 
@@ -44,12 +44,12 @@ def run(context):
     def trial(groups, ticks=8, before=(), step=8, build=None):
         """A group is a list of (kind, offset, extra data)."""
         field.clear(s)
-        s.setup("?fill -48 -60 -48 47 -52 -1 air", "?fill -48 -60 0 47 -52 47 air", *before)
+        s.setup(*(f"?fill {x} -60 {z} {x + 47} -52 {z + 47} air" for x in (-48, 0) for z in (-48, 0)), *before)
         width = 88 // step
         for i, group in enumerate(groups):
             x, z = -44 + step * (i % width), -44 + step * (i // width)
             for line in (build or {}).get(i, ()):
-                s.setup(line.format(x=x, z=z))
+                s.setup(line.format(x=x, z=z, x1=x - 3, z1=z - 3, x2=x + 3, z2=z + 3))
             for j, (kind, (dx, dy, dz), extra) in enumerate(group):
                 s.setup(f'?summon {kind} {x + .5 + dx} {-60 + dy} {z + .5 + dz} {{{extra + "," if extra else ""}Tags:["subject","{"abcdefghijkl"[j]}{i}"]}}')
         return paths(field.measure(context, ticks))
@@ -75,7 +75,8 @@ def run(context):
         (at, (.2, 0, 0), (-.2, 0, 0)), (at, (.2, 0, 0), (.4, 0, 0)), (at, (.1, 0, .2), (-.3, 0, .1)), ((.4, 0, 0), at, (.1, 0, .3)))]))
     context.case("conditions", lambda: trial([
         [still, ("zombie", near, STILL + ",Health:0f")], [("zombie", at, STILL + ",Health:0f"), ("zombie", near, STILL)],
-        [still, ("villager", near, STILL + ",SleepingX:0,SleepingY:0,SleepingZ:0")], [still, ("zombie", near, STILL + ",active_effects:[{id:invisibility,duration:400}]")],
+        [still, ("shulker", (.7, 0, 0), STILL)], [("shulker", (0, 0, 0), STILL), ("zombie", (.7, 0, .1), STILL)],
+        [still, ("zombie", near, STILL + ",active_effects:[{id:invisibility,duration:400}]")],
         [still, ("zombie", near, STILL + ',Passengers:[{id:"minecraft:zombie",NoAI:1b}]')],
         [("minecart", at, 'NoGravity:1b,Passengers:[{id:"minecraft:zombie",NoAI:1b,Tags:["subject","r5"]}]'), ("zombie", near, STILL)],
         [("zombie", at, STILL + ",attributes:[{id:knockback_resistance,base:1d}]"), ("zombie", near, STILL + ",attributes:[{id:knockback_resistance,base:1d}]")],
@@ -83,6 +84,15 @@ def run(context):
         [still, still, ("zombie", near, STILL)],
         [("armor_stand", at, "NoGravity:1b"), ("armor_stand", near, "NoGravity:1b")],
     ]))
+    def asleep():
+        bed = ("setblock {x} -60 {z} red_bed[part=head,facing=east]", "setblock {x} -61 {z} stone")
+        result = trial([[("villager", (0, .5625, 0), f"{STILL},SleepingX:{-44 + 8 * i},SleepingY:-60,SleepingZ:-44"), ("zombie", (.2, .6, .1), STILL)]
+                        for i in range(2)], build={0: bed, 1: bed})
+        return {**result, "asleep": s.ask("execute as @e[type=villager] run data get entity @s SleepingX")}
+    context.case("beside a sleeper", asleep)
+    sea = {i: ("fill {x1} -60 {z1} {x2} -56 {z2} water",) for i in range(4)}
+    loose = "Silent:1b,PersistenceRequired:1b"
+    context.case("in water", lambda: trial([[(kind, (0, 1, 0), loose), (kind, (.1, 1, .05), loose)] for kind in ("squid", "cod", "dolphin", "guardian")], 40, build=sea))
     ladder = {i: ("setblock {x} -60 {z} ladder[facing=north]", "setblock {x} -59 {z} ladder[facing=north]") for i in (0, 1)}
     context.case("on a ladder", lambda: trial([[still, ("zombie", (.2, 0, .1), STILL)], [still, ("zombie", (.55, 0, .1), STILL)],
                                                [("zombie", (.55, 0, .1), STILL), still]], build={**ladder, 2: ladder[0]}))
