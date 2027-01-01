@@ -18,4 +18,10 @@ struct Stance {
 [[nodiscard]] constexpr double tall(double height, Stance stance) noexcept { return height * stance.scale; }
 [[nodiscard]] constexpr float tall(float height, Stance stance) noexcept { return height * stance.scale; }
 
+// The height of the eyes: gliding, swimming and spinning bodies lie flat.
+[[nodiscard]] constexpr float eyes(Stance stance) noexcept {
+    const auto lying = stance.pose == 1 || stance.pose == 3 || stance.pose == 4;
+    return tall(lying ? .4f : stance.pose == 5 ? 1.27f : 1.62f, stance);
+}
+
 } // namespace circuit::gameplay::player
