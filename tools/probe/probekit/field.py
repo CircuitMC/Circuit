@@ -69,8 +69,9 @@ def prepare(context, fields, *, selectors=("@e[tag=subject]",), targets=False, e
 
 def packets(context, rows, ticks=None):
     """Keep event order within each turn. Discard the console's say messages and random sound seeds."""
-    kinds = context.reports.names("entity_type")
-    sounds = context.reports.names("sound_event")
+    if not hasattr(context, "event_tables"):
+        context.event_tables = context.reports.names("entity_type"), context.reports.names("sound_event")
+    kinds, sounds = context.event_tables
     t, result = 0, []
     for way, name, p in rows:
         if way != "rx":
@@ -106,8 +107,10 @@ def read_log(server, saved):
     return data(server, "storage field:log")
 
 
-def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=False):
-    """Actions act after the indicated number of ticks. The last sample has t=ticks."""
+def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=False, until=None, stride=1):
+    """Actions act after the indicated number of ticks. The last sample has t=ticks.
+    With until, stop at the first matching batch of packets or the deadline. Keep the whole course.
+    """
     s = context.server
     for client in viewers:
         client.rows()
@@ -118,6 +121,8 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
     start = s.game_time()
     s.setup("?data modify storage field:log rows set value []", "data modify storage field:log running set value 1b")
     done = 0
+    received = {client.name: [] for client in viewers}
+    triggered = False
     try:
         for when, commands in sorted((actions or {}).items()):
             if not done <= when < ticks:
@@ -129,7 +134,22 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
             else:
                 s.setup(*commands)
             done = when
-        s.step(ticks - done)
+        if until is None:
+            s.step(ticks - done)
+        else:
+            while done < ticks:
+                count = min(stride, ticks - done)
+                s.step(count)
+                done += count
+                batch = []
+                for client in viewers:
+                    messages = client.rows()
+                    received[client.name].extend(messages)
+                    batch.extend(packets(context, messages, count))
+                if until(batch):
+                    triggered = True
+                    ticks = done
+                    break
     finally:
         s.setup("data remove storage field:log running")
     s.setup("function field:frame")
@@ -139,9 +159,14 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
     rows = log["rows"]
     for row in rows:
         row["t"] -= start
-    if subject and not any("subject" in row.get("Tags", ()) for row in rows):
+    if subject and not any("subject" in row.get("Tags", ()) and "player" not in row["Tags"] for row in rows):
         raise ProbeError("no subject observed")
-    return {"ticks": ticks, "rows": rows, **{client.name: packets(context, client.rows(), ticks) for client in viewers}}
+    result = {"ticks": ticks, "rows": rows}
+    if until is not None:
+        result["triggered"] = triggered
+    for client in viewers:
+        result[client.name] = packets(context, received[client.name] if until else client.rows(), ticks)
+    return result
 
 
 def interact(client, target):

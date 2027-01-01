@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The tenth swelling tick and the first spider bite across three interruptions",
+  "families": ["V26", "V19"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 9,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0, "mob_griefing": false}
+}

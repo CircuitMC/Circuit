@@ -21,7 +21,13 @@
     "worlds/insomnia": ["field", "population"],
     "creatures/cages": ["field"],
     "villages/cats": ["field", "journeys"],
-    "creatures/absence": ["field", "journeys"]
+    "creatures/absence": ["field", "journeys"],
+    "creatures/memories": ["field", "journeys", "population"],
+    "creatures/barter": ["field", "journeys", "population"],
+    "creatures/returning": ["field", "journeys", "population"],
+    "creatures/windups": ["field", "journeys", "population"],
+    "creatures/stares": ["field"],
+    "creatures/waking": ["field"]
   },
   "capabilities": {
     "wolf_voices": {

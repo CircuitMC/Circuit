@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Enderman gaze, teleportation, sunlight and carried dirt at a column edge",
+  "families": ["V26", "V19"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-32, -48, 63, 47]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

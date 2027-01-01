@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Interrupting a beam, swoop, sonic charge or spell and separating vexes",
+  "families": ["V26", "V19"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 9,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-32, -32, 47, 47]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

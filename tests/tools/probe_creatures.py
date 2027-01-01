@@ -31,6 +31,7 @@ class Commands:
         "scoreboard": r"objectives add \w+ [\w:.]+|players get \w+ \w+|players (?:set|add) #turn field [01]",
         "fillbiome": r"(?:-?\d+ ){6}\w+",
         "ride": r"\S+ mount \S+",
+        "rotate": r"alice (?:facing entity \S+ eyes|90 0)",
         "tick": r"freeze|(?:step|rate|sprint) \d+",
         "time": r"set (?:midnight|day|night|noon|\d+)|query (?:gametime|daytime)",
         "gamerule": r"\w+ (?:true|false|\d+)",
@@ -41,9 +42,10 @@ class Commands:
         "data": (r"get (?:storage|entity) \S+(?: \S+)?|remove storage \S+ \S+|"
                  r"merge (?:block (?:-?\d+ ){3}|entity \S+ )\{.*\}|modify storage \S+ \S+ (?:set|append) (?:value .+|from block (?:-?\d+ ){3}\S+|from (?:entity|storage) \S+(?: \S+)?)"),
         "execute": (r"(?:(?:as|at|in) \S+ |on (?:target|vehicle) |(?:if|unless) (?:entity \S+|data storage \S+ \S+) |"
-                    r"(?:if|unless) (?:biome|block) ~ ~(?:-1)? ~ \S+ |if predicate \S+ |"
+                    r"(?:if|unless) (?:biome|block) ~ ~(?:-1)? ~ \S+ |if block (?:-?\d+ ){3}\S+ |"
+                    r"if predicate \S+ |if dimension \S+ |if loaded (?:-?\d+ ){3}|"
                     r"store result storage \S+ \S+ int 1 )+run .+|store success storage \S+ \S+ byte 1 if predicate \S+|"
-                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+|if block (?:-?\d+ ){3}\S+"),
+                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+|if block (?:-?\d+ ){3}\S+|if items entity \S+ weapon.offhand \w+"),
         "setblock": r"(?:-?\d+ ){3}\S+",
         "fill": r"(?:-?\d+ ){6}\S+(?: hollow)?",
         "summon": r"\S+ (?:-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?(?: \{.*\})?",
@@ -83,8 +85,20 @@ class DryServer(server.Server):
         self.clients = []
         self.started, self.events = None, False
 
+    def start(self):
+        pass
+
+    def stop(self):
+        self.clients.clear()
+
     def join(self, name, **kwargs):
-        viewer = SimpleNamespace(name=name, rows=lambda: [["rx", "system_chat", {"content": field.MARK}]] * (self.turns if self.events else 0))
+        def rows():
+            if not self.events:
+                return []
+            return ([["rx", "system_chat", {"content": field.MARK}]] * self.turns +
+                    [["rx", "entity_status", {"entityStatus": 21}], ["rx", "hurt_animation", {"entityId": 1}],
+                     ["rx", "sound_effect", {"sound": 1, "soundCategory": 0, "volume": 1, "pitch": 1}]])
+        viewer = SimpleNamespace(name=name, entity=1, rows=rows)
         viewer.quit = viewer.look = viewer.request = viewer.send = viewer.use_on = lambda *_, **kwargs: None
         self.clients.append(viewer)
         return viewer
@@ -119,6 +133,7 @@ class DryServer(server.Server):
     def step(self, ticks=1):
         self.commands.check(f"tick step {ticks}")
         self.now += ticks
+        self.turns = ticks
 
     def game_time(self):
         self.commands.check("time query gametime")
@@ -146,7 +161,7 @@ class CreatureTopics(unittest.TestCase):
                 with self.subTest(name=name, version=version):
                     s = DryServer(version)
                     s.world = FIXTURES / "anvil" / str(version)
-                    ctx = probes.Context(probe, version, s, s, SimpleNamespace(names=lambda key: {}))
+                    ctx = probes.Context(probe, version, s, s, SimpleNamespace(names=lambda key: {1: "creeper.primed evoker.prepare_attack warden.sonic_charge"}))
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(ctx)

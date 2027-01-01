@@ -10,30 +10,33 @@ def unload(context, places, check="0 -60 0", keep=()):
     s = context.server
     s.setup("forceload remove all", "forceload add 1600 1600", *keep,
             *(f"tp {client.name} 1600.5 -60 1600.5" for client, _ in places))
-    s.step()
+    # Removing a ticket need not remove its entities on that turn. Keep the last active turn.
+    leaving = field.measure(context, 1200, until=lambda _: not field.passed(s, f"loaded {check}"), stride=20)
     for client, _ in places:
         client.look(0, 0)
-    absent = False
-    for _ in range(60):
-        s.step(20)
-        if not field.passed(s, f"loaded {check}"):
-            absent = True
-            break
-    s.step(40)
+    if keep:
+        leaving["retained"] = field.measure(context, 40)
+    else:
+        s.step(40)
     s.setup("forceload remove all")
     s.load(*context.data["world"]["load"])
     s.setup(*(f"tp {client.name} {position}" for client, position in places))
     for client, _ in places:
         client.look(0, 0)
-    if not absent:
+    if not leaving["triggered"]:
         raise ProbeError(f"could not unload {check}")
+    return leaving
+
+
+def crossed(log):
+    return any(row.get("nether") and "subject" in row.get("Tags", ()) for row in log["rows"])
 
 
 def portal(s):
     """An edge of the open portal is at 12 -60 0, paired with 1 65 0 in the Nether."""
     population.load(s, NETHER, -16, -16, 3, 3)
     prefix = f"execute in {NETHER} run "
-    s.setup(prefix + "?fill -5 64 -5 8 71 5 air", prefix + "?fill -5 64 -5 8 64 5 obsidian",
+    s.setup("?" + prefix + "fill -5 64 -5 8 71 5 air", "?" + prefix + "fill -5 64 -5 8 64 5 obsidian",
             prefix + "fill 0 64 0 3 68 0 obsidian", prefix + "fill 1 65 0 2 67 0 air", prefix + "setblock 1 65 0 fire",
             "?fill 11 -61 0 14 -57 0 obsidian", "fill 12 -60 0 13 -58 0 air", "setblock 12 -60 0 fire")
     s.step(3)
