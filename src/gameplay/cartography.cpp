@@ -27,7 +27,7 @@ contracts::Result<std::function<void()>> plan_use_empty_map(RuleContext& ctx, co
         // used up and the filled map goes into the inventory (dropped
         // without room), as it does in creative mode, which keeps the map.
         auto& inv = ctx.player(c.player);
-        if (c.survival) statistics::item(ctx, inv, statistics::used, items::map);
+        statistics::item(ctx, inv, statistics::used, items::map);
         auto& slot = inv.slots[c.slot];
         if (c.survival && slot.count == 1) {
             slot = filled;
