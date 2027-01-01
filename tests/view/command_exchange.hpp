@@ -269,6 +269,8 @@ struct Server {
         clients[name].id = peer->id();
         network.admit({peer, {uuid.text(), name, false, {}}, "en_us", 2, 127, 1});
         network.receive(peer->id(), play("accept_teleportation").varint(1).take());
+        // The recorded clients stand on the ground and say so.
+        network.receive(peer->id(), play("move_player_status_only").u8(1).take());
         return peer->id();
     }
     // Another player of the recording, who joins at their first command.

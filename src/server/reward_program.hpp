@@ -180,6 +180,7 @@ struct Compiler {
     Number number(const Json&, int depth);
     LevelValue level_value(const Json&, int depth);
     Condition condition(const Json&, int depth);
+    std::vector<std::string> referring{}; // The predicates that led to this one.
     Conditions conditions(const Json&, int depth);
     Modifiers modifiers(const Json&, int depth);
     Modifier modifier(const Json&, int depth);

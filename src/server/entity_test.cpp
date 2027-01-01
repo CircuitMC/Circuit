@@ -211,9 +211,10 @@ class Tester {
 
     bool worn(const Json& test, const Body& who) const {
         constexpr std::pair<std::string_view, int> slots[]{{"mainhand", 98}, {"offhand", 99}, {"feet", 100}, {"legs", 101},
-                                                          {"chest", 102}, {"head", 103}, {"body", 105}, {"saddle", 106}};
+                                                          {"chest", 102}, {"head", 103}, {"body", 105}};
+        // A saddle has no test: 1.21.8 reads over it (talk_predicates).
         for (const auto& [name, slot] : slots)
-            if (const auto* asked = test.find(name); asked && (name != "saddle" || modern()) && !item(*asked, carried(who, slot))) return false;
+            if (const auto* asked = test.find(name); asked && !item(*asked, carried(who, slot))) return false;
         return true;
     }
 

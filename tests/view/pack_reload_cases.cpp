@@ -285,7 +285,7 @@ CIRCUIT_TEST("packs in the folder of a world join it at a start and keep the cho
         {
             World world(config, World::Open::play);
             require(names(world) == "base mmm aaa zzz ", "the same packs again: " + names(world));
-            stop(world);
+            world.advance();
             put("kkk");
             world.reload({"file/mmm", "file/base", "file/zzz"}, world.next_ticket()).value();
             require(names(world) == "mmm base zzz " && world.disabled_packs() == std::vector<std::string>{"file/aaa", "file/kkk"},

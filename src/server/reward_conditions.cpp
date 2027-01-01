@@ -216,6 +216,13 @@ Condition Compiler::known_location(const Json& p, int depth) {
     };
 }
 
+namespace {
+struct Leave {
+    std::vector<std::string>& names;
+    ~Leave() { names.pop_back(); }
+};
+} // namespace
+
 Condition Compiler::condition(const Json& node, int depth) {
     consume(depth);
     const auto kind = type(node, "condition");
@@ -240,8 +247,12 @@ Condition Compiler::condition(const Json& node, int depth) {
     if (kind == "reference") {
         fields(node, {"condition", "name"});
         // A reference to nothing never holds.
-        const auto root = resource("predicate", key(field(node, "name")));
-        if (!root) return [](Draw&) { return false; };
+        const auto name = key(field(node, "name"));
+        const auto root = resource("predicate", name);
+        // Neither does one that leads back to itself.
+        if (!root || std::ranges::contains(referring, name)) return [](Draw&) { return false; };
+        referring.push_back(name);
+        const Leave leave{referring};
         if (root->kind() != Json::Kind::array) return condition(*root, depth + 1);
         Conditions tests;
         for (const auto& v : root->items()) tests.push_back(condition(v, depth + 1));
