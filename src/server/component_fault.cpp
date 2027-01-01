@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_fault.hpp"
 #include "predicate_snbt.hpp"
+#include "text_component.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/potions.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
 #include <array>
@@ -256,8 +258,14 @@ struct Look {
         if (is({"item_model", "tooltip_style"})) return id(tag);
         if (key == "use_remainder") return stack(tag);
         if (key == "dyed_color" && modern) return either("Not a number", "Not a list: " + shown(tag));
-        if (is({"custom_name", "item_name"}) && modern && tag.type() == TagType::compound)
-            return either(either("Not a string", "Not a list: " + shown(tag)), "No matching codec found");
+        if (is({"custom_name", "item_name"})) {
+            const auto& tables = *protocol::ContentTables::for_protocol(codec.protocol());
+            if (modern) return text::refusal(tag, tables);
+            // The older one holds JSON in a string.
+            if (tag.type() != TagType::string) return string(tag);
+            const auto json = auth::Json::parse(tag.text());
+            return json ? text::refusal(*json, tables) : std::nullopt;
+        }
         if (key == "lore") return list(tag, [](const Tag&) { return Fault{}; }, 256);
         if (is({"enchantments", "stored_enchantments"})) return enchantments(tag);
         if (key == "attribute_modifiers") return modifiers(tag);

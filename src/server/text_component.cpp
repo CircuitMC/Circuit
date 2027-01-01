@@ -4,6 +4,7 @@
 #include "nbt_path.hpp"
 #include "predicate_snbt.hpp"
 #include "item_argument.hpp"
+#include "wire.hpp"
 #include <circuit/contracts/command_storage.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/components.hpp>
@@ -75,12 +76,29 @@ struct Reader {
     bool partial{}; // leaves out a colour that is not one
     [[nodiscard]] bool modern() const { return tables.protocol() == 772; }
 
-    std::optional<std::vector<Tag>> list(const Json* value, int depth) const {
+    // A number or a truth value as the argument of a translation. The JSON
+    // of 1.21.4 takes the smallest type that holds it.
+    std::optional<Tag> argument(const Json& value) const {
+        if (value.kind() == Json::Kind::boolean) return Tag::boolean(value.as_bool());
+        if (value.kind() != Json::Kind::number) return {};
+        const auto n = value.as_number();
+        if (n != std::trunc(n) || std::abs(n) > 9e15) {
+            if (!modern() && static_cast<double>(static_cast<float>(n)) == n) return Tag::float_(static_cast<float>(n));
+            return Tag::double_(n);
+        }
+        const auto whole = static_cast<std::int64_t>(n);
+        if (!modern() && whole == static_cast<std::int8_t>(whole)) return Tag::byte(static_cast<std::int8_t>(whole));
+        if (!modern() && whole == static_cast<std::int16_t>(whole)) return Tag::short_(static_cast<std::int16_t>(whole));
+        return whole == static_cast<std::int32_t>(whole) ? Tag::int_(static_cast<std::int32_t>(whole)) : Tag::long_(whole);
+    }
+
+    std::optional<std::vector<Tag>> list(const Json* value, int depth, bool arguments = false) const {
         std::vector<Tag> parts;
         if (!value) return parts;
         if (value->kind() != Json::Kind::array) return {};
         for (const auto& item : value->items()) {
-            auto part = component(item, depth + 1);
+            auto part = arguments && item.kind() != Json::Kind::string && item.kind() != Json::Kind::object ? argument(item)
+                                                                                                         : component(item, depth + 1);
             if (!part) return {};
             parts.push_back(std::move(*part));
         }
@@ -462,7 +480,7 @@ struct Reader {
         } else if (kind == "translatable") {
             if (!copy("translate") || (node.find("fallback") && !copy("fallback"))) return {};
             if (const auto* with = node.find("with")) {
-                auto parts = list(with, depth);
+                auto parts = list(with, depth, true);
                 if (!parts) return {};
                 if (!parts->empty()) out.set("with", protocol::nbt::list_elements(std::move(*parts)));
             }
@@ -506,6 +524,28 @@ struct Reader {
         return simplest(std::move(out));
     }
 };
+
+// A tag as JSON text, to read it once more.
+std::string json_text(const Tag& value) {
+    std::string out;
+    const auto quoted = [](std::string_view text) { return '"' + json_escape(text) + '"'; };
+    switch (value.type()) {
+    case TagType::string: return quoted(value.text());
+    case TagType::compound:
+        for (std::size_t i = 0; i < value.keys().size(); ++i)
+            out += (i ? "," : "") + quoted(value.keys()[i]) + ":" + json_text(value.items()[i]);
+        return "{" + out + "}";
+    case TagType::list:
+        for (const auto& item : value.items()) out += (out.empty() ? "" : ",") + json_text(item);
+        return "[" + out + "]";
+    case TagType::int_array:
+        for (const auto item : value.array()) out += (out.empty() ? "" : ",") + std::to_string(item);
+        return "[" + out + "]";
+    case TagType::float_:
+    case TagType::double_: return std::format("{}", value.real());
+    default: return std::to_string(value.integer());
+    }
+}
 
 bool own_dynamic(const Tag& tag) { return tag.find("selector") || tag.find("score") || tag.find("nbt"); }
 
@@ -651,6 +691,23 @@ struct Resolver {
 };
 } // namespace
 
+std::optional<std::string> refusal(const Json& value, const protocol::ContentTables& tables) {
+    Fault fault;
+    const Reader reader{tables, &fault};
+    if (reader.component(value, 0)) return {};
+    if (!fault.style.empty()) return fault.style;
+    if (value.kind() == Json::Kind::array || (value.string("text") && fault.content.empty())) return {};
+    const bool modern = reader.modern();
+    const auto raw = reader.shown(value);
+    const auto last = !fault.content.empty() ? fault.content : value.kind() == Json::Kind::object ? "No matching codec found" :
+                      (modern ? "Not a map: " : "Not a JSON object: ") + raw;
+    return std::format("Failed to parse either. First: Failed to parse either. First: {}; Second: {}{}; Second: {}",
+                       modern ? "Not a string" : "Not a string: " + raw, modern ? "Not a list: " : "Not a json array: ", raw, last);
+}
+std::optional<std::string> refusal(const Tag& value, const protocol::ContentTables& tables) {
+    const auto json = Json::parse(json_text(value), max_depth);
+    return json ? refusal(*json, tables) : std::nullopt;
+}
 std::optional<Tag> read(const Json& node, const protocol::ContentTables& tables, Fault* fault, bool partial) {
     return Reader{tables, fault, partial && tables.protocol() == 772}.component(node, 0);
 }

@@ -29,6 +29,10 @@ struct Fault {
     std::string content; // why no kind of text fits, unless just none does
 };
 [[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&, Fault* fault = nullptr, bool partial = false);
+// What the official servers say about a text that they refuse. Nothing when
+// its words are not known.
+[[nodiscard]] std::optional<std::string> refusal(const auth::Json&, const protocol::ContentTables&);
+[[nodiscard]] std::optional<std::string> refusal(const Tag&, const protocol::ContentTables&);
 // Whether a component still names something of the world.
 [[nodiscard]] bool dynamic(const Tag&);
 // Whether each receiver sees another text (a score of the holder "*").

@@ -224,37 +224,39 @@ std::expected<std::size_t, CommandError> component_end(std::string_view text, st
     return bad(pos);
 }
 
-std::string component_input(const Json& value, std::string_view input, bool modern) {
-    if (value.kind() == Json::Kind::boolean && modern) return value.as_bool() ? "1b" : "0b";
-    if (value.kind() != Json::Kind::object) return std::string(input);
-    std::string result = "{";
-    for (const auto& [key, member] : value.members()) {
-        if (member.kind() != Json::Kind::string || key.find_first_of("\"\\") != key.npos ||
-            member.as_string().find_first_of("\"\\") != std::string::npos) return std::string(input);
-        if (result.size() > 1) result += ',';
-        if (!modern) result += '"';
-        result += key;
-        if (!modern) result += '"';
-        result += ":\"";
-        result += member.as_string();
-        result += '"';
-    }
-    result += '}';
-    return result;
+CommandError invalid_literal(const Json& value, std::string_view input, std::size_t start, bool modern) {
+    const auto cursor = modern ? start : start + input.size();
+    if (auto reason = server::text::refusal(value, *protocol::ContentTables::for_protocol(modern ? 772 : 769)))
+        return component_failure(cursor, std::move(*reason));
+    return {command_feedback::translated("argument.component.invalid"), cursor};
 }
 
-CommandError invalid_literal(const Json& value, std::string_view input, std::size_t start, bool modern, const server::text::Fault& fault) {
-    const auto cursor = modern ? start : start + input.size();
-    if (!fault.style.empty()) return component_failure(cursor, fault.style);
-    if (value.kind() == Json::Kind::array || value.string("text"))
-        return {command_feedback::translated("argument.component.invalid"), cursor};
-    const auto raw = component_input(value, input, modern);
-    const auto last = !fault.content.empty() ? fault.content : value.kind() == Json::Kind::object ? "No matching codec found" :
-                      (modern ? "Not a map: " : "Not a JSON object: ") + raw;
-    const auto first = modern ? "Not a string" : "Not a string: " + raw;
-    const auto second = (modern ? "Not a list: " : "Not a json array: ") + raw;
-    return component_failure(cursor, std::format("Failed to parse either. First: Failed to parse either. "
-        "First: {}; Second: {}; Second: {}", first, second, last));
+// Where a whole number ends that does not fit an int: the SNBT of 1.21.8
+// then expects a fraction.
+std::optional<std::size_t> overflow(std::string_view text) {
+    char quote{};
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (quote) {
+            if (c == '\\') ++i;
+            else if (c == quote) quote = 0;
+            continue;
+        }
+        if (c == '"' || c == '\'') quote = c;
+        else if ((c >= '0' && c <= '9') || c == '-' || c == '+') {
+            const auto end = std::min(text.find_first_of(",:]} \t\r\n", i), text.size());
+            auto token = text.substr(i, end - i);
+            if (token.front() == '+') token.remove_prefix(1);
+            std::int32_t value{};
+            const auto [last, error] = std::from_chars(token.data(), token.data() + token.size(), value);
+            if (error == std::errc::result_out_of_range && last == token.data() + token.size() &&
+                (end == text.size() || text[end] != ':')) return end;
+            i = end - 1;
+        } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_') {
+            i = std::min(text.find_first_of(",:]} \t\r\n", i), text.size()) - 1;
+        }
+    }
+    return {};
 }
 } // namespace
 
@@ -323,6 +325,8 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
     if (!modern || normalized) {
         const auto parsed = Json::parse(modern ? std::string_view(*normalized) : args, 16);
         if (parsed) {
+            if (const auto end = modern ? overflow(args) : std::nullopt)
+                return std::unexpected(CommandError{translated("argument.literal.incorrect", strings({"."})), cursor + *end});
             auto component = literal(*parsed);
             // The plain form keeps the member order of its recordings.
             // Everything it leaves out needs the complete reader.
@@ -338,7 +342,7 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
                         component = std::move(whole);
                 } else if (!fault.style.empty()) component.reset();
             }
-            if (!component) return std::unexpected(invalid_literal(*parsed, args, cursor, modern, fault));
+            if (!component) return std::unexpected(invalid_literal(*parsed, args, cursor, modern));
             return std::move(*component);
         }
     }
