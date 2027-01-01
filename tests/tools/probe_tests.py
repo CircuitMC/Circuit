@@ -216,6 +216,28 @@ class Encounters(Work):
             self.assertEqual(len(dry(known["creatures/wither_charge"], version, tree, {"wither": [{}]})), 34)
             self.assertEqual(len(dry(known["creatures/wither_combat"], version, tree, spawns=["wither"])), 88)
 
+    def test_cages(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            count = 70 + 2 * (3 * (1 + 8 + 1) + (3 if version.can("farm_variants") else 1))
+            self.assertEqual(len(dry(known["trials/cages"], version, tree, spawns=["cow", "pig", "chicken"])), count)
+
+    def test_trials(self):
+        from unittest.mock import patch
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["trials/omens"], version, tree, {"zombie": [{}], "cooldown": 1})), 32)
+            self.assertEqual(len(dry(known["trials/combat"], version, tree, spawns=["bogged"])), 49)
+            world = type("World", (), {"world": ROOT / "tests/fixtures/anvil" / str(version), "setup": lambda *_: None})
+            devices = encounter.devices(world, "trial_spawner", "vault")
+            vault = next(d for d in devices if d["id"] == "minecraft:vault")
+            devices.append(dict(vault, config={"key_item": {"id": "minecraft:ominous_trial_key"}}))
+            with patch.object(encounter, "devices", return_value=devices):
+                frame = {"cage": {"registered_players": [[1, 2, 3, 4]]}}
+                self.assertEqual(len(dry(known["trials/chamber"], version, tree, frame)), 9)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"

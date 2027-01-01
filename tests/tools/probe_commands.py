@@ -167,6 +167,7 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
             return lambda *args, **kw: None
 
     class Server:
+        world = ROOT / "tests/fixtures/anvil" / str(version)
         kind = "official"
         rules = server.Server.rules
         freeze = server.Server.freeze
