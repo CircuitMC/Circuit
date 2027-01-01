@@ -398,7 +398,13 @@ class Player {
       }
       let p = this.spot()
       if (!p) { p = this.feet.offset(1, 1, 0); await this.dig(p) }
-      if (!await this.place(name, p)) throw new Error(`${this.name} cannot place ${name} at ${p}`)
+      if (!await this.place(name, p)) {
+        const below = this.bot.blockAt(p.offset(0, -1, 0))
+        note(this.name, 'cannot place', name, 'at', p, 'on', below.name, 'holding', this.bot.heldItem?.name, 'from', this.at, 'bodies',
+          Object.values(this.bot.entities).filter((e) => e !== this.bot.entity && e.position.distanceTo(p) < 2).map((e) => e.name).join(' '))
+        await this.help(`a place for the ${name}`, `setblock ${p.x} ${p.y} ${p.z} ${name}`)
+        await until(() => this.bot.blockAt(p).name === name, `${name} at ${p}`, 20000)
+      }
       found = this.bot.blockAt(p)
     }
     return found
