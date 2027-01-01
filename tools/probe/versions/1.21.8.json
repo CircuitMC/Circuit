@@ -59,7 +59,11 @@
       "mob_decay": "mobExplosionDropDecay",
       "block_decay": "blockExplosionDropDecay",
       "natural_regeneration": "naturalRegeneration",
-      "snow_height": "snowAccumulationHeight"
+      "snow_height": "snowAccumulationHeight",
+      "spawn_radius": "spawnRadius",
+      "sleeping_percentage": "playersSleepingPercentage",
+      "spectator_chunks": "spectatorsGenerateChunks",
+      "pearl_death": "enderPearlsVanishOnDeath"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:splash_potion",
@@ -74,6 +78,7 @@
       "advancement": "advancement",
       "recipe": "recipe",
       "block_tag": "tags/block",
+      "structure_tag": "tags/worldgen/structure",
       "structure": "structure",
       "worldgen/configured_feature": "worldgen/configured_feature",
       "worldgen/placed_feature": "worldgen/placed_feature",
@@ -89,6 +94,11 @@
     },
     "packet": {
       "container_button_click": "10"
+    },
+    "vehicle_packet": {
+      "move": "21",
+      "paddle": "22",
+      "input": "2a"
     }
   },
   "capabilities": {
@@ -111,6 +121,8 @@
     "potion_duration_scale": true,
     "player_saddle": true,
     "painting_variant_component": true,
-    "wolf_voices": true
+    "wolf_voices": true,
+    "saddle_slot": true,
+    "dried_ghast": true
   }
 }

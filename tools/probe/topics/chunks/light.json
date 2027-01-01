@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Light and heightmaps at both build limits across the seam at x=16",
+  "families": ["V05", "V06", "V32"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 1729,
+  "samples": 1,
+  "world": {},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0}
+}

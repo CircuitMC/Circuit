@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Trial chamber and state-only ominous vaults",
+  "families": ["V09", "V16", "V20", "V32", "V34"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0}
+}
