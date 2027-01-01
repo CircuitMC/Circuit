@@ -2,21 +2,43 @@
 """Dry execution of recording scenes, without a jar, client modules, sockets or subprocesses.
 
 Check the recorded packet against the level-four digests and walk its literals, arguments and
-redirects. Only the argument forms used here are covered. Registry membership still needs a server.
+redirects. Check names and properties against local tables. Only the argument forms used here are covered.
 Answers here exercise the scripts, never serve as evidence for gameplay.
 """
+from functools import lru_cache
 import json
 from pathlib import Path
 import re
-import unittest
 import struct
-from functools import lru_cache
+import unittest
 
 from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import BODY, MENU, Scene, check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SCENES = tuple(name for group in versions.catalogue()["scenes"].values() for name in group)
+
+
+def registries(version):
+    """Names from the recordings and the per-protocol tables used by Circuit."""
+    protocol = versions.load()[version].protocol
+    source = FIXTURES.parents[1] / f"src/protocol/content_{protocol}.cpp"
+    blocks, items, actors = source.read_text().split("\n  {\n")[1:]
+    states = {}
+    for line in blocks.splitlines():
+        if match := re.search(r'"minecraft:(\w+)"', line):
+            states[match[1]] = {key: set(re.findall(r'"(\w+)"', values))
+                                for key, values in re.findall(r'\{"(\w+)", \{([^}]*)}', line)}
+    recorded = (FIXTURES / f"collision/conductor-{version}.txt").read_text()
+    states = {name: states[name] for name in re.findall(r"^minecraft:(\w+) ", recorded, re.M)}
+    sync = (FIXTURES / f"registries/java-{version}.txt").read_text()
+    names = {kind: set(values.replace("minecraft:", "").split()) for kind, values in
+             re.findall(r"^registry minecraft:(\w+) (.*)", sync, re.M)}
+    suggestions = (FIXTURES / f"commands/suggestions-{version}.txt").read_text()
+    effects = suggestions.split("? effect give @s \n", 1)[1].split("\n?", 1)[0]
+    return {**names, "block": states, "item": set(re.findall(r'"minecraft:(\w+)"', items)),
+            "entity_type": set(re.findall(r'"minecraft:(\w+)"', actors)),
+            "mob_effect": set(re.findall(r"^\+ minecraft:(\w+)", effects, re.M))}
 
 
 @lru_cache
@@ -45,10 +67,47 @@ def commands(version):
         for byte in describe(i).encode():
             digest = ((digest ^ byte) * 0x100000001b3) & 0xffffffffffffffff
         assert expected[nodes[i][1]] == f"{digest:016x}", nodes[i][1]
-    return nodes, next(int(p) - 41 for _, name, p, *_ in nodes if name == "gamemode" and p)
+    return nodes, next(int(p) - 41 for _, name, p, *_ in nodes if name == "gamemode" and p), registries(version)
 
 
-def argument(kind, props, word):
+def selector(word, flags, names):
+    if not word.startswith("@"):
+        return re.fullmatch(r"[\w-]+", word)
+    match = re.fullmatch(r"@([asep])(?:\[(.+)\])?", word)
+    if not match or (flags & 2 and match[1] == "e"):
+        return False
+    limited = match[1] in "ps"
+    for term in match[2].split(",") if match[2] else ():
+        key, _, arg = term.partition("=")
+        if key == "type":
+            if arg.removeprefix("!").removeprefix("minecraft:") not in names["entity_type"]:
+                return False
+        elif key == "limit" and arg == "1":
+            limited = True
+        elif key == "nbt" and arg.startswith("{") and isinstance(snbt.read(arg), dict):
+            continue
+        elif key in ("x", "y", "z") and re.fullmatch(r"-?\d+", arg):
+            continue
+        elif key == "distance" and re.fullmatch(r"\d*\.\.\d*", arg):
+            continue
+        elif key not in ("tag", "name") or not re.fullmatch(r"!?\w+", arg):
+            return False
+    return not flags & 1 or limited
+
+
+def state(word, names):
+    match = re.fullmatch(r"(?:minecraft:)?(\w+)(?:\[(.+)\])?", word)
+    if not match or match[1] not in names["block"]:
+        return False
+    options = names["block"][match[1]]
+    for field in match[2].split(",") if match[2] else ():
+        key, _, val = field.partition("=")
+        if val not in options.get(key, ()):
+            return False
+    return True
+
+
+def argument(kind, props, word, names):
     if kind in (1, 2, 3):
         if not re.fullmatch(r"-?\d+" if kind == 3 else r"-?\d+(?:\.\d+)?", word):
             return False
@@ -57,14 +116,25 @@ def argument(kind, props, word):
         return (not bounds[0] & 1 or float(word) >= struct.unpack_from(number, bounds, 1)[0]) and (
                 not bounds[0] & 2 or float(word) <= struct.unpack_from(number, bounds, len(bounds)-struct.calcsize(number))[0])
     if kind == 6:
-        if not re.fullmatch(r"@[asep](?:\[.*\])?|[\w-]+", word):
-            return False
-        return not int(props, 16) & 1 or not word.startswith(("@e", "@a")) or "limit=1" in word
+        return selector(word, int(props, 16), names)
     if kind in (20, 21):
         return (kind != 20 or word.startswith("{")) and snbt.read(word) is not None
-    if kind in (12, 13, 14):
-        return re.fullmatch(r"[\w:]+(?:\[.*\])?(?:\{.*\})?", word)
-    if kind in (35, 36, 40, 45, 46):
+    if kind in (12, 13):
+        return state(word, names)
+    if kind == 14:
+        item, bracket, component = word.partition("[")
+        if item.removeprefix("minecraft:") not in names["item"]:
+            return False
+        if not bracket or component == "!minecraft:equippable]":
+            return True
+        if component.startswith("equippable={") and component.endswith("}]"):
+            equip = snbt.read(component.removeprefix("equippable=")[:-1])
+            return equip.get("slot") == "head" and equip["allowed_entities"].removeprefix("minecraft:") in names["entity_type"]
+        return False
+    if kind in (40, 45):
+        table = "dimension_type" if kind == 40 else bytes.fromhex(props)[1:].decode().removeprefix("minecraft:")
+        return word.removeprefix("minecraft:") in names[table]
+    if kind in (35, 36, 46):
         return re.fullmatch(r"[a-z0-9_:/.-]+", word)
     forms = {0: "true|false", 5: r"\w+", 17: r".+", 22: r"[\w.:\[\]\"-]+", 23: r"\w+", 24: r"[\w:.]+",
              25: r"\+=", 30: r"[#@\w]+", 33: r"(?:weapon|armor|container|hotbar|horse)\.\w+", 38: r"-?\d+(?:\.\.\d*)?",
@@ -73,7 +143,7 @@ def argument(kind, props, word):
 
 
 def verify(command, tree):
-    nodes, shift = tree
+    nodes, shift, names = tree
     # Scene commands use compact SNBT (no embedded spaces).
     words = command.split()
 
@@ -94,7 +164,7 @@ def verify(command, tree):
                     if at+n > len(words) or not all(re.fullmatch(form, v) for v in words[at:at+n]):
                         return False
                     at += n
-                elif argument(kind, props, words[at]):
+                elif argument(kind, props, words[at], names):
                     at += 1
                 else:
                     return False
@@ -329,9 +399,31 @@ class SceneTests(unittest.TestCase):
         for version in versions.load():
             for command in ("execute if loaded 1 2", "item replace entity alice weapon.mainhand with wheat 0",
                             "data get entity @e[type=cow] Age", "execute as @s run time query missing",
-                            "gamerule mobGriefing maybe", "tick rate 20000", "summon cow 1 2 3 {Age:"):
+                            "gamerule mobGriefing maybe", "tick rate 20000", "summon cow 1 2 3 {Age:",
+                            "setblock 1 2 3 oak_door[half=bottom]", "effect give alice bad_omens",
+                            "execute if entity @e[type=huks]", "summon missing_animal 0 0 0",
+                            "item replace entity alice weapon.mainhand with cows 4"):
                 with self.assertRaises((AssertionError, IndexError, ValueError), msg=command):
                     verify(command, commands(version))
+
+    def test_entity_fields(self):
+        # Recorded output for a newly summoned body, without the common prefixes.
+        tables = (FIXTURES.parents[1] / "src/server/entity_defaults.cpp").read_text()
+        for version in versions.load().values():
+            rows = tables.split(f'saved_{version.protocol} = R"~(')[1].split(')~";')[0]
+            examples = {line.split()[0]: line.split(" ", 2)[2] for line in rows.splitlines() if not line.startswith("=")}
+            for kind, keys in {
+                "villager": "FoodLevel Inventory Gossips LastRestock RestocksToday Xp VillagerData",
+                "zombie_villager": "ConversionTime IsBaby Xp VillagerData",
+                "wandering_trader": "DespawnDelay", "trader_llama": "DespawnDelay Strength",
+                "iron_golem": "AngerTime PlayerCreated", "pillager": "CanJoinRaid PatrolLeader Patrolling Wave",
+                "husk": "CanBreakDoors InWaterTime DrownedConversionTime", "piglin": "TimeInOverworld",
+                "mooshroom": "Type", "cow": "InLove Age ForcedAge", "cat": "variant Sitting CollarColor",
+                "wolf": "variant Sitting CollarColor", "item_frame": "Facing", "llama": "ChestedHorse Strength",
+            }.items():
+                with self.subTest(version=version, kind=kind):
+                    row = value([f"{kind} has the following entity data: " + examples[kind]])
+                    self.assertLessEqual(set(keys.split()), set(row))
 
     def test_recorded_replies(self):
         for version in versions.load():
