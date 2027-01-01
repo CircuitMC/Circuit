@@ -128,6 +128,9 @@ class Window {
 public:
     const Program& plan;
     Chunk source;
+    // Live growth needs every write in order across columns. A failed
+    // attempt discards the list before the level can see it.
+    std::vector<gameplay::GrownBlock>* growth{};
     Window(const Program& program, Chunk center) : plan(program), source(center) {}
     Window(const Program& program, Chunk center, Terrain::Cells initial);
     // `live` may extend the program's materials, whose storage must not move.

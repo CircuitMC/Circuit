@@ -1,13 +1,14 @@
 {
   "impl": "partial",
   "evidence": "compared",
-  "note": "Grows on mycelium, podzol and nylium at any light and below light 13 on blocks that occlude light whole, and breaks with its drop when an update finds it unsupported, reading the light as of the start of the tick, as both official servers do; placed by players where it grows",
+  "note": "Grows on mycelium, podzol and nylium at any light and below light 13 on blocks that occlude light whole, and breaks with its drop when an update finds it unsupported, reading the light as of the start of the tick, as both official servers do. Players can place it where it grows. Under v15, bone meal grows a huge red mushroom on podzol when its stem has room.",
   "cases": [
     "collision/plants",
     "collision/plant_contexts",
-    "trace/mushrooms"
+    "trace/mushrooms",
+    "growth/trees"
   ],
   "deviations": [
-    "does not spread or grow"
+    "spreading in random ticks is compared only on 1.21.8"
   ]
 }

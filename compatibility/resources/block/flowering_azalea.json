@@ -3,10 +3,8 @@
   "evidence": "compared",
   "cases": [
     "collision/plants",
-    "placement/official_items"
+    "placement/official_items",
+    "growth/trees"
   ],
-  "note": "Placed by players where it grows, and broken with its drop when its ground goes, as both official servers do",
-  "deviations": [
-    "does not grow"
-  ]
+  "note": "Placed by players where it grows, and broken with its drop when its ground goes, as both official servers do. Under v15, bone meal grows an oak trunk with both kinds of azalea leaves and turns dirt underneath into rooted dirt."
 }

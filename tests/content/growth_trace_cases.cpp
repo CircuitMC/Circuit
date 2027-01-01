@@ -83,15 +83,17 @@ CIRCUIT_TEST("blocks lose their support as in the official recordings, with thei
     compare("1.21.4", "java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4");
 }
 
-// What a recording leaves: every cell it changes as it stands after the last
-// tick, in place of the single changes. The official servers write a tree's
-// leaves with a passing distance and settle them in block ticks; Circuit
-// writes the final one at once.
-evidence::Fixture settled(evidence::Fixture f) {
+// Check every cell again after the last tick. For trees also replay the
+// writes, including the first distances and the ticks that settle them.
+evidence::Fixture settled(evidence::Fixture f, bool ordered = false) {
     std::map<std::tuple<int, int, int>, evidence::Observed> last;
     for (const auto& c : f.recorded_changes) last[{c.pos.x, c.pos.y, c.pos.z}].value = c.after;
-    f.recorded_changes.clear();
-    f.changes = evidence::ChangeMode::none;
+    if (ordered) {
+        require(f.changes == evidence::ChangeMode::ordered && f.observe_rng, "ordered tree writes and draws");
+    } else {
+        f.recorded_changes.clear();
+        f.changes = evidence::ChangeMode::none;
+    }
     for (const auto& [cell, state] : last)
         f.block_probes.push_back({f.ticks, {std::get<0>(cell), std::get<1>(cell), std::get<2>(cell)}, state, 0});
     return f;
@@ -133,27 +135,6 @@ CIRCUIT_TEST("settled features reject an extra cell but permit a temporary write
     require(cells.different(trace, [](auto) { return 7u; }).empty(), "the original state was restored");
 }
 
-// Open on both releases. The official acacia leaves these cells as air.
-// Keep the gap to exactly these leaves and distances. A fix must close it.
-bool open_acacia(const ExtraCells& cells, const std::vector<contracts::BlockPos>& extra, const runtime::Engine& engine) {
-    static const std::map<contracts::BlockPos, int> open{
-        {{16, 4, 14}, 3}, {{16, 4, 15}, 2}, {{16, 4, 16}, 1}, {{16, 4, 17}, 2}, {{16, 4, 18}, 3},
-        {{17, 4, 13}, 5}, {{17, 4, 14}, 4}, {{17, 4, 18}, 4}, {{17, 4, 19}, 5},
-        {{18, 4, 13}, 4}, {{18, 4, 19}, 4},
-        {{19, 4, 13}, 3}, {{19, 4, 19}, 3}, {{19, 5, 14}, 3}, {{19, 5, 18}, 3},
-        {{20, 4, 13}, 4}, {{20, 4, 19}, 4},
-        {{21, 4, 13}, 5}, {{21, 4, 14}, 4}, {{21, 4, 18}, 4}, {{21, 4, 19}, 5}, {{21, 5, 16}, 3},
-        {{22, 4, 14}, 5}, {{22, 4, 15}, 4}, {{22, 4, 16}, 3}, {{22, 4, 17}, 4}, {{22, 4, 18}, 5},
-    };
-    if (extra.size() != open.size()) return false;
-    for (const auto pos : extra) {
-        if (!open.contains(pos) || cells.initial.at(pos) != gameplay::blocks::air().raw()) return false;
-        const auto leaf = std::format("minecraft:acacia_leaves[distance={},persistent=false,waterlogged=false]", open.at(pos));
-        if (gameplay::block_notation(engine.block({}, pos).value()) != leaf) return false;
-    }
-    return true;
-}
-
 void compare_features(const char* release, const char* bundle_id, const char* variable) {
     const auto data = official(bundle_id, variable);
     if (!data) return;
@@ -162,7 +143,7 @@ void compare_features(const char* release, const char* bundle_id, const char* va
     std::size_t compared = 0;
     std::string failures;
     for (const auto& entry : sorted_entries({fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/growth_features" / release})) {
-        auto trace = settled(read_fixture(entry.path()));
+        auto trace = settled(read_fixture(entry.path()), entry.path().filename().string().starts_with("tree_"));
         const auto biome = take_biome(trace);
         require(!trace.rng.empty() && !trace.block_probes.empty(), "a recording that draws and changes blocks");
         for (const bool reference : {false, true}) {
@@ -177,10 +158,6 @@ void compare_features(const char* release, const char* bundle_id, const char* va
                 if (engine.time() != trace.ticks + 2) return;
                 checked = true;
                 const auto extra = cells.different(trace, [&](auto pos) { return engine.block({}, pos).value().raw(); });
-                if (entry.path().filename() == "tree_acacia.ctrace") {
-                    if (open_acacia(cells, extra, engine)) return;
-                    if (extra.empty()) failures += "\ntree_acacia.ctrace: not open any more";
-                }
                 for (const auto pos : extra)
                     failures += std::format("\n{} on {}: additional change at {} {} {} from {} to {}", entry.path().filename().string(),
                                             reference ? "the oracle" : "the engine", pos.x, pos.y, pos.z,

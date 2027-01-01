@@ -8,7 +8,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Leaves take their distance from logs through block ticks after updates, as both official servers do, and decay at distance 7 unless persistent in random ticks with their loot, as the official 1.21.8 server does; saplings, propagules, azaleas, mushrooms and fungi grow the trees of the data packs from bone meal, as both official servers do draw for draw (circuit-reference-rules-v15); saplings in random ticks grow the same trees on 1.21.8",
+  "note": "Leaves take their distance from logs through block ticks after updates on both releases. Nonpersistent leaves decay at distance 7 in random ticks with their loot on 1.21.8. Under circuit-reference-rules-v15, bone meal grows saplings, propagules, azaleas, mushrooms and fungi from configured features on both releases. The comparisons cover ordered changes, final cells and draws per stage. Random ticks grow oak, cherry, jungle and mangrove trees in the 1.21.8 recordings.",
   "cases": [
     "trace/leaves_decay",
     "growth/saplings",
@@ -18,7 +18,6 @@
   ],
   "deviations": [
     "scaffolding's distance is not seen by leaves",
-    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)",
-    "bone meal leaves 27 extra acacia leaves in growth/tree_acacia on both releases"
+    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)"
   ]
 }

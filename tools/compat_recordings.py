@@ -221,6 +221,7 @@ def collect(root, manifest):
     if sorted(row.split()[0] for row in gaps["traces"]) != sorted(path.name for path in open_dir.glob("*.ctrace")):
         raise ValueError(f"{release}: open traces and EXPECTED.txt differ")
     growth = (root / "tests/content/growth_trace_cases.cpp").read_text()
+    gaps["acacia"] = []
     if 'if (open_acacia(cells, extra, engine))' in growth:
         cells = section(growth, r'bool open_acacia.*?\bopen\{(.*?)\};', "extra acacia leaves")
         gaps["acacia"] = re.findall(r'\{\{[0-9, ]+\}, \d+\}', cells)

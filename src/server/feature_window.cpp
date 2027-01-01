@@ -181,6 +181,7 @@ bool Window::put(Site pos, Slot slot, std::uint16_t detail) {
     consume();
     current = slot;
     changes_[i].push_back({offset, slot, detail});
+    if (growth) growth->emplace_back(pos, plan.materials[slot].block);
     return true;
 }
 
@@ -217,6 +218,7 @@ bool Window::install(Site pos, Slot slot, gameplay::BlockEntity value) {
     this->slot(pos) = slot;
     changes_[index].push_back({offset, slot, static_cast<std::uint16_t>(2 + changes_.objects.size())});
     changes_.objects.emplace_back(std::make_shared<const gameplay::BlockEntity>(std::move(value)));
+    if (growth) growth->emplace_back(pos, material.block, changes_.objects.back());
     return true;
 }
 

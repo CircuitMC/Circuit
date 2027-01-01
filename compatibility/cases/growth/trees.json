@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/fixtures/growth_features/{1.21.4,1.21.8}/ (tree_* except tree_acacia.ctrace), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15: every changed cell after the last tick, and the draws of each stage; external: circuit-harness 0.38.0",
+  "location": "tests/fixtures/growth_features/{1.21.4,1.21.8}/ (tree_* except tree_acacia.ctrace, with tree_random_* on 1.21.8 only), checked by tests/content/growth_trace_cases.cpp with the official jars on the engine and the oracle under circuit-reference-rules-v15. Checks ordered writes, final cells and level draws per stage. Recorded by circuit-harness 0.38.0.",
   "status": "passing",
-  "description": "Trees grown by bone meal from every sapling, propagules and azaleas, one and four together, beside flowers and in larger patches, huge fungi, and huge mushrooms under and around sixteen kinds of block at every height"
+  "description": "Bone meal on saplings alone, in squares and near flowers, on mangrove propagules and both azaleas, on both fungi and on mushrooms among obstructions. Random ticks on 1.21.8 grow oak, cherry, jungle and mangrove trees and advance birch and spruce saplings to stage 1."
 }

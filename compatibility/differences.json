@@ -28,13 +28,9 @@
       "count": 2,
       "sha256": "7e11e6d8e9980353e592c8f4b9b8e32cf61da658ebe0c5be2ec22ffce1f0ffad"
     },
-    "acacia": {
-      "count": 27,
-      "sha256": "19cde41ee1de0c764f1ced8caf0656428a97f58bf1bd529bd8d38e4aee59b6fd"
-    },
     "cases": {
-      "count": 2,
-      "sha256": "b56e5bfa7a28423b8eceb250ba2d98b5b559ecffd4e50d6c9c1f816baf7f1601"
+      "count": 1,
+      "sha256": "a2d4f7744547f686663bb2b77ebe8cf9481c1a25bbe9e5846af16b9f33b0e139"
     }
   },
   "java-1.21.8": {
@@ -66,13 +62,9 @@
       "count": 2,
       "sha256": "4c5d95bc1c6ed8225d1458bce1d4de87abf1b2658c25716039be01540d0c5501"
     },
-    "acacia": {
-      "count": 27,
-      "sha256": "19cde41ee1de0c764f1ced8caf0656428a97f58bf1bd529bd8d38e4aee59b6fd"
-    },
     "cases": {
-      "count": 2,
-      "sha256": "b56e5bfa7a28423b8eceb250ba2d98b5b559ecffd4e50d6c9c1f816baf7f1601"
+      "count": 1,
+      "sha256": "a2d4f7744547f686663bb2b77ebe8cf9481c1a25bbe9e5846af16b9f33b0e139"
     }
   }
 }

@@ -150,7 +150,8 @@ void Growth::crown(Tip tip) {
         break;
     case Form::acacia:
         row(offset - 1, radius + 1);
-        row(offset, radius - 1);
+        // Only the main fork writes a smaller square before its upper rim.
+        if (tree.stem.kind != Stem::fork || !tip.adjust) row(offset, radius - 1);
         row(offset, radius);
         break;
     case Form::dark:
