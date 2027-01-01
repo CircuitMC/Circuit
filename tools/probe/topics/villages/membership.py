@@ -8,7 +8,7 @@ confirmed by both the chunk and entity tests. Record the actual duration across 
 """
 from probekit import ProbeError
 from probekit.raids import MEMBER, PACKETS, TYPES, enter, remaining, saved, village
-from probekit.scenes import Scene, check, entity, handle, restart
+from probekit.scenes import Scene, check, entities, entity, handle, restart
 
 
 def run(context):
@@ -42,7 +42,7 @@ def run(context):
         if action == "dimension":
             stage.setup(f"execute as {who} in the_nether run tp @s 4.5 100 4.5")
         elif action != "control":
-            stage.setup("forceload remove all", "forceload add 0 0")
+            stage.setup("forceload remove all", "forceload add -16 -16 31 31")
         try:
             if action in ("unload", "restart"):
                 for _ in range(120):
@@ -57,6 +57,9 @@ def run(context):
                 server.step()
                 observe()
             result["during"] = saved(server)
+            result["others"] = {kind: entities(server, f"@e[type={kind}]", MEMBER) for kind in TYPES}
+            if action == "dimension":
+                result["nether"] = entities(server, "@e[type=pillager,distance=0..]", MEMBER, "the_nether")
             if action == "restart":
                 result["restart"] = restart(stage)
         finally:
