@@ -122,10 +122,11 @@ void tick_brewing_stand(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (changed) container_changed(ctx, pos);
 }
 
-std::vector<std::size_t> brewing_slots(Direction face) {
-    if (face == Direction::up) return {3};
-    if (face == Direction::down) return {0, 1, 2, 3};
-    return {0, 1, 2, 4};
+std::span<const std::size_t> brewing_slots(Direction face) {
+    static constexpr std::size_t top[]{3}, bottom[]{0, 1, 2, 3}, side[]{0, 1, 2, 4};
+    if (face == Direction::up) return top;
+    if (face == Direction::down) return bottom;
+    return side;
 }
 
 bool brewing_slot_takes(const GameData* data, std::size_t slot, std::uint16_t item) {

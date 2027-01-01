@@ -68,6 +68,27 @@ CIRCUIT_TEST("dense hopper columns keep the replacement inventory across restore
     }
 }
 
+CIRCUIT_TEST("hoppers draw from furnace and brewing stand bottom slots in order across a restore") {
+    const BlockPos furnace{5, 4, 5}, bottles{8, 3, 5}, stand{8, 4, 5};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        run.step({place(furnace, blocks::furnace(blocks::FurnaceKind::furnace, Direction::north)),
+                  place(stand, blocks::brewing_stand()), place(hopper, blocks::hopper()), place(bottles, blocks::hopper())});
+        auto state = run.step({insert(furnace, 1, items::bucket, 1), insert(furnace, 2, items::iron_ingot, 1),
+                               insert(stand, 3, items::glass_bottle, 1), insert(stand, 1, items::potion, 1)});
+        const auto held = [&](BlockPos p, std::size_t slot, std::uint16_t item) {
+            const auto* be = block_entity_at(state, p);
+            return be && be->slots.at(slot) == ItemStack{item, 1};
+        };
+        require(held(hopper, 0, items::iron_ingot) && held(furnace, 1, items::bucket), "result before bucket");
+        require(held(bottles, 0, items::potion) && held(stand, 3, items::glass_bottle), "potion before ingredient slot");
+        run.open(state);
+        for (int i = 0; i < 8; ++i) state = run.step();
+        require(held(hopper, 1, items::bucket) && held(bottles, 1, items::glass_bottle), "next eligible slots after cooldown");
+    }
+}
+
 CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
     for (auto version : versions) {
         for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),

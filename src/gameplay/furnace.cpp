@@ -241,10 +241,11 @@ void furnace_result_taken(RuleContext& ctx, BlockPos pos, contracts::PlayerKey p
 
 // Which slots a face of a furnace reaches, in order: the top its input, the
 // bottom its result and then its fuel, the sides its fuel.
-std::vector<std::size_t> furnace_slots(Direction face) {
-    if (face == Direction::up) return {0};
-    if (face == Direction::down) return {2, 1};
-    return {1};
+std::span<const std::size_t> furnace_slots(Direction face) {
+    static constexpr std::size_t top[]{0}, bottom[]{2, 1}, side[]{1};
+    if (face == Direction::up) return top;
+    if (face == Direction::down) return bottom;
+    return side;
 }
 
 bool furnace_accepts(const BlockEntity& be, std::size_t slot, const ItemStack& stack) {

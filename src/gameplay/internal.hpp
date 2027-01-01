@@ -637,14 +637,14 @@ ItemStack take_lectern_book(RuleContext& ctx, BlockPos pos);
 void tick_lectern(RuleContext& ctx, BlockPos pos, BlockState s);
 void drop_lectern_book(RuleContext& ctx, BlockPos pos, BlockState lectern, const ItemStack& book);
 void tick_furnace(RuleContext& ctx, BlockPos pos, BlockState s);
-std::vector<std::size_t> furnace_slots(Direction face);
+std::span<const std::size_t> furnace_slots(Direction face);
 bool furnace_accepts(const BlockEntity& be, std::size_t slot, const ItemStack& stack);
 bool furnace_gives(std::size_t slot, const ItemStack& stack, Direction face);
 // Brewing stands (brewing.cpp): the block-entity tick; the slots a face
 // reaches, in order; whether a slot takes an item (`fuel`: what fuels them,
 // GameData::brewing_fuel, or blaze powder without data) and gives one.
 void tick_brewing_stand(RuleContext& ctx, BlockPos pos, BlockState s);
-std::vector<std::size_t> brewing_slots(Direction face);
+std::span<const std::size_t> brewing_slots(Direction face);
 bool brewing_accepts(const GameData* data, const BlockEntity& be, std::size_t slot, const ItemStack& stack);
 // Whether a slot of a brewing stand's (bottles 0-2, the ingredient, the
 // fuel) takes an item, full or not: what its window lets players put there.
