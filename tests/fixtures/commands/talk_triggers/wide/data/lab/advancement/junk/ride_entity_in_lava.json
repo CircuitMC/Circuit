@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:ride_entity_in_lava", "conditions": {"player": 5}}}}

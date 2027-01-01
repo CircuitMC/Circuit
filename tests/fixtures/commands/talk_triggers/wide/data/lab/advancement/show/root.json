@@ -1,0 +1,1 @@
+{"display": {"icon": {"id": "minecraft:stick"}, "title": "T", "description": "D", "background": "minecraft:textures/gui/advancements/backgrounds/stone.png"}, "criteria": {"impossible": {"trigger": "minecraft:impossible"}}}

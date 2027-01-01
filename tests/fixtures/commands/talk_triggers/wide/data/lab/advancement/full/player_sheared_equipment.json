@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:player_sheared_equipment", "conditions": {"item": {"items": "minecraft:stick"}, "entity": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]}}}}

@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:any_block_use", "conditions": {"player": 5}}}}

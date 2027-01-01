@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:effects_changed", "conditions": {"effects": {"minecraft:speed": {"amplifier": {"min": 1}, "duration": {"max": 100}, "ambient": false, "visible": true}}, "source": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]}}}}

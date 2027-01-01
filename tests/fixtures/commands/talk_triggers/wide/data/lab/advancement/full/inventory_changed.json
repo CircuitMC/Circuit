@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:inventory_changed", "conditions": {"slots": {"empty": {"min": 1}, "occupied": {"max": 9}, "full": 0}, "items": [{"items": "minecraft:stick"}, {"items": "#minecraft:planks", "count": {"min": 2}}]}}}}

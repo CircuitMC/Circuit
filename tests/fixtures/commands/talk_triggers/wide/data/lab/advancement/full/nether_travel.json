@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:nether_travel", "conditions": {"start_position": {"dimension": "minecraft:overworld"}, "distance": {"horizontal": {"min": 7000}}}}}}

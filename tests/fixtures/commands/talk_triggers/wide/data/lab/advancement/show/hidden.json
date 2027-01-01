@@ -1,0 +1,1 @@
+{"parent": "lab:show/task", "display": {"icon": {"id": "minecraft:stick"}, "title": "Hidden", "description": "D", "hidden": true}, "criteria": {"impossible": {"trigger": "minecraft:impossible"}}}

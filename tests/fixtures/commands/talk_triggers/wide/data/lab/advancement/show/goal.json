@@ -1,0 +1,1 @@
+{"parent": "lab:show/task", "display": {"icon": {"id": "minecraft:stick"}, "title": "Goal", "description": "D", "frame": "goal", "show_toast": false, "announce_to_chat": true}, "criteria": {"impossible": {"trigger": "minecraft:impossible"}}}

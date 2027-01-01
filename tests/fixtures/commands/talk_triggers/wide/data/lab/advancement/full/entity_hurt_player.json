@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:entity_hurt_player", "conditions": {"damage": {"dealt": {"min": 1}, "taken": {"max": 9}, "blocked": true, "source_entity": {"type": "minecraft:zombie"}, "type": {"tags": [{"id": "minecraft:is_fire", "expected": true}]}}}}}}

@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:tick", "conditions": {"player": 5}}}}

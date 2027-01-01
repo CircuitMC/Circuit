@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:fall_after_explosion", "conditions": {"start_position": {"position": {"y": {"min": 1}}}, "distance": {"y": {"min": 3}}, "cause": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]}}}}

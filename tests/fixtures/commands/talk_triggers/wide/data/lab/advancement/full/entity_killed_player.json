@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:entity_killed_player", "conditions": {"entity": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}], "killing_blow": {"tags": [{"id": "minecraft:is_fire", "expected": true}]}}}}}

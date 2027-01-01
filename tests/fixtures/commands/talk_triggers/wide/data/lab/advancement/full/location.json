@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:location", "conditions": {"player": [{"condition": "minecraft:location_check", "predicate": {"biomes": "minecraft:desert"}}]}}}}

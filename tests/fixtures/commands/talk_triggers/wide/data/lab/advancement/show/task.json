@@ -1,0 +1,1 @@
+{"parent": "lab:show/root", "display": {"icon": {"id": "minecraft:stick"}, "title": {"text": "Task", "color": "red"}, "description": {"translate": "item.minecraft.stick"}, "frame": "task"}, "criteria": {"impossible": {"trigger": "minecraft:impossible"}}}

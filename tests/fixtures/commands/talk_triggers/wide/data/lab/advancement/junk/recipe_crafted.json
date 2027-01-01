@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:recipe_crafted", "conditions": {"player": 5}}}}

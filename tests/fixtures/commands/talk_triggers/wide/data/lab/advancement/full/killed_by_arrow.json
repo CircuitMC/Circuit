@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:killed_by_arrow", "conditions": {"victims": [[{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]], "unique_entity_types": {"min": 2}, "fired_from_weapon": {"items": "minecraft:stick"}}}}}

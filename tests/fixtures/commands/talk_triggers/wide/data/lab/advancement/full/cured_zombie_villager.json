@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:cured_zombie_villager", "conditions": {"zombie": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}], "villager": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]}}}}

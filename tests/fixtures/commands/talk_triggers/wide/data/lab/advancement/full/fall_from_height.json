@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:fall_from_height", "conditions": {"start_position": {"position": {"y": {"min": 100}}}, "distance": {"y": {"min": 50}}}}}}

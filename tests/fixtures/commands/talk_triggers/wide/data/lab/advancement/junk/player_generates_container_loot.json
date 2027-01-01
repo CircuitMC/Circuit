@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:player_generates_container_loot", "conditions": {"player": 5}}}}

@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:bee_nest_destroyed", "conditions": {"block": "minecraft:bee_nest", "item": {"items": "minecraft:stick"}, "num_bees_inside": {"min": 1}}}}}

@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:target_hit", "conditions": {"signal_strength": {"min": 15}, "projectile": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]}}}}
