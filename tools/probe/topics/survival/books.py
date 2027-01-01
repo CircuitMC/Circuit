@@ -15,6 +15,13 @@ from topics.survival.scene import Scene, travel
 WINDOW = ("open_window", "close_window", "window_items", "set_slot", "craft_progress_bar", "respawn", "update_health")
 
 
+def score(lines):
+    found = re.search(r"has (-?\d+) \[", " ".join(lines))
+    if not found:
+        raise ProbeError(f"missing stored score {lines}")
+    return int(found[1])
+
+
 def run(context):
     s = Scene(context)
     s.setup("tp bob 10.5 -60 10.5", "gamemode survival bob")
@@ -87,20 +94,14 @@ def run(context):
         s.setup("op alice")
     s.setup("scoreboard objectives add zR dummy", "scoreboard objectives add zS dummy", "tp alice 0.5 -60 4.5")
 
-    def score(key):
-        lines = s.server.ask(f"scoreboard players get {key} z{key.upper()}")
-        found = re.search(r"has (-?\d+) \[", " ".join(lines))
-        if not found:
-            raise ProbeError(f"missing stored score {lines}")
-        return int(found[1])
-
     def send(command):
         s.setup("scoreboard players set r zR -99", "scoreboard players set s zS -99")
         s.alice.rows()
         s.alice.send("chat_command", command=f"execute store result score r zR store success score s zS run {command}")
         messages = [snbt(params["content"]) for way, packet, params in s.alice.rows()
                     if way == "rx" and packet == "system_chat"]
-        return [command, score("s"), score("r"), messages]
+        success, result = s.server.answers(["scoreboard players get s zS", "scoreboard players get r zR"], asking=True)
+        return [command, score(success), score(result), messages]
 
     def merge(block, patch, bit):
         log = []

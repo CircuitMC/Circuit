@@ -7,22 +7,40 @@ import re
 import struct
 import unittest
 
-from probekit import ProbeError, probes, runner, versions
+from probekit import ProbeError, probes, runner, snbt, versions
 from probekit.client import Client
 from probekit.server import Server
-from topics.survival import scene
+from topics.survival import books, decor, scene
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests/fixtures"
 
 
+def block_properties(version):
+    """Check block states with the local registry. The command packet only gives their argument type."""
+    text = (ROOT / "src/gameplay/block_registry_data.cpp").read_text()
+
+    def table(name):
+        return text.split(" " + name + "[] = {", 1)[1].split("};", 1)[0]
+
+    allowed = re.findall(r'"(.*?)"', table("values"))
+    properties = [(key, allowed[int(start):int(start) + int(count)]) for key, start, count in
+                  re.findall(r'\{"(.*?)", (\d+), (\d+)\}', table("properties"))]
+    blocks = [(name, dict(properties[int(start):int(start) + int(count)])) for name, start, count in
+              re.findall(r'\{"(.*?)", (\d+), (\d+),', table("blocks"))]
+    active = re.findall(r"\{\d+, (\d+)\}", table("blocks_" + str(version).replace(".", "_")))
+    return dict(blocks[int(i)] for i in active)
+
+
 class Commands:
     """The declaration packet, checked against command_level_cases.cpp's level-four digests.
-    This verifies paths, arity, numeric bounds and literals. Registry and component codecs
-    still belong to the server.
+    Verify paths, arity, numeric bounds, literals and block properties. The full
+    argument codecs still belong to the server.
     """
     def __init__(self, version):
         path = ROOT / "src/view" / f"command_tree_{str(version).replace('.', '_')}.inc"
+        self.blocks = block_properties(version)
+        self.items = set(re.findall(r'"minecraft:(.*?)"', (ROOT / "src/gameplay/item_registry.cpp").read_text()))
         self.nodes = []
         for line in path.read_text().splitlines():
             if not line[:1].isdigit():
@@ -50,8 +68,7 @@ class Commands:
         head = "|".join((name, str(flags), parser.strip("."), props.strip("."), hint, target))
         return head + "(" + ",".join(self.describe(child) for child in children) + ")"
 
-    @staticmethod
-    def argument(parser, props, name, words):
+    def argument(self, parser, props, name, words):
         word = words[0]
         if parser in ("8", "9", "10", "11") or name in ("rot", "rotation") and parser in ("28", "29"):
             count = 3 if parser in ("8", "10") else 2
@@ -75,10 +92,21 @@ class Commands:
             return int(bool(re.fullmatch(r"@[aesp](?:\[.*\])?|[a-zA-Z_][a-zA-Z_0-9]*", word)))
         if name == "gamemode":
             return int(word in ("survival", "spectator", "creative", "adventure"))
-        if name == "nbt":
-            return int(word.startswith("{") and word.endswith("}"))
-        if parser in ("12", "13", "14"):
-            return int(bool(re.fullmatch(r"[a-z_:]+(?:\[.*\])?(?:\{.*\})?", word)))
+        if name == "nbt" or name in ("predicate", "value") and word.startswith("{"):
+            return int(isinstance(snbt.read(word), dict))
+        if parser in ("12", "13"):
+            match = re.fullmatch(r"(?:minecraft:)?([a-z_]+)(?:\[([^]]+)\])?(\{.*\})?", word)
+            if not match or match[1] not in self.blocks:
+                return 0
+            if match[2]:
+                for pair in match[2].split(","):
+                    key, _, value = pair.partition("=")
+                    if value not in self.blocks[match[1]].get(key, ()):
+                        return 0
+            return int(not match[3] or isinstance(snbt.read(match[3]), dict))
+        if parser in ("14", "15"):
+            match = re.fullmatch(r"(?:minecraft:)?([a-z_]+)(?:\[(.*)\])?", word)
+            return int(bool(match and match[1] in self.items))
         return 1
 
     @lru_cache(maxsize=16000)
@@ -100,7 +128,11 @@ class Commands:
                     if width and walk(child, words[width:]):
                         return True
             return False
-        if not walk(0, command.split()):
+        try:
+            ok = walk(0, command.split())
+        except (IndexError, ValueError):
+            ok = False
+        if not ok:
             raise AssertionError(f"no executable path for {command}")
 
 
@@ -144,8 +176,7 @@ class DryServer(Server):
         return dict(enumerate(("wooden_axe", "diamond_axe", "honeycomb")))
 
     def states(self):
-        data = json.loads((ROOT / "tools/probe/topics/blocks/clicking_items.json").read_text())
-        return dict(enumerate(["stone"] + [name for row in data["cases"] for name in row["blocks"] if "copper" in name]))
+        return dict(enumerate(["stone", *self.tree.blocks]))
 
     def join(self, name, **options):
         player = Player(self, name)
@@ -175,7 +206,8 @@ class DryServer(Server):
         self.tree.check(command)
         if command.startswith("scoreboard players get"):
             return ["alice has 1 [done]"]
-        if command.startswith("forceload remove 496"):
+        if command.startswith("forceload remove 480") or (
+                command.startswith("forceload remove 496") and not self.border):
             self.removed = "512"
         if command.startswith("forceload remove -16"):
             self.removed = "8"
@@ -186,7 +218,9 @@ class DryServer(Server):
         if command == "tick unfreeze":
             self.start_time, self.frames = self.now, True
         if command.startswith("execute ") and " if " in command and " run " not in command:
-            return ["Test failed" if "type=item" in command else "Test passed"]
+            return ["Test passed"]
+        if "run data get entity @s Item" in command:
+            return ['Stick has the following entity data: {id:"minecraft:stick",count:1}']
         if command.startswith("data get storage lab:dig"):
             index = int(command.split("[")[1][:-1])
             return [f"Storage lab:dig has the following contents: {{time:{self.start_time + index}}}"]
@@ -203,9 +237,11 @@ class DryServer(Server):
 
 class SurvivalProbes(unittest.TestCase):
     def test_commands(self):
-        for version in versions.load().values():
+        for index, version in enumerate(versions.load().values()):
             tree = Commands(version)
-            for bad in ("tick rate", "setblock 1 2 stone", "execute if block 1 2 3 air run bogus", "tick rate -5"):
+            for bad in ("tick rate", "setblock 1 2 stone", "execute if block 1 2 3 air run bogus", "tick rate -5",
+                        "setblock 0 0 0 wheat[age=8]", "setblock 0 0 0 cobweb[powered=true]", "setblock 0 0 0 nothing",
+                        "item replace entity alice weapon.mainhand with bogus", "data merge block 1 2 3 {count:1"):
                 with self.assertRaises(AssertionError):
                     tree.check(bad)
             known = probes.load()
@@ -217,6 +253,7 @@ class SurvivalProbes(unittest.TestCase):
                 with self.subTest(version=str(version), probe=probe.id):
                     self.assertTrue(probe.revision)
                     server = DryServer(version, tree)
+                    server.border = index % 2  # Exercise both unload paths across the two dry runs.
                     context = probes.Context(probe, version, server, None, server)
                     self.assertIsNone(version.missing(probe.requires))
                     self.assertLessEqual(probe.data["minutes"], 10)
@@ -248,7 +285,30 @@ class SurvivalProbes(unittest.TestCase):
             furnace = next(json.loads(line)["value"] for line in loot if '"furnace with things, hand"' in line)
             own = scene.value(["Block has the following block data: " + furnace["before"][0]])
             self.assertEqual(own["Items"][0]["id"], "minecraft:cod")
-        for read in (scene.test, scene.value):
+            told = (root / f"progress/told-{version}.jsonl").read_text().splitlines()
+            holds = next(json.loads(line)["value"]["holds"] for line in told if '"the second criterion"' in line)
+            self.assertTrue(scene.test([holds["diamonds"]]))
+            self.assertEqual(books.score([holds["score"]]), 1)
+            clicks = (FIXTURES / "clicks/clicks.txt").read_text().splitlines()
+            stack = next(line.split("\t")[11] for line in clicks if version in line.split("\t")[0]
+                         and "\thand on potted_acacia_sapling\t" in line)
+            self.assertEqual(scene.value(["alice has the following entity data: " + stack])[0]["Slot"], 0)
+            # The command fixture records translated chat. The console supplies the English wrapper.
+            queries = (FIXTURES / f"commands/snbt-{version}.txt").read_text().splitlines()
+            chat = snbt.read(queries[queries.index("> data get storage t:x v") + 1][2:])
+            self.assertEqual(chat["translate"], "commands.data.storage.query")
+            payload = "".join(part.get("text", part.get("")) for part in chat["with"][1]["extra"])
+            self.assertEqual(scene.value(["Storage t:x has the following contents: " + payload]), {"a": 1})
+        for read in (scene.test, scene.value, books.score):
             for bad in ([], ["no answer"], ["Unknown command<--[HERE]"]):
                 with self.assertRaises(ProbeError):
                     read(bad)
+
+
+    def test_head_packets(self):
+        tag = {"type": "compound", "value": {"profile": {"type": "string", "value": "Scene"}}}
+        chunk = {"x": 0, "z": 0, "blockEntities": [tag], "chunkData": "ignored"}
+        rows = [["rx", "map_chunk", chunk | {"x": 1}], ["rx", "map_chunk", chunk],
+                ["rx", "tile_entity_data", {"nbtData": tag}]]
+        self.assertEqual(decor.head_packets(rows), [["map_chunk", [{"profile": "Scene"}]],
+                                                    ["tile_entity_data", {"nbtData": {"profile": "Scene"}}]])
