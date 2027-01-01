@@ -7,6 +7,7 @@
   "needs": [
     "console"
   ],
+  "requires": [],
   "minutes": 1,
   "seed": 0,
   "samples": 1,
@@ -24,7 +25,8 @@
   "cases": [
     {
       "name": "hopper",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 hopper"
       ],
       "ask": [
@@ -39,7 +41,8 @@
     },
     {
       "name": "dispenser",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 dispenser"
       ],
       "ask": [
@@ -54,7 +57,8 @@
     },
     {
       "name": "dropper",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 dropper"
       ],
       "ask": [
@@ -69,7 +73,8 @@
     },
     {
       "name": "shulker_box",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 shulker_box"
       ],
       "ask": [
@@ -84,7 +89,8 @@
     },
     {
       "name": "red_shulker_box",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 red_shulker_box"
       ],
       "ask": [
@@ -99,7 +105,8 @@
     },
     {
       "name": "crafter",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 crafter"
       ],
       "ask": [
@@ -114,7 +121,8 @@
     },
     {
       "name": "trapped_chest",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 trapped_chest"
       ],
       "ask": [
@@ -129,7 +137,8 @@
     },
     {
       "name": "ender_chest",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 ender_chest"
       ],
       "ask": [
@@ -144,7 +153,8 @@
     },
     {
       "name": "campfire",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 campfire"
       ],
       "ask": [
@@ -159,7 +169,8 @@
     },
     {
       "name": "furnace",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 furnace"
       ],
       "ask": [
@@ -174,7 +185,8 @@
     },
     {
       "name": "smoker",
-      "setup": ["?setblock 3 -60 3 air",
+      "setup": [
+        "?setblock 3 -60 3 air",
         "setblock 3 -60 3 smoker"
       ],
       "ask": [
