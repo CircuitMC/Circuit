@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Full merchant payments through closing, death, departure, dimension and missing columns",
+  "families": ["V28", "V25"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data", "storage_log"],
+  "minutes": 5,
+  "seed": 389,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "immediate_respawn": true, "keep_inventory": false}
+}

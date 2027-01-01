@@ -1,10 +1,29 @@
 {
   "schema": "circuit-probe-capabilities-1",
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
+  "scenes": {
+    "Doors": ["creatures/closing", "creatures/door_controls", "creatures/breakers", "creatures/natural_breakers", "villages/raid_doors",
+              "creatures/door_routes"],
+    "Raids": ["villages/omens", "villages/waves", "villages/membership", "villages/hero_returns",
+              "villages/patrols", "villages/sieges"],
+    "Villagers": ["villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries",
+                  "villages/gossip", "villages/anger", "villages/cures"],
+    "Breeding": ["creatures/feeding", "creatures/parents", "creatures/conversions", "creatures/flashes"],
+    "Merchants": ["villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refills",
+                  "villages/refunds", "villages/caravan", "creatures/outfits", "creatures/displays"]
+  },
   "capabilities": {
     "tick_command": {
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
+    },
+    "entity_data": {
+      "question": "Can a scene ask for one field of a selected creature?",
+      "detect": {"command": "data get entity @e[limit=1] UUID", "accepted": true, "refused": false}
+    },
+    "storage_log": {
+      "question": "Can a tick function store observations in command storage?",
+      "detect": {"command": "data get storage scene:log", "accepted": true, "refused": false}
     },
     "inline_predicates": {
       "question": "Does `execute if predicate` take a predicate written in the command?",
@@ -73,7 +92,7 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "immediate_respawn", "keep_inventory", "disable_raids", "forgive_dead_players", "universal_anger", "portal_delay", "command_blocks_changed"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",
@@ -90,6 +109,7 @@
     "report_generator": "The main class in the server jar that writes the registry reports.",
     "registries": "The registry report, below the generator's output directory.",
     "blocks": "The report of all block states, below the generator's output directory.",
+    "raids": "The Overworld raid file, below the saved world directory.",
     "command_storage": "The file of a command storage namespace, below the world directory.",
     "language": "The English language file, inside the server jar."
   }

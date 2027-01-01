@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Gift waits after a short confirmed unload and a late approach from twelve blocks",
+  "families": ["V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data", "storage_log"],
+  "minutes": 6,
+  "seed": 439,
+  "samples": 1,
+  "world": {"load": [-32, -32, 47, 47]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

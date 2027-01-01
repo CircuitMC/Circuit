@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Naturally spawned door breakers facing survival, creative and spectator targets",
+  "families": ["V26", "V27"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 8,
+  "seed": 509,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "flat": {"layers": [{"height": 1, "block": "minecraft:bedrock"}, {"height": 3, "block": "minecraft:stone"}], "biome": "minecraft:desert", "features": false, "lakes": false, "structure_overrides": []}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_griefing": true}
+}
