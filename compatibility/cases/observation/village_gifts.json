@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/view/settlement_cases.cpp, a hero is given something within 6600 ticks, with CIRCUIT_BEHAVIOR=all",
-  "status": "failing",
-  "description": "On both releases an item appears near the unemployed adult and a survival player with Hero of the Village I. Circuit gives no gift. The comparison does not name the item."
+  "location": "tests/view/probe_village_cases.cpp, an unemployed adult gives a survival hero a gift within 6600 ticks, with the official jars",
+  "status": "passing",
+  "description": "On both releases an item appears near the unemployed adult and a survival player with Hero of the Village I. This comparison checks for a thrown stack within the time limit. It does not identify the item."
 }

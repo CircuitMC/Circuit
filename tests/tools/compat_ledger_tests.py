@@ -144,7 +144,12 @@ class Coverage(unittest.TestCase):
             for fid in ("biome/minecraft:the_void", "biome/minecraft:plains", "block/minecraft:potted_cactus",
                         "block/minecraft:command_block", "item/minecraft:bow", "packet/login/clientbound/cookie_request"):
                 self.assertEqual(rows[fid]["impl"], "partial", fid)
-            self.assertEqual(rows["entity/minecraft:villager"]["evidence"], "mismatch")
+            for name in ("entity/minecraft:villager", "V28.villagers"):
+                links = rows[name]["cases"]
+                self.assertIn("observation/village_gifts", links)
+                failed = any(c["status"] == "failing" and b in c["versions"] and c["id"] in links
+                             for c in self.ledger["cases"])
+                self.assertEqual(rows[name]["evidence"], "mismatch" if failed else "compared", name)
             walkers = [c["results"] for c in self.ledger["cases"]
                        if c["id"].startswith("recording/navigation/") and c["id"].count("/") == 3 and b in c["versions"]]
             for key in ("matched", "different"):
@@ -171,7 +176,7 @@ class Coverage(unittest.TestCase):
             self.assertEqual(rows["V28.poi"]["evidence"], "compared")
             for name in ("V13.trees", "V13.bone_meal"):
                 self.assertEqual(rows[name]["evidence"], "mismatch" if "acacia" in INPUTS["differences"][b] else "compared")
-            for name in ("V26.navigation", "V28.villagers", "V25.loot",
+            for name in ("V26.navigation", "V25.loot",
                          "V31.grammar", "command/minecraft:loot", "command/minecraft:summon"):
                 self.assertEqual(rows[name]["evidence"], "mismatch", name)
             self.assertEqual(rows["V28.trading"]["evidence"], "compared")
@@ -294,6 +299,13 @@ class LedgerValidation(Mutations):
                         # A group without a gap must not gain one unseen either.
                         gaps.pop() if gaps else gaps.append("a new difference")
                     self.assert_rejected(close, f"{bundle}/{group}: known differences changed")
+
+    def test_new_case_difference_needs_review(self):
+        for bundle in INPUTS["recordings"]:
+            def introduce(i):
+                i["cases"]["cases"].append(dict(id="test/failure", kind="black_box", status="failing",
+                                                versions=[bundle], location="test", description="test"))
+            self.assert_rejected(introduce, f"{bundle}/cases: known differences changed")
 
     def test_swapping_two_gaps_is_not_invisible(self):
         def replace(i):

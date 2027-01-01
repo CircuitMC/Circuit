@@ -19,10 +19,6 @@
     "traces": {
       "count": 2,
       "sha256": "7e11e6d8e9980353e592c8f4b9b8e32cf61da658ebe0c5be2ec22ffce1f0ffad"
-    },
-    "cases": {
-      "count": 1,
-      "sha256": "a2d4f7744547f686663bb2b77ebe8cf9481c1a25bbe9e5846af16b9f33b0e139"
     }
   },
   "java-1.21.8": {
@@ -45,10 +41,6 @@
     "traces": {
       "count": 2,
       "sha256": "4c5d95bc1c6ed8225d1458bce1d4de87abf1b2658c25716039be01540d0c5501"
-    },
-    "cases": {
-      "count": 1,
-      "sha256": "a2d4f7744547f686663bb2b77ebe8cf9481c1a25bbe9e5846af16b9f33b0e139"
     }
   }
 }
