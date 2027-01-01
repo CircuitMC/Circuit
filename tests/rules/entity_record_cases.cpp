@@ -38,6 +38,7 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <set>
 #include <string_view>
 
 namespace {
@@ -4424,6 +4425,82 @@ CIRCUIT_TEST("raid waves keep guaranteed witch and mounted groups including the 
         }
         r.groups = 8;
         require(raids::roster(s,r).empty(), "no extra group after the bonus");
+    }
+}
+
+CIRCUIT_TEST("every wave of a raid has as many raiders of each kind as recorded") {
+    using namespace circuit::contracts;
+    using namespace circuit::gameplay::detail;
+    using enum EntityKind;
+    // The fewest and the most in villages/waves and villages/first_waves, the same on both releases.
+    struct Range { int least, most; bool operator==(const Range&) const = default; };
+    struct Wave { Range pillagers, vindicators, evokers, witches, ravagers; };
+    const std::vector<std::vector<Wave>> recorded{
+        {{{4, 5}, {0, 1}, {0, 0}, {0, 0}, {0, 0}}, {{3, 4}, {2, 3}, {0, 0}, {0, 0}, {0, 0}},
+         {{3, 4}, {0, 1}, {0, 0}, {0, 0}, {1, 1}}, {{3, 4}, {0, 1}, {0, 0}, {0, 0}, {1, 1}}},
+        {{{4, 5}, {0, 1}, {0, 0}, {0, 0}, {0, 0}}, {{3, 4}, {2, 3}, {0, 0}, {0, 0}, {0, 0}},
+         {{3, 4}, {0, 1}, {0, 0}, {0, 1}, {1, 1}}, {{4, 5}, {1, 2}, {0, 0}, {3, 3}, {0, 0}},
+         {{5, 6}, {4, 5}, {1, 1}, {0, 1}, {1, 1}}, {{4, 5}, {4, 5}, {1, 1}, {0, 1}, {1, 2}}},
+        {{{4, 6}, {0, 2}, {0, 0}, {0, 0}, {0, 0}}, {{3, 5}, {2, 4}, {0, 0}, {0, 0}, {0, 0}},
+         {{3, 5}, {0, 2}, {0, 0}, {0, 1}, {1, 1}}, {{4, 6}, {1, 3}, {0, 0}, {3, 3}, {0, 0}},
+         {{5, 7}, {4, 6}, {1, 1}, {0, 1}, {1, 1}}, {{4, 6}, {2, 4}, {1, 1}, {0, 1}, {0, 0}},
+         {{2, 4}, {6, 8}, {3, 3}, {1, 2}, {2, 2}}, {{2, 4}, {6, 8}, {3, 3}, {1, 2}, {2, 3}}}};
+    for (std::uint8_t mode : {1, 2, 3}) for (std::size_t i = 0; i < recorded[mode - 1].size(); ++i) {
+        const auto& waves = recorded[mode - 1];
+        RaidScene s(**BundleRegistry::select_for_replay("java-1.21.8", portal_rules));
+        s.mode = mode;
+        Raid r;
+        r.waves = static_cast<std::uint8_t>(waves.size() - 1);
+        r.omen = 2;
+        r.groups = static_cast<std::uint8_t>(i);
+        std::map<EntityKind, Range> seen;
+        for (int roll = 0; roll < 400; ++roll) {
+            const auto wave = raids::roster(s, r);
+            for (auto kind : {pillager, vindicator, evoker, witch, ravager}) {
+                const auto n = static_cast<int>(std::ranges::count(wave, kind, &raids::Entry::kind));
+                auto& range = seen.try_emplace(kind, n, n).first->second;
+                range = {std::min(range.least, n), std::max(range.most, n)};
+            }
+        }
+        const auto& w = waves[i];
+        require(seen[pillager] == w.pillagers && seen[vindicator] == w.vindicators && seen[evoker] == w.evokers &&
+                seen[witch] == w.witches && seen[ravager] == w.ravagers,
+                std::format("difficulty {} wave {}", mode, i + 1));
+    }
+}
+
+CIRCUIT_TEST("the weapons of a raid carry one enchantment that grows with the wave, and no multishot") {
+    using namespace circuit::contracts;
+    using namespace circuit::gameplay::detail;
+    // villages/waves at level five, where three weapons in four are enchanted.
+    std::set<std::string> lists;
+    GameData data;
+    data.captain_banner = {items::iron_axe, 1};
+    data.enchanted = [&](const auto& levels) -> std::optional<ComponentPatch> {
+        std::string text;
+        for (const auto& [name, level] : levels) text += std::format("{} {} ", name.substr(name.find(':') + 1), level);
+        lists.insert(text);
+        return ComponentPatch{};
+    };
+    RaidScene s(**BundleRegistry::select_for_replay("java-1.21.8", portal_rules), &data);
+    s.settle();
+    s.mode = 3;
+    for (int wave = 1; wave <= 8; ++wave) {
+        lists.clear();
+        for (int i = 0; i < 20; ++i) {
+            s.added.clear();
+            Raid r;
+            r.id = 1;
+            r.center = {4, -60, 1};
+            r.waves = 7;
+            r.omen = 5;
+            r.groups = static_cast<std::uint8_t>(wave - 1);
+            r.spawn = BlockPos{9, -60, 9};
+            raids::attempt(s, r);
+            require(r.groups == wave, "the wave comes");
+        }
+        const auto sharp = wave > 5 ? "sharpness 2 " : "sharpness 1 ", quick = wave > 5 ? "quick_charge 2 " : "quick_charge 1 ";
+        require(lists == (wave < 4 ? std::set<std::string>{sharp} : std::set<std::string>{quick, sharp}), std::format("wave {}", wave));
     }
 }
 
