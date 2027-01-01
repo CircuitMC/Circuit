@@ -343,7 +343,7 @@ void prepare(RuleContext& ctx, Entity& body) {
     }
     if (kind == EntityKind::piglin || kind == EntityKind::pillager || kind == EntityKind::vindicator ||
         kind == EntityKind::illusioner || kind == EntityKind::vex)
-        enchant_born(ctx, r, p.gear, special_difficulty(ctx, body.position));
+        enchant_born(ctx, r, p.gear, body.position);
     keep_random(body, r);
 }
 

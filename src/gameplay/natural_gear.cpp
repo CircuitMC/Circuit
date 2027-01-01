@@ -62,6 +62,10 @@ void enchant_born(RuleContext& ctx, LevelRandom& level, std::span<contracts::Ite
     level = random.level;
 }
 
+void enchant_born(RuleContext& ctx, LevelRandom& level, std::span<contracts::ItemStack> gear, contracts::Vec3 at) {
+    if (ctx.data()) enchant_born(ctx, level, gear, special_difficulty(ctx, at));
+}
+
 void bless_spider(RuleContext& ctx, Entity& body) {
     if (body.kind != EntityKind::spider || ctx.difficulty() != 3) return;
     auto random = own_random(body);
