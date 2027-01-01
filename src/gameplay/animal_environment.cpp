@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/ground_mob.hpp>
+#include "tread.hpp"
 #include "animal_environment.hpp"
 #include "mount.hpp"
 #include "fish_hit.hpp"
@@ -467,6 +468,7 @@ void check_floor(RuleContext& ctx, const Entity& body, Vec3 opening) {
     }
     if (touch.cactus) hit_environment(ctx, id, Environment::cactus);
     if (hot) hit_environment(ctx, id, Environment::hot_floor);
+    if (body.on_ground && !fish) detail::tread::stand(ctx, body);
     if (touch.berries && moved) hit_environment(ctx, id, Environment::sweet_berry_bush);
     if (touch.rose) detail::roses::touch(ctx, id);
     const auto& after = *ctx.peek_entity(id);

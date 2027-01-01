@@ -35,6 +35,42 @@ void land(RuleContext& ctx, BlockPos floor, double distance, PlayerKey who) {
     } else if (growth::name_of(s) == "turtle_egg" && ctx.random_int(3) == 0) crack(ctx, floor, s);
 }
 
+namespace {
+// survival/animal_falls and survival/egg_creatures. A turtle and a bat spare the eggs.
+bool tramples_eggs(EntityKind kind) { return kind != EntityKind::turtle && kind != EntityKind::bat; }
+
+std::optional<BlockPos> creature_floor(RuleContext& ctx, const Entity& body) {
+    const auto& feet = body.position;
+    const auto cell = block_of({feet.x, feet.y - .2, feet.z});
+    if (ctx.bundle().rules->id != portal_rules || !within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
+    return cell;
+}
+} // namespace
+
+void land(RuleContext& ctx, EntityId id, double distance) {
+    const auto& body = *ctx.peek_entity(id);
+    const auto floor = creature_floor(ctx, body);
+    if (!floor) return;
+    const auto s = ctx.block(*floor);
+    const bool soil = is_farmland(s);
+    if ((!soil && growth::name_of(s) != "turtle_egg") || !ctx.game_rule("mobGriefing")) return;
+    if (!soil) {
+        if (tramples_eggs(body.kind) && ctx.random_int(3) == 0) crack(ctx, *floor, s);
+        return;
+    }
+    const auto box = entity_box(body);
+    const double width = box.max_x - box.min_x;
+    if (ctx.random_float() < distance - .5 && width * width * (box.max_y - box.min_y) > .512) to_dirt(ctx, *floor);
+}
+
+void stand(RuleContext& ctx, const Entity& body) {
+    const auto floor = creature_floor(ctx, body);
+    if (!floor) return;
+    const auto s = ctx.block(*floor);
+    if (growth::name_of(s) == "turtle_egg" && tramples_eggs(body.kind) && ctx.game_rule("mobGriefing") && ctx.random_int(100) == 0)
+        crack(ctx, *floor, s);
+}
+
 void stand(RuleContext& ctx, BlockPos floor, bool sneaking) {
     if (sneaking) return;
     const auto s = ctx.block(floor);

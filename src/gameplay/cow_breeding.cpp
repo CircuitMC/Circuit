@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
 #include "criteria.hpp"
 #include "woodland.hpp"
 #include "bees.hpp"
@@ -667,6 +668,10 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
     const unsigned count = family + (eggs ? static_cast<unsigned>(eggs->drops.stacks.size()) : 0u) + drops;
     if (count && (!ctx.final_ids() || !ctx.can_spawn_linked(count))) return std::unexpected(CowError::exhausted);
     landing_particles(ctx, self);
+    const auto& prior = *ctx.peek_entity(id);
+    double fallen = self.on_ground && !prior.on_ground ? prior.fall_distance : 0.;
+    if (fallen > 0 && ctx.bundle().rules->falls == contracts::FallDistance::with_landing && start.y > self.position.y)
+        fallen += static_cast<float>(start.y - self.position.y);
     if (landing_distance && self.kind == EntityKind::pig) {
         const auto seats = detail::mounts::passengers(*ctx.peek_entity(id));
         if (seats[0] != contracts::PlayerKey{}) {
@@ -712,6 +717,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
     active.fall_distance = self.fall_distance;
     active.last_tick = ctx.now();
     ++active.tick_count;
+    if (fallen > 0) detail::tread::land(ctx, id, fallen);
     return {};
 }
 
@@ -1917,7 +1923,8 @@ std::optional<contracts::Vec3> food_source(RuleContext& ctx, const Entity& self,
     };
     // Presence order is by key, which also resolves exact distance ties.
     std::optional<contracts::Vec3> nearest;
-    const auto range = self.attribute(contracts::AttributeKey::tempt_range, 10.);
+    const auto range = ctx.bundle().rules->id == contracts::portal_rules ?
+        self.attribute(contracts::AttributeKey::tempt_range, 10.) : 8.;
     double best = range * range;
     for (const auto& seen : ctx.presences()) {
         if (seen.spectator || seen.held > 8 || !contracts::within_border(seen.position)) continue;

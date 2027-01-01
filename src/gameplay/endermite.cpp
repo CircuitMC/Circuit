@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
 #include "catalyst.hpp"
 #include "animal_attacker.hpp"
 #include "wither_rose.hpp"
@@ -73,6 +74,7 @@ void advance_magic(RuleContext& ctx, Entity& e) {
 // Movement clears fall distance on contact. Keep the opening distance
 // until relocation has determined the final feet and any XP destination.
 void land_endermite(RuleContext& ctx, EntityId id, double distance) {
+    tread::land(ctx, id, distance);
     auto& body = *ctx.entity(id);
     auto& m = body.endermite();
     if (!m.health || m.hurt_time || water_at(ctx, entity_box(body)).inside) return;

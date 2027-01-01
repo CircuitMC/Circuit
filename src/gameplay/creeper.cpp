@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
 #include "pale_heart.hpp"
 #include "creaking.hpp"
 #include "woodland.hpp"
@@ -214,6 +215,7 @@ void temperature(RuleContext& ctx, Entity& e) {
     a.shivering = !(heat(e.position.y) || heat(e.position.y - .5000001) || in_lava(ctx, entity_box(e)));
 }
 void land(RuleContext& ctx, EntityId id, double distance) {
+    tread::land(ctx, id, distance);
     auto& actor = *ctx.entity(id);
     if (actor.kind == EntityKind::allay || actor.kind == EntityKind::armor_stand ||
         actor.kind == EntityKind::wither || actor.kind == EntityKind::shulker ||

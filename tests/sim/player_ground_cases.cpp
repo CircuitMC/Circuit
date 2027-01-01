@@ -154,4 +154,20 @@ CIRCUIT_TEST("the scale attribute sizes the body and the eyes of creatures") {
     }
 }
 
+CIRCUIT_TEST("large creatures trample fields where mobGriefing lets them") {
+    // survival/animal_falls: six blocks above, all but the chicken and the fox.
+    for (auto game : games) for (const bool griefing : {true, false}) for (const auto& [kind, large] : {
+             std::pair{"cow", true}, std::pair{"zombie", true}, std::pair{"creeper", true}, std::pair{"chicken", false}, std::pair{"fox", false}}) {
+        Court c(game);
+        const auto field = named(c.bundle, "farmland");
+        c.step({SetGameRule{"mobGriefing", griefing}});
+        for (int x = 3; x <= 5; ++x) for (int z = 7; z <= 9; ++z) c.step({place({x, 63, z}, field)});
+        c.step({SummonEntity{std::string("minecraft:") + kind, {4.5, 69, 8.5}, {}}});
+        for (int i = 0; i < 40; ++i) c.step();
+        int left = 0;
+        for (int x = 3; x <= 5; ++x) for (int z = 7; z <= 9; ++z) left += c.strict->block(level, {x, 63, z}) == field;
+        require(left == (large && griefing ? 8 : 9), kind);
+    }
+}
+
 } // namespace
