@@ -124,6 +124,7 @@
       "creatures/breakers",
       "creatures/natural_breakers",
       "villages/raid_doors",
+      "villages/raid_openers",
       "creatures/door_routes",
       "creatures/door_rows",
       "creatures/spawn_flags",

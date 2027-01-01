@@ -23,8 +23,9 @@ def door(server, z, material="oak", west=False, x=8):
 
 
 class Watch:
-    def __init__(self, context, spectator, every_x=False):
-        """With every_x a half names its x at the end of its row."""
+    def __init__(self, context, spectator, every_x=False, x=8, y=-40):
+        """With every_x a half names its x at the end of its row, otherwise only the doors at x count."""
+        self.dx, self.dy = x - 8, y + 40
         self.every_x = every_x
         self.server, self.viewer = context.server, spectator
         self.states = context.reports.states()
@@ -43,8 +44,8 @@ class Watch:
                 continue
             if packet in ("block_change", "multi_block_change"):
                 for (dx, dy, dz), state in changed_cells([(way, packet, p)], self.states):
-                    if (dx == 0 or self.every_x) and dy in (0, 1):
-                        self.events.append([tick, "half", dz+8, dy, state] + [dx+8]*self.every_x)
+                    if (dx == self.dx or self.every_x) and dy - self.dy in (0, 1):
+                        self.events.append([tick, "half", dz+8, dy - self.dy, state] + [dx+8]*self.every_x)
             elif packet in HEARD:
                 where = {key: p[key] for key in ("x", "y", "z", "location", "entityId") if key in p}
                 self.events.append([tick, packet, told(p, packet, self.sounds), where])
