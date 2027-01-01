@@ -68,6 +68,28 @@ CIRCUIT_TEST("dense hopper columns keep the replacement inventory across restore
     }
 }
 
+CIRCUIT_TEST("a ready composter can still feed a hopper when its bone meal cannot drop") {
+    constexpr auto above = hopper.relative(Direction::up);
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        auto ready = run.step({place(above, blocks::composter(8))});
+        const auto popped = run.step({use_block(above)});
+        require(state_at(popped, above) == blocks::composter() && popped.overworld().entities.size() == 1 &&
+                popped.overworld().entities.front().item().stack == ItemStack{items::bone_meal, 1}, "one manual drop");
+        ready.next_entity_id = UINT64_MAX;
+        run.open(ready);
+        const auto waiting = run.step({use_block(above)});
+        require(state_at(waiting, above) == blocks::composter(8) && waiting.overworld().entities.empty(), "still ready");
+        run.open(waiting);
+        const auto taken = run.step({place(hopper, blocks::hopper())});
+        const auto* be = block_entity_at(taken, hopper);
+        require(state_at(taken, above) == blocks::composter() && be && be->slots.front() == ItemStack{items::bone_meal, 1} &&
+                taken.overworld().entities.empty(), "one direct transfer after restore");
+        timer(taken, hopper, 8, taken.time);
+    }
+}
+
 CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
     for (auto version : versions) {
         for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),

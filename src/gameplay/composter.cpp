@@ -112,7 +112,8 @@ void empty_composter(RuleContext& ctx, BlockPos pos) {
     if (s.is(BlockType::composter)) set_block(ctx, pos, s.with_level(0));
 }
 
-void pop_bone_meal(RuleContext& ctx, BlockPos pos) {
+bool pop_bone_meal(RuleContext& ctx, BlockPos pos) {
+    if (ctx.bundle().rules->id == contracts::portal_rules && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return false;
     // Above the composter's middle, 1.01 up, spread up to 0.35 on each axis
     // (the spread in single precision), then the velocity every new item
     // draws (composter_use: every bit matched).
@@ -125,6 +126,7 @@ void pop_bone_meal(RuleContext& ctx, BlockPos pos) {
     spawn_dropped(ctx, contracts::block_of({x, y, z}), {x, y, z}, {vx, 0.2, vz}, ItemStack{items::bone_meal, 1}, pickup_delay);
     play_block_sound(ctx, pos, contracts::SoundEvent::composter_empty, ctx.block(pos));
     empty_composter(ctx, pos);
+    return true;
 }
 
 } // namespace circuit::gameplay::detail

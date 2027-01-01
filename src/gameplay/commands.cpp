@@ -312,8 +312,7 @@ Plan use_block(RuleContext& ctx, const contracts::UseBlock& c, contracts::Player
     // A ready composter gives its bone meal; another does nothing.
     case BlockType::composter:
         return [&ctx, pos = c.pos, s, actor] {
-            if (!detail::composter_ready(s)) return;
-            detail::pop_bone_meal(ctx, pos);
+            if (!detail::composter_ready(s) || !detail::pop_bone_meal(ctx, pos)) return;
             vibration::block(ctx, vibration::Event::block_change, pos, actor);
         };
     default:

@@ -620,7 +620,7 @@ bool composter_ready(BlockState s);
 // `face`: only the top takes items.
 bool compost_through(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& stack);
 void empty_composter(RuleContext& ctx, BlockPos pos);
-void pop_bone_meal(RuleContext& ctx, BlockPos pos);
+bool pop_bone_meal(RuleContext& ctx, BlockPos pos);
 
 // ---- lecterns (lectern.cpp) ----
 // Whether a lectern takes the held item (the item tag lectern_books); a book
