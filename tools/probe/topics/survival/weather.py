@@ -41,8 +41,10 @@ def prepare(context):
             snow.append(f"setblock {x - 4} -60 {z + dz} snow[layers={layers}]")
             if level:
                 snow.append(f"setblock {x - 5} -60 {z + dz} light[level={level + 1}]")
-    context.server.pack("lab", {f"function:lab/{key}.mcfunction": "\n".join(commands) + "\n"
-                                for key, commands in (("clear", clear), ("fires", fire), ("snow", snow))})
+    context.server.pack("lab", {
+        "predicate:lab/rain.json": {"condition": "minecraft:weather_check", "raining": True},
+        **{f"function:lab/{key}.mcfunction": "\n".join(commands) + "\n"
+           for key, commands in (("clear", clear), ("fires", fire), ("snow", snow))}})
 
 
 def run(context):
@@ -50,7 +52,7 @@ def run(context):
     s.setup("tp alice 4.5 -60 5.5", "effect give alice resistance infinite 4 true", "weather rain")
     s.alice.look(0, 0)
     s.step(200)
-    s.require('predicate {condition:"minecraft:weather_check",raining:1b}')
+    s.require('predicate lab:rain')
 
     def biome(name):
         s.setup(*(f"?fillbiome {x} -64 {z} {x + 39} -49 {z + 39} {name}"
@@ -82,7 +84,7 @@ def run(context):
                 log.append([tick, cells])
         if not log or log[0][0] != 0:
             raise ProbeError(f"no initial {kind} packets")
-        s.require('predicate {condition:"minecraft:weather_check",raining:1b}')
+        s.require('predicate lab:rain')
         return log
 
     for name in ("plains", "jungle"):
