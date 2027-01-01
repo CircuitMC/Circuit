@@ -97,10 +97,10 @@ using Words = std::vector<std::string_view>;
 
 // Additional resource limits for operator-supplied command programs.
 constexpr std::size_t max_depth = 32, max_steps = 4096, max_source_steps = 65536;
-constexpr std::size_t max_writes = 32768;
+constexpr std::size_t max_writes = StoredPlacement::max_fill;
 // Parse each external file at most once, including malformed resources.
 // Bound the decoded index independently of the compressed pack limit.
-constexpr std::size_t max_templates = 64, max_template_cells = 4 * max_writes;
+constexpr std::size_t max_templates = 64, max_template_cells = 4 * 32768;
 // A command remains one instruction. Bound its straight-line work and
 // storage separately, retaining the original two-modifier source budget.
 constexpr std::size_t max_modifiers = 16, max_source_modifiers = max_source_steps * 2;
@@ -1901,6 +1901,9 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         const auto parsed = parse_calendar(fields);
         if (!parsed) return std::unexpected("invalid calendar command");
         step.action = *parsed;
+    } else if (asks_world && args.front() == "fill" && bundle.rules && bundle.rules->id == portal_rules) {
+        // The world changes the box as one command, not block by block.
+        return operation();
     } else if (auto placement = parse_placement(args, bundle, capture)) {
         step.action = *placement;
     } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) {
