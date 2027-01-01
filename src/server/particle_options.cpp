@@ -173,10 +173,10 @@ struct Encoder {
                     removed.push_back(*type);
                     continue;
                 }
-                // Circuit keeps wear outside the components, so the older
-                // release has no form of it there.
+                // Circuit keeps wear outside the components, so the codec
+                // has no form of it.
                 const auto& item = given->items()[i];
-                if (key == "damage" && !modern && particle_options::number(item) && whole(item) >= 0) {
+                if (key == "damage" && particle_options::number(item) && whole(item) >= 0) {
                     added.push_back({*type, Writer().varint(whole(item)).take()});
                     continue;
                 }

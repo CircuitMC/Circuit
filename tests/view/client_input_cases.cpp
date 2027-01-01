@@ -57,7 +57,8 @@ CIRCUIT_TEST("unusual, misplaced and broken play packets end like on official se
             if (row == "attack self") sent = Writer().varint(own).varint(1).u8(0).take();
             if (row == "attack item") {
                 h.tick({SpawnItem{{place.x, place.y, place.z + 2}, {}, {items::stone, 1}, 32767, -32768}});
-                auto shown = protocol::open_packet(h.selected({h.packet("add_entity")}).at(0)).value();
+                const auto bodies = h.selected({h.packet("add_entity")});
+                auto shown = protocol::open_packet(bodies.at(0)).value();
                 sent = Writer().varint(shown.fields.varint().value()).varint(1).u8(0).take();
             }
             if (row == "interact self") sent = Writer().varint(own).varint(0).varint(0).u8(0).take();
