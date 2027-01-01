@@ -13,6 +13,7 @@
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
+#include "../view/calendar_feedback.hpp"
 #include "../view/attribute_query.hpp"
 #include "../view/forceload.hpp"
 #include "../view/operation_feedback.hpp"
@@ -6389,6 +6390,25 @@ struct Plan {
             if (top) report.reply = Reply::group;
             if (source.block_source && root_invocation == frame.invocation)
                 report.silent_return = !call->text->starts_with("title ");
+            // Behind execute a title answers for each source. The command
+            // alone is answered where it was typed.
+            if (source.spoken && *count > 0 && (top || fork) && call->text->starts_with("title ") && !step.modifiers.empty()) {
+                const auto words = command_words(*call->text);
+                const auto verb = words[2];
+                const auto key = std::format("commands.title.{}{}.{}", verb == "clear" ? "cleared" : verb == "reset" || verb == "times" ? "" : "show.",
+                                             verb == "clear" ? "" : verb, *count == 1 ? "single" : "multiple");
+                const auto& sent = report.notifications.messages;
+                const auto player = *count != 1 || sent.empty() || sent.back().audience.empty() ? recipients.online.end() :
+                    std::ranges::find(recipients.online, sent.back().audience.front(), &CommandPlayer::key);
+                auto reply = player == recipients.online.end() ? view::command_feedback::numbered(key, {*count}, source.bundle.protocol == 772) :
+                    view::command_feedback::translated(key, [&] {
+                        auto fields = Tag::list(protocol::nbt::TagType::compound);
+                        fields.push(view::player_label(source.scores, {player->key.hi, player->key.lo}, std::string(player->name), source.bundle.protocol == 772));
+                        return fields;
+                    }());
+                if (!feedback_budget.spend(reply)) return std::unexpected("Title reply too large.");
+                report.feedback.push_back(std::move(reply));
+            }
             return deliver(frame, *count > 0, *count);
         }
         if (const auto* loot = std::get_if<LootLine>(&step.action))
