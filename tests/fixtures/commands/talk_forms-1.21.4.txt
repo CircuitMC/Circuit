@@ -17,7 +17,7 @@
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
 ~ advancement revoke @s everything
-> advancement grant @s everything
+- advancement grant @s everything
 = 1 1480
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.nether.obtain_crying_obsidian.description"}],translate:"advancements.nether.obtain_crying_obsidian.title"}},translate:"advancements.nether.obtain_crying_obsidian.title"}]}]}
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.husbandry.allay_deliver_item_to_player.description"}],translate:"advancements.husbandry.allay_deliver_item_to_player.title"}},translate:"advancements.husbandry.allay_deliver_item_to_player.title"}]}]}
@@ -138,7 +138,7 @@
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.adventure.who_needs_rockets.description"}],translate:"advancements.adventure.who_needs_rockets.title"}},translate:"advancements.adventure.who_needs_rockets.title"}]}]}
 < {translate:"commands.advancement.grant.many.to.one.success",with:[{"":1481},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement revoke @s everything
-> advancement grant @s from story/root
+- advancement grant @s from story/root
 = 1 16
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.mine_stone.description"}],translate:"advancements.story.mine_stone.title"}},translate:"advancements.story.mine_stone.title"}]}]}
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.upgrade_tools.description"}],translate:"advancements.story.upgrade_tools.title"}},translate:"advancements.story.upgrade_tools.title"}]}]}
@@ -165,7 +165,7 @@
 = 1 1
 < {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"crafting_table"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement revoke @s everything
-> advancement grant @s through story/root
+- advancement grant @s through story/root
 = 1 16
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.mine_stone.description"}],translate:"advancements.story.mine_stone.title"}},translate:"advancements.story.mine_stone.title"}]}]}
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.upgrade_tools.description"}],translate:"advancements.story.upgrade_tools.title"}},translate:"advancements.story.upgrade_tools.title"}]}]}
@@ -184,15 +184,15 @@
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.deflect_arrow.description"}],translate:"advancements.story.deflect_arrow.title"}},translate:"advancements.story.deflect_arrow.title"}]}]}
 < {translate:"commands.advancement.grant.many.to.one.success",with:[{"":16},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement revoke @s everything
-> advancement grant @s until story/root
+- advancement grant @s until story/root
 = 1 1
 < {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-> advancement revoke @s everything
+- advancement revoke @s everything
 = 1 1481
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":1481},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-> advancement revoke @s from story/root
+- advancement revoke @s from story/root
 = 1 16
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":16},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
@@ -204,11 +204,11 @@
 = 1 1
 < {translate:"commands.advancement.revoke.criterion.to.one.success",with:[{"":"crafting_table"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-> advancement revoke @s through story/root
+- advancement revoke @s through story/root
 = 1 16
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":16},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-> advancement revoke @s until story/root
+- advancement revoke @s until story/root
 = 1 1
 < {translate:"commands.advancement.revoke.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 # attribute
@@ -222,28 +222,28 @@
 > attribute @s max_health base get 1
 = 1 20
 < {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
-> attribute @s max_health base reset
+- attribute @s max_health base reset
 = 1 1
 < {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
-> attribute @s max_health base set 2
+- attribute @s max_health base set 2
 = 1 1
 < {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
-> attribute @s max_health get
+- attribute @s max_health get
 = 1 2
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
-> attribute @s max_health get 1
+- attribute @s max_health get 1
 = 1 2
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
-> attribute @s max_health modifier add t:a 2 add_multiplied_base
+- attribute @s max_health modifier add t:a 2 add_multiplied_base
 = 1 1
 < {translate:"commands.attribute.modifier.add.success",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}
-> attribute @s max_health modifier add t:a 2 add_multiplied_total
+- attribute @s max_health modifier add t:a 2 add_multiplied_total
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}],text:""}
-> attribute @s max_health modifier add t:a 2 add_value
+- attribute @s max_health modifier add t:a 2 add_value
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}],text:""}
-> attribute @s max_health modifier remove t:a
+- attribute @s max_health modifier remove t:a
 = 1 1
 < {translate:"commands.attribute.modifier.remove.success",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}
 > attribute @s max_health modifier value get t:a
@@ -257,10 +257,10 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> ban bob
+- ban bob
 = 1 1
 < {translate:"commands.ban.success",with:["Bob","Banned by an operator."]}
-> ban bob because
+- ban bob because
 = 0 0
 < {color:"red",extra:[{translate:"commands.ban.failed"}],text:""}
 # ban-ip
@@ -268,10 +268,10 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> ban-ip 9.9.9.9
+- ban-ip 9.9.9.9
 = 1 0
 < {translate:"commands.banip.success",with:["9.9.9.9","Banned by an operator."]}
-> ban-ip 9.9.9.9 because
+- ban-ip 9.9.9.9 because
 = 0 0
 < {color:"red",extra:[{translate:"commands.banip.failed"}],text:""}
 # banlist
@@ -279,16 +279,16 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> banlist
+- banlist
 = 1 2
 < {translate:"commands.banlist.list",with:[I;2]}
 < {translate:"commands.banlist.entry",with:["Bob","alice","Banned by an operator."]}
 < {translate:"commands.banlist.entry",with:["9.9.9.9","alice","Banned by an operator."]}
-> banlist ips
+- banlist ips
 = 1 1
 < {translate:"commands.banlist.list",with:[I;1]}
 < {translate:"commands.banlist.entry",with:["9.9.9.9","alice","Banned by an operator."]}
-> banlist players
+- banlist players
 = 1 1
 < {translate:"commands.banlist.list",with:[I;1]}
 < {translate:"commands.banlist.entry",with:["Bob","alice","Banned by an operator."]}
@@ -669,7 +669,7 @@
 > data get block 2 -60 2 Items[0].id 1
 = 0 0
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Items[0]"]}],text:""}
-> data get entity @e[tag=c,limit=1]
+- data get entity @e[tag=c,limit=1]
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"{"},{color:"aqua",text:"Brain"},{"":": "},{"":"{"},{color:"aqua",text:"memories"},{"":": "},{"":"{}"},{"":"}"},{"":", "},{color:"aqua",text:"HurtByTimestamp"},{"":": "},{color:"gold",text:"1499"},{"":", "},{color:"aqua",text:"Invulnerable"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"FallFlying"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"ForcedAge"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"PortalCooldown"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"AbsorptionAmount"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"aqua",text:"FallDistance"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"aqua",text:"InLove"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"DeathTime"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"HandDropChances"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"PersistenceRequired"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"UUID"},{"":": "},{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1672495471"},{"":","},{"":" "},{color:"gold",text:"1157975389"},{"":","},{"":" "},{color:"gold",text:"-1570859015"},{"":","},{"":" "},{color:"gold",text:"-2104454294"},{"":"]"},{"":", "},{color:"aqua",text:"Tags"},{"":": "},{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":"]"},{"":", "},{color:"aqua",text:"Age"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"Motion"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"},{"":", "},{color:"aqua",text:"Health"},{"":": "},{color:"gold",text:"6.0"},{color:"red",text:"f"},{"":", "},{color:"aqua",text:"Silent"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"LeftHanded"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Air"},{"":": "},{color:"gold",text:"300"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"OnGround"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"NoAI"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"Rotation"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"HandItems"},{"":": "},{"":"["},{"":"{}"},{"":", "},{"":"{}"},{"":"]"},{"":", "},{color:"aqua",text:"ArmorDropChances"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"Pos"},{"":": "},{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"},{"":", "},{color:"aqua",text:"Fire"},{"":": "},{color:"gold",text:"-1"},{color:"red",text:"s"},{"":", "},{color:"aqua",text:"ArmorItems"},{"":": "},{"":"["},{"":"{}"},{"":", "},{"":"{}"},{"":", "},{"":"{}"},{"":", "},{"":"{}"},{"":"]"},{"":", "},{color:"aqua",text:"CanPickUpLoot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"attributes"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.20000000298023224"},{color:"red",text:"d"},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"HurtTime"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"s"},{"":"}"}],text:""}]}
 > data get entity @e[tag=c,limit=1] Health
@@ -690,7 +690,7 @@
 > data merge block 2 -60 2 {Lock:{}}
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data merge entity @e[tag=c,limit=1] {Silent:1b}
+- data merge entity @e[tag=c,limit=1] {Silent:1b}
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
 > data merge storage t:a {a:1}
@@ -726,7 +726,7 @@
 > data modify block 2 -60 2 CustomName append string block 1 -60 1 Items[0].id 0 1
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data modify block 2 -60 2 CustomName append string entity @e[tag=c,limit=1]
+- data modify block 2 -60 2 CustomName append string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify block 2 -60 2 CustomName append string entity @e[tag=c,limit=1] Health
@@ -783,7 +783,7 @@
 > data modify block 2 -60 2 CustomName insert 0 string block 1 -60 1 Items[0].id 0 1
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data modify block 2 -60 2 CustomName insert 0 string entity @e[tag=c,limit=1]
+- data modify block 2 -60 2 CustomName insert 0 string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify block 2 -60 2 CustomName insert 0 string entity @e[tag=c,limit=1] Health
@@ -840,7 +840,7 @@
 > data modify block 2 -60 2 CustomName merge string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_object",with:["\"m\""]}],text:""}
-> data modify block 2 -60 2 CustomName merge string entity @e[tag=c,limit=1]
+- data modify block 2 -60 2 CustomName merge string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify block 2 -60 2 CustomName merge string entity @e[tag=c,limit=1] Health
@@ -897,7 +897,7 @@
 > data modify block 2 -60 2 CustomName prepend string block 1 -60 1 Items[0].id 0 1
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data modify block 2 -60 2 CustomName prepend string entity @e[tag=c,limit=1]
+- data modify block 2 -60 2 CustomName prepend string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify block 2 -60 2 CustomName prepend string entity @e[tag=c,limit=1] Health
@@ -951,16 +951,16 @@
 > data modify block 2 -60 2 CustomName set string block 1 -60 1 Items[0].id 0
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data modify block 2 -60 2 CustomName set string block 1 -60 1 Items[0].id 0 1
+- data modify block 2 -60 2 CustomName set string block 1 -60 1 Items[0].id 0 1
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1]
+- data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
-> data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1] Health
+- data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1] Health
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
-> data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1] Health 0
+- data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1] Health 0
 = 1 1
 < {translate:"commands.data.block.modified",with:[I;2,-60,2]}
 > data modify block 2 -60 2 CustomName set string entity @e[tag=c,limit=1] Health 0 1
@@ -1011,7 +1011,7 @@
 > data modify entity @e[tag=c,limit=1] HandItems append string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify entity @e[tag=c,limit=1] HandItems append string entity @e[tag=c,limit=1]
+- data modify entity @e[tag=c,limit=1] HandItems append string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify entity @e[tag=c,limit=1] HandItems append string entity @e[tag=c,limit=1] Health
@@ -1068,7 +1068,7 @@
 > data modify entity @e[tag=c,limit=1] HandItems insert 0 string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify entity @e[tag=c,limit=1] HandItems insert 0 string entity @e[tag=c,limit=1]
+- data modify entity @e[tag=c,limit=1] HandItems insert 0 string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify entity @e[tag=c,limit=1] HandItems insert 0 string entity @e[tag=c,limit=1] Health
@@ -1125,7 +1125,7 @@
 > data modify entity @e[tag=c,limit=1] HandItems merge string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_object",with:["\"m\""]}],text:""}
-> data modify entity @e[tag=c,limit=1] HandItems merge string entity @e[tag=c,limit=1]
+- data modify entity @e[tag=c,limit=1] HandItems merge string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify entity @e[tag=c,limit=1] HandItems merge string entity @e[tag=c,limit=1] Health
@@ -1182,7 +1182,7 @@
 > data modify entity @e[tag=c,limit=1] HandItems prepend string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify entity @e[tag=c,limit=1] HandItems prepend string entity @e[tag=c,limit=1]
+- data modify entity @e[tag=c,limit=1] HandItems prepend string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify entity @e[tag=c,limit=1] HandItems prepend string entity @e[tag=c,limit=1] Health
@@ -1239,7 +1239,7 @@
 > data modify entity @e[tag=c,limit=1] HandItems set string block 1 -60 1 Items[0].id 0 1
 = 1 1
 < {translate:"commands.data.entity.modified",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
-> data modify entity @e[tag=c,limit=1] HandItems set string entity @e[tag=c,limit=1]
+- data modify entity @e[tag=c,limit=1] HandItems set string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify entity @e[tag=c,limit=1] HandItems set string entity @e[tag=c,limit=1] Health
@@ -1296,7 +1296,7 @@
 > data modify storage t:a l append string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify storage t:a l append string entity @e[tag=c,limit=1]
+- data modify storage t:a l append string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify storage t:a l append string entity @e[tag=c,limit=1] Health
@@ -1353,7 +1353,7 @@
 > data modify storage t:a l insert 0 string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify storage t:a l insert 0 string entity @e[tag=c,limit=1]
+- data modify storage t:a l insert 0 string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify storage t:a l insert 0 string entity @e[tag=c,limit=1] Health
@@ -1410,7 +1410,7 @@
 > data modify storage t:a l merge string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_object",with:["\"m\""]}],text:""}
-> data modify storage t:a l merge string entity @e[tag=c,limit=1]
+- data modify storage t:a l merge string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify storage t:a l merge string entity @e[tag=c,limit=1] Health
@@ -1467,7 +1467,7 @@
 > data modify storage t:a l prepend string block 1 -60 1 Items[0].id 0 1
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data modify storage t:a l prepend string entity @e[tag=c,limit=1]
+- data modify storage t:a l prepend string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify storage t:a l prepend string entity @e[tag=c,limit=1] Health
@@ -1524,7 +1524,7 @@
 > data modify storage t:a l set string block 1 -60 1 Items[0].id 0 1
 = 1 1
 < {translate:"commands.data.storage.modified",with:["t:a"]}
-> data modify storage t:a l set string entity @e[tag=c,limit=1]
+- data modify storage t:a l set string entity @e[tag=c,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.modify.expected_value",with:["{AbsorptionAmount:0.0f,Age:0,Air:300s,ArmorDropChances:[0.0f,0.0f,0.0f,0.0f],ArmorItems:[{},{},{},{}],Brain:{memories:{}},CanPickUpLoot:0b,DeathTime:0s,FallDistance:0.0f,FallFlying:0b,Fire:-1s,ForcedAge:0,HandDropChances:[0.0f,0.0f],HandItems:[{},{}],Health:6.0f,HurtByTimestamp:1600,HurtTime:0s,InLove:0,Invulnerable:0b,LeftHanded:0b,Motion:[0.0d,0.0d,0.0d],NoAI:1b,OnGround:0b,PersistenceRequired:0b,PortalCooldown:0,Pos:[5.5d,-60.0d,5.5d],Rotation:[0.0f,0.0f],Silent:1b,Tags:[\"c\"],UUID:[I;1672495471,1157975389,-1570859015,-2104454294],attributes:[{base:0.20000000298023224d,id:\"minecraft:movement_speed\"}]}"]}],text:""}
 > data modify storage t:a l set string entity @e[tag=c,limit=1] Health
@@ -1783,10 +1783,10 @@
 > experience add @s 5 points
 = 1 1
 < {translate:"commands.experience.add.points.success.single",with:[{"":5},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
-> experience query @s levels
+- experience query @s levels
 = 1 70
 < {translate:"commands.experience.query.levels",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":70}]}
-> experience query @s points
+- experience query @s points
 = 1 121
 < {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":121}]}
 > experience set @s 5
@@ -1979,10 +1979,10 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> kick bob
+- kick bob
 = 0 0
 < {color:"red",extra:[{translate:"argument.entity.notfound.player"}],text:""}
-> kick bob because
+- kick bob because
 = 0 0
 < {color:"red",extra:[{translate:"argument.entity.notfound.player"}],text:""}
 # list
@@ -2001,10 +2001,10 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-* locate biome plains
+- locate biome plains
 = 1 0
 < {translate:"commands.locate.biome.success",with:[{"":"minecraft:plains"},{clickEvent:{action:"suggest_command",value:"/tp @s 0 -60 0"},color:"green",hoverEvent:{action:"show_text",contents:{translate:"chat.coordinates.tooltip"}},translate:"chat.square_brackets",with:[{translate:"chat.coordinates",with:[{"":0},{"":"-60"},{"":0}]}]},{"":0}]}
-* locate poi meeting
+- locate poi meeting
 = 0 0
 < {color:"red",extra:[{translate:"commands.locate.poi.not_found",with:["minecraft:meeting"]}],text:""}
 * locate structure stronghold
@@ -2015,214 +2015,214 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> loot give @s fish blocks/stone 1 -60 1
+- loot give @s fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot give @s fish blocks/stone 1 -60 1 mainhand
+- loot give @s fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot give @s fish blocks/stone 1 -60 1 offhand
+- loot give @s fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot give @s fish blocks/stone 1 -60 1 mainhand
+- loot give @s fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot give @s kill @s
+- loot give @s kill @s
 = 1 0
 < {translate:"commands.drop.success.multiple_with_table",with:[{"":0},{"":"minecraft:entities/player"}]}
 > loot give @s loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot give @s mine 1 -60 1
+- loot give @s mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot give @s mine 1 -60 1 mainhand
+- loot give @s mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot give @s mine 1 -60 1 offhand
+- loot give @s mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot give @s mine 1 -60 1 mainhand
+- loot give @s mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot insert 2 -60 2 fish blocks/stone 1 -60 1
+- loot insert 2 -60 2 fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot insert 2 -60 2 fish blocks/stone 1 -60 1 mainhand
+- loot insert 2 -60 2 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot insert 2 -60 2 fish blocks/stone 1 -60 1 offhand
+- loot insert 2 -60 2 fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot insert 2 -60 2 fish blocks/stone 1 -60 1 mainhand
+- loot insert 2 -60 2 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot insert 2 -60 2 kill @s
+- loot insert 2 -60 2 kill @s
 = 1 0
 < {translate:"commands.drop.success.multiple_with_table",with:[{"":0},{"":"minecraft:entities/player"}]}
 > loot insert 2 -60 2 loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot insert 2 -60 2 mine 1 -60 1
+- loot insert 2 -60 2 mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot insert 2 -60 2 mine 1 -60 1 mainhand
+- loot insert 2 -60 2 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot insert 2 -60 2 mine 1 -60 1 offhand
+- loot insert 2 -60 2 mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot insert 2 -60 2 mine 1 -60 1 mainhand
+- loot insert 2 -60 2 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1
+- loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1 offhand
+- loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 1 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 1 kill @s
+- loot replace block 2 -60 2 container.2 1 kill @s
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":0},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]},{"":"minecraft:entities/player"}]}
-> loot replace block 2 -60 2 container.2 1 loot blocks/stone
+- loot replace block 2 -60 2 container.2 1 loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 1 mine 1 -60 1
+- loot replace block 2 -60 2 container.2 1 mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 1 mine 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 1 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 1 mine 1 -60 1 offhand
+- loot replace block 2 -60 2 container.2 1 mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 1 mine 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 1 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1
+- loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1 offhand
+- loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 kill @s
+- loot replace block 2 -60 2 container.2 kill @s
 = 1 0
 < {translate:"commands.drop.success.multiple_with_table",with:[{"":0},{"":"minecraft:entities/player"}]}
-> loot replace block 2 -60 2 container.2 loot blocks/stone
+- loot replace block 2 -60 2 container.2 loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace block 2 -60 2 container.2 mine 1 -60 1
+- loot replace block 2 -60 2 container.2 mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 mine 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 mine 1 -60 1 offhand
+- loot replace block 2 -60 2 container.2 mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace block 2 -60 2 container.2 mine 1 -60 1 mainhand
+- loot replace block 2 -60 2 container.2 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon 1 fish blocks/stone 1 -60 1
+- loot replace entity @s weapon 1 fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon 1 fish blocks/stone 1 -60 1 mainhand
+- loot replace entity @s weapon 1 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon 1 fish blocks/stone 1 -60 1 offhand
+- loot replace entity @s weapon 1 fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon 1 fish blocks/stone 1 -60 1 mainhand
+- loot replace entity @s weapon 1 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon 1 kill @s
+- loot replace entity @s weapon 1 kill @s
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":0},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]},{"":"minecraft:entities/player"}]}
-> loot replace entity @s weapon 1 loot blocks/stone
+- loot replace entity @s weapon 1 loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon 1 mine 1 -60 1
+- loot replace entity @s weapon 1 mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon 1 mine 1 -60 1 mainhand
+- loot replace entity @s weapon 1 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon 1 mine 1 -60 1 offhand
+- loot replace entity @s weapon 1 mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon 1 mine 1 -60 1 mainhand
+- loot replace entity @s weapon 1 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon fish blocks/stone 1 -60 1
+- loot replace entity @s weapon fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon fish blocks/stone 1 -60 1 mainhand
+- loot replace entity @s weapon fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon fish blocks/stone 1 -60 1 offhand
+- loot replace entity @s weapon fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon fish blocks/stone 1 -60 1 mainhand
+- loot replace entity @s weapon fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon kill @s
+- loot replace entity @s weapon kill @s
 = 1 0
 < {translate:"commands.drop.success.multiple_with_table",with:[{"":0},{"":"minecraft:entities/player"}]}
-> loot replace entity @s weapon loot blocks/stone
+- loot replace entity @s weapon loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot replace entity @s weapon mine 1 -60 1
+- loot replace entity @s weapon mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon mine 1 -60 1 mainhand
+- loot replace entity @s weapon mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon mine 1 -60 1 offhand
+- loot replace entity @s weapon mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot replace entity @s weapon mine 1 -60 1 mainhand
+- loot replace entity @s weapon mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot spawn 2 -60 2 fish blocks/stone 1 -60 1
+- loot spawn 2 -60 2 fish blocks/stone 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot spawn 2 -60 2 fish blocks/stone 1 -60 1 mainhand
+- loot spawn 2 -60 2 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot spawn 2 -60 2 fish blocks/stone 1 -60 1 offhand
+- loot spawn 2 -60 2 fish blocks/stone 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot spawn 2 -60 2 fish blocks/stone 1 -60 1 mainhand
+- loot spawn 2 -60 2 fish blocks/stone 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot spawn 2 -60 2 kill @s
+- loot spawn 2 -60 2 kill @s
 = 1 0
 < {translate:"commands.drop.success.multiple_with_table",with:[{"":0},{"":"minecraft:entities/player"}]}
 > loot spawn 2 -60 2 loot blocks/stone
 = 1 1
 < {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:cobblestone"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.cobblestone"}],text:""}]}]}
-> loot spawn 2 -60 2 mine 1 -60 1
+- loot spawn 2 -60 2 mine 1 -60 1
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot spawn 2 -60 2 mine 1 -60 1 mainhand
+- loot spawn 2 -60 2 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot spawn 2 -60 2 mine 1 -60 1 offhand
+- loot spawn 2 -60 2 mine 1 -60 1 offhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
-> loot spawn 2 -60 2 mine 1 -60 1 mainhand
+- loot spawn 2 -60 2 mine 1 -60 1 mainhand
 = 1 1
 < {translate:"commands.drop.success.single_with_table",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:chest"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.chest"}],text:""}]},{"":"minecraft:blocks/chest"}]}
 # me
@@ -2245,7 +2245,7 @@
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
 ~ ban bob
-> pardon bob
+- pardon bob
 = 1 1
 < {translate:"commands.pardon.success",with:["Bob"]}
 # pardon-ip
@@ -2254,7 +2254,7 @@
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
 ~ ban-ip 9.9.9.9
-> pardon-ip 9.9.9.9
+- pardon-ip 9.9.9.9
 = 1 1
 < {translate:"commands.pardonip.success",with:["9.9.9.9"]}
 # particle
@@ -2518,7 +2518,7 @@
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
 ~ recipe take @s *
-> recipe give @s *
+- recipe give @s *
 = 1 1358
 < {translate:"commands.recipe.give.success.single",with:[{"":1370},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ recipe take @s *
@@ -2526,7 +2526,7 @@
 = 1 1
 < {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ recipe give @s *
-> recipe take @s *
+- recipe take @s *
 = 1 1358
 < {translate:"commands.recipe.take.success.single",with:[{"":1370},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ recipe give @s *
@@ -2578,11 +2578,11 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-* save-all
+- save-all
 = 1 1
 < {translate:"commands.save.saving"}
 < {translate:"commands.save.success"}
-* save-all flush
+- save-all flush
 = 1 1
 < {translate:"commands.save.saving"}
 < {translate:"commands.save.success"}
@@ -2591,7 +2591,7 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> save-off
+- save-off
 = 1 1
 < {translate:"commands.save.disabled"}
 ~ save-on
@@ -2600,7 +2600,7 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> save-on
+- save-on
 = 0 0
 < {color:"red",extra:[{translate:"commands.save.alreadyOn"}],text:""}
 # say
@@ -2661,7 +2661,7 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> setidletimeout 0
+- setidletimeout 0
 = 1 0
 < {translate:"commands.setidletimeout.success.disabled"}
 # setworldspawn
@@ -2701,13 +2701,13 @@
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
 ~ gamemode spectator
-> spectate
+- spectate
 = 1 1
 < {translate:"commands.spectate.success.stopped"}
-> spectate @e[tag=c,limit=1]
+- spectate @e[tag=c,limit=1]
 = 1 1
 < {translate:"commands.spectate.success.started",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
-> spectate @e[tag=c,limit=1] @s
+- spectate @e[tag=c,limit=1] @s
 = 1 1
 < {translate:"commands.spectate.success.started",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
 ~ gamemode creative
@@ -2989,33 +2989,33 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-* tick freeze
+- tick freeze
 = 1 1
 < {translate:"commands.tick.status.frozen"}
-* tick query
+- tick query
 = 1 20
 < {translate:"commands.tick.status.frozen"}
 < {translate:"commands.tick.query.rate.running",with:["20.0","6.1","50.0"]}
 < {translate:"commands.tick.query.percentiles",with:[{"":"0.9"},{"":"60.8"},{"":"108.4"},{"":100}]}
-* tick rate 20
+- tick rate 20
 = 1 20
 < {translate:"commands.tick.rate.success",with:["20.0"]}
-* tick sprint stop
+- tick sprint stop
 = 1 0
 < {color:"red",extra:[{translate:"commands.tick.sprint.stop.fail"}],text:""}
-* tick sprint 10
+- tick sprint 10
 = 1 1
 < {translate:"commands.tick.status.sprinting"}
-* tick step
+- tick step
 = 1 1
 < {translate:"commands.tick.step.success",with:[I;1]}
-* tick step stop
+- tick step stop
 = 1 0
 < {color:"red",extra:[{translate:"commands.tick.step.stop.fail"}],text:""}
-* tick step 10
+- tick step 10
 = 1 1
 < {translate:"commands.tick.step.success",with:[I;10]}
-* tick unfreeze
+- tick unfreeze
 = 1 0
 < {translate:"commands.tick.status.running"}
 # time
@@ -3023,16 +3023,16 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> time add 10
+* time add 10
 = 1 11
 < {translate:"commands.time.set",with:[I;11]}
 > time query day
 = 1 0
 < {translate:"commands.time.query",with:[I;0]}
-> time query daytime
+* time query daytime
 = 1 11
 < {translate:"commands.time.query",with:[I;11]}
-> time query gametime
+* time query gametime
 = 1 8940
 < {translate:"commands.time.query",with:[I;8940]}
 > time set day
@@ -3119,22 +3119,22 @@
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
-> whitelist add bob
+- whitelist add bob
 = 1 1
 < {translate:"commands.whitelist.add.success",with:["Bob"]}
-> whitelist list
+- whitelist list
 = 1 1
 < {translate:"commands.whitelist.list",with:[{"":1},{"":"Bob"}]}
-> whitelist off
+- whitelist off
 = 0 0
 < {color:"red",extra:[{translate:"commands.whitelist.alreadyOff"}],text:""}
-> whitelist on
+- whitelist on
 = 1 1
 < {translate:"commands.whitelist.enabled"}
-> whitelist reload
+- whitelist reload
 = 1 1
 < {translate:"commands.whitelist.reloaded"}
-> whitelist remove bob
+- whitelist remove bob
 = 1 1
 < {translate:"commands.whitelist.remove.success",with:["Bob"]}
 ~ whitelist off

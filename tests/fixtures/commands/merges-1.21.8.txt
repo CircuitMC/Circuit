@@ -142,10 +142,10 @@
 > execute if block 0 -60 2 jukebox[has_record=false]
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
-> data merge block 0 -60 2 {RecordItem:{id:"minecraft:music_disc_cat",count:1}}
+- data merge block 0 -60 2 {RecordItem:{id:"minecraft:music_disc_cat",count:1}}
 = 1 1
 < {translate:"commands.data.block.modified",with:[0,-60,2]}
-> data get block 0 -60 2
+- data get block 0 -60 2
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":2},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:jukebox"},{"":"\""},{"":", "},{color:"aqua",text:"RecordItem"},{"":": "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:music_disc_cat"},{"":"\""},{"":"}"},{"":"}"}],text:""}]}
 > execute if block 0 -60 2 jukebox[has_record=true]
@@ -154,7 +154,7 @@
 > execute if block 0 -60 2 jukebox[has_record=false]
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
-> data get block 0 -60 2
+- data get block 0 -60 2
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":2},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:jukebox"},{"":"\""},{"":", "},{color:"aqua",text:"RecordItem"},{"":": "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:music_disc_cat"},{"":"\""},{"":"}"},{"":"}"}],text:""}]}
 > execute if block 0 -60 2 jukebox[has_record=true]
@@ -163,10 +163,10 @@
 > execute if block 0 -60 2 jukebox[has_record=false]
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
-> data merge block 0 -60 2 {RecordItem:{id:"minecraft:music_disc_cat",count:1}}
+- data merge block 0 -60 2 {RecordItem:{id:"minecraft:music_disc_cat",count:1}}
 = 0 0
 < {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
-> data get block 0 -60 2
+- data get block 0 -60 2
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":2},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:jukebox"},{"":"\""},{"":", "},{color:"aqua",text:"RecordItem"},{"":": "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:music_disc_cat"},{"":"\""},{"":"}"},{"":"}"}],text:""}]}
 > execute if block 0 -60 2 jukebox[has_record=true]
@@ -175,7 +175,7 @@
 > execute if block 0 -60 2 jukebox[has_record=false]
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
-> data get block 0 -60 2
+- data get block 0 -60 2
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":0},{"":-60},{"":2},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:jukebox"},{"":"\""},{"":", "},{color:"aqua",text:"RecordItem"},{"":": "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:music_disc_cat"},{"":"\""},{"":"}"},{"":"}"}],text:""}]}
 > execute if block 0 -60 2 jukebox[has_record=true]

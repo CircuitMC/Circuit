@@ -133,59 +133,59 @@
 = -
 < {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base get 1e9"},color:"gray",extra:[{"":"..."},{"":"base get 1"},{color:"red",text:"e9",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> attribute @s max_health base set 7.9
+- attribute @s max_health base set 7.9
 = 1 1
 < {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.9d}]}
-> attribute @s max_health get
+- attribute @s max_health get
 = 1 7
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.9d}]}
-> attribute @s max_health modifier add t:m 1.5 add_value
+- attribute @s max_health modifier add t:m 1.5 add_value
 = 1 1
 < {translate:"commands.attribute.modifier.add.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"}]}
-> attribute @s max_health modifier value get t:m
+- attribute @s max_health modifier value get t:m
 = 1 1
 < {translate:"commands.attribute.modifier.value.get.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"},{"":1.5d}]}
-> attribute @s max_health modifier value get t:m 3
+- attribute @s max_health modifier value get t:m 3
 = 1 4
 < {translate:"commands.attribute.modifier.value.get.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"},{"":1.5d}]}
-> attribute @s max_health get
+- attribute @s max_health get
 = 1 9
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":9.4d}]}
-> attribute @s max_health modifier remove t:m
+- attribute @s max_health modifier remove t:m
 = 1 1
 < {translate:"commands.attribute.modifier.remove.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"}]}
-> attribute @s max_health base set 20
+- attribute @s max_health base set 20
 = 1 1
 < {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
-> attribute @s flying_speed get
+- attribute @s flying_speed get
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
 ~ summon cow 8 -60 8 {Tags:["c"],NoAI:1b}
-> attribute @e[tag=c,limit=1] max_health get
+- attribute @e[tag=c,limit=1] max_health get
 = 1 10
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
-> attribute @e[tag=c,limit=1] movement_speed get 100
+- attribute @e[tag=c,limit=1] movement_speed get 100
 = 1 20
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.movement_speed"},{translate:"entity.minecraft.cow"},{"":0.20000000298023224d}]}
-> attribute @e[tag=c,limit=1] max_health base set 31
+- attribute @e[tag=c,limit=1] max_health base set 31
 = 1 1
 < {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":31d}]}
-> attribute @e[tag=c,limit=1] max_health base get
+- attribute @e[tag=c,limit=1] max_health base get
 = 1 31
 < {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":31d}]}
-> attribute @e[tag=c,limit=1] attack_damage get
+- attribute @e[tag=c,limit=1] attack_damage get
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
-> attribute @e[tag=c,limit=1] max_health modifier add t:m 2 add_value
+- attribute @e[tag=c,limit=1] max_health modifier add t:m 2 add_value
 = 1 1
 < {translate:"commands.attribute.modifier.add.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
-> attribute @e[tag=c,limit=1] max_health get
+- attribute @e[tag=c,limit=1] max_health get
 = 1 33
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":33d}]}
-> attribute @e[tag=c,limit=1] max_health modifier value get t:m
+- attribute @e[tag=c,limit=1] max_health modifier value get t:m
 = 1 2
 < {translate:"commands.attribute.modifier.value.get.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":2d}]}
-> attribute @e[tag=c,limit=1] max_health modifier remove t:m
+- attribute @e[tag=c,limit=1] max_health modifier remove t:m
 = 1 1
 < {translate:"commands.attribute.modifier.remove.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
 # sounds and particles

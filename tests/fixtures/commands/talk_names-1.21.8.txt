@@ -70,22 +70,22 @@
 > team modify red suffix {"text":"q","insertion":"zz"}
 = 1 1
 < {translate:"commands.team.option.suffix.success",with:[{insertion:"zz",text:"q"}]}
-> team modify red displayName {"selector":"@s"}
+- team modify red displayName {"selector":"@s"}
 = 1 0
 < {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"red"},insertion:"red",text:"alice"}]}]}
-> team modify red prefix {"selector":"@s"}
+- team modify red prefix {"selector":"@s"}
 = 1 1
 < {translate:"commands.team.option.prefix.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
-> team modify red suffix {"selector":"@s"}
+- team modify red suffix {"selector":"@s"}
 = 1 1
 < {translate:"commands.team.option.suffix.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
-> team modify red displayName {"score":{"name":"alice","objective":"o"}}
+- team modify red displayName {"score":{"name":"alice","objective":"o"}}
 = 1 0
 < {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"red"},insertion:"red",text:"5"}]}]}
-> team modify red prefix {"score":{"name":"alice","objective":"o"}}
+- team modify red prefix {"score":{"name":"alice","objective":"o"}}
 = 1 1
 < {translate:"commands.team.option.prefix.success",with:["5"]}
-> team modify red suffix {"score":{"name":"alice","objective":"o"}}
+- team modify red suffix {"score":{"name":"alice","objective":"o"}}
 = 1 1
 < {translate:"commands.team.option.suffix.success",with:["5"]}
 > team modify red displayName {"text":"plain","color":"#12ab34","italic":false}
@@ -152,16 +152,16 @@
 > scoreboard objectives modify o displayname {"text":"q","insertion":"zz"}
 = 1 0
 < {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},insertion:"zz",text:"q"}]}]}
-> scoreboard objectives add n6 dummy {"selector":"@s"}
+- scoreboard objectives add n6 dummy {"selector":"@s"}
 = 1 10
 < {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"n6"},insertion:"alice",text:"alice"}]}]}
-> scoreboard objectives modify o displayname {"selector":"@s"}
+- scoreboard objectives modify o displayname {"selector":"@s"}
 = 1 0
 < {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"o"},insertion:"alice",text:"alice"}]}]}
-> scoreboard objectives add n7 dummy {"score":{"name":"alice","objective":"o"}}
+- scoreboard objectives add n7 dummy {"score":{"name":"alice","objective":"o"}}
 = 1 11
 < {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n7"},text:"5"}]}]}
-> scoreboard objectives modify o displayname {"score":{"name":"alice","objective":"o"}}
+- scoreboard objectives modify o displayname {"score":{"name":"alice","objective":"o"}}
 = 1 0
 < {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},text:"5"}]}]}
 > scoreboard objectives add n8 dummy {"text":"plain","color":"#12ab34","italic":false}
@@ -179,7 +179,7 @@
 > scoreboard objectives setdisplay sidebar n0
 = 1 0
 < {translate:"commands.scoreboard.objectives.display.set",with:[{"":"sidebar"},{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}
-> scoreboard objectives list
+- scoreboard objectives list
 = 1 13
 < {translate:"commands.scoreboard.objectives.list.success",with:[{"":13},{extra:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n7"},text:"5"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n3"},translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],hover_event:{action:"show_text",value:"n1"},text:"a"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hover_event:{action:"show_text",value:"o"},text:"font"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"n6"},insertion:"alice",text:"alice"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n4"},keybind:"key.jump"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n2"},translate:"item.minecraft.stick"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zR"},text:"zR"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{color:"#12AB34",hover_event:{action:"show_text",value:"n8"},italic:0b,text:"plain"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hover_event:{action:"show_text",value:"n0"},text:"["}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hover_event:{action:"show_text",value:"n9"},text:"font"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n5"},insertion:"zz",text:"q"}]}],text:""}]}
 > scoreboard players display name alice o ["[",{"text":"VIP","color":"gold"},"] "]
