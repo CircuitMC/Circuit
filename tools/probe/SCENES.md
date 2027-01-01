@@ -21,6 +21,10 @@ record_scene() {
 | `record_scene travel/contact` | NoAI animals, interaction after arrival, spit, float, frame and interrupted contact | 4 |
 | `record_scene travel/closed` | Arrow, trident and falling sand motion with Nether travel disabled | 3 |
 | `record_scene travel/end` | Mounted credits, reconnect, forced End spawn, death drops, island and border links | 6 |
+| `record_scene travel/ground` | Floors, plants, room, height and scattered slabs for a new Nether frame | 6 |
+| `record_scene travel/links` | Reach, order and scale of searches among lit exits | 6 |
+| `record_scene travel/loading` | Protection and ignored input before the game reports a loaded world | 4 |
+| `record_scene travel/neighbors` | Creatures, distances, covers and hours that refuse a bed | 6 |
 | `record_scene vehicles/boats` | Occupied collisions, passenger pickup, bubble launch, submersion and portal entry | 6 |
 | `record_scene vehicles/exits` | Preferred and fallback dismounts at walls, slabs, lava, low roofs and chunk edges | 4 |
 | `record_scene vehicles/tack` | Hand and dispenser equipment, occupied seats, shearing, special stacks and saddle slot | 5 |

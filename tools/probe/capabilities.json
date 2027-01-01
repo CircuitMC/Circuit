@@ -19,7 +19,11 @@
       "nether",
       "contact",
       "end",
-      "closed"
+      "closed",
+      "ground",
+      "links",
+      "loading",
+      "neighbors"
     ],
     "chunks": [
       "waking",
