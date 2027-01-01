@@ -80,6 +80,18 @@ CIRCUIT_TEST("quiet answers for commands with feedback off like the official ser
     });
 }
 
+CIRCUIT_TEST("worldborder answers and changes behind execute, in functions and in command blocks") {
+    talk("talk_border", "talk_border/border", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("names of teams, objectives and boss bars with parts, translations and events") {
+    talk("talk_names", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("every form of every command answers and stores like the official servers") {
+    talk("talk_forms", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
 CIRCUIT_TEST("scoreboard players set assigns negative scores to the walkers of the ways probe") {
     for (const bool modern : {false, true}) {
         const auto data = content(modern);

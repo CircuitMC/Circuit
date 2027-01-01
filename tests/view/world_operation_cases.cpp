@@ -208,6 +208,7 @@ CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); 
 CIRCUIT_TEST("command blocks and the schedule run functions like the official servers") { both("cbfn"); }
 CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone"); }
 CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
+CIRCUIT_TEST("data merge changes a block once and then finds nothing to change like the official servers") { both("merges"); }
 CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks", true); }
 CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("move"); }
 CIRCUIT_TEST("tp moves entities between dimensions like the official servers") { both("tpdim"); }
