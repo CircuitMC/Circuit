@@ -80,12 +80,20 @@ CIRCUIT_TEST("pack conversation with two built-in experiments (1.21.8)") { pack_
 CIRCUIT_TEST("conversation with a pack of its own registry entries (1.21.4)") { pack_talk("talk_custom-1.21.4", false, {"talk_custom", {"lab"}}); }
 CIRCUIT_TEST("conversation with a pack of its own registry entries (1.21.8)") { pack_talk("talk_custom-1.21.8", true, {"talk_custom", {"lab"}}); }
 
+CIRCUIT_TEST("conversation with every advancement trigger and with broken advancements (1.21.4)") {
+    pack_talk("talk_triggers-1.21.4", false, {"talk_triggers", {"wide"}});
+}
+
 CIRCUIT_TEST("item modify answers for players, creatures and chests like the official servers") {
     talk("talk_modify", "talk_modify/modify", [](Server&, const server::ServerData&, bool) {});
 }
 
 CIRCUIT_TEST("item components in commands answer like the official servers") {
     talk("talk_components", "pack", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("item components in every place answer like the official servers (1.21.4)") {
+    pack_talk("talk_places-1.21.4", false, {"talk_places", {}});
 }
 
 CIRCUIT_TEST("debug answers for tracing functions like the official servers") {
