@@ -62,25 +62,26 @@ def arrow(watch, power):
 def kill(watch, leave=False):
     server = watch.server
     result = {"before": saved(server), "flight": []}
-    # One great blow by command removes the dragon without its death. An arrow of alice ends a weak one.
+    # Damage by command ends it where it flies. An arrow of alice sends a weak one to the fountain first.
     server.setup(f"data modify entity {BOSS} Health set value 2f")
+    seen = []
     for n in range(30):
         part = watch.take(32)
         result["flight"].append(part)
-        dragons = part["frames"][-1].get("ender_dragon", [])
-        if not dragons:
-            seen = [(f["time"], {k: d.get(k) for k in ("Pos", "Health", "DragonPhase", "DragonDeathTime", "Motion")})
-                    for p in result["flight"] for f in p["frames"] for d in f.get("ender_dragon", [])]
-            raise ProbeError(f"dragon vanished before the death animation: {part['frames'][-1]['time']} {seen[-3:]}")
-        boss = dragons[0]
-        if boss.get("DragonDeathTime", 0) > 0 or boss.get("Health", 1) <= 0:
+        seen = [dragon for frame in part["frames"] for dragon in frame.get("ender_dragon", [])] or seen
+        # Selectors pass over a dragon from the tick in which its death begins.
+        boss = (part["frames"][-1].get("ender_dragon") or [None])[0]
+        if boss is None:
             break
         if n % 4 == 0 and boss.get("Health", 0) > 1:
             arrow(watch, 1000)
     else:
         raise ProbeError("no lethal hit within 960 ticks")
+    if not seen:
+        raise ProbeError("there was no dragon to kill")
     if leave:
-        server.setup(f"execute at {BOSS} run forceload add ~ ~")
+        x, _, z = (int(value // 1) for value in seen[-1]["Pos"])
+        server.setup(f"execute in the_end run forceload add {x} {z}")
         for name in list(watch.players):
             watch.leave(name)
     result["death"] = watch.take(215)
