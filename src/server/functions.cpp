@@ -3349,7 +3349,10 @@ struct Plan {
         const auto board = read_board(!store.target.holder().contains("scores={") && !store.target.holder().contains("team="));
         if (!board) return std::unexpected(board.error());
         const auto objective = store.target.objective();
+        // Recorded: in a function such a line does nothing, and the next one runs.
+        const bool line = frame.invocation != root_invocation;
         if (!(**board).objectives().contains(objective)) {
+            if (line) return false;
             inventory_error.key = "arguments.objective.notFound";
             inventory_error.name = objective;
             return std::unexpected("Unknown destination objective.");
@@ -3361,6 +3364,7 @@ struct Plan {
         const auto name = store.target.holder();
         if (name.starts_with('@') && actor_target(frame, name)) {
             const auto selected = actor_holders(frame, name, true);
+            if (selected && selected->empty() && line) return false;
             if (!selected || selected->empty() || selected->size() > max_score_targets - bound_keys)
                 return std::unexpected("Invalid or excessive entity score destinations.");
             for (const auto holder : *selected) targets.keys.emplace_back(holder, objective);
@@ -3368,6 +3372,7 @@ struct Plan {
             const auto selected = selection_group(frame, name, SelectorReadiness::settled);
             if (!selected) return std::unexpected(std::string(selected.error()));
             if (selected->empty()) {
+                if (line) return false;
                 inventory_error.key = "argument.entity.notfound.entity";
                 return std::unexpected("No score targets were selected.");
             }
