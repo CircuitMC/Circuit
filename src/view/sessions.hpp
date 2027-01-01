@@ -1211,7 +1211,7 @@ private:
     void play_campfire(const contracts::TraceRecord&, net::Outbox&);
     void play_conduit(const contracts::TraceRecord&, net::Outbox&);
     // Who hears the sound of a block, and its packet; nobody without one.
-    std::pair<std::vector<net::ConnId>, net::Bytes> block_sound(const contracts::TraceRecord&, std::int64_t seed) const;
+    std::pair<std::vector<net::ConnId>, net::Bytes> block_sound(const contracts::TraceRecord&, std::int64_t seed, const runtime::Engine&) const;
     void play_note(contracts::DimensionId, contracts::BlockPos, gameplay::BlockState, net::Outbox&);
     void play_trial(const contracts::TraceRecord&, net::Outbox&);
     void play_bulb(const contracts::TraceRecord&, net::Outbox&);
