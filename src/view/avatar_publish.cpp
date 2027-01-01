@@ -283,9 +283,11 @@ void Sessions::consumption_sound(Vec3 at, DimensionId level, const protocol::Byt
             static_cast<std::int64_t>(sound_seed_++), Wire::SoundCategory::player)));
 }
 
-void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox& out) {
+// Complete the bundle that the spawn packet of a player began.
+void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle,
+                              net::Outbox& out) {
     auto& view = AvatarView::of(clients_.at(subject.id).avatar);
-    if (!view.previous) return;
+    if (!view.previous) return out.send(viewer, bundle);
     view.observed.insert(viewer);
     const auto data = difference(initial(), view.data);
     if (data) out.send(viewer, wire_.player_data(number, *data));
@@ -298,6 +300,7 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
     for (const auto type : view.known) current.push_back(view.attributes[static_cast<unsigned>(type)]);
     if (!current.empty()) out.send(viewer, wire_.update_attributes(number, current));
     if (!slots.empty()) out.send(viewer, wire_.set_equipment(number, slots));
+    out.send(viewer, bundle);
     // The first update is also broadcast to players already tracking
     // the newcomer. Later observers get only the initial snapshot.
     if (view.fresh && data) out.send(viewer, wire_.player_data(number, *data));

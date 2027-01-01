@@ -227,13 +227,13 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         }
     if (wire_.protocol() == 772 && !server_data_.empty()) retire_waypoints(p, false, out);
     const bool announce = avatars() || config_.data;
-    const auto name = p.profile.name;
+    const auto farewell = presence(p, "multiplayer.player.left");
     players_.erase(it);
     std::erase(listing_order_, id);
     listed_at_.reset();
     const auto removed = wire_.player_info_remove({uuid});
     for (const auto& [other, _] : players_) out.send(other, removed);
-    if (announce) broadcast(wire_.system_chat(protocol::nbt::colored_text(name + " left the game", "yellow")), out);
+    if (announce) broadcast(farewell, out);
 }
 
 // The first spectator that a hardcore world takes back turns off the chunks
@@ -603,7 +603,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (current) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
     else out.send(id, teleport);
     if (synchronize)
-        broadcast(wire_.system_chat(protocol::nbt::colored_text(p.profile.name + " joined the game", "yellow")), out);
+        broadcast(presence(p, "multiplayer.player.joined"), out);
     online_.emplace(*uuid, id);
     cameras_[{p.dimension, chunk_of(block_of(spawn))}].insert(id);
     clients_.emplace(id, std::move(client));

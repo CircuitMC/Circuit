@@ -26,6 +26,14 @@ Tag Sessions::display_name(const Player& p, bool modern) const {
     return player_label(scores_ ? &scores_->board() : nullptr, p.profile.uuid, p.profile.name, modern);
 }
 
+protocol::Bytes Sessions::presence(const Player& p, std::string_view key) const {
+    auto with = Tag::list(protocol::nbt::TagType::compound);
+    with.push(display_name(p, bundle_.protocol == 772));
+    auto line = Tag::compound();
+    line.set("with", std::move(with)).set("color", Tag::string("yellow")).set("translate", Tag::string(std::string(key)));
+    return wire_.system_chat(line);
+}
+
 namespace {
 Sound pain(Harm harm) {
     switch (harm) {

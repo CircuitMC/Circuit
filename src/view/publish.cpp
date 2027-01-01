@@ -936,9 +936,12 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
                 followers_[subject].insert(id);
                 if (client.pending_camera && client.pending_camera->subject == subject)
                     arrive_camera(viewer, p, it->second, out);
+                const auto bundle = avatars() ? std::optional(protocol::Writer().varint(wire_.ids().id(
+                    protocol::State::play, protocol::Bound::clientbound, "bundle_delimiter")).take()) : std::nullopt;
+                if (bundle) out.send(id, *bundle);
                 out.send(id, wire_.spawn_entity(it->second, p.profile.uuid, tables_.entity_type("minecraft:player").value(),
                                                 p.position, p.pitch, p.yaw, p.yaw, 0));
-                if (avatars()) avatar_observe(p, id, it->second, out);
+                if (bundle) avatar_observe(p, id, it->second, *bundle, out);
             } else if (moved_.contains(subject)) {
                 out.send(id, wire_.entity_position(it->second, p.position, p.yaw, p.pitch, false));
                 out.send(id, wire_.head_rotation(it->second, p.yaw));

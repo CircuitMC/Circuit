@@ -2375,7 +2375,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         return display_arrow(observer, c, e, out, born, shooter);
     const auto to = observer.id;
     const bool spawn = !c.visible;
-    const bool summon = spawn && portal_view_ && e.command_summoned_item();
+    // What appears is bundled with its data and, in 1.21.4, its motion.
+    const bool bundled = spawn && portal_view_;
     const auto species = gameplay::animal_species(e.kind);
     // The integer injury field can represent several distinct health values.
     // Compare precisely what is sent to observers, including tiny positive HP.
@@ -2470,19 +2471,19 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         }
         const auto type = tables_.entity_type(gameplay::entity_type_name(e.kind, gameplay::entity_payload(e))).value();
         if (e.kind == EntityKind::experience_orb) {
-            if (family) out.send(to, packet(wire_, "bundle_delimiter").bytes());
-            if (family && wire_.orbs_are_entities())
+            if (bundled) out.send(to, packet(wire_, "bundle_delimiter").bytes());
+            if (bundled && wire_.orbs_are_entities())
                 out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, 0, e.velocity));
             else
                 out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, e.position, e.orb().experience));
-            if (family && !wire_.orbs_are_entities()) out.send(to, wire_.entity_motion(c.number, e.velocity));
+            if (bundled && !wire_.orbs_are_entities()) out.send(to, wire_.entity_motion(c.number, e.velocity));
         } else {
             std::int32_t data = 0;
             if (e.kind == EntityKind::falling_block) {
                 if (!falling_blocks_) falling_blocks_.emplace(tables_, mapping_);
                 data = falling_blocks_->wire(e.falling().carried);
             }
-            if (species || summon) out.send(to, packet(wire_, "bundle_delimiter").bytes());
+            if (species || bundled) out.send(to, packet(wire_, "bundle_delimiter").bytes());
             if (moving) {
                 const auto& brain = e.animal().activity;
                 const auto head = traits.angles() ? traits.yaw : look_at_mate(brain, e.position, mate, {});
@@ -2490,7 +2491,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 if (!walking && offspring_head && !traits.angles()) c.walk->head = *offspring_head;
             }
             const bool hatched = portal_view_ && e.kind == EntityKind::chicken && e.animal().hatched;
-            const auto yaw = walking ? c.walk->yaw : hatched ? e.animal().activity.yaw : 0.f;
+            const auto yaw = walking ? c.walk->yaw : hatched ? e.animal().activity.yaw
+                           : bundled && e.kind == EntityKind::item ? std::fmod(e.item().rotation.yaw, 360.f) : 0.f;
             const auto head = walking ? c.walk->head : offspring_head.value_or(0.f);
             out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, traits.pitch,
                                             traits.body_yaw(yaw), traits.body_yaw(head), data, e.velocity));
@@ -2735,10 +2737,10 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         const auto metadata = wire_.item_metadata(c.number, {item, s.count, s.damage, s.components},
                                                    spawn && e.item().no_gravity);
         out.send(to, metadata);
-        if (summon) {
+        if (bundled) {
             if (wire_.protocol() == 769) out.send(to, wire_.entity_motion(c.number, e.velocity));
             out.send(to, packet(wire_, "bundle_delimiter").bytes());
-            // A retracked summon needs the current state only. During
+            // A retracked item needs the current state only. During
             // creation the first movement carries the same metadata again.
             if (born) {
                 out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
@@ -2748,14 +2750,23 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         c.stack = s;
     } else if (e.kind == EntityKind::primed_tnt && (spawn || c.value != e.tnt().fuse)) {
         out.send(to, wire_.tnt_metadata(c.number, e.tnt().fuse));
+        if (bundled) {
+            if (wire_.protocol() == 769) out.send(to, wire_.entity_motion(c.number, e.velocity));
+            out.send(to, packet(wire_, "bundle_delimiter").bytes());
+        }
         c.value = e.tnt().fuse;
     } else if (e.kind == EntityKind::experience_orb && wire_.orbs_are_entities() &&
                (spawn ? e.orb().experience != 0 : c.value != e.orb().experience)) {
         out.send(to, wire_.orb_metadata(c.number, e.orb().experience));
         c.value = e.orb().experience;
     }
-    if (family && spawn && e.kind == EntityKind::experience_orb) {
+    if (bundled && e.kind == EntityKind::falling_block) {
+        if (wire_.protocol() == 769) out.send(to, wire_.entity_motion(c.number, e.velocity));
         out.send(to, packet(wire_, "bundle_delimiter").bytes());
+    }
+    if (bundled && e.kind == EntityKind::experience_orb) {
+        out.send(to, packet(wire_, "bundle_delimiter").bytes());
+        if (!family) return;
         protocol::Bytes metadata;
         if (wire_.orbs_are_entities()) metadata = wire_.orb_metadata(c.number, e.orb().experience);
         family->push_back({{observer.camera.dimension, e.id}, to, c.number, e.on_ground, std::move(metadata)});

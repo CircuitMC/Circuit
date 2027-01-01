@@ -306,6 +306,8 @@ private:
                      const protocol::nbt::Tag* target = nullptr, const protocol::nbt::Tag* decorated = nullptr);
     bool chat(Player&, const server::Intent&, net::Outbox&);
     protocol::nbt::Tag display_name(const Player&, bool modern) const;
+    // The yellow line that tells everyone of an arrival or a departure.
+    protocol::Bytes presence(const Player&, std::string_view key) const;
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
     // An operator's choice in the game menu. False when it cannot be queued.
@@ -464,7 +466,7 @@ private:
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&,
                         const FrozenAvatarNotice* frozen = nullptr);
     void avatar_finish(Player&, net::Outbox&);
-    void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
+    void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
     void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
                        std::size_t& staged);
