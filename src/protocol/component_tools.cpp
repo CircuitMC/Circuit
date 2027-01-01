@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <utility>
+#include <vector>
 
 namespace circuit::protocol::detail {
 namespace {
@@ -112,10 +114,18 @@ bool load_lodestone(const Tag& value, Writer& out) {
         const auto* dimension = target->find("dimension");
         const auto* at = target->find("pos");
         if (!only(*target, {"dimension", "pos"}) || !dimension || dimension->type() != TagType::string ||
-            !valid_identifier(dimension->text()) || !at || at->type() != TagType::int_array || at->array().size() != 3)
-            return false;
-        const WirePosition pos{static_cast<std::int32_t>(at->array()[0]), static_cast<std::int32_t>(at->array()[1]),
-                               static_cast<std::int32_t>(at->array()[2])};
+            !valid_identifier(dimension->text()) || !at) return false;
+        // Commands may write the array as a list.
+        std::vector<std::int64_t> parts;
+        if (at->type() == TagType::int_array) parts.assign(at->array().begin(), at->array().end());
+        else if (at->type() == TagType::list) {
+            for (const auto& item : at->items()) {
+                if (!whole(item)) return false;
+                parts.push_back(item.integer());
+            }
+        }
+        if (parts.size() != 3 || std::ranges::any_of(parts, [](auto n) { return !std::in_range<std::int32_t>(n); })) return false;
+        const WirePosition pos{static_cast<std::int32_t>(parts[0]), static_cast<std::int32_t>(parts[1]), static_cast<std::int32_t>(parts[2])};
         // The network form keeps fewer bits than the file.
         if (unpack_position(pack_position(pos)) != pos) return false;
         out.string(dimension->text()).position(pos);

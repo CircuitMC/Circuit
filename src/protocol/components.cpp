@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_records.hpp"
+#include "component_extras.hpp"
 #include "component_tools.hpp"
 #include "component_schema.hpp"
 #include "block_item_data.hpp"
@@ -1031,6 +1032,11 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
         if (!saved) return std::unexpected(name + ": invalid value");
         return std::move(*saved);
     }
+    if (detail::extra_component(protocol(), type_name(type))) {
+        auto saved = detail::save_extra(type_name(type), value, ctx);
+        if (!saved) return std::unexpected(name + " has an invalid value");
+        return std::move(*saved);
+    }
     if (detail::tool_component(type_name(type))) {
         auto saved = detail::save_tool(protocol(), type_name(type), value);
         if (!saved) return std::unexpected(name + ": invalid or unsupported value");
@@ -1082,9 +1088,15 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     case Named::trim: {
         // {material: "minecraft:gold", pattern: "minecraft:coast"}
         auto out = nbt::Tag::compound();
-        auto material = holder_name(r, "trim_material", ctx);
+        const auto part = [&](bool material) -> std::expected<Tag, std::string> {
+            const auto registry = material ? "trim_material" : "trim_pattern";
+            if (s.protocol == 769) return holder_name(r, registry, ctx);
+            auto saved = detail::save_trim_part(r, material, ctx);
+            return saved ? std::expected<Tag, std::string>(std::move(*saved)) : std::unexpected(std::format("invalid {}", registry));
+        };
+        auto material = part(true);
         if (!material) return failed(material.error());
-        auto pattern = holder_name(r, "trim_pattern", ctx);
+        auto pattern = part(false);
         if (!pattern) return failed(pattern.error());
         out.set("material", std::move(*material));
         out.set("pattern", std::move(*pattern));
@@ -1323,6 +1335,11 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         if (!encoded) return bad();
         return canonical_value(type, *encoded, ctx);
     }
+    if (detail::extra_component(protocol(), type_name(type))) {
+        const auto encoded = detail::load_extra(type_name(type), value, ctx);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
     if (detail::tool_component(type_name(type))) {
         const auto encoded = detail::load_tool(protocol(), type_name(type), value);
         if (!encoded) return bad();
@@ -1369,15 +1386,18 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     case Named::trim: {
         const auto* material = value.find("material");
         const auto* pattern = value.find("pattern");
+        if (s.protocol == 772) {
+            if (value.type() != nbt::TagType::compound || value.keys().size() != 2 || !material || !pattern ||
+                !detail::load_trim_part(w, *material, true, ctx) || !detail::load_trim_part(w, *pattern, false, ctx)) return bad();
+            return canonical_value(type, w.bytes(), ctx);
+        }
         const auto m = material ? holder_id(*material, "trim_material", ctx) : std::nullopt;
         const auto p = pattern ? holder_id(*pattern, "trim_pattern", ctx) : std::nullopt;
         if (value.type() != nbt::TagType::compound || !m || !p) return bad();
         w.varint(*m).varint(*p);
-        if (s.protocol == 769) {
-            const auto show = tooltip_769(value, "material", "pattern");
-            if (!show) return bad();
-            w.boolean(*show);
-        } else if (value.keys().size() != 2) return bad();
+        const auto show = tooltip_769(value, "material", "pattern");
+        if (!show) return bad();
+        w.boolean(*show);
         return canonical_value(type, w.bytes(), ctx);
     }
     case Named::banner_patterns: {

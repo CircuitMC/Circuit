@@ -2,6 +2,7 @@
 #include "component_fault.hpp"
 #include "predicate_snbt.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/potions.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
@@ -29,7 +30,9 @@ struct Look {
     const ComponentContext& context;
     bool modern = codec.protocol() == 772;
 
-    std::string shown(const Tag& tag) const { return predicate_snbt(tag, modern).value_or("?"); }
+    std::string shown(const Tag& tag) const {
+        return (tag.type() == TagType::compound ? predicate_snbt(tag, modern) : macro_snbt(tag, modern)).value_or("?");
+    }
 
     static bool numeric(const Tag& tag) {
         const auto type = tag.type();
@@ -328,6 +331,7 @@ struct Look {
         if (key == "enchantments" || key == "stored_enchantments") return list(tag, [&](const Tag& one) { return map(one); });
         if (key == "custom_data") return either("Not a string", "Not a compound tag: " + shown(tag));
         if (key == "potion_contents" && tag.type() == TagType::string) {
+            if (!tag.text().starts_with('#') && gameplay::potions::id(full(tag.text()))) return {};
             if (tag.text().starts_with('#')) return "Missing tag: '" + full(std::string_view(tag.text()).substr(1)) + "' in 'minecraft:potion'";
             return either("Not a tag id", either("Not a list: " + shown(tag), "Failed to get element " + full(tag.text())));
         }
