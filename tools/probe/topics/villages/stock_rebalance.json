@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Whole offer lists, components and color frequencies with trade rebalance",
+  "families": ["V28"],
+  "needs": ["ticks"],
+  "requires": ["entity_data"],
+  "minutes": 8,
+  "seed": 373,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false},
+  "feature_packs": ["trade_rebalance"]
+}

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""A common two-input sale and a census that retains every component and absent field."""
+from collections import Counter
+import json
+
+from . import ProbeError
+from .scenes import value
+
+STATIONS = {"armorer": "blast_furnace", "butcher": "smoker", "cartographer": "cartography_table",
+            "cleric": "brewing_stand", "farmer": "composter", "fisherman": "barrel", "fletcher": "fletching_table",
+            "leatherworker": "cauldron", "librarian": "lectern", "mason": "stonecutter", "shepherd": "loom",
+            "toolsmith": "smithing_table", "weaponsmith": "grindstone"}
+BIOMES = ("plains", "desert", "jungle", "savanna", "snow", "swamp", "taiga")
+SALE = ('{buy:{id:"minecraft:emerald",count:24},buyB:{id:"minecraft:book",count:2},'
+        'sell:{id:"minecraft:clock",count:1},uses:0,maxUses:16,xp:65,priceMultiplier:0.2f,rewardExp:1b}')
+OTHER = ('{buy:{id:"minecraft:paper",count:12},sell:{id:"minecraft:emerald",count:1},'
+         'uses:0,maxUses:12,xp:2,priceMultiplier:0.05f,rewardExp:1b}')
+
+
+def resident(job="librarian", biome="plains", level=1):
+    return f'VillagerData:{{profession:"minecraft:{job}",level:{level},type:"minecraft:{biome}"}}'
+
+
+def seller(stage, kind, extra="", job="librarian"):
+    data = f"Offers:{{Recipes:[{SALE},{OTHER}]}}" + extra
+    if kind == "villager":
+        data += "," + resident(job)
+    return stage.summon(kind, .5, -60, 2.5, data)
+
+
+def open_window(stage, who):
+    customer = stage.players["alice"]
+    target = stage.id(who)
+    stage.take()
+    customer.send("use_entity", target=target, mouse=0, hand=0, sneaking=False)
+    view = stage.take()
+    window = next((p["windowId"] for packet, p in view.get("alice", ()) if packet == "open_window"), None)
+    if window is None:
+        raise ProbeError(f"no merchant window: {str(view)[:200]}")
+    return window, view
+
+
+def stock(context, copies):
+    server = context.server
+    server.setup("tick rate 1000")
+
+    def draw(command, size):
+        # Reading the recipes draws them. Keep multiplicities within a list as well as across sellers.
+        found = Counter()
+        for start in range(0, size, 16):
+            batch = [command, "data get entity @e[tag=seller,limit=1] Offers.Recipes", "kill @e[tag=seller]"]
+            answers = server.answers(batch * min(16, size - start), asking=True)
+            for i in range(0, len(answers), 3):
+                if any("<--[HERE]" in line for line in answers[i] + answers[i+2]):
+                    raise ProbeError("seller command refused")
+                recipes = value(answers[i+1])
+                if not isinstance(recipes, list):
+                    raise ProbeError(f"no recipes for {command}")
+                found[json.dumps(recipes, sort_keys=True)] += 1
+            server.step(21)
+        return [[n, json.loads(offers)] for offers, n in sorted(found.items())]
+
+    for job in STATIONS:
+        for level in range(1, 6):
+            for biome in BIOMES:
+                size = copies(job, level, biome)
+                if size:
+                    data = 'Tags:["seller"],NoAI:1b,Xp:300,' + resident(job, biome, level)
+                    context.case(f"{size} {job} {level} {biome}", lambda: draw(f"summon villager 0.5 -60 0.5 {{{data}}}", size))
+    context.case("400 wandering traders", lambda: draw('summon wandering_trader 0.5 -60 0.5 {Tags:["seller"],NoAI:1b}', 400))

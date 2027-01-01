@@ -324,8 +324,9 @@ class CircuitServer(Server):
     # Refusals that only say 'not in this tick'.
     LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
 
-    def __init__(self, version, work, binary, jar, **options):
+    def __init__(self, version, work, binary, jar, builtin=None, **options):
         super().__init__(version, work, **options)
+        self.builtin = builtin
         self.binary, self.jar = Path(binary).resolve(), jar
         if version.circuit_bundle is None:
             raise ProbeError(f"Circuit does not serve {version}")
@@ -347,6 +348,8 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
+        if self.builtin:
+            lines["builtin-pack"] = self.builtin
         if "difficulty" in wanted:
             lines["difficulty"] = wanted["difficulty"]
         config = self.directory / "circuit.properties"
@@ -424,6 +427,8 @@ class CircuitServer(Server):
         client.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
+        if self.builtin:
+            raise Unsupported("Circuit cannot combine external packs with a built-in experiment")
         if self.process:
             raise Unsupported("a data pack installed while the server runs")
         self.packs.append(write_pack(self.directory / "packs" / name, name, self.version, files))

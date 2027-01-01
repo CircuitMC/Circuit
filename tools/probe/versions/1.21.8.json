@@ -46,7 +46,12 @@
       "trader_spawning": "doTraderSpawning",
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
-      "command_blocks_changed": "commandModificationBlockLimit"
+      "command_blocks_changed": "commandModificationBlockLimit",
+      "immediate_respawn": "doImmediateRespawn",
+      "keep_inventory": "keepInventory",
+      "disable_raids": "disableRaids",
+      "forgive_dead_players": "forgiveDeadPlayers",
+      "universal_anger": "universalAnger"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:splash_potion",

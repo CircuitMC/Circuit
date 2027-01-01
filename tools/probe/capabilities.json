@@ -81,7 +81,7 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "immediate_respawn", "keep_inventory", "disable_raids", "forgive_dead_players", "universal_anger", "command_blocks_changed"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

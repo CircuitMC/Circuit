@@ -16,7 +16,8 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = ("creatures/feeding", "creatures/parents", "creatures/closing", "creatures/breakers", "creatures/door_routes")
+SCENES = ("villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refunds", "villages/refills", "villages/caravan",
+          "creatures/feeding", "creatures/parents", "creatures/closing", "creatures/breakers", "creatures/door_routes")
 
 
 @lru_cache
@@ -116,10 +117,21 @@ class Client:
         self.pending = []
 
     def send(self, packet, **params):
+        if packet == "use_entity":
+            self.pending.append(["rx", "open_window", {"windowId": 3}])
         if packet == "client_command":
             self.pending.append(["rx", "statistics", {"entries": []}])
 
     def look(self, *args):
+        pass
+
+    def close(self, *args):
+        pass
+
+    def click(self, *args, **kwargs):
+        pass
+
+    def request(self, **kwargs):
         pass
 
     def quit(self):
@@ -196,11 +208,15 @@ class Dry(server.Server):
         if command == "tp eve 8.5 -39 8.5 0 0":
             self.crack = self.now + 32
         if command.startswith("data get storage"):
-            contents = "1" if command.endswith(" n") else "{game:1,day:2}" if "rows[" in command else "[]"
+            contents = "1" if command.endswith(" n") else "{game:1,day:2,seller:{Offers:{Recipes:[{uses:0}]}}}" if "rows[" in command else "[]"
             return ["Storage scene:log has the following contents: " + contents]
+        if command == "data get entity @e[type=villager,limit=1] UUID":
+            return ["Villager has the following entity data: [I;7,0,0,1]"]
         if command.startswith("data get entity"):
-            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[2d,-40d,8d]"}.get(command.split()[-1], "{Age:0}")
+            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[2d,-40d,8d]", "ConversionTime": "100", "Offers.Recipes": "[]"}.get(command.split()[-1], "{Age:0}")
             return ["Cow has the following entity data: " + body]
+        if command.startswith("execute in") and " if entity " in command:
+            return ["Test failed"]
         if command.startswith("execute if"):
             return ["Test failed"] if self.away or "type=item" in command else ["Test passed"]
         return []

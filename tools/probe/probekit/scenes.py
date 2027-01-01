@@ -40,11 +40,16 @@ def entity(server, who, keys):
     return fields(value(server.ask(f"data get entity {who}")), keys)
 
 
-def entities(server, selector, keys):
+def entities(server, selector, keys, dimension=None):
     """Read each subject separately in the same tick. Empty output alone would be ambiguous."""
-    if not check(server, "entity " + selector):
+    if not dimension and not check(server, "entity " + selector):
         return []
-    lines = server.ask(f"execute as {selector} run data get entity @s")
+    where = f"in {dimension} " if dimension else ""
+    if dimension:
+        answer = server.ask(f"execute in {dimension} if entity {selector}")
+        if "Test failed" in answer:
+            return []
+    lines = server.ask(f"execute {where}as {selector} run data get entity @s")
     found = [fields(value([line]), keys) for line in lines if "has the following entity data: " in line]
     if not found:
         raise ProbeError(f"missing data for {selector}")

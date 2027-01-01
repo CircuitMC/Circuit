@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -175,6 +176,17 @@ class Definitions(Work):
                 self.assertLessEqual({name.lstrip("!") for name in conditions}, set(catalogue), probe.id)
             if probe.script:
                 compile(probe.script.read_text(), str(probe.script), "exec")
+
+    def test_circuit_experiment(self):
+        version = versions.Version(description())
+        settings = runner.Settings(self.work, self.work, {str(version): self.work / "jar"}, circuit=__file__, port=25565)
+        probe = probes.load()["villages/stock_rebalance"]
+        with patch.object(server, "language", return_value={}), patch.object(server.CircuitServer, "launch"):
+            instance = settings.server("circuit", version, probe, self.work / "s")
+            with self.assertRaises(Unsupported):
+                instance.pack("extra", {})
+            instance.start()
+        self.assertIn("builtin-pack=trade_rebalance", (instance.directory / "circuit.properties").read_text().splitlines())
 
     def test_broken_definitions(self):
         ask = {"ask": ["seed"], "cases": [{"name": "a"}]}
