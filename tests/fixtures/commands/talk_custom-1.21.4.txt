@@ -146,14 +146,14 @@
 < {translate:"chat.type.advancement.goal",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{color:"aqua",text:"Be hurt"}],text:"Ice"}},text:"Ice"}]}]}
 < {translate:"commands.damage.success",with:[{"":1000f},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 . 20
-> damage @s 1000 lab:icy by @e[tag=p,limit=1]
+- damage @s 1000 lab:icy by @e[tag=p,limit=1]
 = 0 0
 < {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
 . 20
 ~ gamemode creative @s
 ~ kill @e[type=!player]
 # trims
-> give @s iron_chestplate[trim={material:"lab:tin",pattern:"lab:dots"}]
+- give @s iron_chestplate[trim={material:"lab:tin",pattern:"lab:dots"}]
 = 1 1
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.obtain_armor.description"}],translate:"advancements.story.obtain_armor.title"}},translate:"advancements.story.obtain_armor.title"}]}]}
 < {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:trim":{material:"lab:tin",pattern:"lab:dots"}},count:1,id:"minecraft:iron_chestplate"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.iron_chestplate"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
@@ -233,7 +233,7 @@
 ~ kill @e[type=!player]
 # animals
 ~ summon wolf 2 -60 2 {NoAI:1b,variant:"lab:blue"}
-> data get entity @e[type=wolf,limit=1] variant
+- data get entity @e[type=wolf,limit=1] variant
 = 1 8
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.wolf"},type:"minecraft:wolf"}},insertion:U,translate:"entity.minecraft.wolf"},{extra:[{"":"\""},{color:"green",text:"lab:blue"},{"":"\""}],text:""}]}
 ~ kill @e[type=!player]
@@ -396,10 +396,10 @@
 ~ kill @e[type=!player]
 ~ setblock 4 -60 0 campfire{Items:[{Slot:0b,id:"minecraft:stick",count:1}],CookingTotalTimes:[I;10,0,0,0]}
 . 30
-> data get block 4 -60 0 Items
+- data get block 4 -60 0 Items
 = 1 0
 < {translate:"commands.data.block.query",with:[{"":4},{"":-60},{"":0},{extra:["[]"],text:""}]}
-> data get entity @e[type=item,limit=1] Item
+- data get entity @e[type=item,limit=1] Item
 = 1 2
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.blaze_rod"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.blaze_rod"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:blaze_rod"},{"":"\""},{"":"}"}],text:""}]}
 ~ setblock 4 -60 0 air

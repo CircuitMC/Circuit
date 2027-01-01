@@ -257,7 +257,7 @@
 > recipe give @s lab:trim_pattern
 = 1 1
 < {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
-> recipe give @s lab:trim_odd_pattern
+- recipe give @s lab:trim_odd_pattern
 = 1 1
 < {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 > recipe give @s lab:trim_own_pattern
