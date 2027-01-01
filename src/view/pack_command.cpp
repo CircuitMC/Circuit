@@ -121,7 +121,7 @@ void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
     std::unique_ptr<Sessions> draft;
     struct Update {
         std::set<std::size_t> visible;
-        net::Frame recipes, advancements;
+        net::Frame settings, recipes, advancements;
     };
     std::map<net::ConnId, Update> updates;
     net::Frame tags, recipes;
@@ -169,6 +169,7 @@ void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
             for (const auto index : state.known)
                 entries.push_back({static_cast<std::int32_t>(index), &book.recipes.at(index),
                                    static_cast<std::uint8_t>(state.highlighted.contains(index) ? 2 : 0)});
+            update.settings = frame(wire.recipe_book_settings(state.settings));
             update.recipes = frame(wire.recipe_book_add(entries, true, number));
             auto change = server::advancement_changes(book, state, update.visible, true);
             change.notify = false;
@@ -204,6 +205,7 @@ void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
         c.advancement_sync = true;
         if (view_.columns().standard_registry(id)) out.send(id, tags);
         out.send(id, recipes);
+        out.send(id, update.settings);
         out.send(id, update.recipes);
         out.send(id, update.advancements);
         permission_update(players_.at(id), out, false);

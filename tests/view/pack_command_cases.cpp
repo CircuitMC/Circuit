@@ -102,13 +102,20 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
             auto& client = host.clients.at("alice");
             const auto& frames = host.network.delivered(client.id).frames;
             std::set<int> seen;
+            const auto settings = host.wire.recipe_book_settings({});
+            const auto replace = host.wire.ids().id(protocol::State::play, protocol::Bound::clientbound, "recipe_book_add");
+            int settings_count{};
             for (auto i = client.read; i < frames.size(); ++i) {
                 protocol::FrameDecoder decoder;
                 decoder.set_compression(host.network.threshold());
                 decoder.feed(frames[i]).value();
                 const auto body = decoder.next().value().value();
-                seen.insert(protocol::Reader(body).varint().value());
+                const auto packet = protocol::Reader(body).varint().value();
+                if (body == settings) ++settings_count;
+                if (packet == replace) require(settings_count == 1, "book settings precede the replacement list");
+                seen.insert(packet);
             }
+            require(settings_count == success, "send settings once on a successful pack change");
             host.receive(client);
             require(prepared == before + success, line);
             for (auto packet : {"update_tags", "update_recipes", "recipe_book_add", "update_advancements", "commands"})
