@@ -87,6 +87,10 @@ def run(context):
             result[label + " shear"] = watch.take(12)
             if label == "first":
                 watch.restart()
+                # The client takes in the archer while it joins. Going away and coming back shows its number.
+                server.setup("tp alice 300 -60 6.5")
+                watch.take(4)
+                server.setup("tp alice 8.5 -60 6.5 180 0")
         return result
 
     context.case("shears across restart", shear)
