@@ -13,7 +13,7 @@ import struct
 from functools import lru_cache
 
 from probekit import ProbeError, probes, runner, server, snbt, versions
-from probekit.scenes import check, value
+from probekit.scenes import BODY, MENU, Scene, check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SCENES = tuple(name for group in versions.catalogue()["scenes"].values() for name in group)
@@ -151,15 +151,14 @@ class Client:
 
 
 class Dry(server.Server):
-    def __init__(self, version):
-        self.version = version
+    def __init__(self, version, kind="official"):
+        self.version, self.kind = version, kind
         self.world = FIXTURES / "anvil" / str(version)
         self.roles = {}
         self.roots = commands(str(version))
         self.calls, self.players, self.cases = set(), [], set()
         self.now = 0
 
-    kind = "official"
     away = False
 
     def stop(self):
@@ -198,12 +197,14 @@ class Dry(server.Server):
             self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1}])
 
     def game_time(self):
+        self.validate("time query gametime")
         return self.now
 
     def load(self, x, z, end_x, end_z):
         if x != 1600:
             self.away = False
         self.validate(f"forceload add {x} {z} {end_x} {end_z}")
+        self.validate(f"execute if loaded {x} 0 {z}")
 
     def answers(self, commands, **options):
         return [self.reply(command) for command in commands]
@@ -277,17 +278,18 @@ class SceneTests(unittest.TestCase):
         catalogue = probes.load()
         for version in versions.load().values():
             for name in SCENES:
-                with self.subTest(version=version, name=name):
-                    probe = catalogue[name]
-                    self.assertLessEqual(probe.data["minutes"], 10)
-                    self.assertIsNone(version.missing(probe.requires))
-                    module = probe.module()
-                    dry = Dry(version)
-                    context = probes.Context(probe, version, dry, dry, dry)
-                    if hasattr(module, "prepare"):
-                        module.prepare(context)
-                    runner.execute(module, context)
-                    self.assertTrue(dry.cases)
+                probe = catalogue[name]
+                self.assertLessEqual(probe.data["minutes"], 10)
+                self.assertIsNone(version.missing(probe.requires))
+                for kind in ("official", "circuit"):
+                    with self.subTest(version=version, name=name, kind=kind):
+                        module = probe.module()
+                        dry = Dry(version, kind)
+                        context = probes.Context(probe, version, dry, dry, dry)
+                        if hasattr(module, "prepare"):
+                            module.prepare(context)
+                        runner.execute(module, context)
+                        self.assertTrue(dry.cases)
 
     def test_saved_raid(self):
         from probekit.raids import saved
@@ -296,6 +298,32 @@ class SceneTests(unittest.TestCase):
             rows = data.get("raids", data.get("Raids"))
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0].get("center", [rows[0].get(k) for k in ("CX", "CY", "CZ")]), [9, -60, 76])
+
+    def test_viewers(self):
+        # Both stack shapes used by villages/trading and both sound encodings used by clicking.
+        for version in versions.load().values():
+            dry = Dry(version)
+            context = probes.Context(probes.load()["villages/promotions"], version, dry, dry, dry)
+            stage = Scene(context, "alice", "bob", packets=BODY + MENU)
+            stage.sounds = {0: "event.raid.horn"}
+            stage.items = {11: "emerald", 42: "clock"}
+            entry = {"inputItem1": {"id": 11, "count": 24}, "inputItem2": None, "demand": 1,
+                     "outputItem": {"itemId": 42, "itemCount": 1, "components": [{"type": "custom_data"}]}}
+            dry.players[0].pending += [["rx", "trade_list", {"trades": [entry]}],
+                                       ["rx", "window_items", {"windowId": 2, "items": [{"itemCount": 0}, entry["outputItem"]],
+                                                                "carriedItem": {"itemCount": 0}}]]
+            for player, sound in zip(dry.players, ({"sound": {"soundId": 0}}, {"soundId": 1})):
+                player.pending.append(["rx", "sound_effect", {**sound, "soundCategory": 2, "volume": 64, "pitch": 1, "x": 128}])
+            stage.read()
+            view = stage.take()
+            trade = view["alice"][0][1]["trades"][0]
+            self.assertEqual(trade["inputItem1"], {"id": "emerald", "count": 24})
+            self.assertIsNone(trade["inputItem2"])
+            self.assertEqual(trade["outputItem"], {"id": "clock", "count": 1, "components": [{"type": "custom_data"}]})
+            self.assertEqual(view["alice"][1][1], [2, {"1": trade["outputItem"]}, None])
+            self.assertEqual(view["alice"][-1], view["bob"][0])
+            self.assertEqual(view["bob"][0][1], ["event.raid.horn 2 64 1", {"x": 128}])
+            self.assertEqual(stage.take(), {})
 
     def test_invalid_commands(self):
         for version in versions.load():
@@ -309,12 +337,14 @@ class SceneTests(unittest.TestCase):
         for version in versions.load():
             # Use the actual styled argument of the recorded command reply as the SNBT.
             for file, kind, expected in (("sdata", "entity", {"id": "minecraft:diamond", "count": 3}),
+                                         ("blocks", "block", [{"id": "minecraft:stone", "Slot": 0, "count": 3}]),
                                          ("snbt", "storage", {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5})):
                 lines = (FIXTURES / f"commands/{file}-{version}.txt").read_text().splitlines()
                 replies = [line[2:] for line in lines if line.startswith('< {translate:"commands.data.' + kind + '.query"')]
-                reply = next(line for line in replies if "minecraft:diamond" in line) if kind == "entity" else replies[1]
-                part = snbt.read(reply)["with"][1]
-                what = "entity data" if kind == "entity" else "contents"
+                match = {"entity": "minecraft:diamond", "block": "minecraft:stone"}
+                reply = replies[1] if kind == "storage" else next(line for line in replies if match[kind] in line)
+                part = snbt.read(reply)["with"][-1]
+                what = "contents" if kind == "storage" else f"{kind} data"
                 self.assertEqual(value([f"x has the following {what}: " + server.render(part, {})]), expected)
             rows = (FIXTURES / f"probes/progress/event_facts-{version}.jsonl").read_text().splitlines()
             cow = next(json.loads(line)["value"] for line in rows if '"breed cow, fed by alice and bob"' in line)
@@ -323,6 +353,8 @@ class SceneTests(unittest.TestCase):
             self.assertTrue(check(dry, "entity @e[type=cow]"))
             dry.ask = lambda command: cow["eggs"]
             self.assertFalse(check(dry, "entity @e[type=item]"))
+        for reply in ("No entity was found", "No player was found", "Found no elements matching Foo"):
+            self.assertIsNone(value([reply]))
         for missing in ([], ["Invalid command"], ["Cow has the following entity data: {Age:"]):
             with self.assertRaises(ProbeError):
                 value(missing)

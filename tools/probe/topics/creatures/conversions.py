@@ -5,9 +5,10 @@ UUID, equipment and status under continuous exposure, unload and dimension trave
 Nether creatures the clock starts at 295, inspect before and after ticks 299 and 300.
 If immunity changes the clock it is distinct from suppressing conversion alone. Seed 487,
 four subjects per kind and treatment. Portal trials include a physical return portal,
-recording the dimension via the actual position and portal cooldown.
+recording the dimension via the actual position and portal cooldown. For unload, check
+which species actually left. Conversion before departure does not test persistence of the timer.
 """
-from probekit.scenes import Scene, entities, entity, hall, history, journal, unload
+from probekit.scenes import Scene, entities, entity, hall, history, journal, leave, unload
 
 KINDS = ("husk", "zombie", "drowned", "piglin", "piglin_brute", "hoglin", "zoglin", "zombified_piglin")
 KEYS = ("UUID Pos Tags InWaterTime DrownedConversionTime TimeInOverworld IsImmuneToZombification "
@@ -39,6 +40,9 @@ def run(context):
             stage.setup("fill 1 -60 1 3 -58 3 stone", "fill 2 -60 2 2 -58 2 air", "setblock 2 -60 2 water")
             if action != "feet":
                 stage.setup("setblock 2 -59 2 water")
+        if action == "unload":
+            leave(stage)
+            server.step(100)
         extra = "NoGravity:1b" if wet else f"TimeInOverworld:295,IsImmuneToZombification:{int(action == 'immune')}b"
         who = stage.summon(kind, 2.5, -60, 2.5, 'Tags:["subject"],PersistenceRequired:1b,' + extra)
         if kind != "hoglin":
@@ -53,7 +57,11 @@ def run(context):
         if action in ("dry", "committed"):
             stage.setup("fill 2 -60 2 2 -58 2 air")
         elif action == "unload":
-            result["absent"] = unload(stage, 2, 2, [who], lambda: server.step(60))
+            # Either the subject or its replacement may be the body that actually leaves.
+            witness = "@e[type=!player,type=!item,type=!experience_orb,distance=0..]"
+            result["leaving"] = []
+            result["absent"] = unload(stage, 2, 2, [witness], lambda: server.step(60),
+                                      parked=True, departure=result["leaving"])
             stage.setup("tp alice 6.5 -60 6.5")
         elif action in ("dimension", "portal"):
             stage.setup(f"execute as {who} in the_nether run tp @s 3.5 100 3.5")
@@ -64,7 +72,9 @@ def run(context):
                 stage.setup(f"execute in the_nether as {who} in overworld run tp @s 2.5 -60 2.5")
         result["after"] = history(server, 340 if wet else 40)
         result["view"] = stage.take()
-        result["remaining"] = entities(server, "@e[type=!player,type=!item,type=!experience_orb]", KEYS)
+        if action in ("portal", "dimension"):
+            result["still in nether"] = entities(server, "@e[type=!player,distance=0..]", KEYS, "the_nether")
+        result["remaining"] = entities(server, "@e[type=!player,type=!item,type=!experience_orb,distance=0..]", KEYS)
         return result
 
     for kind in ("zombie", "husk", "piglin", "piglin_brute", "hoglin"):

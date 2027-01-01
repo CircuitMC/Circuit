@@ -6,6 +6,7 @@ import uuid
 from . import ProbeError, snbt
 from .clicking import HEARD, told
 from .client import simple
+from .server import OPERATOR
 from .stage import Stage
 
 
@@ -95,6 +96,13 @@ BODY = ("spawn_entity", "entity_destroy", "entity_metadata", "entity_status", "a
 MENU = ("open_window", "trade_list", "close_window", "set_slot", "window_items", "experience", "set_player_inventory")
 
 
+def park_operator(server):
+    # Circuit sends commands as a player. Its tickets and presence would change the scene.
+    if server.kind == "circuit":
+        server.setup(f"gamemode spectator {OPERATOR}", f"tp {OPERATOR} -1600.5 -60 -1600.5")
+        server.step()
+
+
 class Scene(Stage):
     """Stage.read also runs inside id(), interact() and events(). Keep packets from those reads too."""
     def __init__(self, context, *names, packets=BODY):
@@ -102,6 +110,7 @@ class Scene(Stage):
         self.sounds = context.reports.names("sound_event")
         self.items = context.reports.names("item")
         self.pending = {}
+        park_operator(context.server)
         super().__init__(context, *names)
         self.setup("tick rate 1000")
 
@@ -207,8 +216,8 @@ def history(server, ticks, batch=200):
     return rows
 
 
-def unload(stage, x, z, witnesses, absent):
-    """Move all viewers away. A negative loaded test alone need not mean the entity has gone."""
+def leave(stage):
+    """Let player tickets expire while the scene is still force-loaded."""
     server = stage.server
     server.load(1600, 1600, 1615, 1615)
     for name in stage.players:
@@ -216,17 +225,29 @@ def unload(stage, x, z, witnesses, absent):
     server.step()
     for client in stage.players.values():
         client.look(0, 0)
+
+
+def unload(stage, x, z, witnesses, absent, *, parked=False, departure=None):
+    """A negative loaded test alone need not mean the entity has gone."""
+    server = stage.server
+    if not parked:
+        leave(stage)
     stage.setup("forceload remove all", "forceload add 1600 1600")
-    for _ in range(60):
-        server.step(10)
-        if not check(server, f"loaded {x} -60 {z}") and not any(check(server, "entity " + who) for who in witnesses):
-            break
-    else:
-        raise ProbeError("column or subject still present")
-    left = server.game_time()
-    absent()
-    server.load(*stage.context.data["world"]["load"])
-    stage.setup("forceload remove 1600 1600")
+    try:
+        for _ in range(60):
+            if departure is None:
+                server.step(10)
+            else:
+                departure.extend(history(server, 5))
+            if not check(server, f"loaded {x} -60 {z}") and not any(check(server, "entity " + who) for who in witnesses):
+                break
+        else:
+            raise ProbeError("column or subject still present")
+        left = server.game_time()
+        absent()
+    finally:
+        server.load(*stage.context.data["world"]["load"])
+        stage.setup("forceload remove 1600 1600")
     for _ in range(40):
         server.step()
         if all(check(server, "entity " + who) for who in witnesses):
@@ -244,6 +265,7 @@ def restart(stage):
     server.start()
     server.freeze()
     server.setup("tick rate 1000")
+    park_operator(server)
     stage.players = {name: server.join(name, want=("advancements",)) for name in stage.players}
     stage.ids.clear()
     server.step(3)

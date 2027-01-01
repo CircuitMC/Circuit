@@ -12,6 +12,7 @@ from probekit.scenes import Scene, entity, hall, history, journal
 def prepare(context):
     journal(context, {"first": ("@e[tag=first,limit=1]", "Gossips Brain Pos"),
                       "late": ("@e[tag=late,limit=1]", "Gossips Brain"),
+                      "zombie": ("@e[type=zombie,limit=1]", "UUID Health"),
                       "golem": ("@e[type=iron_golem,limit=1]", "UUID")})
 
 
@@ -64,7 +65,7 @@ def run(context):
             zombie = stage.summon("zombie", 4.5, -60, 1.5, 'NoAI:1b,PersistenceRequired:1b,active_effects:[{id:"minecraft:fire_resistance",duration:2000}]')
         result = {"before": history(server, 1000 if count == 3 else 2800)}
         if count == 3:
-            stage.setup(f"kill {zombie}")
+            stage.setup(f"?kill {zombie}")
         result["no threat"] = history(server, 120)
         stage.setup("?kill @e[type=iron_golem]")
         if action == "trip":

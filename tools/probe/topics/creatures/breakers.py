@@ -8,14 +8,13 @@ Seed 359, four runs per player mode and two per interruption. The interruption s
 40 ticks after the first visible crack in either lane. Startup ticks are reported separately.
 """
 from probekit.corridor import STRONG, Watch, corridor, door
-from probekit.scenes import entities, restart, unload
-from probekit.stage import Stage
+from probekit.scenes import Scene, entities, restart, unload
 
 
 def run(context):
     server = context.server
-    stage = Stage(context, "alice", "bob", "eve")
-    stage.setup("tick rate 1000", "difficulty hard", "time set midnight", "gamemode spectator eve",
+    stage = Scene(context, "alice", "bob", "eve")
+    stage.setup("difficulty hard", "time set midnight", "gamemode spectator eve",
                 "execute in the_nether run forceload add 0 0")
     server.step(20)
     stage.setup("execute in the_nether run fill 1 99 1 4 103 14 stone",
