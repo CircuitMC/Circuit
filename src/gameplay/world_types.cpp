@@ -4942,6 +4942,11 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if (k != EntityKind::arrow && f.spectral_duration != 200) return false;
     if (k != EntityKind::minecart && std::bit_cast<std::uint32_t>(f.cart_pitch)) return false;
     Entity next(k);
+    // The attributes come first: a payload can hold the health that they allow.
+    // A limit without a base of its own is checked with the whole entity.
+    if (!f.attributes.empty() && !next.set_saved_attributes(f.attributes)) return false;
+    const auto raised = f.attributes.find(contracts::AttributeKey::max_health) ?
+        static_cast<float>(f.attributes.value(contracts::AttributeKey::max_health, 1024.)) : 0.f;
     switch (k) {
     case EntityKind::item:
         if (!f.item_portal.valid() || !next.set_item_owner(f.item_owner) || !next.set_item_thrower(f.item_thrower))
@@ -4963,7 +4968,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
         if ((f.player_snowball || f.throwable_mob != entity::Uuid{}) && entity_payload_fault(next)) return false;
         break;
     case EntityKind::cod: case EntityKind::salmon: case EntityKind::tropical_fish: case EntityKind::pufferfish:
-        if (!f.fish || f.fish_type != fish_species(k) || !f.fish->valid(f.fish_type) ||
+        if (!f.fish || f.fish_type != fish_species(k) || !sound_body(*f.fish, raised, [&](const auto& m) { return m.valid(f.fish_type); }) ||
             f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.fish() = *f.fish;
         if (!next.set_splash_effects(f.splash_effects)) return false;
@@ -5027,19 +5032,19 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::ravager: case EntityKind::vex: case EntityKind::illusioner:
     case EntityKind::villager: case EntityKind::witch: case EntityKind::cat: case EntityKind::breeze:
     case EntityKind::slime: case EntityKind::magma_cube:
-        if (f.mob_type != k || !f.mob || !f.mob->valid(k) || f.stack != ItemStack{} ||
+        if (f.mob_type != k || !f.mob || !sound_body(*f.mob, raised, [&](const auto& m) { return m.valid(k); }) || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.mob() = *f.mob;
         if (!next.set_splash_effects(f.splash_effects)) return false;
         break;
     case EntityKind::spider: case EntityKind::cave_spider:
-        if (f.spider_type != k || !f.spider || !f.spider->valid(k) || f.stack != ItemStack{} ||
+        if (f.spider_type != k || !f.spider || !sound_body(*f.spider, raised, [&](const auto& m) { return m.valid(k); }) || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.spider() = *f.spider;
         if (!next.set_splash_effects(f.splash_effects)) return false;
         break;
     case EntityKind::creeper:
-        if (!f.creeper || !f.creeper->valid() || f.stack != ItemStack{} ||
+        if (!f.creeper || !sound_body(*f.creeper, raised, [](const auto& m) { return m.valid(); }) || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.creeper() = *f.creeper;
         if (!next.set_splash_effects(f.splash_effects)) return false;
@@ -5176,7 +5181,6 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if (!f.projectile_tags.values().empty() &&
         (!has_separate_tag_slot(k) || !next.set_projectile_tags(f.projectile_tags))) return false;
     if (f.leash && ((uuid != entity::Uuid{} && uuid == f.leash->holder) || !next.set_leash(f.leash))) return false;
-    if (!f.attributes.empty() && !next.set_saved_attributes(f.attributes)) return false;
     if (f.raised_health != 0.f && !next.set_raised_health(f.raised_health)) return false;
     auto projected = next.fields();
     if (f.stack.empty()) projected.stack = f.stack;

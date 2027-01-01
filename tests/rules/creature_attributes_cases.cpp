@@ -22,6 +22,10 @@ using enum circuit::contracts::AttributeOperation;
 Entity of(EntityKind kind) {
     Entity e(kind);
     if (e.has_ground_body()) (void)e.hostile_mob();
+    if (animal_species(kind)) {
+        e.seeded = e.animal().no_gravity = e.animal().timers.no_ai = true;
+        if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = 6000;
+    }
     return e;
 }
 
@@ -150,6 +154,8 @@ CIRCUIT_TEST("a raised limit allows more health and a wound takes it away again"
         require(import_attributes(e, {{max_health, own + 24., {}}}, 772) && e.maximum_health() == own + 24.f && put(own + 24.f) &&
                 put(own + .5f) && put(own) && put(own + 7.25f), "up to the new limit");
         const auto raised = e;
+        auto copy = of(e.kind);
+        require(copy.restore_fields(e.kind, e.fields()) && copy == e, "raised health comes back from the fields");
         require(!put(own + 24.5f), "and no further");
         e = raised;
         require(e.set_saved_attributes({}) && !entity_payload_fault(e), "without the attribute it falls to the limit");
