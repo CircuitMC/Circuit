@@ -85,7 +85,7 @@ def run(context):
             server.setup("setblock 9 -59 8 obsidian")
         server.step(10)
         owner_tag = ",Owner:[I;1,2,3,4]" if shooter else ""
-        server.setup(f"summon wither_skull {9.1 if wall else 8.5} -58.8 4.5 "
+        server.setup(f"summon wither_skull {9.5 if wall else 8.5} -58.8 4.5 "
                      f"{{Motion:[0d,0d,0.6d],dangerous:{int(blue)}b{owner_tag}}}")
         result = watch.take(24)
         if gear == "shield":

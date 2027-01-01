@@ -3,7 +3,8 @@
 
 Compare identical craters before counting drops. Intact blocks indicate griefing protection,
 fewer stacks per broken block identify the decay rule. Sticks without chest drops separate
-container scatter from loot. Fire in the first frame dates ignition, later spread tests fire ticks.
+container scatter from loot. Watch the central nine floor cells for ignition and compare the
+wider packet footprint with later spread. Only the dimension of the shot counts.
 A bed or anchor still there after use is a missed explosion, never evidence of immunity.
 """
 from probekit import ProbeError, encounter
@@ -17,6 +18,9 @@ def prepare(context):
         for key, at in (("stone", "7 64 8 stone"), ("wool", "9 64 8 white_wool"), ("chest", "8 64 7 chest"),
                         ("bed", "8 64 8 red_bed"), ("anchor", "8 64 8 respawn_anchor")):
             checks[f"{dimension}_{key}"] = f"in {dimension} if block {at}"
+        for x in range(7, 10):
+            for z in range(7, 10):
+                checks[f"{dimension}_fire_{x}_{z}"] = f"in {dimension} if block {x} 64 {z} fire"
     encounter.prepare(context, "item creeper fireball", checks=checks)
 
 

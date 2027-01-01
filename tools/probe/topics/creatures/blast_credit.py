@@ -87,7 +87,7 @@ def run(context):
         server.step(15)
         before = stats()
         server.setup("summon fireball 8.5 -58.4 7.5 {Owner:[I;1,2,3,4],Motion:[0d,0d,-0.2d],ExplosionPower:3b}")
-        shot = watch.take(0)
+        shot = watch.take(1)
         ids = [e["entityId"] for _, packet, e in shot["views"]["alice"]["events"]
                if packet == "spawn_entity" and e["type"] == "fireball"]
         if not ids:
