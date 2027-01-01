@@ -30,6 +30,7 @@ class Commands:
         "weather": r"clear|thunder",
         "scoreboard": r"objectives add \w+ [\w:.]+|players get \w+ \w+|players (?:set|add) #turn field [01]",
         "fillbiome": r"(?:-?\d+ ){6}\w+",
+        "ride": r"\S+ mount \S+",
         "tick": r"freeze|(?:step|rate|sprint) \d+",
         "time": r"set (?:midnight|day|night|noon|\d+)|query (?:gametime|daytime)",
         "gamerule": r"\w+ (?:true|false|\d+)",
@@ -38,11 +39,11 @@ class Commands:
         "function": r"[a-z_]+:[a-z_/0-9]+",
         "tag": r"\S+ (?:add|remove) \w+",
         "data": (r"get (?:storage|entity) \S+(?: \S+)?|remove storage \S+ \S+|"
-                 r"modify storage \S+ \S+ (?:set|append) (?:value .+|from (?:entity|storage) \S+(?: \S+)?)"),
-        "execute": (r"(?:(?:as|at|in) \S+ |on target |(?:if|unless) (?:entity \S+|data storage \S+ \S+) |"
+                 r"merge (?:block (?:-?\d+ ){3}|entity \S+ )\{.*\}|modify storage \S+ \S+ (?:set|append) (?:value .+|from block (?:-?\d+ ){3}\S+|from (?:entity|storage) \S+(?: \S+)?)"),
+        "execute": (r"(?:(?:as|at|in) \S+ |on (?:target|vehicle) |(?:if|unless) (?:entity \S+|data storage \S+ \S+) |"
                     r"(?:if|unless) (?:biome|block) ~ ~(?:-1)? ~ \S+ |if predicate \S+ |"
                     r"store result storage \S+ \S+ int 1 )+run .+|store success storage \S+ \S+ byte 1 if predicate \S+|"
-                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+"),
+                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+|if block (?:-?\d+ ){3}\S+"),
         "setblock": r"(?:-?\d+ ){3}\S+",
         "fill": r"(?:-?\d+ ){6}\S+(?: hollow)?",
         "summon": r"\S+ (?:-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?(?: \{.*\})?",
@@ -111,6 +112,8 @@ class DryServer(server.Server):
             return ["Storage field:draw has the following contents: 1234"]
         if line.startswith("data get entity "):
             return ["bob has the following entity data: [I;1,2,3,4]"]
+        if line.startswith("execute if loaded "):
+            return ["Test failed"]
         return self.answers([line])[0]
 
     def step(self, ticks=1):

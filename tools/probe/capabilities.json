@@ -18,7 +18,10 @@
     "worlds/nether": ["field", "population"],
     "worlds/slimes": ["field", "population"],
     "worlds/shoals": ["field", "population"],
-    "worlds/insomnia": ["field", "population"]
+    "worlds/insomnia": ["field", "population"],
+    "creatures/cages": ["field"],
+    "villages/cats": ["field", "journeys"],
+    "creatures/absence": ["field", "journeys"]
   },
   "capabilities": {
     "wolf_voices": {
