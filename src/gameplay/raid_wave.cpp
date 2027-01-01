@@ -36,7 +36,8 @@ std::vector<Entry> roster(RuleContext& ctx, const Raid& r) {
     if (wave == 3) add(ravager, 1);
     if (wave == 5) {
         add(ravager, 1);
-        result.push_back({pillager, true});
+        // On Normal the ravagers of the bonus wave come without riders.
+        if (r.groups < r.waves) result.push_back({pillager, true});
     }
     if (wave == 7) {
         add(ravager, 1);

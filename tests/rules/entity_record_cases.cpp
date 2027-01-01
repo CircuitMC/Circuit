@@ -4495,6 +4495,7 @@ CIRCUIT_TEST("the weapons of a raid carry one enchantment that grows with the wa
             r.waves = 7;
             r.omen = 5;
             r.groups = static_cast<std::uint8_t>(wave - 1);
+            r.cooldown = 0;
             r.spawn = BlockPos{9, -60, 9};
             raids::attempt(s, r);
             require(r.groups == wave, "the wave comes");
