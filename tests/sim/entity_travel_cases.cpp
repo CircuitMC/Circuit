@@ -241,6 +241,56 @@ CIRCUIT_TEST("arrivals through a Nether portal match the recording of both offic
     require(compared == 38, "every kind on both versions");
 }
 
+CIRCUIT_TEST("a pig without AI crosses a Nether portal alone or with its rider") {
+    // Pig rows of travel/nether_arrivals.txt and the seated player of riderA.
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    for (auto game : games) for (bool ridden : {false, true}) {
+        Transit trial(game);
+        ignite(trial, lower, turned, 11);
+        ignite(trial, surface, near, 12);
+        auto pig = plain(EntityKind::pig, inside);
+        pig.animal().timers.no_ai = true;
+        require(pig.set_animal_traits({.held_motion = true, .yaw = 33.f}), "the summoned pig's pose");
+        if (ridden) {
+            auto& seat = pig.animal().pig.edit();
+            seat.saddle = {items::saddle, 1};
+            seat.rider = alice;
+            const auto feet = circuit::gameplay::detail::boats::player_seat(pig);
+            auto state = trial.advance(trial.admit({circuit::contracts::PlayerPresence{alice, feet}}));
+            auto& a = *state.players.front().avatar;
+            a.vehicle = pig.id;
+            a.yaw = 10.f;
+            a.portal = {};
+            pig.last_tick = state.time;
+            state.next_entity_id = pig.id.value + 1;
+            state.level(surface).entities.push_back(pig);
+            trial.open(state);
+        } else put(trial, surface, {pig});
+        const auto reopen = [&](const WorldDump& state) {
+            circuit::storage::Checkpoint point{std::string(game), std::string(portal_rules), 41, state, {}};
+            const auto loaded = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point)).value();
+            require(loaded.state == state, "the contact, pose and seat survive a save");
+            trial.open(loaded.state);
+        };
+        const auto waiting = trial.advance({});
+        require(at(waiting, surface).contact_kind == PortalContactKind::nether, "contact on turn one");
+        reopen(waiting);
+        const auto state = trial.advance({});
+        const auto& body = at(state, lower);
+        same(body.position, {64.5, 64.369048, 1.309091}, "the recorded second turn");
+        require(!find(state, surface) && body.gateway_wait == 300 && body.animal_traits().yaw == 123.f &&
+                body.animal().timers.no_ai, "one pig turned with the portal");
+        if (ridden) {
+            const auto& a = *state.players.front().avatar;
+            require(a.vehicle == body.id && body.animal().pig.read().rider == alice && a.dimension == lower &&
+                    a.position == circuit::gameplay::detail::boats::player_seat(body) && a.yaw == 100.f &&
+                    !a.portal.active(), "the rider turns with the pig and stays seated");
+        }
+        reopen(state);
+        require(at(trial.advance({}), lower).gateway_wait == 300, "the pig stays in the exit");
+    }
+}
+
 CIRCUIT_TEST("a cooldown runs out only away from the portal") {
     for (auto game : games) {
         Transit trial(game);
