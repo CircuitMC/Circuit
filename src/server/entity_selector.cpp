@@ -743,7 +743,7 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
         }
         if (!near(squared) || !facing(player.yaw, player.pitch)) continue;
         if (!selector.data.empty() && !world.read_player) return std::unexpected(Error::unavailable);
-        if (!stored([&](std::string_view field) { return world.read_player(player.key, field); }, true, false) || 
+        if (!stored([&](std::string_view field) { return world.read_player(player.key, field); }, true, false) ||
             !approved("minecraft:player", {player.dimension, {}, uuid}, player.position)) {
             if (missing) return std::unexpected(Error::unavailable);
             continue;
