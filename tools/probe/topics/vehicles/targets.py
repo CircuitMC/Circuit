@@ -34,7 +34,7 @@ KEYS = "id Pos Motion Health HurtTime DeathTime Fire active_effects HasVisualFir
 
 
 def prepare(context):
-    context.film = Film(context.server)
+    context.film = Film(context.server, *(f"@e[type=!player,x=-500,y=-60,z={z},dx=1000,dy=200,dz=13]" for z in range(1, 99, 14)))
 
 
 def run(context):
