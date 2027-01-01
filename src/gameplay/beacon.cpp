@@ -23,6 +23,8 @@
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <algorithm>
+#include <array>
+#include <span>
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -30,17 +32,21 @@ using contracts::SoundEvent;
 
 // The beacon_base_blocks tag of the official data packs, or the same blocks
 // from minecraft.wiki without them; internal registry blocks, ascending.
-std::vector<std::uint32_t> base_blocks(RuleContext& ctx) {
+constexpr std::array base_names{"minecraft:iron_block", "minecraft:gold_block", "minecraft:emerald_block",
+                                "minecraft:diamond_block", "minecraft:netherite_block"};
+using DefaultBases = std::array<std::uint32_t, base_names.size()>;
+
+std::span<const std::uint32_t> base_blocks(RuleContext& ctx, DefaultBases& fallback) {
     if (const auto* data = ctx.data(); data && !data->beacon_base_blocks.empty()) return data->beacon_base_blocks;
-    std::vector<std::uint32_t> out;
-    for (const auto* name : {"minecraft:iron_block", "minecraft:gold_block", "minecraft:emerald_block", "minecraft:diamond_block",
-                             "minecraft:netherite_block"})
-        if (const auto b = registry::find_block(ctx.bundle().schema.content_release, name)) out.push_back(*b);
+    std::size_t count = 0;
+    for (const auto* name : base_names)
+        if (const auto b = registry::find_block(ctx.bundle().schema.content_release, name)) fallback[count++] = *b;
+    auto out = std::span(fallback).first(count);
     std::ranges::sort(out);
     return out;
 }
 
-bool block_in(const std::vector<std::uint32_t>& blocks, BlockState s) {
+bool block_in(std::span<const std::uint32_t> blocks, BlockState s) {
     const auto state = physics::registry_state_of(s);
     const auto block = state ? registry::block_of(*state) : std::nullopt;
     return block && std::ranges::binary_search(blocks, *block);
@@ -63,7 +69,8 @@ bool beam_open(RuleContext& ctx, BlockPos pos) {
 
 // Complete layers of beacon base blocks under the beacon, up to four.
 std::uint8_t pyramid_levels(RuleContext& ctx, BlockPos pos) {
-    const auto bases = base_blocks(ctx);
+    DefaultBases fallback;
+    const auto bases = base_blocks(ctx, fallback);
     std::uint8_t levels = 0;
     for (std::int32_t k = 1; k <= 4; ++k) {
         const auto y = pos.y - k;
@@ -108,18 +115,23 @@ bool is_beacon_payment(RuleContext& ctx, std::uint16_t item) {
 
 void tick_beacon(RuleContext& ctx, BlockPos pos) {
     if (ctx.now() % 80 != 0) return;
-    auto* be = ctx.block_entity(pos);
+    const auto* be = ctx.peek_block_entity(pos);
     if (!be) return;
     const auto before = be->levels;
-    be->beam = beam_open(ctx, pos);
-    if (be->beam) be->levels = pyramid_levels(ctx, pos);
-    if (be->levels > 0 && be->beam) {
-        if (be->primary != 0) ctx.record(TraceKind::beacon_effects, pos, be->levels, be->primary, be->secondary);
+    const bool open = beam_open(ctx, pos);
+    const auto levels = open ? pyramid_levels(ctx, pos) : before;
+    if (open != be->beam || levels != before) {
+        auto* changed = ctx.block_entity(pos);
+        changed->beam = open;
+        changed->levels = levels;
+    }
+    if (levels > 0 && open) {
+        if (be->primary != 0) ctx.record(TraceKind::beacon_effects, pos, levels, be->primary, be->secondary);
         play(ctx, pos, SoundEvent::beacon_ambient);
     }
-    if (be->levels > before) constructed(ctx, pos, be->levels);
-    if (before == 0 && be->levels > 0) play(ctx, pos, SoundEvent::beacon_activate);
-    else if (before > 0 && be->levels == 0) play(ctx, pos, SoundEvent::beacon_deactivate);
+    if (levels > before) constructed(ctx, pos, levels);
+    if (before == 0 && levels > 0) play(ctx, pos, SoundEvent::beacon_activate);
+    else if (before > 0 && levels == 0) play(ctx, pos, SoundEvent::beacon_deactivate);
 }
 
 void beacon_removed(RuleContext& ctx, BlockPos pos) { play(ctx, pos, SoundEvent::beacon_deactivate); }

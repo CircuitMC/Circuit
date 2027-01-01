@@ -171,6 +171,42 @@ CIRCUIT_TEST("idle brewing stands and crafters keep their displays without marki
     }
 }
 
+CIRCUIT_TEST("a steady beacon still gives powers and plays its sound without marking a column") {
+    const BlockPos beacon{5, 1, 5};
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        Site site(bundle);
+        site.step({area(1, {}, 0), SetGameRule{"randomTickSpeed", 0}});
+        site.rest(4);
+        const auto iron = registry_block("iron_block");
+        std::vector<CommandBody> build;
+        for (int x = 4; x <= 6; ++x)
+            for (int z = 4; z <= 6; ++z) build.push_back(place({x, 0, z}, iron));
+        build.push_back(place(beacon, blocks::beacon()));
+        site.step(std::move(build));
+        site.rest(74);
+        auto state = site.engine->dump();
+        auto& be = state.level(surface).block_entities.at(0).second;
+        require(be.levels == 1 && be.beam, "the default base blocks include iron");
+        be.primary = effects::id("speed").value() + 1;
+        auto data = std::make_shared<GameData>();
+        data->beacon_base_blocks = {registry::block_of(iron.registry_state()).value()};
+        Site restored(bundle, &state, data);
+        restored.rest(80);
+        const auto& events = restored.engine->events();
+        const auto sounds = of_kind(events, TraceKind::sound_played);
+        const auto powers = of_kind(events, TraceKind::beacon_effects);
+        require(restored.engine->close_work() == CloseWork{} && sounds.size() == 1 &&
+                sounds[0].a == static_cast<unsigned>(SoundEvent::beacon_ambient) &&
+                powers.size() == 1 && powers[0].a == 1 && powers[0].b == be.primary, "the next cycle uses the pack tag");
+        restored.step({place({5, 4, 5}, blocks::stone())});
+        restored.rest(79);
+        const auto blocked = restored.engine->block_entity(surface, beacon).value();
+        require(blocked && !blocked->beam && blocked->levels == 1 && restored.engine->changes().block_entities.size() == 1 &&
+                of_kind(restored.engine->events(), TraceKind::beacon_effects).empty(), "blocking the beam preserves its level");
+    }
+}
+
 CIRCUIT_TEST("a hopper inspecting an empty double chest leaves the far column untouched") {
     for (auto version : versions) {
         Site site(**BundleRegistry::select_for_simulation(version));
