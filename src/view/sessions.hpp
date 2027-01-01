@@ -243,6 +243,8 @@ public:
     using Observe = std::function<void(const contracts::TraceRecord&)>;
     void publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe = {});
     // The rules decide whether the attempted pickup succeeds.
+    // The `scale` attribute of this player, as last published.
+    [[nodiscard]] float scale(const Player&) const;
     bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
@@ -272,7 +274,7 @@ private:
         std::uint64_t admission;
         net::ConnId id;
         contracts::Vec3 destination;
-        std::int32_t pose;
+        gameplay::player::Stance pose;
         bool flight; // counts toward the hovering check
     };
     // A client's own position report. Only the first refused report of a

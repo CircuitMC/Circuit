@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/stance.hpp>
 #include <circuit/gameplay/context.hpp>
 
 namespace circuit::gameplay::detail {

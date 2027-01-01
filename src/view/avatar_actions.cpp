@@ -160,7 +160,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             a.spawn && !a.respawning && !a.waiting_for_spawn) {
             if (dead) {
                 auto eye = p.position;
-                eye.y += 1.62;
+                eye.y += gameplay::player::tall(1.62, a.scale());
                 admit(CloseContainer{p.key(), eye, {}, true, client.window ? client.window->location() : std::nullopt}, {p.id});
                 client.window.reset();
             }
@@ -575,7 +575,7 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine& engine) {
     // current one has no room for it.
     if (!commands_.can_admit(1) || !reserve_payload(stack.components.value_bytes())) return;
     auto eye = p.position;
-    eye.y += p.sneaking ? 1.27 : 1.62;
+    eye.y += gameplay::player::tall(p.sneaking ? 1.27 : 1.62, scale(p));
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
     using enum gameplay::food::Special;
     const auto special = use.meal ? use.meal->special : gameplay::food::of(stack.item)->special;

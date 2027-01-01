@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <circuit/gameplay/stance.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <cstdint>

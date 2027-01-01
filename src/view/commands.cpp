@@ -187,9 +187,9 @@ float eye_height(const Sessions::Player& subject, const AvatarView* view, const 
             if (!state) return {};
             return gameplay::physics::collision_boxes(*state, release);
         };
-        pose = gameplay::player::forced_pose(subject.position, shapes);
+        pose = gameplay::player::forced_pose(subject.position, shapes, view->scale());
     }
-    return server::geometry::eye_height(pose, subject.sneaking && !flying);
+    return server::geometry::eye_height({pose, view ? view->scale() : 1.f}, subject.sneaking && !flying);
 }
 
 using server::geometry::facing_angles;
@@ -1593,11 +1593,11 @@ std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view exp
     for (const auto id : listing_order_) {
         const auto& player = players_.at(id);
         const auto& client = clients_.at(id);
-        std::optional<std::int32_t> pose;
+        std::optional<gameplay::player::Stance> pose;
         if (const auto& view = client.avatar; view && view->previous && !view->previous->living.dead &&
             !view->respawning && !view->pending_death) {
             const bool sneak = player.sneaking && player.profile.game_mode != 3 && !view->flying;
-            pose = gameplay::player::Pose{view->forced_pose, sneak}.id();
+            pose = gameplay::player::Pose{view->forced_pose, sneak, view->scale()}.id();
         }
         players.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode,
                            !player.awaiting_position && !client.correction && !client.moving && !client.awaiting_resume,
