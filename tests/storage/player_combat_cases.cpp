@@ -468,6 +468,39 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
     }
 }
 
+CIRCUIT_TEST("player combat keeps the raw damage window through a checkpoint") {
+    // commands/damage on both releases starts the three magic hits at 19 health.
+    constexpr auto magic = static_cast<std::uint8_t>(Harm::magic);
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(game, {}, portal_rules);
+        f.step({PlayerHurt{alice, 1, magic}});
+        for (int i = 0; i < 11; ++i) f.step({});
+        f.step({PlayerHurt{alice, 2.5f, magic}, PlayerHurt{alice, 2.5f, magic}, PlayerHurt{alice, 4, magic}});
+        require(f.health(alice) == 15 && f.inv(alice).avatar->living.last_hurt == 4, "only the raw excess counts");
+        // Fight restores the strict engine before each step.
+        f.step({PlayerHurt{alice, 4, magic}});
+        require(f.health(alice) == 15 && of_kind(f.server->events(), TraceKind::player_hurt).empty(),
+                "the stronger wound still protects against an equal hit after restore");
+    }
+}
+
+CIRCUIT_TEST("player combat restores boosted health and absorption across a rejoin") {
+    // client/attribute_rules measured 24 health and eight extra points on re-entry.
+    const auto boost = effects::id("health_boost").value();
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(game, {}, portal_rules);
+        f.step({PlayerEffect{alice, boost, 0, 600}, PlayerEffect{alice, effects::id("regeneration").value(), 5, 4},
+                PlayerEffect{bob, effects::id("absorption").value(), 1, 600}});
+        for (int i = 0; i < 3; ++i) f.step({});
+        f.step({PlayerPresence{alice, {}, false, false}, PlayerPresence{bob, {}, false, false}});
+        f.step({PlayerResume{alice, 0}, PlayerResume{bob, 0}});
+        require(f.health(alice) == 24 && f.inv(bob).avatar->living.absorption == 8, "both bonuses survive re-entry");
+        f.step({PlayerEffect{alice, boost, 0, 0}, PlayerHurt{bob, 7, static_cast<std::uint8_t>(Harm::fall)}});
+        require(f.health(alice) == 20 && f.health(bob) == 20 && f.inv(bob).avatar->living.absorption == 1,
+                "clearing the cap clamps health and the fall spends extra hearts first");
+    }
+}
+
 CIRCUIT_TEST("a player's most recent attacker survives native restart and pauses while offline") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Fight old(id);
@@ -545,6 +578,27 @@ CIRCUIT_TEST("player combat removes multiple dead presences and respawns once th
             require(of_kind(f.server->events(), TraceKind::command_rejected).size() == 2 &&
                     f.before.state.overworld().presences.size() == 2, "single respawn");
         }
+    }
+}
+
+CIRCUIT_TEST("player combat drops items before experience and never repeats the award on respawn") {
+    // client/xp_death: three levels and five points drop 21 points as 17, 3 and 1.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(game, {}, portal_rules);
+        f.step({SetPlayerSlot{alice, 36, {items::stone, 16}}, ChangeExperience{alice, 3, true, true},
+                ChangeExperience{alice, 5, false, false}});
+        f.step({PlayerHurt{alice, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        const auto& drops = f.before.state.overworld().entities;
+        require(drops.size() == 4 && drops[0].kind == EntityKind::item && drops[0].item().stack == ItemStack{items::stone, 16},
+                "the inventory drops first");
+        constexpr int points[]{17, 3, 1};
+        for (std::size_t i = 0; i < std::size(points); ++i)
+            require(drops[i + 1].kind == EntityKind::experience_orb && drops[i + 1].orb().experience == points[i],
+                    "only the levels contribute to the award");
+        f.step({PlayerRespawn{alice, {9.5, 1, 9.5}}});
+        const auto body = f.inv(alice);
+        require(!body.avatar->living.dead && body.slots[36].empty() && !body.xp_level && !body.xp_total &&
+                !body.xp_progress && f.before.state.overworld().entities.size() == 4, "a single award through restart");
     }
 }
 

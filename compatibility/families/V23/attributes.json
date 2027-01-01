@@ -17,7 +17,7 @@
     "client/ench_attributes",
     "data/item_attributes"
   ],
-  "note": "Equipment modifiers and attribute commands change supported values.",
+  "note": "Equipment and effects modify player attributes. The attribute command reads base values, active modifiers and resulting values.",
   "sources": [
     "src/gameplay/attributes.cpp",
     "src/gameplay/equipment.cpp",
