@@ -134,14 +134,17 @@ const stages = {
     await hero.help('a pool of lava and one of water', `fill ${p.x + 2} ${p.y - 1} ${p.z - 2} ${p.x + 6} ${p.y + 5} ${p.z + 3} air`,
       `fill ${p.x + 2} ${p.y - 3} ${p.z - 2} ${p.x + 6} ${p.y - 1} ${p.z + 3} stone`,
       `fill ${p.x + 3} ${p.y - 1} ${p.z - 1} ${p.x + 5} ${p.y - 1} ${p.z + 2} lava`,
+      `fill ${p.x - 5} ${p.y} ${p.z - 1} ${p.x + 1} ${p.y + 4} ${p.z + 2} air`, `fill ${p.x - 5} ${p.y - 3} ${p.z - 1} ${p.x - 1} ${p.y - 1} ${p.z + 2} stone`,
       `fill ${p.x - 4} ${p.y - 1} ${p.z} ${p.x - 3} ${p.y - 1} ${p.z + 1} water`, `setblock ${p.x} ${p.y - 1} ${p.z} stone`)
     await sleep(1500)
     const pour = async (kind, cell) => {
-      await hero.hold(kind)
-      await hero.bot.lookAt(cell.offset(0.5, 0.9, 0.5), true)
-      await sleep(150)
-      hero.bot.activateItem()
-      await sleep(700)
+      for (let n = 0; n < 4 && hero.count(kind); n++) {
+        await hero.hold(kind)
+        await hero.bot.lookAt(cell.offset(0.5, 0.9, 0.5), true)
+        await sleep(300)
+        hero.bot.activateItem()
+        await sleep(700)
+      }
     }
     await hero.walk(new Vec3(p.x - 2, p.y, p.z), 1)
     await pour('bucket', new Vec3(p.x - 3, p.y - 1, p.z))
@@ -150,7 +153,7 @@ const stages = {
     await pour('water_bucket', new Vec3(p.x + 2, p.y - 1, p.z))
     await sleep(6000)
     const source = new Vec3(p.x + 2, p.y, p.z)
-    for (let n = 0; n < 4 && hero.count('bucket'); n++) await pour('bucket', source.offset(0, -0.4, 0))
+    await pour('bucket', source.offset(0, -0.4, 0))
     await sleep(4000)
     const pool = hero.bot.findBlocks({ matching: hero.bot.registry.blocksByName.obsidian.id, maxDistance: 10, count: 12 })
     need(pool.length >= 10, `the water made ${pool.length} obsidian`)
@@ -486,6 +489,29 @@ const stages = {
   }
 }
 
+// What a stage finds when those before it did not run.
+const KIT = {
+  stone: ['wooden_pickaxe', 'spruce_planks 16', 'stick 8'], iron: ['stone_pickaxe 2', 'furnace', 'crafting_table', 'coal 8', 'spruce_planks 16', 'stick 8'],
+  diamonds: ['iron_pickaxe', 'crafting_table', 'stick 4'], obsidian: ['bucket', 'diamond_pickaxe'],
+  portal: ['obsidian 10', 'iron_ingot', 'flint', 'cobblestone 64', 'crafting_table'], blazes: ['iron_sword', 'shield', 'cooked_beef 32'],
+  endermen: ['iron_sword', 'cooked_beef 32'], eyes: ['blaze_rod 7', 'ender_pearl 14', 'crafting_table'], stronghold: ['ender_eye 14'],
+  beacon: ['nether_star', 'crafting_table']
+}
+const WHERE = { blazes: [8.5, 80, 8.5, 'the_nether'], endermen: [8.5, 80, 8.5, 'the_nether'], dragon: [100.5, 49, 0.5, 'the_end'] }
+const done = new Set()
+async function outfit (name) {
+  const order = Object.keys(stages)
+  const before = order[order.indexOf(name) - 1]
+  if (!before || done.has(before)) return
+  await hero.help('a stage that did not run', ...(KIT[name] || []).map((kind) => `give ${hero.name} ${kind}`))
+  if (WHERE[name]) await hero.move(...WHERE[name])
+  if (name === 'stronghold') {
+    const answer = await hero.command('locate structure minecraft:stronghold', /\[(-?\d+), ~, (-?\d+)\]|not find/)
+    places.stronghold = answer.match(/\[(-?\d+), ~, (-?\d+)\]/).slice(1).map(Number)
+  }
+  await sleep(500)
+}
+
 serve({
   join: () => hero.join(),
   leave: () => hero.leave(),
@@ -494,7 +520,9 @@ serve({
     note('stage', name)
     await hero.command('time set day')
     const deaths = hero.deaths
+    await outfit(name)
     const result = await stages[name]()
+    done.add(name)
     await sleep(500)
     return { ...result, died: hero.deaths - deaths, helped: hero.helped }
   },
