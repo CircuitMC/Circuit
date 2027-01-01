@@ -251,14 +251,14 @@
 > tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:stick","count":3}}}
 = 1 1
 < {hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:stick"}},text:"a"}
-> tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:nope"}}}
+- tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:nope"}}}
 = -
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: minecraft:nope; Second: Not a string: {\"id\":\"minecraft:nope\"}; Second: No key value in MapLike[{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}}"},color:"gray",extra:[{"":"..."},{"":"t:nope\"}}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {"text":"a","hoverEvent":{"action":"show_item","value":"{id:\"minecraft:stick\",count:1}"}}
 = 1 1
 < {hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},text:"a"}
-> tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:stick","components":{"minecraft:damage":1}}}}
+- tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:stick","components":{"minecraft:damage":1}}}}
 = 1 1
 < {hoverEvent:{action:"show_item",contents:{components:{"minecraft:damage":1},count:1,id:"minecraft:stick"}},text:"a"}
 > tellraw @a {"text":"a","hoverEvent":{"action":"show_entity","contents":{"type":"minecraft:pig","id":"00000000-0000-0001-0000-000000000002","name":"b"}}}

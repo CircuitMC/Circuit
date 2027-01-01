@@ -2,6 +2,7 @@
 #include "entity_data.hpp"
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
+#include "anvil_undead.hpp"
 #include "enderman_data.hpp"
 #include "item_argument.hpp"
 #include "item_defaults.hpp"
@@ -390,6 +391,11 @@ struct Loader {
         const auto* chosen = data.find("UUID");
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
+        // A saved zombie holds the modifiers of its effects, which a command leaves out.
+        if (id == "minecraft:zombie" && data.find("active_effects") && !data.find("attributes")) {
+            std::vector<std::string> added;
+            if (auto whole = anvil::undead::repair_zombie(*saved, bundle.protocol, added)) saved = std::move(whole);
+        }
         auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
         if (!body || !storage::valid_components(*body)) return std::unexpected(unsupported);
         // Optional fields have no default to compare in loses(). Do

@@ -366,7 +366,7 @@
 ~ scoreboard players set #n c 0
 ~ scoreboard players set #after c 0
 ~ scoreboard players set #s c 0
-> execute as @e[type=armor_stand] run function lab:loop
+- execute as @e[type=armor_stand] run function lab:loop
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:loop"]}
 < {translate:"commands.function.scheduled.single",with:["lab:loop"]}
@@ -470,7 +470,7 @@
 ~ scoreboard players set #n c 0
 ~ scoreboard players set #after c 0
 ~ scoreboard players set #s c 0
-> execute as @e[type=armor_stand] run function lab:loop
+- execute as @e[type=armor_stand] run function lab:loop
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:loop"]}
 < {translate:"commands.function.scheduled.single",with:["lab:loop"]}

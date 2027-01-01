@@ -439,10 +439,10 @@
 = -
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: odd"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run scoreboard objectives add o1 dummy {\"text\":\"a\",\"color\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":" o1 dummy "},{color:"red",text:"{\"text\":\"a\",\"color\":\"odd\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> summon pig ~ ~ ~ {CustomName:{text:"a",color:"odd"},Tags:["q"]}
+- summon pig ~ ~ ~ {CustomName:{text:"a",color:"odd"},Tags:["q"]}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:"a",uuid:U},insertion:U,text:"a"}]}
-> data get entity @e[tag=q,limit=1] CustomName
+- data get entity @e[tag=q,limit=1] CustomName
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:"a",uuid:U},insertion:U,text:"a"},{extra:[{"":"\""},{color:"green",text:"a"},{"":"\""}],text:""}]}
 > summon pig ~ ~ ~ {CustomName:'{"text":"a","color":"odd"}',Tags:["r"]}

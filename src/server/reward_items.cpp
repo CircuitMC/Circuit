@@ -425,8 +425,8 @@ void settle_components(const Kit& kit, ItemStack& stack) {
 }
 
 ItemText item_text(const Json& v, const Json* entity, const protocol::ContentTables& tables) {
-    if (auto text = item_metadata::pack_text(v, tables.protocol())) return {std::move(*text)};
-    auto form = text::read(v, tables);
+    auto form = item_metadata::pack_text(v, tables.protocol());
+    if (!form) form = text::read(v, tables);
     if (!form) unsupported("item text");
     // Without an entity the parts stay in the item as they are written.
     if (!entity || !text::dynamic(*form)) return {std::move(*form)};

@@ -599,7 +599,7 @@
 > advancement revoke @s from lab:show/task
 = 1 5
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":5},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
-> advancement grant @s through lab:show/task
+- advancement grant @s through lab:show/task
 = 1 5
 < {translate:"chat.type.advancement.task",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:{color:"red",extra:[{"":"\n"},{translate:"item.minecraft.stick"}],text:"Task"}},text:"Task"}]}]}
 < {translate:"chat.type.advancement.task",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:{color:"green",extra:["\n","D"],text:"Hidden"}},text:"Hidden"}]}]}

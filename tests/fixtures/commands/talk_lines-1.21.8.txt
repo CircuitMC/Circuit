@@ -161,7 +161,7 @@
 > function lab:very_long
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:very_long"]}
-> function lab:longest
+- function lab:longest
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:longest"]}
 > function lab:many_parts

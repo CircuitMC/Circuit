@@ -327,23 +327,23 @@
 < {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
 # longest
 ~ data modify storage lab:s v set value old
-> function lab:below
+- function lab:below
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:below"]}
-> execute store result storage lab:s w int 1 run data get storage lab:s v
+- execute store result storage lab:s w int 1 run data get storage lab:s v
 = 1 1999961
 < {color:"red",translate:"multiplayer.message_not_delivered",with:[{color:"yellow",text:"Storage lab:s has the following contents: \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"}]}
-> data get storage lab:s w
+- data get storage lab:s w
 = 1 1999961
 < {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"1999961"}],text:""}]}
 ~ data modify storage lab:s v set value old
-> function lab:at
+- function lab:at
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:at"]}
-> execute store result storage lab:s w int 1 run data get storage lab:s v
+- execute store result storage lab:s w int 1 run data get storage lab:s v
 = 1 1999962
 < {color:"red",translate:"multiplayer.message_not_delivered",with:[{color:"yellow",text:"Storage lab:s has the following contents: \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"}]}
-> data get storage lab:s w
+- data get storage lab:s w
 = 1 1999962
 < {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"1999962"}],text:""}]}
 ~ data modify storage lab:s v set value old
@@ -357,13 +357,13 @@
 = 1 3
 < {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"3"}],text:""}]}
 ~ data modify storage lab:s v set value old
-> function lab:parts
+- function lab:parts
 = -
 < {translate:"commands.function.scheduled.single",with:["lab:parts"]}
-> execute store result storage lab:s w int 1 run data get storage lab:s v
+- execute store result storage lab:s w int 1 run data get storage lab:s v
 = 1 1999001
 < {color:"red",translate:"multiplayer.message_not_delivered",with:[{color:"yellow",text:"Storage lab:s has the following contents: \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"}]}
-> data get storage lab:s w
+- data get storage lab:s w
 = 1 1999001
 < {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"1999001"}],text:""}]}
 ~ data modify storage lab:s v set value old

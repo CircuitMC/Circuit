@@ -35,6 +35,8 @@ def snbt(tag):
     if kind == "string":
         return _quote(value)
     if kind.endswith("Array"):
+        if kind == "longArray":     # the client gives each as its upper and lower 32 bits
+            value = [n if isinstance(n, int) else (n[0] << 32) | (n[1] & 0xffffffff) for n in value]
         return "[" + {"byteArray": "B", "intArray": "I", "longArray": "L"}[kind] + ";" + ",".join(map(str, value)) + "]"
     if kind in ("float", "double"):
         return f"{int(value) if float(value).is_integer() else value}{kind[0]}"

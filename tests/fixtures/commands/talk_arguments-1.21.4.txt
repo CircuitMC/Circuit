@@ -23,10 +23,10 @@
 < {translate:"a",with:[I;70000,80000]}
 > tellraw @a {"translate":"a","with":[5000000000]}
 = 1 1
-< {translate:"a",with:[L;[1, 705032704]]}
+< {translate:"a",with:[L;5000000000]}
 > tellraw @a {"translate":"a","with":[5000000000,6000000000]}
 = 1 1
-< {translate:"a",with:[L;[1, 705032704],[1, 1705032704]]}
+< {translate:"a",with:[L;5000000000,6000000000]}
 > tellraw @a {"translate":"a","with":[1.5]}
 = 1 1
 < {translate:"a",with:[1.5f]}
@@ -89,7 +89,7 @@
 < {translate:"a",with:[B;1]}
 > tellraw @a {"translate":"a","with":[2147483648]}
 = 1 1
-< {translate:"a",with:[L;[0, -2147483648]]}
+< {translate:"a",with:[L;2147483648]}
 > tellraw @a {"translate":"a","with":[null]}
 = -
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"translate\":\"a\",\"with\":[null]}; Second: Not a json array: {\"translate\":\"a\",\"with\":[null]}; Second: No matching codec found"]}],text:""}
@@ -181,25 +181,25 @@
 > title @a actionbar {"translate":"a","with":[1,"b"]}
 = 1 1
 < {translate:"commands.title.show.actionbar.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
-> bossbar add a:b {"translate":"a","with":[1,2]}
+- bossbar add a:b {"translate":"a","with":[1,2]}
 = 1 1
 < {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[B;1,2]}]}]}
-> bossbar get a:b max
+- bossbar get a:b max
 = 1 100
 < {translate:"commands.bossbar.get.max",with:[{color:"white",hoverEvent:{action:"show_text",contents:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[B;1,2]}]},{"":100}]}
-> bossbar list
+- bossbar list
 = 1 1
 < {translate:"commands.bossbar.list.bars.some",with:[{"":1},{color:"white",hoverEvent:{action:"show_text",contents:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[B;1,2]}]}]}
-> team add t {"translate":"a","with":[1,2]}
+- team add t {"translate":"a","with":[1,2]}
 = 1 1
 < {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"t"},insertion:"t",translate:"a",with:[B;1,2]}]}]}
-> team list t
+- team list t
 = 1 0
 < {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"t"},insertion:"t",translate:"a",with:[B;1,2]}]}]}
-> scoreboard objectives add o dummy {"translate":"a","with":[1,2.5]}
+- scoreboard objectives add o dummy {"translate":"a","with":[1,2.5]}
 = 1 3
 < {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},translate:"a",with:[{"":1b},{"":2.5f}]}]}]}
-> scoreboard objectives list
+- scoreboard objectives list
 = 1 3
 < {translate:"commands.scoreboard.objectives.list.success",with:[{"":3},{extra:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},translate:"a",with:[{"":1b},{"":2.5f}]}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]}],text:""}]}
 > give @s stone[custom_name='{"translate":"a","with":[1,2]}']
@@ -239,7 +239,7 @@
 = 1 4
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:written_book_content"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"title"},{"":": "},{"":"{"},{color:"aqua",text:"raw"},{"":": "},{"":"\""},{color:"green",text:"t"},{"":"\""},{"":"}"},{"":", "},{color:"aqua",text:"author"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"pages"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"raw"},{"":": "},{"":"'"},{color:"green",text:"{\"translate\":\"a\",\"with\":[1,2]}"},{"":"'"},{"":"}"},{"":"]"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:written_book"},{"":"\""},{"":"}"}],text:""}]}
 ~ clear @s
-> give @s written_book[written_book_content={title:"t",author:"a",pages:[{translate:"a",with:[1,2]}]}]
+- give @s written_book[written_book_content={title:"t",author:"a",pages:[{translate:"a",with:[1,2]}]}]
 = -
 < {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:written_book_content","Failed to parse either. First: No key raw in MapLike[{translate:\"a\",with:[1,2]}]; Second: Not a string"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s written_book[written_book_content={title:\"t\",author:\"a\",pages:[{translate:\"a\",with:[1,2]}]}]"},color:"gray",extra:[{"":"..."},{"":"k_content="},{color:"red",text:"{title:\"t\",author:\"a\",pages:[{translate:\"a\",with:[1,2]}]}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

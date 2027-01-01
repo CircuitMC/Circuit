@@ -9,7 +9,7 @@
 = -
 < {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run give @s bow!"},color:"gray",extra:[{"":"..."},{"":"ive @s bow"},{color:"red",text:"!",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-> give @s air[damage=1]
+- give @s air[damage=1]
 = 1 1
 < {translate:"commands.give.success.single",with:[{"":1},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 > give @s bow[x={}]

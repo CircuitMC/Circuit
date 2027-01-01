@@ -181,7 +181,7 @@
 ~ setblock 20 -60 0 furnace
 ~ item replace block 20 -60 0 container.1 with coal
 ~ item replace block 20 -60 0 container.0 with flint 3
-> data get block 20 -60 0 cooking_total_time
+- data get block 20 -60 0 cooking_total_time
 = 1 24064
 < {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"24064"},{color:"red",text:"s"}],text:""}]}
 ~ setblock 20 -60 0 air
@@ -373,7 +373,7 @@
 < {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{"":"{"},{extra:[{color:"aqua",text:"lab:xp_large"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"3"},{"":"}"}],text:""}]}
 ~ setblock 20 -60 0 air destroy
 . 1
-> execute as @e[type=experience_orb,limit=1] run data get entity @s Value
+- execute as @e[type=experience_orb,limit=1] run data get entity @s Value
 = -
 ~ kill @e[type=item]
 ~ kill @e[type=experience_orb]

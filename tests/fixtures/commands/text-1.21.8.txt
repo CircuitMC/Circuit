@@ -83,7 +83,7 @@
 < ""
 > tellraw @a {"score":{"name":"@e[type=pig,limit=1]","objective":"o1"}}
 < "3"
-- tellraw @a {"score":{"name":"@s"}}
+> tellraw @a {"score":{"name":"@s"}}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {score:{name:\"@s\"}}; Second: No matching codec found"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tellraw @a {\"score\":{\"name\":\"@s\"}}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{\"score\":{\"name\":\"@s\"}}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {"score":{"name":"@s","objective":"o1","value":"7"}}
@@ -157,7 +157,7 @@
 < "5"
 > tellraw @a {"type":"nbt","source":"storage","nbt":"v.b","storage":"t:s"}
 < "str"
-- tellraw @a {"type":"text","selector":"@s"}
+> tellraw @a {"type":"text","selector":"@s"}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {selector:\"@s\",type:\"text\"}; Second: No key text in MapLike[{selector:\"@s\",type:\"text\"}]"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tellraw @a {\"type\":\"text\",\"selector\":\"@s\"}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{\"type\":\"text\",\"selector\":\"@s\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a 5

@@ -169,25 +169,25 @@
 > title @a actionbar {"translate":"a","with":[1,"b"]}
 = 1 1
 < {translate:"commands.title.show.actionbar.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
-> bossbar add a:b {"translate":"a","with":[1,2]}
+- bossbar add a:b {"translate":"a","with":[1,2]}
 = 1 1
 < {translate:"commands.bossbar.create.success",with:[{color:"white",hover_event:{action:"show_text",value:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[1,2]}]}]}
-> bossbar get a:b max
+- bossbar get a:b max
 = 1 100
 < {translate:"commands.bossbar.get.max",with:[{color:"white",hover_event:{action:"show_text",value:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[1,2]}]},{"":100}]}
-> bossbar list
+- bossbar list
 = 1 1
 < {translate:"commands.bossbar.list.bars.some",with:[{"":1},{color:"white",hover_event:{action:"show_text",value:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[1,2]}]}]}
-> team add t {"translate":"a","with":[1,2]}
+- team add t {"translate":"a","with":[1,2]}
 = 1 1
 < {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t"},insertion:"t",translate:"a",with:[1,2]}]}]}
-> team list t
+- team list t
 = 1 0
 < {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t"},insertion:"t",translate:"a",with:[1,2]}]}]}
-> scoreboard objectives add o dummy {"translate":"a","with":[1,2.5]}
+- scoreboard objectives add o dummy {"translate":"a","with":[1,2.5]}
 = 1 3
 < {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},translate:"a",with:[{"":1},{"":2.5d}]}]}]}
-> scoreboard objectives list
+- scoreboard objectives list
 = 1 3
 < {translate:"commands.scoreboard.objectives.list.success",with:[{"":3},{extra:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},translate:"a",with:[{"":1},{"":2.5d}]}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zR"},text:"zR"}]}],text:""}]}
 > give @s stone[custom_name='{"translate":"a","with":[1,2]}']
