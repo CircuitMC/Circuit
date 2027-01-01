@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Growth from snowballs and healing in rain, under cover and at cloud height",
+  "families": ["V19", "V23", "V24", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "happy_ghast"],
+  "minutes": 4,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 47]},
+  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0}
+}

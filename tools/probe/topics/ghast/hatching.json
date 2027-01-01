@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Dried ghasts placed dry, submerged, drained, covered or unloaded",
+  "families": ["V13", "V19", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "dried_ghast", "happy_ghast"],
+  "minutes": 8,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0}
+}

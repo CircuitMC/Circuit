@@ -134,7 +134,8 @@ class Player(Client):
         pass
 
     def rows(self):
-        return []
+        return [["rx", "spawn_entity", {"objectUUID": who, "entityId": i, "type": 1, "x": 0, "y": -60, "z": 2}]
+                for i, who in enumerate(self.server.summoned)]
 
     def quit(self):
         pass
@@ -147,6 +148,7 @@ class Dry(server.Server):
     def __init__(self, tree, version, probe):
         self.tree, self.version, self.probe = tree, version, probe
         self.clients, self.time = [], 0
+        self.summoned = []
 
     def check(self, line):
         self.tree.check(line, "minecart_improvements" in self.probe.data.get("feature_packs", []))
@@ -176,6 +178,14 @@ class Dry(server.Server):
 
     def answer(self, line):
         self.check(line)
+        if line == "kill @e[type=!player]":
+            self.summoned.clear()
+        if match := re.search(r"UUID:\[I;7,0,0,(\d+)\]", line):
+            self.summoned.append(f"00000007-0000-0000-0000-{int(match[1]):012x}")
+        if "data get storage" in line:
+            return ["Storage x has the following contents: [{state:0,t:0}]"]
+        if "data get block" in line:
+            return ["Block at 1, 2, 3 has the following block data: []"]
         if "data get entity" in line:
             value = {"Pos": "[17.5d, -60.0d, 8.5d]", "UUID": "[I;1,2,3,4]"}.get(line.split()[-1], "1b")
             return [f"alice has the following entity data: {value}"]
@@ -228,7 +238,8 @@ class Scenes(unittest.TestCase):
                         self.assertNotIn(name, cases)
                         cases[name] = json.dumps(value, allow_nan=False)
 
-                    context = probes.Context(probe, version, s, SimpleNamespace(row=row))
+                    reports = SimpleNamespace(names=lambda key: {1: "pig"})
+                    context = probes.Context(probe, version, s, SimpleNamespace(row=row), reports)
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(context)

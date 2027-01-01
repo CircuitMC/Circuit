@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Read a frozen scene. Keep packet order, omit chat markers and resolve registry numbers."""
+import struct
+
 from . import ProbeError, snbt
 from .clicking import HEARD, text_of, told
 from .client import simple
@@ -112,6 +114,27 @@ def packets(context, rows, keep):
 
 def window(rows):
     return next((p["windowId"] for way, name, p in rows if way == "rx" and name == "open_window"), None)
+
+
+def vehicle(client, x, y, z, yaw=0, pitch=0, paddle=False):
+    """Use the recorded wire layout, independent of the client's packet spellings."""
+    def send(key, payload):
+        client.request(op="raw", hex=client.server.version.name("vehicle_packet", key) + payload.hex())
+    send("input", b"\x01")
+    if paddle:
+        send("paddle", b"\x01\x01")
+    send("move", struct.pack(">dddff?", x, y, z, yaw, pitch, False))
+    client.request(op="settle")
+
+
+def dismount(client):
+    client.sneak(True)
+    client.request(op="raw", hex=client.server.version.name("vehicle_packet", "input") + "20")
+    client.request(op="settle")
+    client.server.step()
+    client.sneak(False)
+    client.request(op="raw", hex=client.server.version.name("vehicle_packet", "input") + "00")
+    client.request(op="settle")
 
 
 def load(server, level, x, z, east=None, south=None):

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Mount equipment and shears by hand and dispenser, with and without a rider",
+  "families": ["V21", "V24", "V16", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0}
+}

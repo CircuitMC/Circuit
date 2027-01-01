@@ -84,6 +84,11 @@
       "detect_each": "summon {} 0 300 0",
       "keys": ["thrown_splash_potion", "thrown_lingering_potion"]
     },
+    "vehicle_packet": {
+      "question": "Which serverbound play packet carries each vehicle input?",
+      "manual": "Single-byte packet ids in hexadecimal from Circuit's protocol packet tables, with layouts in view/input_codec.cpp.",
+      "keys": ["move", "paddle", "input"]
+    },
     "pack_folder": {
       "question": "Folders of a data pack.",
       "manual": "The generated data of the server, or a pack with one function that is then called.",

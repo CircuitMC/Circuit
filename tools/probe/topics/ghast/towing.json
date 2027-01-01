@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Lead transfer, stretch, loss and travel as seen by both ends",
+  "families": ["V19", "V21", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "happy_ghast"],
+  "minutes": 6,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0}
+}

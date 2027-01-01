@@ -72,6 +72,11 @@
       "worldgen/placed_feature": "worldgen/placed_feature",
       "worldgen/structure": "worldgen/structure",
       "worldgen/template_pool": "worldgen/template_pool"
+    },
+    "vehicle_packet": {
+      "move": "20",
+      "paddle": "21",
+      "input": "29"
     }
   },
   "capabilities": {
