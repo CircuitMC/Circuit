@@ -2,9 +2,10 @@
 """Where a search without an exit builds the new frame. Every trial empties the target area
 of the Nether first, so the only ground is the one the case puts there. An exit on a floating
 platform at y=70 or above, away from the floor, means that the floor was refused. `cover` lies
-on grass blocks, `floor` is a layer on stone, and `there` says that the layer was still whole at the target. The scattered slabs are the same in every run
-because they are written from a fixed sequence. They give the order of preference between height,
-distance, free sides and narrow ground. `height` has no ground at all. Seed 1729.
+on grass blocks, `floor` is a layer on stone, and `there` says that the layer was still whole at
+the target. `built` are the commands that made the ground, run in the Nether. The scattered slabs
+are the same in every run because they are written from a fixed sequence. They give the order of
+preference between height, distance, free sides and narrow ground. `height` has no ground at all. Seed 1729.
 """
 from random import Random
 
@@ -35,13 +36,14 @@ def run(context):
     def trial(layout, axis="x", y=64.25):
         bare(s)
         s.setup(*("?" + NETHER + line for line in layout))
-        return through(s, *((1.0, y, 0.5) if axis == "x" else (4.5, y, 1.0)))
+        return {"built": layout, **through(s, *((1.0, y, 0.5) if axis == "x" else (4.5, y, 1.0)))}
 
     def layer(y, block, layout):
         bare(s)
-        s.setup(*(NETHER + line for line in layout), f"?{NETHER}fill -19 {y} -19 19 {y} 19 {block}")
+        top = f"fill -19 {y} -19 19 {y} 19 {block}"
+        s.setup(*(NETHER + line for line in layout), f"?{NETHER}{top}")
         there = passed(s.ask(f"execute in minecraft:the_nether if block 0 {y} 0 {block}"))
-        return {"there": there, **through(s, 1.0, 64.25, .5)}
+        return {"there": there, "built": [*layout, top], **through(s, 1.0, 64.25, .5)}
     for cover in COVERS:
         if cover.partition("[")[0] in known:
             context.case(f"cover {cover}", lambda: layer(41, cover, ["fill -19 40 -19 19 40 19 grass_block"]))
@@ -73,13 +75,11 @@ def run(context):
         def high():
             frame(s, 8, y, 8)
             bare(s)
-            return through(s, 9.0, y + .25, 8.5)
+            return {"built": [], **through(s, 9.0, y + .25, 8.5)}
         context.case(f"height {y}", high)
     for axis in "xz":
         context.case(f"nothing along {axis}", lambda: trial([], axis))
 
     def below():
-        bare(s)
-        s.setup(NETHER + "fill -6 60 -6 6 90 6 netherrack", NETHER + "setblock 0 70 0 chest")
-        return through(s, 1.0, 64.25, .5)
+        return trial(["fill -6 60 -6 6 90 6 netherrack", "setblock 0 70 0 chest"])
     context.case("solid block around the target", below)
