@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 from probekit import ProbeError, probes, runner, scene, server, versions
 
 SCENES = (
+    "cmdblocks/placement", "cmdblocks/joints", "cmdblocks/chain", "cmdblocks/carts",
     "admin/admission",
     "join/returns", "join/latency", "admin/idle",
     "chat/teams", "chat/locator", "chat/notices",

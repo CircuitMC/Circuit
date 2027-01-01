@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Structure reactivation across a column boundary with and without a restart",
+  "families": ["V31", "V14", "V05"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 31, 15], "properties":{"enable-command-block": true}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0}
+}

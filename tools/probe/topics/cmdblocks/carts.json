@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Activator delay across unload and two carts on a detector",
+  "families": ["V31", "V21", "V14"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [1024, 0, 1024, 0], "properties":{"enable-command-block": true}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "mob_loot": false}
+}

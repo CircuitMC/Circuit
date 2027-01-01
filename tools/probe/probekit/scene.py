@@ -25,6 +25,10 @@ def wire(client, name, fields):
     client.request(op="raw", hex=(varint(packet) + fields).hex())
 
 
+def template(version, size, palette, blocks):
+    return {"DataVersion": version.data_version, "size": size, "palette": palette, "blocks": blocks, "entities": []}
+
+
 def player_slots(name, stacks):
     return [f"item replace entity {name} container.{index} with {stack}" for index, stack in enumerate(stacks)]
 
