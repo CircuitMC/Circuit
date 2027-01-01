@@ -6,11 +6,9 @@ cure-specific pricing from a reputation discount. The 65 XP sale crosses one thr
 under Circuit's rules. Seed 379, one complete ladder at every workstation per price treatment.
 Random additional offers are recorded for context. Use the stock samples for their frequencies.
 """
-import uuid
-
 from probekit import ProbeError
 from probekit.merchants import OTHER, SALE, STATIONS, open_window, resident, seller
-from probekit.scenes import MENU, Scene, entity, history, journal, player_slots, value
+from probekit.scenes import MENU, Scene, entity, handle, history, journal, player_slots, value
 
 
 def prepare(context):
@@ -34,10 +32,7 @@ def run(context):
             raise ProbeError("the apple did not start a cure")
         stage.setup(f"data modify entity {patient} ConversionTime set value 5")
         server.step(12)
-        who = value(server.ask("data get entity @e[type=villager,limit=1] UUID"))
-        if not who:
-            raise ProbeError("no cured seller")
-        return str(uuid.UUID(bytes=b"".join(n.to_bytes(4, "big", signed=True) for n in who)))
+        return handle(value(server.ask("data get entity @e[type=villager,limit=1] UUID")))
 
     def ladder(job, treatment):
         stage.clear((.5, .5))

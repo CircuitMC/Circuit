@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Observations shared by the animal, door and village scenes."""
 import re
+import uuid
 
 from . import ProbeError, snbt
 from .clicking import HEARD, told
@@ -34,6 +35,12 @@ def value(lines):
 
 def fields(data, keys):
     return {key: data[key] for key in keys.split() if key in data} if data is not None else None
+
+
+def handle(numbers):
+    if not isinstance(numbers, list) or len(numbers) != 4:
+        raise ProbeError("missing entity UUID")
+    return str(uuid.UUID(bytes=b"".join(n.to_bytes(4, "big", signed=True) for n in numbers)))
 
 
 def entity(server, who, keys):

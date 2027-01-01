@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Late gossip, panic and natural golem memories across removal and dimension travel",
+  "families": ["V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data", "storage_log"],
+  "minutes": 8,
+  "seed": 431,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}
