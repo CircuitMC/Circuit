@@ -118,7 +118,7 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         (void)server.command("summon cow 9 -60 5 {Tags:[\"c\"],NoAI:1b,Passengers:[{id:\"chicken\",NoAI:1b},{id:\"armor_stand\"}]}");
         const auto riders = [&] {
             for (const auto& e : server.engine->dump().overworld().entities)
-                if (e.kind == EntityKind::cow) return gameplay::detail::travel::riders(e);
+                if (e.kind == EntityKind::cow && e.position.x < 10) return gameplay::detail::travel::riders(e);
             return std::vector<EntityId>{};
         };
         const auto before = riders();
