@@ -948,40 +948,40 @@ $ one/pack.mcmeta {}
 = 1 1
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # create
-- datapack create demo {text:"Example"}
+> datapack create demo {text:"Example"}
 = 1 1
 < {translate:"commands.datapack.create.success",with:["demo"]}
-- datapack create demo "again"
+> datapack create demo "again"
 = 0 0
 < {color:"red",extra:[{translate:"commands.datapack.create.already_exists",with:["demo"]}],text:""}
-- datapack create Bad_Name "x"
+> datapack create Bad_Name "x"
 = 0 0
 < {color:"red",extra:[{translate:"commands.datapack.create.invalid_name",with:["Bad_Name"]}],text:""}
-- datapack create "with space" "x"
+> datapack create "with space" "x"
 = 0 0
 < {color:"red",extra:[{translate:"commands.datapack.create.invalid_name",with:["with space"]}],text:""}
-- datapack create plain Example
+> datapack create plain Example
 = 1 1
 < {translate:"commands.datapack.create.success",with:["plain"]}
-- datapack create one "x"
+> datapack create one "x"
 = 0 0
 < {color:"red",extra:[{translate:"commands.datapack.create.already_exists",with:["one"]}],text:""}
-- datapack list
+> datapack list
 = 1 5
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hover_event:{action:"show_text",value:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.success",with:[{"":2},{extra:[{color:"red",hover_event:{action:"show_text",value:{extra:["demo","\n","Example"],text:""}},insertion:"\"file/demo\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/demo"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"red",hover_event:{action:"show_text",value:{extra:["plain","\n","Example"],text:""}},insertion:"\"file/plain\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/plain"},{translate:"pack.source.world"}]}]}],text:""}]}
-- datapack enable "file/demo"
+> datapack enable "file/demo"
 = 1 4
 < {translate:"commands.datapack.modify.enable",with:[{color:"green",hover_event:{action:"show_text",value:{extra:["demo","\n","Example"],text:""}},insertion:"\"file/demo\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/demo"},{translate:"pack.source.world"}]}]}]}
 . 3
-- datapack list enabled
+> datapack list enabled
 = 1 4
 < {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hover_event:{action:"show_text",value:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["demo","\n","Example"],text:""}},insertion:"\"file/demo\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/demo"},{translate:"pack.source.world"}]}]}],text:""}]}
 > reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- datapack list
+> datapack list
 = 1 5
 < {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hover_event:{action:"show_text",value:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hover_event:{action:"show_text",value:{extra:["demo","\n","Example"],text:""}},insertion:"\"file/demo\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/demo"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hover_event:{action:"show_text",value:{extra:["plain","\n","Example"],text:""}},insertion:"\"file/plain\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/plain"},{translate:"pack.source.world"}]}]}]}

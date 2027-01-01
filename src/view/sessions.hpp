@@ -34,6 +34,8 @@ namespace circuit::runtime { struct BlockEffects; }
 namespace circuit::auth { class ChatTrust; }
 namespace circuit::server::access { class Book; }
 
+namespace circuit::server { enum class NewPack; }
+
 namespace circuit::view {
 
 struct AvatarView;
@@ -137,6 +139,8 @@ public:
         // Names and descriptions of the packs there are now, active or not.
         std::function<std::vector<std::pair<std::string, std::string>>()> find_packs{};
         std::vector<std::string> disabled_packs{}; // turned off by a player
+        // Writes a new pack of that name into the folder of the world.
+        std::function<server::NewPack(const std::string& name, const std::string& mcmeta)> create_pack{};
         std::function<std::future<ApplyPacks>(const std::vector<std::string>&)> reload{};
     };
 
@@ -337,9 +341,10 @@ private:
     bool packs_scanned_{};
     void scan_packs();
     struct PackAnswer;
-    PackAnswer plan_pack(std::string_view text, std::size_t at);
+    PackAnswer plan_pack(std::string_view text, std::size_t at, int permission, const server::text::Source* texts = nullptr);
     void request_packs(net::ConnId, std::vector<std::string>, net::Outbox&);
-    void pack_command(const Player&, std::string_view, net::Outbox&);
+    // False when the command has to read the world first.
+    bool pack_command(const Player&, std::string_view, net::Outbox&);
     [[nodiscard]] std::vector<std::string> pack_list(bool enabled) const;
     // The description of an enchantment that a pack adds or replaces.
     [[nodiscard]] std::optional<protocol::nbt::Tag> pack_enchantment(const std::string& name) const;

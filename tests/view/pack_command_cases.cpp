@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "command_exchange.hpp"
 #include "../../src/server/pack_reload.hpp"
+#include "../../src/server/text_component.hpp"
 #include "../../src/server/world_generator.hpp"
 #include "../../src/view/command_node.hpp"
 #include <circuit/gameplay/physics.hpp>
@@ -30,6 +31,36 @@ struct Catalogue {
         fs::remove_all(root, error);
     }
 };
+
+// Recorded on 1.21.8 by tools/probe commands/create_names.
+CIRCUIT_TEST("new data packs take the names and descriptions of the official server") {
+    for (const auto name : {"a_b", "a-b", "a.b", "1", ".a", "-", "_", "un_quoted"}) require(server::new_pack_fault(name).empty(), name);
+    for (const auto name : {"A", "a:b", "a/b", "é", "a+b", "", "with space"})
+        require(server::new_pack_fault(name) == "commands.datapack.create.invalid_name", name);
+    for (const auto name : {".", "..", "a.", "con"})
+        require(server::new_pack_fault(name) == "commands.datapack.create.invalid_full_name", name);
+    const auto& tables = *protocol::ContentTables::for_protocol(772);
+    const auto meta = [&](std::string_view json) {
+        const auto text = server::text::read(auth::Json::parse(json).value(), tables);
+        require(text.has_value(), json);
+        const auto out = server::new_pack_meta(*text, 81);
+        const std::string_view head = "{\n  \"pack\": {\n    \"description\": ", tail = ",\n    \"pack_format\": 81\n  }\n}";
+        require(out.starts_with(head) && out.ends_with(tail), out);
+        return out.substr(head.size(), out.size() - head.size() - tail.size());
+    };
+    const auto same = [&](std::string_view json, std::string_view want) { require(meta(json) == want, std::string(json) + " gives " + meta(json)); };
+    same(R"("x")", R"("x")");
+    same(R"({"text":"x","odd":1})", R"("x")");
+    same(R"("\u00e9<&\"\\\n")", R"("é<&\"\\\n")");
+    same(R"({"text":"x","color":"red","bold":true})", "{\n      \"text\": \"x\",\n      \"bold\": true,\n      \"color\": \"red\"\n    }");
+    same(R"(["a",{"text":"b"}])", "{\n      \"text\": \"a\",\n      \"extra\": [\n        \"b\"\n      ]\n    }");
+    same(R"({"translate":"item.minecraft.stick","with":["a"]})",
+         "{\n      \"translate\": \"item.minecraft.stick\",\n      \"with\": [\n        \"a\"\n      ]\n    }");
+    same(R"({"text":"x","click_event":{"action":"open_url","url":"https://example.invalid/"}})",
+         "{\n      \"text\": \"x\",\n      \"click_event\": {\n        \"url\": \"https://example.invalid/\",\n        \"action\": \"open_url\"\n      }\n    }");
+    same(R"({"text":"x","hover_event":{"action":"show_text","value":"y"}})",
+         "{\n      \"text\": \"x\",\n      \"hover_event\": {\n        \"value\": \"y\",\n        \"action\": \"show_text\"\n      }\n    }");
+}
 
 CIRCUIT_TEST("minecart speed completion follows the permission tree and keeps the value numeric") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

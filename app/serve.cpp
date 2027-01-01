@@ -186,6 +186,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     if (reloadable) {
         options.find_packs = [folder = std::make_shared<server::PackFolder>(bundle, config.packs)] { return folder->list(); };
         options.disabled_packs = world.disabled_packs();
+        if (!config.packs.folder.empty())
+            options.create_pack = [packs = config.packs](const std::string& name, const std::string& meta) { return server::create_pack(packs, name, meta); };
         options.reload = [&world](const auto& names) { return world.prepare_reload(names); };
     }
     Sessions sessions(bundle, std::move(options), world.commands());

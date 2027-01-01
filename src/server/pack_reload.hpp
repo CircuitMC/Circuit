@@ -39,6 +39,16 @@ private:
     std::map<std::filesystem::path, Seen> seen_;
 };
 
+// Creates a pack with nothing but its description in the folder of the
+// world. The name has been checked.
+enum class NewPack { created, exists, failed };
+[[nodiscard]] NewPack create_pack(const data::PackOptions&, const std::string& name, const std::string& mcmeta);
+// The translation key of what is wrong with the name of a new pack.
+[[nodiscard]] std::string_view new_pack_fault(std::string_view name);
+// The text of its pack.mcmeta as the official server writes it, from a
+// description in the network form.
+[[nodiscard]] std::string new_pack_meta(const protocol::nbt::Tag& description, int format);
+
 // A reload leaves out the packs that are gone and those whose pack.mcmeta
 // cannot be read.
 [[nodiscard]] std::expected<data::PackOptions, std::string> select_readable(const contracts::VersionBundle&, const data::PackOptions&,

@@ -3,6 +3,8 @@
 #include "operation_feedback.hpp"
 #include "command_feedback.hpp"
 #include "command_node.hpp"
+#include "title.hpp"
+#include "../server/pack_reload.hpp"
 #include "../server/text_component.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
@@ -99,7 +101,7 @@ std::optional<Tag> Sessions::pack_enchantment(const std::string& name) const {
     return title;
 }
 
-Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) {
+Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at, int permission, const server::text::Source* texts) {
     PackAnswer answer;
     // A choice is made among the packs of the last look at the folder.
     server::CommandReader in(text, at);
@@ -143,7 +145,48 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
         if (in.ok()) answer.replies.push_back(translated("commands.reload.success"));
     } else {
         in.need();
-        const auto action = in.literal({"list", "enable", "disable"});
+        const bool creates = modern && permission >= 4;
+        const auto action = creates ? in.literal({"list", "enable", "disable", "create"}) : in.literal({"list", "enable", "disable"});
+        if (creates && action == 3) {
+            in.need();
+            const auto name = pack_name(in);
+            in.need();
+            if (!in.ok()) {
+                answer.failure = in.failure();
+                return answer;
+            }
+            const ResolveText shown = [&](const Tag& form) -> std::expected<Tag, command_feedback::CommandError> {
+                if (!texts) {
+                    answer.reads_world = true;
+                    return Tag::string("");
+                }
+                auto read = server::text::resolve(form, *texts, tables_);
+                if (!read) return std::unexpected(command_feedback::CommandError{translated(std::string(read.error()))});
+                return std::move(*read);
+            };
+            const auto description = command_component(text.substr(in.cursor()), in.cursor(), modern, &shown);
+            if (answer.reads_world) return answer;
+            if (!description) {
+                const auto& [reason, cursor] = description.error();
+                server::CommandFailure failure{reason.find("translate")->text(), {}, cursor};
+                if (const auto* with = reason.find("with"))
+                    for (const auto& part : with->items())
+                        if (part.type() == TagType::string) failure.arguments.push_back(part.text());
+                answer.failure = std::move(failure);
+                return answer;
+            }
+            const auto fault = server::new_pack_fault(name);
+            const auto made = !fault.empty() ? server::NewPack::failed
+                : config_.create_pack ? config_.create_pack(name, server::new_pack_meta(*description, bundle_.schema.data_pack_format))
+                                      : server::NewPack::failed;
+            if (made == server::NewPack::created) {
+                packs_scanned_ = false;
+                answer.result = 1;
+                answer.replies.push_back(translated("commands.datapack.create.success", strings({name})));
+            } else answer.failure = server::CommandFailure{!fault.empty() ? std::string(fault)
+                : made == server::NewPack::exists ? "commands.datapack.create.already_exists" : "commands.datapack.create.io_failure", {name}};
+            return answer;
+        }
         if (action == 0) {
             const auto which = in.more() ? in.literal({"enabled", "available"}) : 2;
             in.finish();
@@ -210,23 +253,24 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
     return answer;
 }
 
-void Sessions::pack_command(const Player& sender, std::string_view text, net::Outbox& out) {
-    if (permission(sender) < 2 || !current_roster(sender) || !has_book() || !config_.data->packs) return;
-    if (bundle_.protocol == 772 && permission(sender) >= 4 &&
-        (text == "datapack create" || text.starts_with("datapack create ")))
-        return control_reply(sender.id, Tag::string("Creating data pack files is unavailable on this server."), out);
-    auto answer = plan_pack(text, 0);
+bool Sessions::pack_command(const Player& sender, std::string_view text, net::Outbox& out) {
+    if (permission(sender) < 2 || !current_roster(sender) || !has_book() || !config_.data->packs) return true;
+    auto answer = plan_pack(text, 0, permission(sender));
+    if (answer.reads_world) return false;
     if (answer.failure) {
         const bool modern = bundle_.protocol == 772;
         auto error = diagnostic(text, command_failure(*answer.failure, modern), modern);
         control_reply(sender.id, error.message, out);
         if (error.context) control_reply(sender.id, *error.context, out);
-        return;
+        return true;
     }
-    if (answer.selection && pack_request_)
-        return control_reply(sender.id, Tag::string("A data pack reload is already pending."), out);
+    if (answer.selection && pack_request_) {
+        control_reply(sender.id, Tag::string("A data pack reload is already pending."), out);
+        return true;
+    }
     for (const auto& line : answer.replies) control_reply(sender.id, line, out);
     if (answer.selection) request_packs(sender.id, std::move(*answer.selection), out);
+    return true;
 }
 
 void Sessions::request_packs(net::ConnId sender, Names names, net::Outbox& out) {

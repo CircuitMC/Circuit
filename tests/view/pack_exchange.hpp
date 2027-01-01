@@ -68,6 +68,7 @@ struct PackExchange {
     void configure(view::Sessions::Config& config) {
         options.folder = root;
         config.find_packs = [this] { return server::PackFolder(host->bundle, options).list(); };
+        config.create_pack = [this](const auto& name, const auto& meta) { return server::create_pack(options, name, meta); };
         config.reload = [this](const server::PackList& names) {
             std::promise<view::Sessions::ApplyPacks> ready;
             ready.set_value([this, names](auto, const auto& prepare) -> storage::Status {

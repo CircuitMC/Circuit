@@ -675,7 +675,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         }
         return *codecs.help;
     };
-    caller.read_session = [&](std::string_view query, CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+    caller.read_session = [&](std::string_view query, CommandSource::Replies* replies, const text::Source&) -> std::optional<std::int32_t> {
         if (query == "help" || query.starts_with("help ")) {
             auto lines = view::command_usage(menu(), query.size() > 4 ? query.substr(5) : std::string_view{});
             if (!lines) return {};

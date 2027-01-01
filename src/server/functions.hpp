@@ -31,6 +31,7 @@ namespace circuit::runtime { class Engine; }
 namespace circuit::server {
 
 namespace storage_syntax { struct Instruction; }
+namespace text { struct Source; }
 struct ItemMatcher;
 struct OperationLine;
 class Wire;
@@ -201,7 +202,8 @@ struct CommandSource {
     // Answers `seed` or `list` and returns its result, or nothing when the
     // query is disabled. Only a visible one prints.
     using Replies = std::vector<protocol::nbt::Tag>;
-    std::function<std::optional<std::int32_t>(std::string_view query, Replies*)> read_session{};
+    // The text source is what a component in the command reads.
+    std::function<std::optional<std::int32_t>(std::string_view query, Replies*, const text::Source&)> read_session{};
     bool allow_transport{};
     // Messages borrow the active codec during planning. Only a command
     // block or command cart supplies a custom fallback name.

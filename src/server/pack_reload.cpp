@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "pack_reload.hpp"
 #include "reward_program.hpp"
+#include "wire.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
 #include <format>
 #include <iostream>
+#include <numeric>
 #include <ranges>
 #include <stdexcept>
 
@@ -153,6 +156,93 @@ std::vector<PackFolder::Entry> PackFolder::list() {
     for (const auto& path : options_.packs) add(path);
     for (const auto& path : entries_of(options_)) add(path);
     return out;
+}
+
+NewPack create_pack(const data::PackOptions& options, const std::string& name, const std::string& mcmeta) {
+    if (options.folder.empty() || !new_pack_fault(name).empty()) return NewPack::failed;
+    const auto root = options.folder / name;
+    std::error_code error;
+    if (std::filesystem::exists(std::filesystem::symlink_status(root, error)) || error) return error ? NewPack::failed : NewPack::exists;
+    storage::PosixFilesystem files;
+    const auto bytes = std::as_bytes(std::span(mcmeta));
+    return files.create_directories(root / "data") && files.write_file(root / "pack.mcmeta", bytes) && files.sync_directory(root)
+        ? NewPack::created : NewPack::failed;
+}
+
+std::string_view new_pack_fault(std::string_view name) {
+    const auto plain = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'; };
+    if (name.empty() || !std::ranges::all_of(name, plain)) return "commands.datapack.create.invalid_name";
+    // Names that some file systems do not take.
+    auto stem = name.substr(0, name.find('.'));
+    if (stem.size() == 4 && stem[3] >= '1' && stem[3] <= '9') {
+        stem.remove_suffix(1);
+        if (stem == "com" || stem == "lpt") return "commands.datapack.create.invalid_full_name";
+    }
+    if (name.ends_with('.') || stem == "con" || stem == "prn" || stem == "aux" || stem == "nul") return "commands.datapack.create.invalid_full_name";
+    return {};
+}
+
+namespace {
+using protocol::nbt::Tag;
+using protocol::nbt::TagType;
+
+// The content of a component comes first, then the texts that follow it, its
+// style and its events. In an event the action is last.
+int place_of(std::string_view key) {
+    constexpr std::string_view order[]{"text", "translate", "fallback", "with", "keybind", "score", "selector", "separator", "nbt", "interpret",
+        "entity", "block", "storage", "extra", "bold", "color", "hover_event", "insertion", "click_event", "id", "uuid", "name", "url", "command",
+        "value"};
+    const auto found = std::ranges::find(order, key);
+    return key == "action" ? 1000 : static_cast<int>(found - std::begin(order));
+}
+bool is_flag(std::string_view key) {
+    return key == "bold" || key == "italic" || key == "underlined" || key == "strikethrough" || key == "obfuscated" || key == "interpret";
+}
+
+void write_meta(std::string& out, const Tag& tag, int depth, bool flag = false) {
+    const auto line = [&](int deep) { out += '\n' + std::string(static_cast<std::size_t>(deep) * 2, ' '); };
+    switch (tag.type()) {
+    case TagType::string: out += '"' + json_escape(tag.text()) + '"'; return;
+    case TagType::float_: case TagType::double_: out += std::format("{}", tag.real()); return;
+    case TagType::int_array: case TagType::list: {
+        const auto n = tag.type() == TagType::list ? tag.items().size() : tag.array().size();
+        out += '[';
+        for (std::size_t i = 0; i < n; ++i) {
+            if (i) out += ',';
+            line(depth + 1);
+            if (tag.type() == TagType::list) write_meta(out, protocol::nbt::list_element(tag.items()[i]), depth + 1);
+            else out += std::to_string(tag.array()[i]);
+        }
+        if (n) line(depth);
+        out += ']';
+        return;
+    }
+    case TagType::compound: {
+        if (tag.keys().size() == 1 && tag.find("text")) return write_meta(out, *tag.find("text"), depth);
+        std::vector<std::size_t> fields(tag.keys().size());
+        std::iota(fields.begin(), fields.end(), std::size_t{});
+        std::ranges::stable_sort(fields, {}, [&](std::size_t i) { return place_of(tag.keys()[i]); });
+        out += '{';
+        for (std::size_t n = 0; n < fields.size(); ++n) {
+            const auto& key = tag.keys()[fields[n]];
+            if (n) out += ',';
+            line(depth + 1);
+            out += '"' + json_escape(key) + "\": ";
+            write_meta(out, tag.items()[fields[n]], depth + 1, is_flag(key));
+        }
+        if (!fields.empty()) line(depth);
+        out += '}';
+        return;
+    }
+    default: out += flag ? (tag.integer() ? "true" : "false") : std::to_string(tag.integer());
+    }
+}
+} // namespace
+
+std::string new_pack_meta(const Tag& description, int format) {
+    std::string out = "{\n  \"pack\": {\n    \"description\": ";
+    write_meta(out, description, 2);
+    return out + std::format(",\n    \"pack_format\": {}\n  }}\n}}", format);
 }
 
 std::expected<data::PackOptions, std::string> select_readable(const contracts::VersionBundle& bundle, const data::PackOptions& options,
