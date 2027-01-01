@@ -317,7 +317,7 @@ class Dry(server.Server):
         if command == "data get entity @e[type=villager,limit=1]":
             return ["Villager has the following entity data: {UUID:[I;7,0,0,1]}"]
         if command.startswith("data get entity"):
-            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[6d,-40d,8d]", "ConversionTime": "100", "Offers.Recipes": "[]"}.get(command.split()[-1], '{Age:0,Brain:{memories:{"minecraft:job_site":{}}}}')
+            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[6d,-40d,8d]", "ConversionTime": "100", "Offers.Recipes": '[{buy:{id:"minecraft:emerald",count:1}}]'}.get(command.split()[-1], '{Age:0,Brain:{memories:{"minecraft:job_site":{}}}}')
             return ["Cow has the following entity data: " + body]
         if command.startswith("execute in") and " if entity " in command:
             return ["Test failed"]
@@ -394,6 +394,10 @@ class SceneTests(unittest.TestCase):
             self.assertEqual(view["alice"][-1], view["bob"][0])
             self.assertEqual(view["bob"][0][1], ["event.raid.horn 2 64 1", {"x": 128}])
             self.assertEqual(stage.take(), {})
+            stage.players.pop("alice").quit()
+            stage.players["alice"] = dry.join("alice")
+            stage.clear((.5, .5), (3.5, .5))
+            self.assertEqual(list(stage.players), ["alice", "bob"])
 
     def test_invalid_commands(self):
         for version in versions.load():

@@ -2,7 +2,7 @@
   "schema": "circuit-probe-1",
   "title": "Whole offer lists, components and color frequencies in ordinary villages",
   "families": ["V28"],
-  "needs": ["ticks"],
+  "needs": ["client", "ticks"],
   "requires": ["entity_data"],
   "minutes": 8,
   "seed": 373,

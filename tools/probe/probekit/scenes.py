@@ -106,6 +106,7 @@ def park_operator(server):
 class Scene(Stage):
     """Stage.read also runs inside id(), interact() and events(). Keep packets from those reads too."""
     def __init__(self, context, *names, packets=BODY):
+        self.names = names
         self.packets = set(packets)
         self.sounds = context.reports.names("sound_event")
         self.items = context.reports.names("item")
@@ -115,6 +116,8 @@ class Scene(Stage):
         self.setup("tick rate 1000")
 
     def clear(self, *places, **options):
+        # Rejoining appends a client at the end. The positions still belong to the original names.
+        self.players = {name: self.players[name] for name in self.names}
         super().clear(*places, **options)
         self.pending.clear()
 

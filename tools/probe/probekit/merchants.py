@@ -4,7 +4,7 @@ from collections import Counter
 import json
 
 from . import ProbeError
-from .scenes import handle, value
+from .scenes import BODY, MENU, Scene, entities, entity, full_inventory, handle, player_slots, value
 
 STATIONS = {"armorer": "blast_furnace", "butcher": "smoker", "cartographer": "cartography_table",
             "cleric": "brewing_stand", "farmer": "composter", "fisherman": "barrel", "fletcher": "fletching_table",
@@ -84,3 +84,43 @@ def stock(context, copies):
                     data = 'Tags:["seller"],NoAI:1b,Xp:300,' + resident(job, biome, level)
                     context.case(f"{size} {job} {level} {biome}", lambda: draw(f"summon villager 0.5 -60 0.5 {{{data}}}", size))
     context.case("400 wandering traders", lambda: draw('summon wandering_trader 0.5 -60 0.5 {Tags:["seller"],NoAI:1b}', 400))
+
+    stage = Scene(context, "alice", "bob", packets=BODY + MENU)
+
+    def visit(leave):
+        stage.clear((.5, .5), (3.5, .5))
+        stage.setup("time set 6000", "fill -1 -60 1 1 -60 3 oak_fence", "setblock 0 -60 2 air")
+        who = stage.summon("wandering_trader", .5, -60, 2.5, "DespawnDelay:500")
+        server.step(3)
+        offers = value(server.ask(f"data get entity {who} Offers.Recipes"))
+        if not isinstance(offers, list):
+            raise ProbeError("no stock before opening")
+        index = next((i for i, sale in enumerate(offers) if sale["buy"]["id"] == "minecraft:emerald" and not sale.get("buyB")), None)
+        if index is None:
+            return {"offers": offers, "eligible": False}
+        full_inventory(server, start=1)
+        stage.hold("alice", "emerald 64")
+        alice = stage.players["alice"]
+        window, opened = open_window(stage, who)
+        alice.send("select_trade", slot=index)
+        result = {"offers": offers, "index": index, "open": opened, "chosen": stage.take()}
+        stage.hold("alice", "stone 64")
+        server.step()
+        result["before"] = [player_slots(server), stage.take()]
+        alice.click(window, 2, mode=1)
+        result["shift"] = [stage.take(), entity(server, who, "Offers DespawnDelay")]
+        if leave:
+            stage.players.pop("alice").quit()
+        else:
+            alice.close(window)
+        server.step(10)
+        if leave:
+            stage.players["alice"] = server.join("alice", want=("advancements",))
+            server.step(3)
+        result["end"] = {"seller": entity(server, who, "Offers DespawnDelay"), "slots": player_slots(server),
+                         "drops": entities(server, "@e[type=item]", "Item Pos"), "view": stage.take()}
+        return result
+
+    for leave in (False, True):
+        for i in range(8):
+            context.case(f"generated shop full shift disconnect {leave} trial {i}", lambda: visit(leave))

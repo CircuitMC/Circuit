@@ -2,6 +2,9 @@
 """Compare complete lists and counts. New components, colors, uses or prices extend Circuit's
 catalogue. Changing frequencies without new goods instead tests weights or sampling without
 replacement. Missing maps on a structureless flat world say nothing about maps with destinations.
+Also visit 16 live traders, eight closes and eight disconnects after a full-inventory
+shift-click. Compare the first emerald-only offer with both views, uses, refunds and drops.
+A trader without that payment is counted separately.
 Seed 373. 400 each of the four focal plains tiers, 32 per other plains tier,
 32 per non-plains type at biome-sensitive tiers, eight elsewhere and 400 wandering traders.
 """
