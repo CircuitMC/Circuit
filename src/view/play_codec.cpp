@@ -128,6 +128,9 @@ Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std:
                             particle == Particle::note ? (v772 ? 55 : 54) :
                             particle == Particle::damage_indicator ? 6 :
                             particle == Particle::splash ? (v772 ? 67 : 66) : (v772 ? 64 : 63);
+    // The two of a strike have a place in single precision (seen/sessions).
+    if (particle == Particle::damage_indicator || particle == Particle::sweep_attack)
+        at = {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)};
     Writer w;
     w.boolean(false).boolean(false).f64(at.x).f64(at.y).f64(at.z).f32(static_cast<float>(offset.x)).f32(static_cast<float>(offset.y))
         .f32(static_cast<float>(offset.z)).f32(speed).i32(count).varint(id);

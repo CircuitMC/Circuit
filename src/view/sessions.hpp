@@ -1425,7 +1425,22 @@ private:
     std::map<net::ConnId, CommandWound> named_wounds_{};
     [[nodiscard]] CommandWound wound_of(const runtime::Engine&, const contracts::TraceRecord&) const;
     void read_wounds(const runtime::Engine&);
-    std::uint64_t nonce_{}, sound_seed_{};
+    std::uint64_t nonce_{};
+    // A client picks the variant of a sound with this seed. Its generator
+    // gives neighboring seeds the same variant, so the count is scattered.
+    class SoundSeed {
+    public:
+        std::uint64_t operator++(int) noexcept {
+            auto x = ++count_ * 0x9e3779b97f4a7c15u;
+            x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9u;
+            x = (x ^ (x >> 27)) * 0x94d049bb133111ebu;
+            return x ^ (x >> 31);
+        }
+
+    private:
+        std::uint64_t count_{};
+    };
+    SoundSeed sound_seed_{};
     std::uint64_t animal_sound_state_{};
 };
 
