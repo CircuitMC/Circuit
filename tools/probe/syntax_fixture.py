@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Writes the recordings of commands/talk_syntax as tests/fixtures/commands/syntax.txt, read by tests/view/syntax_cases.cpp.
 
-    syntax_fixture.py <1.21.4 recording> <1.21.8 recording> > tests/fixtures/commands/syntax.txt
+    syntax_fixture.py <recording of the older version> <recording of the newer version> > tests/fixtures/commands/syntax.txt
 
 A line is a command as JSON text, then for each version the reason, its arguments and the character at which the command
 stops, all separated by tabs. "=" in the second column says that both answers are the same, "." that the version was not
