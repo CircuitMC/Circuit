@@ -1,0 +1,486 @@
+# commands/talk_recipes, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# shaped
+> recipe give @s lab:shaped
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_full
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_name_json
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_tag
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_list
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_list_one
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_list_tag
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_list_tag"]}],text:""}
+> recipe give @s lab:shaped_list_empty
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_list_empty"]}],text:""}
+> recipe give @s lab:shaped_old_item
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_old_item"]}],text:""}
+> recipe give @s lab:shaped_old_tag
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_old_tag"]}],text:""}
+> recipe give @s lab:shaped_unused
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_unused"]}],text:""}
+> recipe give @s lab:shaped_undefined
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_undefined"]}],text:""}
+> recipe give @s lab:shaped_space_key
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_space_key"]}],text:""}
+> recipe give @s lab:shaped_long_key
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_long_key"]}],text:""}
+> recipe give @s lab:shaped_no_key
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_no_key"]}],text:""}
+> recipe give @s lab:shaped_uneven
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_uneven"]}],text:""}
+> recipe give @s lab:shaped_wide
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_wide"]}],text:""}
+> recipe give @s lab:shaped_tall
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_tall"]}],text:""}
+> recipe give @s lab:shaped_margin
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_air
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_air"]}],text:""}
+> recipe give @s lab:shaped_unknown_item
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_unknown_item"]}],text:""}
+> recipe give @s lab:shaped_unknown_tag
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_unknown_tag"]}],text:""}
+> recipe give @s lab:shaped_result_text
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_result_text"]}],text:""}
+> recipe give @s lab:shaped_old_result
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_old_result"]}],text:""}
+> recipe give @s lab:shaped_result_air
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_result_air"]}],text:""}
+> recipe give @s lab:shaped_result_unknown
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_result_unknown"]}],text:""}
+> recipe give @s lab:shaped_count_0
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_count_64
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_count_65
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_count_65"]}],text:""}
+> recipe give @s lab:shaped_count_99
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_count_99"]}],text:""}
+> recipe give @s lab:shaped_count_100
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_count_sword
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_count_sword"]}],text:""}
+> recipe give @s lab:shaped_bad_component
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_bad_component"]}],text:""}
+> recipe give @s lab:shaped_bad_value
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_bad_value"]}],text:""}
+> recipe give @s lab:shaped_removed_component
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_both
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_both"]}],text:""}
+> recipe give @s lab:shaped_category
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_group
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_group"]}],text:""}
+> recipe give @s lab:shaped_extra
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_no_result
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_no_result"]}],text:""}
+> recipe give @s lab:shaped_no_type
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_no_type"]}],text:""}
+> recipe give @s lab:shaped_bare_type
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shaped_odd_type
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_odd_type"]}],text:""}
+> recipe give @s lab:shaped_notify
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shaped_notify"]}],text:""}
+# shapeless
+> recipe give @s lab:shapeless
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shapeless_none
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shapeless_none"]}],text:""}
+> recipe give @s lab:shapeless_nine
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shapeless_ten
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shapeless_ten"]}],text:""}
+> recipe give @s lab:shapeless_list
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:shapeless_one
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shapeless_one"]}],text:""}
+> recipe give @s lab:shapeless_name
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:shapeless_name"]}],text:""}
+# smelting
+> recipe give @s lab:smelting
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_short
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_count
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_text
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:smelting_text"]}],text:""}
+> recipe give @s lab:smelting_list
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_category
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_bad_category
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_time_0
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_time_below
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_time_fraction
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_time_large
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_experience
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_experience_text
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smelting_none
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:smelting_none"]}],text:""}
+# others
+> recipe give @s lab:blasting
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:blasting_short
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smoking
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:smoking_short
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:campfire_cooking
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:campfire_cooking_short
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:cutting
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:cutting_old
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:cutting_old"]}],text:""}
+> recipe give @s lab:decorated_pot
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:cut_off
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:cut_off"]}],text:""}
+# transform
+> recipe give @s lab:transform
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transform_no_template
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transform_no_addition
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transform_no_base
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transform_components
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transform_tags
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transform_empty_template
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:transform_empty_template"]}],text:""}
+# trim
+> recipe give @s lab:trim
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:trim_pattern
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:trim_odd_pattern
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:trim_own_pattern
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:trim_no_addition
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# transmute
+> recipe give @s lab:transmute
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s lab:transmute_object
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:transmute_object"]}],text:""}
+> recipe give @s lab:transmute_components
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:transmute_components"]}],text:""}
+> recipe give @s lab:transmute_no_material
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:transmute_no_material"]}],text:""}
+# special
+> recipe give @s lab:special_armordye
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_bannerduplicate
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_bookcloning
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_firework_rocket
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_firework_star
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_firework_star_fade
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_mapcloning
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_mapextending
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_repairitem
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_shielddecoration
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_shulkerboxcoloring
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:special_shulkerboxcoloring"]}],text:""}
+> recipe give @s lab:special_suspiciousstew
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:special_suspiciousstew"]}],text:""}
+> recipe give @s lab:special_tippedarrow
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_category
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+> recipe give @s lab:special_bad_category
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+# made by crafters
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:bread",count:1},{Slot:1b,id:"minecraft:bread",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= -
+> kill @e[type=item]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:flint",count:1},{Slot:1b,id:"minecraft:bone",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= -
+> kill @e[type=item]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:carrot",count:1},{Slot:1b,id:"minecraft:carrot",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"'"},{color:"green",text:"\"a\""},{"":"'"},{"":", "},{"":"'"},{color:"green",text:"\"b\""},{"":"'"},{"":"]"},{"":", "},{extra:[{color:"aqua",text:"minecraft:custom_name"},{"":"\""}],text:"\""},{"":": "},{"":"'"},{color:"green",text:"{\"color\":\"red\",\"text\":\"x\"}"},{"":"'"},{"":", "},{extra:[{color:"aqua",text:"minecraft:custom_data"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"a"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"b"},{"":": "},{color:"gold",text:"1.5"},{color:"red",text:"f"},{"":", "},{color:"aqua",text:"c"},{"":": "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{color:"aqua",text:"e"},{"":": "},{"":"["},{color:"red",text:"B"},{"":";"},{"":" "},{color:"gold",text:"1"},{color:"red",text:"B"},{"":","},{"":" "},{color:"gold",text:"2"},{color:"red",text:"B"},{"":"]"},{"":", "},{color:"aqua",text:"f"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+> kill @e[type=item]
+= 1 1
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond"}]}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:potato",count:1},{Slot:1b,id:"minecraft:potato",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond_sword"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond_sword"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:custom_model_data"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"floats"},{"":": "},{"":"["},{color:"gold",text:"7.0"},{color:"red",text:"f"},{"":"]"},{"":"}"},{"":", "},{extra:[{color:"aqua",text:"minecraft:attribute_modifiers"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"lab:a"},{"":"\""},{"":", "},{color:"aqua",text:"slot"},{"":": "},{"":"\""},{color:"green",text:"mainhand"},{"":"\""},{"":", "},{color:"aqua",text:"type"},{"":": "},{"":"\""},{color:"green",text:"minecraft:attack_damage"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_value"},{"":"\""},{"":"}"},{"":"]"},{"":"}"},{"":", "},{extra:[{color:"aqua",text:"minecraft:damage"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"5"},{"":", "},{extra:[{color:"aqua",text:"minecraft:unbreakable"},{"":"\""}],text:"\""},{"":": "},{"":"{}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond_sword"},{"":"\""},{"":"}"}],text:""}]}
+> kill @e[type=item]
+= 1 1
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.diamond_sword"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.diamond_sword"}]}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:beetroot",count:1},{Slot:1b,id:"minecraft:beetroot",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.potion.effect.swiftness"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.potion.effect.swiftness"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:item_model"},{"":"\""}],text:"\""},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":", "},{extra:[{color:"aqua",text:"minecraft:max_stack_size"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"64"},{"":", "},{extra:[{color:"aqua",text:"minecraft:food"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"saturation"},{"":": "},{color:"gold",text:"1.5"},{color:"red",text:"f"},{"":", "},{color:"aqua",text:"nutrition"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"can_always_eat"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"}"},{"":", "},{extra:[{color:"aqua",text:"minecraft:potion_contents"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"potion"},{"":": "},{"":"\""},{color:"green",text:"minecraft:swiftness"},{"":"\""},{"":"}"},{"":", "},{extra:[{color:"aqua",text:"minecraft:consumable"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"consume_seconds"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"f"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:potion"},{"":"\""},{"":"}"}],text:""}]}
+> kill @e[type=item]
+= 1 1
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.potion.effect.swiftness"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.potion.effect.swiftness"}]}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:cocoa_beans",count:1},{Slot:1b,id:"minecraft:cocoa_beans",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.suspicious_stew"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.suspicious_stew"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:suspicious_stew_effects"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"40"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:speed"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:jump_boost"},{"":"\""},{"":"}"},{"":"]"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:suspicious_stew"},{"":"\""},{"":"}"}],text:""}]}
+> kill @e[type=item]
+= 1 1
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.suspicious_stew"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.suspicious_stew"}]}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:bow",count:1,components:{"minecraft:damage":7,"minecraft:custom_data":{a:1}}},{Slot:1b,id:"minecraft:clay_ball",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.crossbow"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.crossbow"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:damage"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"7"},{"":", "},{extra:[{color:"aqua",text:"minecraft:custom_data"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"a"},{"":": "},{color:"gold",text:"1"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:crossbow"},{"":"\""},{"":"}"}],text:""}]}
+> kill @e[type=item]
+= 1 1
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.crossbow"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.crossbow"}]}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:bowl",count:1},{Slot:1b,id:"minecraft:brown_mushroom",count:1},{Slot:2b,id:"minecraft:red_mushroom",count:1},{Slot:3b,id:"minecraft:poppy",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+> setblock 20 -60 1 redstone_block
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.suspicious_stew"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.suspicious_stew"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:suspicious_stew_effects"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"100"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:night_vision"},{"":"\""},{"":"}"},{"":"]"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:suspicious_stew"},{"":"\""},{"":"}"}],text:""}]}
+> kill @e[type=item]
+= 1 1
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"item.minecraft.suspicious_stew"},type:"minecraft:item"}},insertion:U,translate:"item.minecraft.suspicious_stew"}]}
+> setblock 20 -60 1 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,1]}
+> setblock 20 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;20,-60,0]}
+# made by a furnace
+> setblock 4 -60 0 furnace{Items:[{Slot:0b,id:"minecraft:feather",count:1},{Slot:1b,id:"minecraft:coal",count:1}]}
+= 1 1
+< {translate:"commands.setblock.success",with:[I;4,-60,0]}
+. 30
+> data get block 4 -60 0 Items
+= 1 2
+< {translate:"commands.data.block.query",with:[{"":4},{"":-60},{"":0},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:feather"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:coal"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
