@@ -3,7 +3,7 @@
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "capabilities": {
     "tick_command": {
-      "probes": ["survival/books", "survival/copper", "survival/delivery", "survival/edges", "survival/falls", "survival/growth", "survival/harvest", "survival/mining", "survival/restart", "survival/signals", "survival/water", "survival/weather"],
+      "probes": ["survival/books", "survival/copper", "survival/decor", "survival/delivery", "survival/edges", "survival/falls", "survival/growth", "survival/harvest", "survival/mining", "survival/restart", "survival/signals", "survival/water", "survival/weather"],
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
     },
@@ -30,6 +30,10 @@
     "strict_placement": {
       "question": "Do setblock and fill take `strict`, which leaves neighbors and contents alone?",
       "detect": {"command": "setblock 0 300 0 stone strict", "accepted": true, "refused": false}
+    },
+    "painting_variant_component": {
+      "question": "Can the painting variant be specified as an item component?",
+      "manual": "The painting/variant give command in the item component fixtures."
     },
     "player_loaded_packet": {
       "question": "Does the client announce with a packet of its own that its world is ready?",

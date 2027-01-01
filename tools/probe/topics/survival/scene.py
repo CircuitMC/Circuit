@@ -130,6 +130,9 @@ class Scene:
             if packet in ("block_change", "multi_block_change"):
                 for offset, state in changed_cells([(way, packet, params)], self.states):
                     out.append(["block", [a + b for a, b in zip(TARGET, offset)], state])
+            elif packet in HEARD and isinstance(params.get("sound"), dict) and "data" in params["sound"]:
+                # A custom instrument can send a sound identifier inline instead of a registry number.
+                out.append([packet, simple({key: val for key, val in params.items() if key != "seed"})])
             elif packet in HEARD:
                 out.append([packet, told(params, packet, self.sounds),
                             {k: v for k, v in params.items() if k in ("x", "y", "z", "location", "entityId")}])

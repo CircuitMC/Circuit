@@ -80,6 +80,7 @@
     "happy_ghast": false,
     "test_blocks": false,
     "strict_placement": false,
+    "painting_variant_component": false,
     "player_loaded_packet": true,
     "equipment_field": false,
     "sheared_equipment_trigger": false,

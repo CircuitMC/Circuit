@@ -122,6 +122,8 @@ class Player(Client):
             return [["rx", "open_window", {"windowId": 7}]]
         if self.server.frames:
             return [["rx", "system_chat", {"content": "lab.tick"}]] * count
+        if getattr(self, "chunks", False):
+            return [["rx", "map_chunk", dict(x=0, z=0, blockEntities=[])]]
         return [["rx", "block_change", {"location": dict(x=x, y=y, z=z), "type": 0}]
                 for x, y, z in ((0, 0, 0), (8, -40, 8))]
 
@@ -146,7 +148,9 @@ class DryServer(Server):
         return dict(enumerate(["stone"] + [name for row in data["cases"] for name in row["blocks"] if "copper" in name]))
 
     def join(self, name, **options):
-        return Player(self, name)
+        player = Player(self, name)
+        player.chunks = bool(options.get("want"))
+        return player
 
     def pack(self, name, files):
         for path, content in files.items():
@@ -186,6 +190,8 @@ class DryServer(Server):
         if command.startswith("data get storage lab:dig"):
             index = int(command.split("[")[1][:-1])
             return [f"Storage lab:dig has the following contents: {{time:{self.start_time + index}}}"]
+        if command.startswith("data get entity @e[type=painting"):
+            return ['Painting has the following entity data: {variant:"minecraft:kebab"}']
         if command.startswith("data get entity"):
             return ["alice has the following entity data: " + ("[]" if command.endswith(" Inventory") else "20s")]
         if "data get block" in command:
