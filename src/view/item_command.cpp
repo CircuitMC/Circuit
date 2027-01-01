@@ -311,7 +311,7 @@ std::optional<InventoryLine> inventory_line(std::string_view line, const server:
     if (!tables || args.empty()) return {};
     if (args.front() == "give" && args.size() >= 3) {
         auto item = read_item(line, args[2].data() - line.data(), INT32_MAX, *tables, wire);
-        if (!item || item->count > 100 * (item->stack.empty() ? 1 : items::max_stack(item->stack))) return {};
+        if (!item) return {};
         if (!item->stack.empty()) item->stack.count = 1;
         return InventoryLine{std::move(item->stack), {}, item->count};
     }
@@ -320,6 +320,24 @@ std::optional<InventoryLine> inventory_line(std::string_view line, const server:
         if (filter) return InventoryLine{{}, std::move(filter->matcher), filter->limit};
     }
     return {};
+}
+
+std::optional<CommandError> inventory_fault(std::string_view command, std::size_t start, const server::Wire& wire,
+                                            const data::DataPacks* packs) {
+    const auto line = command.substr(start);
+    const auto args = server::command_words(line);
+    const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
+    if (!tables || args.empty()) return {};
+    std::optional<CommandError> fault;
+    if (args.front() == "give" && args.size() >= 3) {
+        if (auto item = read_item(command, args[2].data() - command.data(), INT32_MAX, *tables, wire); !item) fault = std::move(item.error());
+    } else if (args.front() == "clear") {
+        if (auto filter = parse_clear(line, args, wire.protocol() == 772, *tables, packs, &wire.component_context()); !filter) {
+            fault = std::move(filter.error());
+            if (fault->cursor) *fault->cursor += start;
+        }
+    }
+    return fault;
 }
 
 void Sessions::replace_slot(const Player& player, std::uint8_t slot, const ItemStack& stack, std::optional<SlotRead> read) {

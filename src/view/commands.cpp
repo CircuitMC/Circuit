@@ -1100,6 +1100,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                         return;
                     }
                 }
+                if (start && config_.data && config_.data->packs && (statement.starts_with("give ") || statement.starts_with("clear ")))
+                    if (const auto fault = inventory_fault(text, start, wire_, &*config_.data->packs)) {
+                        const auto reply = diagnostic(text, *fault, bundle_.protocol == 772);
+                        out.send(sender.id, wire_.system_chat(reply.message));
+                        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+                        return;
+                    }
                 if (official_scores() && (statement.starts_with("scoreboard ") || statement.starts_with("team "))) {
                     const score_feedback::Names names{scores_->board(), {}, bundle_.protocol == 772, &tables_};
                     if (auto fault = score_feedback::misread(statement, names)) {

@@ -5285,6 +5285,35 @@ struct Plan {
         const auto args = command_words(line.text);
         const auto players = player_group(frame, args.size() > 1 ? args[1] : "@s");
         if (!players) return std::unexpected(players.error());
+        const bool modern = source.bundle.protocol == 772, spoken = top && source.spoken && source.summon_wire;
+        std::optional<Tag> given;
+        if (request->give) {
+            const auto most = 100 * (request->give->empty() ? 1 : gameplay::items::max_stack(*request->give));
+            const bool excessive = request->count > most;
+            if (spoken) {
+                auto fields = Tag::list(protocol::nbt::TagType::compound);
+                const auto field = [&](Tag value) {
+                    auto entry = Tag::compound();
+                    entry.set("", std::move(value));
+                    fields.push(std::move(entry));
+                };
+                field(Tag::int_(excessive ? most : request->count));
+                fields.push(view::stack_label(*request->give, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire));
+                if (!excessive && players->size() == 1)
+                    fields.push(view::player_label(source.scores, {players->front()->key.hi, players->front()->key.lo},
+                                                   std::string(players->front()->name), modern));
+                else if (!excessive) field(Tag::int_(static_cast<std::int32_t>(players->size())));
+                given = view::command_feedback::translated(excessive ? "commands.give.failed.toomanyitems" : "commands.give.success.single", std::move(fields));
+                if (excessive) given = view::command_feedback::red_line(std::move(*given));
+                if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, false);
+                if (!feedback_budget.spend(*given)) return std::unexpected("Inventory reply too large.");
+            } else if (excessive && !frame.capturing()) return std::unexpected("Invalid item, predicate or count.");
+            if (excessive) {
+                if (given) report.feedback.push_back(std::move(*given));
+                if (top) report.reply = Reply::group;
+                return deliver(frame, false, 0);
+            }
+        }
         std::int32_t total{};
         for (const auto* player : *players) {
             const auto opened = inventory_for(*player);
@@ -5337,7 +5366,6 @@ struct Plan {
         if (top && source.spoken && !request->give && players->size() == 1) {
             const auto& target = *players->front();
             if (!total) return refuse({"clear.failed.single", {std::string(target.name)}}, frame, top, false);
-            const bool modern = source.bundle.protocol == 772;
             auto reply = view::command_feedback::typed_arguments(
                 request->count ? "commands.clear.success.single" : "commands.clear.test.single",
                 {Tag::int_(total), view::player_label(source.scores, {target.key.hi, target.key.lo},
@@ -5345,6 +5373,7 @@ struct Plan {
             if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
             report.feedback.push_back(std::move(reply));
         }
+        if (given) report.feedback.push_back(std::move(*given));
         if (top) report.reply = Reply::group;
         return deliver(frame, total > 0, total);
     }

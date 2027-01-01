@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "../server/item_predicate.hpp"
+#include "command_error.hpp"
 #include <circuit/contracts/commands.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <ranges>
@@ -37,6 +38,10 @@ struct InventoryLine {
 // The caller resolves the selector in the current execution frame.
 // Use the same count, predicate and component syntax as direct input.
 [[nodiscard]] std::optional<InventoryLine> inventory_line(std::string_view line,
+    const server::Wire& wire, const data::DataPacks* packs);
+
+// Why the give or clear statement at `start` of a command cannot be read.
+[[nodiscard]] std::optional<command_feedback::CommandError> inventory_fault(std::string_view command, std::size_t start,
     const server::Wire& wire, const data::DataPacks* packs);
 
 // The slots /clear visits, in its order: the hotbar, the main part, armor
