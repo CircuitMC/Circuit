@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "inventory_line.hpp"
+#include "../server/item_name.hpp"
 #include "avatar.hpp"
 #include "command_error.hpp"
 #include "command_point.hpp"
@@ -250,15 +251,13 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
     const std::string id(stack.empty() ? "minecraft:air" : items::info(stack.item)->name);
     auto label = Tag::compound();
     auto extra = Tag::list(TagType::compound);
-    const auto prefix = tables.block_id(id) ? "block.minecraft." : "item.minecraft.";
-    std::string key = prefix + id.substr(id.find(':') + 1);
-    if (wire && (stack.item == items::tipped_arrow || stack.item == items::potion ||
-                 stack.item == items::splash_potion || stack.item == items::lingering_potion)) {
-        key += ".effect.";
-        key += server::potion_suffix(wire->components(), stack.components);
-    }
-    extra.push(translated(std::move(key)));
+    server::ItemName name;
+    if (wire) name = server::item_name(stack, tables, wire->components(), wire->component_context());
+    else name.text = translated((tables.block_id(id) ? "block.minecraft." : "item.minecraft.") + id.substr(id.find(':') + 1));
+    if (name.text.type() == TagType::string) extra = Tag::list(TagType::string);
+    extra.push(std::move(name.text));
     label.set("extra", std::move(extra));
+    if (name.custom) label.set("italic", Tag::boolean(true));
     label.set("text", Tag::string(""));
     auto args = Tag::list(TagType::compound);
     args.push(std::move(label));
@@ -282,9 +281,7 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
     }
     result.set("with", std::move(args));
     if (!stack.empty()) {
-        const bool enchanted = wire && !wire->components().enchantments_of(stack.components, false).empty();
-        const auto color = stack.item == items::experience_bottle ? "yellow" : "white";
-        result.set("color", Tag::string(enchanted ? "aqua" : color));
+        result.set("color", Tag::string(std::string(stack.item == items::experience_bottle ? "yellow" : name.color)));
         if (modern) result.set("hover_event", std::move(hover));
     }
     result.set("translate", Tag::string("chat.square_brackets"));
