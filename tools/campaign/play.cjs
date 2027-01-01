@@ -99,7 +99,7 @@ class Player {
   id (name) { return this.bot.registry.itemsByName[name].id }
 
   // Commands. An answer is the first chat line from now on that matches.
-  async command (line, answer, timeout = 60000) {
+  async command (line, answer, timeout = 240000) {
     const from = this.messages.length = 0
     this.bot.chat('/' + line)
     if (!answer) return sleep(150)
@@ -111,7 +111,7 @@ class Player {
     for (const line of lines) {
       if (!line.startsWith('give ')) { await this.command(line); continue }
       for (let n = 0; n < 5; n++) {
-        const said = await this.command(line, /./, 20000).catch(String)
+        const said = await this.command(line, /^(Gave|Player inventory|Unknown|No |Expected|Incorrect|Invalid)/, 120000).catch(String)
         if (/^Gave /.test(said)) break
         note(this.name, 'asked', line, 'and heard', said)
         await sleep(500)
