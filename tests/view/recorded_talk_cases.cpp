@@ -83,6 +83,26 @@ CIRCUIT_TEST("conversation with a pack of its own registry entries (1.21.8)") { 
 CIRCUIT_TEST("conversation with every advancement trigger and with broken advancements (1.21.4)") {
     pack_talk("talk_triggers-1.21.4", false, {"talk_triggers", {"wide"}});
 }
+CIRCUIT_TEST("conversation with every advancement trigger and with broken advancements (1.21.8)") {
+    pack_talk("talk_triggers-1.21.8", true, {"talk_triggers", {"wide"}});
+}
+
+CIRCUIT_TEST("predicates about entities, places and chances answer like the official servers (1.21.4)") {
+    pack_talk("talk_predicates-1.21.4", false, {"talk_predicates", {"lab"}});
+}
+CIRCUIT_TEST("predicates about entities, places and chances answer like the official servers (1.21.8)") {
+    pack_talk("talk_predicates-1.21.8", true, {"talk_predicates", {"lab"}});
+}
+CIRCUIT_TEST("selectors with predicates of a pack find what the official servers find (1.21.4)") {
+    pack_talk("talk_selected-1.21.4", false, {"talk_selected", {"lab"}});
+}
+CIRCUIT_TEST("selectors with predicates of a pack find what the official servers find (1.21.8)") {
+    pack_talk("talk_selected-1.21.8", true, {"talk_selected", {"lab"}});
+}
+CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.4)") { pack_talk("talk_item_tests-1.21.4", false, {"", {}}); }
+CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.8)") { pack_talk("talk_item_tests-1.21.8", true, {"", {}}); }
+CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.4)") { pack_talk("talk_found-1.21.4", false, {"", {}}); }
+CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.8)") { pack_talk("talk_found-1.21.8", true, {"", {}}); }
 
 CIRCUIT_TEST("item modify answers for players, creatures and chests like the official servers") {
     talk("talk_modify", "talk_modify/modify", [](Server&, const server::ServerData&, bool) {});
@@ -94,6 +114,9 @@ CIRCUIT_TEST("item components in commands answer like the official servers") {
 
 CIRCUIT_TEST("item components in every place answer like the official servers (1.21.4)") {
     pack_talk("talk_places-1.21.4", false, {"talk_places", {}});
+}
+CIRCUIT_TEST("item components in every place answer like the official servers (1.21.8)") {
+    pack_talk("talk_places-1.21.8", true, {"talk_places", {}});
 }
 
 CIRCUIT_TEST("debug answers for tracing functions like the official servers") {
