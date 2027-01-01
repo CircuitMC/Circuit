@@ -3,8 +3,8 @@
 
 Discs: "world" holds the record events and "says" the action bar. The comparator's level
 identifies the disc, and a "double" inserts the same disc again. Songs are long, so their
-ends are not waited for, except for the shortest. The debug stick shows its property and
-value in the action bar. A bundle's contents are compared after each click.
+ends are not waited for, except for the shortest. The debug stick works for operators in
+creative mode, shows its property and value in the action bar and sends the new state. A bundle's contents are compared after each click.
 """
 from probekit.survival import Trial
 
@@ -103,14 +103,18 @@ def run(context):
             if sneak:
                 alice.sneak(False)
             kind = block.partition("[")[0]
-            rows.append([act, seen()["alice"], server.ask(f"execute if block 0 -60 2 {kind}"),
+            rows.append([act, seen(("system_chat", "action_bar", "block_change", "multi_block_change", "sound_effect"))["alice"], server.ask(f"execute if block 0 -60 2 {kind}"),
                          trial.data("alice", ("Inventory",))["Inventory"]])
         return rows
 
+    context.case("debug stick without permission", lambda: stick(CLICKED[0], "creative", False))
+    server.setup("op alice")
     for block_ in CLICKED:
         for sneak in (False, True):
             context.case(f"debug stick on {block_}, sneaking {sneak}", lambda: stick(block_, "creative", sneak))
     context.case("debug stick in survival", lambda: stick(CLICKED[0], "survival", False))
+    context.case("debug stick in adventure mode", lambda: stick(CLICKED[0], "adventure", False))
+    server.setup("deop alice")
 
     def bundle(kind, contents, turns):
         clean()
