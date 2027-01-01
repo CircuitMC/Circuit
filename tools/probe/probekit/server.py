@@ -349,6 +349,8 @@ class CircuitServer(Server):
         }
         if "difficulty" in wanted:
             lines["difficulty"] = wanted["difficulty"]
+        if "allow-flight" in wanted:
+            lines["allow-flight"] = str(wanted["allow-flight"]).lower()
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")

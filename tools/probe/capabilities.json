@@ -88,6 +88,11 @@
       "detect_each": "gamerule {}",
       "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
     },
+    "packet_hex": {
+      "question": "One-byte serverbound play packet identifiers for bundle selection and flight toggling.",
+      "manual": "Check the packet tables and the bundle and flight wire tests before adding a version.",
+      "keys": ["bundle_item_selected", "player_abilities"]
+    },
     "player_field": {
       "question": "Name of the fall distance field in player data.",
       "manual": "Read the player's data after a fall.",

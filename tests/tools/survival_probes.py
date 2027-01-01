@@ -118,6 +118,8 @@ class Player(client.Client):
         json.dumps(request)
         if request["op"] == "send" and request["packet"] == "chat_command":
             self.server.tree.check(request["params"]["command"])
+        if request["op"] == "send" and request["packet"] == "block_place":
+            self.pending.append(["rx", "open_window", {"windowId": 1}])
         return {}
 
     def rows(self):
@@ -132,7 +134,14 @@ class Dry(server.Server):
     """Exercise the real scripts, including loops and generated pack files, with deterministic inputs."""
     def __init__(self, version, tree):
         self.version, self.tree, self.clients, self.now = version, tree, [], 0
-        self.messages, self.seen = [], set()
+        self.settings = {}
+
+    def start(self):
+        pass
+
+    def stop(self):
+        for player in list(self.clients):
+            player.quit()
 
     def join(self, name, **options):
         player = Player(self, name)
@@ -163,7 +172,8 @@ class Dry(server.Server):
 
     def reply(self, command):
         self.tree.check(command)
-        self.seen.add(command.split()[0])
+        if command == "time query gametime":
+            return [f"The time is {self.now}"]
         if command.startswith("say "):
             for player in self.clients:
                 player.pending.append(["rx", "system_chat", {"content": command[4:]}])
@@ -190,7 +200,11 @@ class Dry(server.Server):
             key = command.split()[-1]
             if key in ("active_effects", "TicksFrozen", "SpawnX", "SpawnY", "SpawnZ", "respawn", "SleepingX", "sleeping_pos"):
                 return [f"Found no elements matching {key}"]
-            fields = {"Inventory": json.dumps([{"Slot": i} for i in range(36)]), "Health": "0f", "Pos": "[0d,-60d,0d]"}
+            inventory = [{"Slot": i, "id": "minecraft:stone"} for i in range(36 if self.topic == "survival/drinking" else 1)]
+            if self.topic == "survival/belongings":
+                inventory[0].update(id="minecraft:filled_map", components={"minecraft:map_id": 0})
+            fields = {"Inventory": json.dumps(inventory), "Health": "0f", "Pos": "[0d,-60d,0d]",
+                      "Dimension": '"minecraft:the_end"'}
             return [f"alice has the following entity data: {fields.get(key, '0')}"]
         return ["Test passed"]
 
@@ -204,6 +218,7 @@ class Survival(unittest.TestCase):
                     continue
                 with self.subTest(version=str(version), topic=probe.id):
                     host, rows = Dry(version, tree), {}
+                    host.topic = probe.id
                     class Writer:
                         def row(self, name, status, value=None, reason=None, sample=0):
                             if status not in ("observed", "not-applicable") or (name, sample) in rows:

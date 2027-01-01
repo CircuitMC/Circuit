@@ -49,6 +49,7 @@
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
     },
+    "packet_hex": {"bundle_item_selected": "02", "player_abilities": "26"},
     "player_field": {"fall_distance": "FallDistance"},
     "entity": {
       "thrown_splash_potion": "minecraft:potion",
