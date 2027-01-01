@@ -8,6 +8,6 @@
   "seed": 1,
   "samples": 1,
   "players": ["alice", "bob", "cara"],
-  "world": {"properties": {"generate-structures": true, "view-distance": 8, "simulation-distance": 8}},
+  "world": {"properties": {"view-distance": 8, "simulation-distance": 8}},
   "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
 }
