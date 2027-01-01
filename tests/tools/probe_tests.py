@@ -22,6 +22,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOL))
 from probekit import ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
 from probekit.rcon import Rcon
+from probekit import encounter, snbt
+from probe_commands import Commands, dry
 
 # Answers like the console of an official server. `crash` ends it, `trace` prints a stack trace.
 CONSOLE = r'''#!/usr/bin/env python3
@@ -186,6 +188,50 @@ class Definitions(Work):
     def test_revision_follows_the_files(self):
         first = self.probe({"ask": ["seed"], "cases": [{"name": "a"}]}).revision
         self.assertNotEqual(first, self.probe({"ask": ["seed"], "cases": [{"name": "b"}]}).revision)
+
+
+class Encounters(Work):
+    def test_shots(self):
+        for version in versions.load().values():
+            tree = Commands(version)
+            with self.assertRaises(AssertionError):
+                tree.check("execute as @e[type=cow] run setblock 0 1 stone")
+            with self.assertRaises(AssertionError):
+                tree.check("summon no_such_creature 0 1 0")
+            with self.assertRaises(AssertionError):
+                tree.check("execute if block 0 1 2 stone run")
+            self.assertEqual(len(dry(probes.load()["creatures/lightning"], version, tree)), 16)
+
+    def test_readouts(self):
+        for version in versions.load().values():
+            root = ROOT / "tests/fixtures"
+            world = type("World", (), {"world": root / "anvil" / str(version)})
+            chunks = list(encounter.chunks(world))
+            kinds = {e["id"] for chunk in chunks for e in chunk.get("block_entities", [])}
+            self.assertLessEqual({"minecraft:vault", "minecraft:trial_spawner", "minecraft:creaking_heart"}, kinds)
+            self.assertIn("DragonFight", nbt.read(world.world / "level.dat")["Data"])
+            lines = (root / f"probes/loot/kept_data-{version}.jsonl").read_text().splitlines()
+            rows = [json.loads(line)["value"] for line in lines[1:]]
+            self.assertEqual({encounter.passed(row["bees"]) for row in rows if "bees" in row}, {True, False})
+            self.assertTrue(any(snbt.read(row["before"][0]).get("Items") for row in rows if row["before"]))
+        for lines in ([], ["Unknown command"], ["No entity was found"], ["That position is not loaded"]):
+            with self.assertRaises(ProbeError):
+                encounter.passed(lines)
+
+    def test_tick_delimiters(self):
+        class Client:
+            name, entity = "alice", 5
+
+            def rows(self):
+                return [("rx", "damage_event", {"entityId": 5}), ("rx", "system_chat", {"content": encounter.MARK}),
+                        ("rx", "spawn_entity", {"type": 1}), ("rx", "entity_destroy", {"entityIds": [8]})]
+        watch = encounter.Watch.__new__(encounter.Watch)
+        watch.kinds = {1: "witch"}
+        events = watch.packets(Client(), 1, False)["events"]
+        self.assertEqual([e[0] for e in events], [0, 1, 1])
+        self.assertEqual(events[1][2]["type"], "witch")
+        with self.assertRaises(ProbeError):
+            watch.packets(Client(), 2, False)
 
 
 class Recordings(Work):

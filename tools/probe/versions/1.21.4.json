@@ -46,7 +46,10 @@
       "trader_spawning": "doTraderSpawning",
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
-      "command_blocks_changed": "commandModificationBlockLimit"
+      "command_blocks_changed": "commandModificationBlockLimit",
+      "mob_decay": "mobExplosionDropDecay",
+      "block_decay": "blockExplosionDropDecay",
+      "natural_regeneration": "naturalRegeneration"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:potion",
@@ -79,6 +82,9 @@
     "player_loaded_packet": true,
     "equipment_field": false,
     "sheared_equipment_trigger": false,
+    "spring_plants": false,
+    "farm_variants": false,
+    "heart_phases": false,
     "tooltip_display_component": false
   }
 }

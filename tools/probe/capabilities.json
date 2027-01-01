@@ -42,6 +42,18 @@
       "question": "Is there an advancement trigger for gear that shears take off a creature?",
       "manual": "The trigger player_sheared_equipment in the registry report trigger_type."
     },
+    "spring_plants": {
+      "question": "Are leaf litter, bushes and dry grasses present?",
+      "manual": "Check leaf_litter, bush, short_dry_grass and tall_dry_grass in the block report."
+    },
+    "farm_variants": {
+      "question": "Do chickens, cows and pigs have biome variants and variant item components?",
+      "manual": "Check the synchronized variant registries and the recorded variant spawn egg stacks."
+    },
+    "heart_phases": {
+      "question": "Does a creaking heart have creaking_heart_state instead of active?",
+      "manual": "Read the properties of creaking_heart in the block state report."
+    },
     "tooltip_display_component": {
       "question": "Does the tooltip_display component say which components a tooltip hides?",
       "detect": {"command": "give @a stone[tooltip_display={hide_tooltip:true}]", "accepted": true, "refused": false}
@@ -73,7 +85,7 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed", "mob_decay", "block_decay", "natural_regeneration"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",
