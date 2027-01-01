@@ -230,6 +230,9 @@ public:
     // views. Restored data is shared only after checking every cell.
     void set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows,
                           std::span<const std::pair<contracts::BlockPos, gameplay::BlockState>> decorations = {});
+    // Bottom through the highest non-air row, including gaps. Empty if
+    // even one of these columns differs from the plain layer template.
+    [[nodiscard]] std::span<const gameplay::BlockState> common_layers(std::span<const contracts::ChunkPos> area) const;
 
     // Called by the chunk phase with the levels computed from the tickets.
     // The caller handles unload notifications before changing access.
@@ -365,6 +368,7 @@ private:
     void index(const Column& column, bool add);
 
     Sections flat_;
+    std::vector<gameplay::BlockState> layers_;
     contracts::WorldShape shape_;
     [[maybe_unused]] contracts::DimensionId dimension_;
     void visit(contracts::ChunkPos pos) const;

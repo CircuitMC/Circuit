@@ -30,9 +30,15 @@ ChunkPos owner(const Entity& entity) { return chunk_of(block_of(entity.position)
 
 } // namespace
 
-Entity* StrictLevel::find(EntityId id) const {
+Entity* StrictLevel::resolve(EntityId id) const {
     const auto it = by_id.find(id);
     if (it == by_id.end() || it->second->returns || !store.generation(owner(*it->second))) return nullptr;
+    // Dense IDs share a direct index. Size it by population, even after
+    // restoring sparse IDs, and fall back to by_id on a collision.
+    constexpr std::size_t limit = 65536;
+    if (present.size() < by_id.size() && present.size() < limit)
+        present.assign(std::bit_ceil(std::min(limit, by_id.size())), nullptr);
+    present[id.value & (present.size() - 1)] = it->second;
     return it->second;
 }
 
@@ -525,6 +531,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
     if (release_uuid) gameplay::detail::walls::removed(*this, id);
     gameplay::detail::boats::removed(*this, id);
     auto& lv = active();
+    lv.forget_entity(id);
     auto node = lv.by_id.extract(id);
     if (!node) return;
     if (release_uuid) {

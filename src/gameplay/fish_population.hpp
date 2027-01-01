@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/gameplay/context.hpp>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,9 @@ struct FishHabitat {
 
 [[nodiscard]] FishHabitat fish_habitat(std::string_view biome) noexcept;
 [[nodiscard]] bool counts_as_water_ambient(const Entity&) noexcept;
-void spawn_fish(RuleContext&, BlockPos spawn, std::int32_t sea, std::vector<ChunkPos> ticking);
+// Supply layers only for a flat source without spatial population tables,
+// when all ticking columns still share the same undecorated rows.
+void spawn_fish(RuleContext&, BlockPos spawn, std::int32_t sea, std::vector<ChunkPos> ticking,
+                std::span<const BlockState> layers = {});
 
 } // namespace circuit::gameplay::spawning

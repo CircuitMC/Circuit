@@ -183,6 +183,10 @@ void ColumnStore::set_flat_terrain(std::span<const std::pair<std::int32_t, gamep
     }
     flat_ = std::move(terrain);
     if (flat_.entries.empty()) return;
+    if (decorations.empty()) {
+        layers_.resize(rows.back().first - shape_.min_y + 1, gameplay::blocks::air());
+        for (const auto& [y, state] : rows) layers_[y - shape_.min_y] = state;
+    }
     for (auto& [pos, column] : columns_) {
         // A missing saved section means air, even below the surface.
         // Such columns cannot fall back to the template on a miss.
@@ -196,6 +200,15 @@ void ColumnStore::set_flat_terrain(std::span<const std::pair<std::int32_t, gamep
             return section && e.section.same_blocks(*section);
         });
     }
+}
+
+std::span<const gameplay::BlockState> ColumnStore::common_layers(std::span<const ChunkPos> area) const {
+    if (layers_.empty()) return {};
+    for (const auto pos : area) {
+        const auto* column = loaded(pos);
+        if (!column || !column->generated || !column->blocks.entries.empty()) return {};
+    }
+    return layers_;
 }
 
 inline void ColumnStore::visit([[maybe_unused]] ChunkPos pos) const {

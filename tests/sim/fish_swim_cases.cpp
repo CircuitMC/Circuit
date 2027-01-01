@@ -228,6 +228,27 @@ WorldDump enable_fish(Pool& scene, const WorldDump& state) {
     return scene.step({SetGameRule{"doMobSpawning", 1}});
 }
 
+CIRCUIT_TEST("fish spawning keeps dry layer draws and sees a private section after an edit or restore") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pool scene(game);
+        const auto wet = spawning_pool(scene, "minecraft:lush_caves");
+        scene.options.terrain = {};
+        scene.options.flat_layers = {{"minecraft:stone", 1}, {"minecraft:air", 4}, {"minecraft:glass", 2}};
+        const auto start = spawning_pool(scene, "minecraft:lush_caves");
+        const auto dry = enable_fish(scene, start);
+        require(dry.overworld().random != start.overworld().random && dry.overworld().entities.empty(),
+                "dry attempts still advance the level stream");
+        const auto changed = scene.step({place({55, -60, 6}, blocks::water_source())});
+        const auto live = scene.step();
+        scene.open(changed);
+        require(scene.step() == live, "private water and pending ticks survive restore");
+
+        // The restored tank has water instead of the template's air and glass.
+        const auto school = enable_fish(scene, wet);
+        require(!school.overworld().entities.empty(), "the saved section can still produce a school");
+    }
+}
+
 CIRCUIT_TEST("fish spawning replays a peaceful school and preserves its followers after restart") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Pool scene(game);

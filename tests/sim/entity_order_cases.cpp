@@ -87,6 +87,27 @@ const Entity& named(const WorldDump& state, std::uint64_t name, DimensionId wher
     return *it;
 }
 
+CIRCUIT_TEST("loaded entity lookup follows sparse ids through removal, unload and return") {
+    for (auto game : games) {
+        constexpr EntityId first{51}, other{51 + 65536};
+        Yard yard(game, {chicken(first.value, deck), chicken(other.value, {66.5, 70., 8.5})});
+        const auto check = [&](EntityId id) {
+            const auto body = yard.strict->entity(surface, id);
+            require(body == yard.oracle->entity(surface, id), "same visible entity by id");
+            return body.has_value();
+        };
+        require(check(first) && check(other) && check(first), "the full id selects the body");
+        yard.advance(yard.admit({RemoveEntity{first}}));
+        require(!check(first) && check(other), "only the survivor is present");
+        yard.depart();
+        require(!check(other), "saved body is hidden");
+        yard.advance(yard.admit({ticket(3, {4, 0}, 1)}));
+        const auto back = yard.advance({});
+        const auto id = named(back, other.value).id;
+        require(id != other && !check(other) && check(id), "only the new id is visible");
+    }
+}
+
 CIRCUIT_TEST("riders take their turns right after the vehicle in the order of the seats") {
     // Recorded: 101, 103 with 110 and 104, 106, 107, 108 with its two riders.
     // Two riders of a boat share a point, so their timers tell them apart.

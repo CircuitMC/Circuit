@@ -78,6 +78,13 @@ struct StrictLevel {
     bool block_order_stale{true};
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
+    // Only loaded bodies that have finished returning. A move between
+    // loaded columns transfers the unique_ptr without moving the body.
+    // Forget the slot before the body leaves the level or its column sleeps.
+    mutable std::vector<Entity*> present;
+    void forget_entity(EntityId id) {
+        if (!present.empty()) present[id.value & (present.size() - 1)] = nullptr;
+    }
     // Count suspended bodies too. Relocation and a return under a new ID
     // leave both counts unchanged.
     std::size_t wide_bodies{}, dragons{};
@@ -121,7 +128,12 @@ struct StrictLevel {
     std::uint32_t random_tick{};
     std::map<std::string, gameplay::RandomSequence> sequences;
 
-    [[nodiscard]] Entity* find(EntityId id) const;
+    [[nodiscard]] Entity* resolve(EntityId id) const;
+    [[nodiscard]] Entity* find(EntityId id) const {
+        if (!present.empty())
+            if (auto* e = present[id.value & (present.size() - 1)]; e && e->id == id) return e;
+        return resolve(id);
+    }
     [[nodiscard]] BlockEntity* find(BlockPos pos);
     [[nodiscard]] bool runs(ChunkPos column, Tick now, bool entities = false) const;
 };

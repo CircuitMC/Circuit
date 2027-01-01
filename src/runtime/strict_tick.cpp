@@ -449,8 +449,10 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
         record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
         if (const auto* data = lv.store.payload(pos)) {
             std::vector<const Entity*> leaving;
-            for (const auto& e : data->entities)
+            for (const auto& e : data->entities) {
+                lv.forget_entity(e->id);
                 if (!e->returns) leaving.push_back(e.get());
+            }
             std::ranges::sort(leaving, {}, &Entity::id);
             for (auto* e : leaving)
                 record(TraceKind::entity_removed, block_of(e->position), e->id.value,
@@ -525,6 +527,7 @@ void StrictWorld::return_entities() {
     auto& lv = active();
     const auto first = header.next_entity_id;
     lv.store.return_entities(bundle(), header.time, header.next_entity_id, [&](EntityId prior, const Entity& e) {
+        lv.forget_entity(prior);
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;
         lv.by_id.insert(std::move(node));
@@ -730,6 +733,7 @@ StrictWorld::Party StrictWorld::take_party(EntityId id, Renamed* renamed) {
                static_cast<std::uint64_t>(gameplay::RemovalReason::changed_dimension), 0);
         party.push_back(std::move(*it));
         column.erase(it);
+        lv.forget_entity(member);
         lv.by_id.erase(member);
         lv.index_body(*party.back(), false);
         lv.riders.erase(member);
@@ -1143,7 +1147,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             }
             if (fish) {
                 root(Phase::chunks, 5);
-                gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(fish_columns));
+                const auto layers = lv.store.common_layers(fish_columns);
+                gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(fish_columns), layers);
             }
         }
         if (bundle().rules->id == contracts::portal_rules &&
