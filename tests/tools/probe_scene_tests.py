@@ -205,6 +205,8 @@ class Dry(server.Server):
         if line.endswith("get entity @s"):
             return ["Pig has the following entity data: {Tags:[probe]}"]
         if "data get entity" in line:
+            if line.endswith("@e[type=villager,limit=1] UUID") and self.summoned:
+                return [f"Villager has the following entity data: [I;7,0,0,{int(self.summoned[-1][-12:], 16)}]"]
             value = {"Pos": "[17.5d, -60.0d, 8.5d]", "UUID": "[I;1,2,3,4]",
                      "Offers.Recipes": "[{buy:{id:emerald},buyB:{id:book}}]"}.get(line.split()[-1], "1b")
             return [f"alice has the following entity data: {value}"]
