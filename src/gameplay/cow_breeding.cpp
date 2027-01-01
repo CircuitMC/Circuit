@@ -1347,7 +1347,7 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
     const auto player = attacker.player;
     for (const auto& v : victims) {
         if (!(v.event.flags & hit::hit)) continue;
-        if (v.event.after && v.body.zombie_family()) detail::call_reinforcements(ctx, v.body.id, true);
+        if (v.body.zombie_family()) detail::call_reinforcements(ctx, v.body.id, true);
         if (detail::guardians::aquatic(v.body.kind)) detail::guardians::retaliate(ctx, v.body, player);
         detail::armor_reply::on_melee(ctx, v.body, player, v.event.flags & hit::mob_smash);
     }
@@ -2457,7 +2457,10 @@ void apply_death(RuleContext& ctx, const CommandDeath& change) {
         if (change.farm) emit_drops(ctx, e, feet, *change.farm);
         drop_saddle(ctx, e, feet, change.credited);
         animal_experience(ctx, e, feet, change.baby, change.farm && change.credited);
-    } else detail::finish_creature_death(ctx, e, feet, change.other ? &*change.other : nullptr);
+    } else {
+        detail::finish_creature_death(ctx, e, feet, change.other ? &*change.other : nullptr);
+        if (e.zombie_family()) detail::call_reinforcements(ctx, e.id, false); // one with a target calls help even then
+    }
 }
 } // namespace
 

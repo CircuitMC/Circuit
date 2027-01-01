@@ -20,7 +20,9 @@ unsigned home_slot(const ItemStack& stack) {
     return worn ? static_cast<unsigned>(worn->slot) : main_hand;
 }
 
-bool refuses(EntityKind kind, std::uint16_t item) {
+bool refuses(EntityKind kind, std::uint16_t item, std::int32_t protocol) {
+    if (item == items::saddle) return protocol == 772;
+    if (item == items::glow_ink_sac) return kind != EntityKind::zombified_piglin && skeleton_species(kind) == contracts::SkeletonSpecies::none;
     return kind == EntityKind::wither_skeleton && (item == items::bow || item == items::crossbow);
 }
 
@@ -42,7 +44,7 @@ double worth(const ItemStack& stack, unsigned slot) {
 }
 } // namespace
 
-// creatures/gear_choice: 14 by 26 weapons, 10 helmets and 9 states of a sword, a
+// creatures/gear_choice: 16 by 33 weapons, 10 helmets and 9 states of a sword, a
 // chestplate and a bow against each other. Of two items that give the same,
 // the one with more enchantments wins, then the less damaged, then a named one.
 bool prefers_gear(const RuleContext& ctx, EntityKind kind, unsigned slot, const ItemStack& offered, const ItemStack& held) {
@@ -61,16 +63,17 @@ bool prefers_gear(const RuleContext& ctx, EntityKind kind, unsigned slot, const 
     return named(offered) && !named(held);
 }
 
+// Within a turn, also without a mind; a whole stack goes to a hand.
 void gather_gear(RuleContext& ctx, EntityId id) {
     const auto* body = ctx.peek_entity(id);
-    if (!body || !body->undead_family() || !body->undead().can_pick_up_loot || !body->undead().health || body->undead().no_ai ||
+    if (!body || !body->undead_family() || !body->undead().can_pick_up_loot || !body->undead().health ||
         ctx.bundle().rules->id != contracts::portal_rules || !ctx.game_rule("mobGriefing")) return;
     for (const auto source : entities_intersecting(ctx, entity_box(*body).inflate(1., 0., 1.))) {
         const auto* entity = ctx.peek_entity(source);
         if (!entity || entity->kind != EntityKind::item || entity->item().pickup_delay || entity->item().stack.empty()) continue;
         body = ctx.peek_entity(id);
         const auto offered = entity->item().stack;
-        if (refuses(body->kind, offered.item)) continue;
+        if (refuses(body->kind, offered.item, ctx.bundle().protocol)) continue;
         auto profile = body->undead().loadout.get();
         auto slot = home_slot(offered);
         if (!prefers_gear(ctx, body->kind, slot, offered, profile.equipment[slot])) {

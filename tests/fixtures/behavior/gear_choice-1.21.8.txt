@@ -1,0 +1,233 @@
+# creatures/gear_choice, Java 1.21.8, revision 23eceaba3e6425bd, official server;
+# tools/probe/recording_fixture.py --gear writes this file.
+# case: who, and the slot of what it has. offers: items at its feet, one at a time.
+# has: what it had (- for nothing), then the offers that it took; @hand marks those that
+# went to the main hand although they belong elsewhere.
+case zombie weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra arrow bone
+has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has diamond_sword trident iron_axe diamond_axe shield netherite_sword carved_pumpkin elytra
+has bow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has crossbow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has trident shield carved_pumpkin elytra
+has iron_axe trident diamond_axe shield carved_pumpkin elytra
+has diamond_axe trident shield carved_pumpkin elytra
+has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra arrow bone
+has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+case skeleton weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra arrow bone
+has wooden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has iron_sword diamond_sword bow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has diamond_sword bow trident iron_axe diamond_axe shield netherite_sword carved_pumpkin elytra
+has bow shield carved_pumpkin elytra
+has crossbow wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has trident bow shield carved_pumpkin elytra
+has iron_axe bow trident diamond_axe shield carved_pumpkin elytra
+has diamond_axe bow trident shield carved_pumpkin elytra
+has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra arrow bone
+has mace iron_sword diamond_sword bow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+case drowned weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra arrow bone
+has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has diamond_sword trident iron_axe diamond_axe shield netherite_sword carved_pumpkin elytra
+has bow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has crossbow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has trident shield carved_pumpkin elytra
+has iron_axe trident diamond_axe shield carved_pumpkin elytra
+has diamond_axe trident shield carved_pumpkin elytra
+has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra arrow bone
+has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+case wither_skeleton weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra arrow bone
+has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has diamond_sword trident iron_axe diamond_axe shield netherite_sword carved_pumpkin elytra
+has bow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has crossbow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has trident shield carved_pumpkin elytra
+has iron_axe trident diamond_axe shield carved_pumpkin elytra
+has diamond_axe trident shield carved_pumpkin elytra
+has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra arrow bone
+has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+case zombified_piglin weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra arrow bone
+has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has diamond_sword trident iron_axe diamond_axe shield netherite_sword carved_pumpkin elytra
+has bow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has crossbow wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has trident shield carved_pumpkin elytra
+has iron_axe trident diamond_axe shield carved_pumpkin elytra
+has diamond_axe trident shield carved_pumpkin elytra
+has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra arrow bone
+has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+case piglin weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner glow_ink_sac ink_sac elytra arrow bone
+has wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
+has golden_sword golden_sword crossbow shield golden_axe carved_pumpkin elytra
+has stone_sword golden_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has iron_sword golden_sword diamond_sword crossbow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has diamond_sword golden_sword crossbow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has bow wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has crossbow golden_sword shield golden_axe carved_pumpkin elytra
+has trident golden_sword crossbow shield golden_axe carved_pumpkin elytra
+has iron_axe golden_sword crossbow trident diamond_axe shield golden_axe carved_pumpkin elytra
+has diamond_axe golden_sword crossbow trident shield golden_axe carved_pumpkin elytra
+has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner glow_ink_sac ink_sac elytra arrow bone
+has mace golden_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
+has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
+case pillager weapons
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has - white_banner
+has wooden_sword
+has golden_sword
+has stone_sword
+has iron_sword
+has diamond_sword
+has bow
+has crossbow
+has trident
+has iron_axe
+has diamond_axe
+has iron_pickaxe
+has wooden_hoe white_banner
+has mace
+has stick
+has shield
+case zombie helmets
+offers leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin skeleton_skull
+has - leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin skeleton_skull
+has leather_helmet leather_helmet@hand golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin@hand skeleton_skull@hand
+has golden_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has chainmail_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has iron_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has diamond_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet@hand netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has netherite_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet@hand netherite_helmet@hand turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has turtle_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has carved_pumpkin leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin@hand skeleton_skull@hand
+has skeleton_skull leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin@hand skeleton_skull@hand
+case skeleton helmets
+offers leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin skeleton_skull
+has - leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin skeleton_skull
+has leather_helmet leather_helmet@hand golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin@hand skeleton_skull@hand
+has golden_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has chainmail_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has iron_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has diamond_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet@hand netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has netherite_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet@hand netherite_helmet@hand turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has turtle_helmet leather_helmet@hand golden_helmet@hand chainmail_helmet@hand iron_helmet@hand diamond_helmet netherite_helmet turtle_helmet@hand carved_pumpkin@hand skeleton_skull@hand
+has carved_pumpkin leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin@hand skeleton_skull@hand
+has skeleton_skull leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin@hand skeleton_skull@hand
+case piglin helmets
+offers leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin skeleton_skull
+has - leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet carved_pumpkin skeleton_skull
+has leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet
+has golden_helmet golden_helmet
+has chainmail_helmet golden_helmet diamond_helmet netherite_helmet
+has iron_helmet golden_helmet diamond_helmet netherite_helmet
+has diamond_helmet golden_helmet netherite_helmet
+has netherite_helmet golden_helmet
+has turtle_helmet golden_helmet diamond_helmet netherite_helmet
+has carved_pumpkin leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet
+has skeleton_skull leather_helmet golden_helmet chainmail_helmet iron_helmet diamond_helmet netherite_helmet turtle_helmet
+case zombie iron_sword variants
+offers iron_sword iron_sword[damage=100] iron_sword[damage=20] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}] iron_sword[repair_cost=3]
+has iron_sword iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}]
+has iron_sword[damage=100] iron_sword iron_sword[damage=20] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}] iron_sword[repair_cost=3]
+has iron_sword[damage=20] iron_sword iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}] iron_sword[repair_cost=3]
+has iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[custom_name="x"] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[enchantments={vanishing_curse:1}]
+has iron_sword[enchantments={vanishing_curse:1}] iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[repair_cost=3] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}]
+case skeleton iron_sword variants
+offers iron_sword iron_sword[damage=100] iron_sword[damage=20] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}] iron_sword[repair_cost=3]
+has iron_sword iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}]
+has iron_sword[damage=100] iron_sword iron_sword[damage=20] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}] iron_sword[repair_cost=3]
+has iron_sword[damage=20] iron_sword iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}] iron_sword[repair_cost=3]
+has iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[custom_name="x"] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[enchantments={vanishing_curse:1}]
+has iron_sword[enchantments={vanishing_curse:1}] iron_sword[enchantments={unbreaking:1,mending:1}]
+has iron_sword[repair_cost=3] iron_sword[enchantments={unbreaking:1}] iron_sword[enchantments={unbreaking:3}] iron_sword[enchantments={unbreaking:1,mending:1}] iron_sword[custom_name="x"] iron_sword[enchantments={vanishing_curse:1}]
+case zombie iron_chestplate variants
+offers iron_chestplate iron_chestplate[damage=100] iron_chestplate[damage=20] iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]
+has iron_chestplate iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[damage=100] iron_chestplate iron_chestplate[damage=100]@hand iron_chestplate[damage=20] iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]
+has iron_chestplate[damage=20] iron_chestplate iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]
+has iron_chestplate[enchantments={unbreaking:1}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[enchantments={unbreaking:3}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}]@hand iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[custom_name="x"] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[repair_cost=3] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]@hand
+case skeleton iron_chestplate variants
+offers iron_chestplate iron_chestplate[damage=100] iron_chestplate[damage=20] iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]
+has iron_chestplate iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[damage=100] iron_chestplate iron_chestplate[damage=100]@hand iron_chestplate[damage=20] iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]
+has iron_chestplate[damage=20] iron_chestplate iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]
+has iron_chestplate[enchantments={unbreaking:1}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[enchantments={unbreaking:3}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}]@hand iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[custom_name="x"] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}]@hand iron_chestplate[enchantments={unbreaking:3}]@hand iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"]@hand iron_chestplate[enchantments={vanishing_curse:1}]@hand iron_chestplate[repair_cost=3]@hand
+has iron_chestplate[repair_cost=3] iron_chestplate@hand iron_chestplate[damage=100]@hand iron_chestplate[damage=20]@hand iron_chestplate[enchantments={unbreaking:1}] iron_chestplate[enchantments={unbreaking:3}] iron_chestplate[enchantments={unbreaking:1,mending:1}] iron_chestplate[custom_name="x"] iron_chestplate[enchantments={vanishing_curse:1}] iron_chestplate[repair_cost=3]@hand
+case zombie bow variants
+offers bow bow[damage=100] bow[damage=20] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}] bow[repair_cost=3]
+has bow bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}]
+has bow[damage=100] bow bow[damage=20] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}] bow[repair_cost=3]
+has bow[damage=20] bow bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}] bow[repair_cost=3]
+has bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:1,mending:1}]
+has bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}]
+has bow[enchantments={unbreaking:1,mending:1}]
+has bow[custom_name="x"] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[enchantments={vanishing_curse:1}]
+has bow[enchantments={vanishing_curse:1}] bow[enchantments={unbreaking:1,mending:1}]
+has bow[repair_cost=3] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}]
+case skeleton bow variants
+offers bow bow[damage=100] bow[damage=20] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}] bow[repair_cost=3]
+has bow bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}]
+has bow[damage=100] bow bow[damage=20] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}] bow[repair_cost=3]
+has bow[damage=20] bow bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}] bow[repair_cost=3]
+has bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:1,mending:1}]
+has bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}]
+has bow[enchantments={unbreaking:1,mending:1}]
+has bow[custom_name="x"] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[enchantments={vanishing_curse:1}]
+has bow[enchantments={vanishing_curse:1}] bow[enchantments={unbreaking:1,mending:1}]
+has bow[repair_cost=3] bow[enchantments={unbreaking:1}] bow[enchantments={unbreaking:3}] bow[enchantments={unbreaking:1,mending:1}] bow[custom_name="x"] bow[enchantments={vanishing_curse:1}]

@@ -234,7 +234,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
     }
     ctx.record(type, contracts::block_of(body.position), id.value, after, prior);
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
-    else call_reinforcements(ctx, id, false);
+    call_reinforcements(ctx, id, false);
 }
 
 namespace {

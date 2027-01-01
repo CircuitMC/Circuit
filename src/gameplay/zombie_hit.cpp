@@ -88,7 +88,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
                contracts::block_of(body.position), body.id.value,
                contracts::encode_hostile_health(z.health), contracts::encode_hostile_health(hp));
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
-    else call_reinforcements(ctx, body.id, live.has_value());
+    call_reinforcements(ctx, body.id, live.has_value());
     return true;
 }
 

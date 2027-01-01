@@ -23,12 +23,13 @@ bool charge(Entity& body, std::string_view id) {
 }
 } // namespace
 
+// A second, worse wound and a fatal one, even by /kill, call as well.
 // creatures/reinforcements and creatures/reinforcement_places on both
 // releases: each axis is 0 or 7 to 40 blocks away, the place must suit a
 // natural birth, and no player may be within 7 blocks of it.
 void call_reinforcements(RuleContext& ctx, EntityId id, bool attacked, contracts::PlayerKey by) {
     const auto* caller = ctx.peek_entity(id);
-    if (!caller || !caller->zombie_family() || caller->kind == EntityKind::drowned || !caller->undead().health ||
+    if (!caller || !caller->zombie_family() || caller->kind == EntityKind::drowned ||
         ctx.difficulty() != 3 || ctx.bundle().rules->id != contracts::portal_rules || !ctx.game_rule("doMobSpawning")) return;
     const auto aim = std::pair{caller->undead().activity.target, caller->undead().activity.victim};
     if (!attacked && !caller->undead().activity.hunting()) return;

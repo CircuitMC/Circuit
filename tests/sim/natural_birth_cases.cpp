@@ -111,7 +111,8 @@ CIRCUIT_TEST("some spiders of Hard difficulty are born with an endless effect") 
 struct Call {
     EntityKind kind{EntityKind::zombie};
     std::uint8_t difficulty{3};
-    bool spawning{true}, attacked{true}, dark{true};
+    bool spawning{true}, attacked{true}, dark{true}, killed{};
+    float health{1000.f};
 };
 
 // How many of 40 wounds brought another creature of the kind.
@@ -125,7 +126,8 @@ int calls(std::string_view game, const Call& c) {
     caller.undead().can_pick_up_loot = false;
     require(circuit::gameplay::import_attributes(caller, {{AttributeKey::spawn_reinforcements, 1., {}}, {AttributeKey::max_health, 1000., {}},
                                                           {AttributeKey::knockback_resistance, 1., {}}}, scene.bundle.protocol), "always calls");
-    caller.undead().health = 1000.f;
+    caller.undead().health = c.health;
+    if (c.killed) caller.undead().activity.target = visitor;
     const auto base = state;
     int came{};
     for (int i = 0; i < 40; ++i) {
@@ -137,7 +139,8 @@ int calls(std::string_view game, const Call& c) {
         action.return_only = true;
         circuit::contracts::DamageAction what{{id, body.uuid.high, body.uuid.low, level}, 1.f, c.attacked ? "minecraft:player_attack" : "minecraft:generic"};
         if (c.attacked) what.direct = what.cause = circuit::contracts::BoundActor{{}, visitor.hi, visitor.lo, level};
-        action.operation = std::move(what);
+        if (c.killed) action.actors.push_back({id, body.uuid.high, body.uuid.low, level});
+        else action.operation = std::move(what);
         const auto after = scene.step({SetGameRule{"doMobSpawning", c.spawning}, std::move(action)});
         for (const auto& e : after.level(level).entities) {
             const auto* cost = bonus(e, AttributeKey::spawn_reinforcements, "minecraft:reinforcement_callee_charge");
@@ -161,6 +164,7 @@ CIRCUIT_TEST("a wounded zombie calls help on Hard where its kind could be born")
         require(calls(game, {}) >= 30 && calls(game, {.kind = EntityKind::zombified_piglin, .dark = false}) >= 36, "nearly every wound");
         require(!calls(game, {.difficulty = 2}) && !calls(game, {.spawning = false}) && !calls(game, {.attacked = false}) &&
                 !calls(game, {.dark = false}) && !calls(game, {.kind = EntityKind::drowned}), "Normal, no natural spawning, no attacker, daylight, drowned");
+        require(calls(game, {.health = 1.f}) >= 30 && calls(game, {.killed = true}) >= 30, "the last wound and /kill call as well");
     }
 }
 } // namespace
