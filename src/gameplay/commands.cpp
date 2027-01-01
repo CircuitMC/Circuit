@@ -1647,6 +1647,16 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!live || !item_allowed()) return std::unexpected(ErrorCode::not_usable);
         return detail::archaeology::stroke(ctx, c, *inventory, clicked);
     }
+    if (live && c.survival && !c.restricted() && held.item == items::brush && !clicked.is_air() &&
+        (c.sneaking || !answers_click(clicked))) {
+        if (!(c.reach & 1) || !item_allowed() || !detail::cake::active(ctx, c, *inventory))
+            return std::unexpected(ErrorCode::not_usable);
+        // progress/event_facts records one block use on ordinary sand too.
+        // The use counter was measured on a suspicious block.
+        return [&ctx, player = c.player, clicked] {
+            if (brushable(clicked)) statistics::item(ctx, ctx.player(player), statistics::used, items::brush);
+        };
+    }
     if (live && !c.restricted() && !c.cooling)
         if (auto plan = detail::leads::fence(ctx, c, clicked)) return std::move(*plan);
     if (c.trial_egg_only || c.vault_key_only || (live && !c.restricted() && !c.sneaking && !held.empty() &&
@@ -3253,7 +3263,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         if (const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body)) {
             const auto* before = ctx.peek_player(use->player);
-            if (before && before->avatar) {
+            if (before && before->avatar && !(use->brush_only && use->survival)) {
                 block_use = detail::criteria::before_use(ctx, *use, *before);
             }
         }

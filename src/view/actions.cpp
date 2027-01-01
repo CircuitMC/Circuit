@@ -807,6 +807,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                     if (prior != prefix_->blocks.end()) surface = prior->second.state;
                 }
                 if (p.sneaking || gameplay::brushable(surface) || !gameplay::answers_click(surface)) {
+                    // The click has its own result even if the next ray
+                    // misses the block. Only strokes run on the frozen clock.
+                    if (!frozen && command.survival && !client.avatar->use)
+                        (void)commands_.admit(command, level);
                     start_brush(p, command.slot, engine);
                     correct(engine, out, id, at);
                     correct(engine, out, id, beside);
