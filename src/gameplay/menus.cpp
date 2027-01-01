@@ -1095,7 +1095,10 @@ void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick&
         using Cue = contracts::WorkstationUse;
         if (menu.own() || menu.table()) {
             const auto made = made_now();
-            statistics::item(ctx, inv, statistics::crafted, made.item, made.count);
+            // A single-item throw credits one craft even though the whole
+            // table result drops (progress/statistics on both releases).
+            const auto count = menu.table() && c.mode == 4 && c.button == 0 ? 1 : made.count;
+            statistics::item(ctx, inv, statistics::crafted, made.item, count);
         }
         record_recipe_used(ctx, menu, inv, c.mode == 1);
         if (menu.smith()) {

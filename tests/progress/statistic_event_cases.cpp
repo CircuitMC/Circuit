@@ -117,6 +117,32 @@ CIRCUIT_TEST("gameplay feeds all nine statistic categories and reports the count
     }
 }
 
+CIRCUIT_TEST("throwing a crafting table result credits one craft and drops all four sticks") {
+    using enum contracts::StatisticKind;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Trial t{full_host(version, data)};
+        auto& h = *t.h;
+        h.join();
+        t.ticks(3);
+        t.run("setblock 0 0 2 crafting_table");
+        t.run("item replace entity @s weapon.mainhand with oak_planks 2");
+        t.use(0, 0, 2, 2);
+        constexpr BlockPos table{0, 0, 2};
+        h.tick({ContainerClick{player, table, 37, 0, 0, false, {}, {}}});
+        h.tick({ContainerClick{player, table, 2, 1, 0, false, {}, {}}});
+        h.tick({ContainerClick{player, table, 5, 1, 0, false, {}, {}}});
+        h.queue.admit(ContainerClick{player, table, 0, 0, 4, false, spawn, {}}).value();
+        step(h, *data);
+        const auto stats = h.engine->player(player)->statistics;
+        require(stats.get(crafted, "minecraft:stick") == 1 && stats.get(dropped, "minecraft:stick") == 4 &&
+                stats.get(custom, "minecraft:drop") == 1, "separate craft, item and throw counts");
+    }
+}
+
 CIRCUIT_TEST("survival map use agrees with the official statistics and the oracle") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
