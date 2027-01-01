@@ -218,38 +218,49 @@ bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
     return true;
 }
 
-// Whether a field of the summon that this kind knows is missing in the body
-// that was read. The official servers would use it.
-bool loses(const Tag& data, const Tag& saved, const Tag& normal, const Tag& written) {
-    constexpr std::string_view common[]{"CustomName", "CustomNameVisible", "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire"};
-    return std::ranges::any_of(data.keys(), [&](const std::string& key) {
-        const auto* given = saved.find(key);
-        const auto* base = normal.find(key);
-        if (!given || written.find(key) || key == "Pos" || (!base && std::ranges::find(common, key) == std::end(common))) return false;
-        return base ? protocol::nbt::canonical(*given) != protocol::nbt::canonical(*base) : !numeric(*given) || as(TagType::double_, *given).real() != 0;
-    });
-}
-
 struct Loader {
-    // The same question for a body that has no saved form of its own: whether
-    // it would be the same without one of the given fields.
-    bool ignores(const Tag& data, const Tag& saved, const Tag& normal, const gameplay::Entity& body) const {
-        for (const auto& key : data.keys()) {
-            const auto* base = normal.find(key);
-            if (key == "Pos" || key == "UUID" || !loses(data, saved, normal, without(saved, key))) continue;
-            auto other = without(saved, key);
-            if (base) other.set(key, *base);
-            const auto plain = anvil::read_entity(bundle, components, origin.level, other, origin.now, origin.player);
-            if (plain && *plain == body) return true;
-        }
-        return false;
-    }
-
     const contracts::VersionBundle& bundle;
     const protocol::ComponentContext& components;
     const gameplay::EntityOrigin& origin;
     contracts::Vec3 at;
     std::vector<gameplay::LoadedEntity> party{};
+
+    [[nodiscard]] std::optional<gameplay::Entity> body_of(const Tag& saved) const {
+        auto body = anvil::read_entity(bundle, components, origin.level, saved, origin.now, origin.player);
+        if (!body || !storage::valid_components(*body)) return {};
+        return std::move(*body);
+    }
+
+    // The official servers never refuse a summon for a tag. What a body here cannot hold is left out, and the rest stays:
+    // the whole data, or all but one field, or field by field as much as can be read.
+    [[nodiscard]] std::optional<gameplay::Entity> keep(const Tag& data, const Tag& saved, const Tag& normal) const {
+        if (auto body = body_of(saved)) return body;
+        constexpr std::size_t max_fields = 64; // each costs a reading
+        std::vector<std::string> given;
+        for (const auto& key : data.keys())
+            if (key != "Pos" && key != "UUID" && saved.find(key) && given.size() < max_fields) given.push_back(key);
+        const auto reset = [&](Tag from, const std::string& key) {
+            const auto* usual = normal.find(key);
+            if (!usual) return without(from, key);
+            from.set(key, *usual);
+            return from;
+        };
+        for (const auto& key : given)
+            if (auto body = body_of(reset(saved, key))) return body;
+        auto least = saved;
+        for (const auto& key : given) least = reset(std::move(least), key);
+        auto best = body_of(least);
+        for (const auto& key : given) {
+            if (!best) break;
+            auto more = least;
+            more.set(key, *saved.find(key));
+            if (auto body = body_of(more)) {
+                best = std::move(body);
+                least = std::move(more);
+            }
+        }
+        return best;
+    }
 
     // The body and its passengers, or why the summon as a whole is refused.
     std::expected<void, gameplay::OperationFault> add(std::string_view kind, const Tag& data, std::size_t vehicle) {
@@ -314,19 +325,9 @@ struct Loader {
         const auto* chosen = data.find("UUID");
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
-        auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
-        if (!body || !storage::valid_components(*body)) return std::unexpected(unsupported);
-        // Optional fields have no default to compare in loses(). Do
-        // not accept a body that dropped a requested identity or AI flag.
-        if (id == "minecraft:item" && data.find("Thrower") && !body->item_thrower()) return std::unexpected(unsupported);
-        if (id == "minecraft:arrow" && data.find("Owner") && (!body->arrow().shot || body->arrow().shot->ownerless))
-            return std::unexpected(unsupported);
-        if (id == "minecraft:cow")
-            if (const auto* ai = saved->find("NoAI"); ai && body->animal().timers.no_ai != (ai->integer() != 0))
-                return std::unexpected(unsupported);
         const auto normal = *saved_entity(kind, Tag::compound(), bundle.protocol);
-        if (const auto written = anvil::write_entity(bundle, components, origin.level, {&*body});
-            written ? loses(data, *saved, normal, *written) : ignores(data, *saved, normal, *body)) return std::unexpected(unsupported);
+        auto body = keep(data, *saved, normal);
+        if (!body) return std::unexpected(unsupported);
         if (!named) body->uuid = {};
         body->id = {};
         const auto own = party.size();
