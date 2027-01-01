@@ -267,9 +267,10 @@ def restart(stage):
         server.operator = None
     server.start()
     server.freeze()
-    server.setup("tick rate 1000")
     park_operator(server)
     stage.players = {name: server.join(name, want=("advancements",)) for name in stage.players}
+    # A server counts the time that a login may take in ticks.
+    server.setup("tick rate 1000")
     stage.ids.clear()
     server.step(3)
     return [when, server.game_time()]

@@ -1702,8 +1702,9 @@ CIRCUIT_TEST("ground roaming marker 158 survives warm recovery and clears on act
             require(!at.empty(), "explicit presence, goal, start, heading");
             for (const int offset : {0, 5, 13, 17}) {
                 auto bad = row;
-                bad[(at.begin() - row.begin()) + offset] = offset == 17 ? std::byte{5} : std::byte{55};
-                require(!decode_column(bad, home, 55), "invalid presence, height, age or self step");
+                bad[(at.begin() - row.begin()) + offset] = offset != 17 ? std::byte{55} :
+                    kind == EntityKind::zombie ? std::byte{17} : std::byte{5}; // five beats at a door
+                require(!decode_column(bad, home, 55), "invalid presence, height, age or step");
             }
             if (kind == EntityKind::spider) {
                 circuit::test::MemoryFilesystem fs;
