@@ -50,6 +50,21 @@ CIRCUIT_TEST("sealed shulkers roll for players and keep their table for TNT and 
         require(tag.find("loot_table") && tag.find("loot_table")->text() == loot.key &&
                 tag.find("seed") && *tag.find("seed") == protocol::nbt::Tag::long_(loot.seed), "same table and seed");
 
+        // structloot/boxes: the placed box has the table and seed again,
+        // and no component. A barrel keeps the seal in the same way.
+        auto ground = h.step({place(pos, blocks::stone()), PlayerPresence{saved::user, {5.5, 64, 7.5}}, PlayerMode{saved::user, 0},
+                              SetPlayerSlot{saved::user, 36, {items::shulker_box, 1, 0, patch}},
+                              SetPlayerSlot{saved::user, 37, {items::barrel, 1, 0, patch}}});
+        std::erase_if(ground.level(h.level).entities, [](const Entity& e) { return e.kind == EntityKind::item; });
+        for (const std::uint8_t slot : {36, 37}) {
+            h.open(ground);
+            const auto placed = h.saved_step({PlayerUse{saved::user, slot, pos, Direction::up, Direction::east, Direction::east, false, true, 3, 3}});
+            const auto* box = block_entity_at(placed, pos.relative(Direction::up));
+            require(box && box->loot == loot && box->components.empty() && box->slots == std::vector<ItemStack>(27),
+                    "the placed container is sealed again");
+            require(placed.players.front().slots[slot].empty(), "the placed item is used");
+        }
+
         auto& bomb = sealed.level(h.level).entities.emplace_back(EntityKind::primed_tnt);
         bomb.position = {7.5, 65, 7.5};
         bomb.on_ground = true;

@@ -1610,7 +1610,7 @@ CIRCUIT_TEST("data reads reject pending writes, unsupported syntax and unauthori
         h.command("item replace block 11 -60 6 container.1 with stick");
         test.process();
         require(h.queue.size() == 1, "pending write");
-        reject(request);
+        reject(request, "Block changes may be pending. Retry after a complete tick.");
         test.advance();
         test.collect();
         h.command(request);

@@ -63,6 +63,11 @@ public:
     gameplay::WorldDump dump() const override { invalid(); }
     runtime::Globals globals() const override { invalid(); }
     const gameplay::MapData* map(std::int32_t id) const override { return ctx.peek_map(id); }
+    std::optional<gameplay::RandomSequence> random_sequence(DimensionId level, const std::string& id,
+                                                            const gameplay::SequenceIdHash& hash) const override {
+        const gameplay::CommandActorLevel scope(ctx, level);
+        return ctx.preview_random_sequence(id, hash);
+    }
     const runtime::ChangeFeed& changes() const override { invalid(); }
     const std::vector<TraceRecord>& events() const override { invalid(); }
     const runtime::PersistenceChanges& persistence() const override { invalid(); }

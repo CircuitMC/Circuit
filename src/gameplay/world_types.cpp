@@ -201,7 +201,7 @@ bool BlockEntity::valid_pot() const {
     canonical.order = order;
     canonical.slots = slots;
     canonical.pot_sherds = pot_sherds;
-    if (loot && (!stack.empty() || loot.table != DeferredLoot::Table::named || !loot.seed ||
+    if (loot && (!stack.empty() || loot.table != DeferredLoot::Table::named ||
                  !contracts::valid_storage_id(loot.key) || loot.key == DeferredLoot::bonus_name)) return false;
     canonical.loot = loot;
     canonical.components = components;
@@ -333,7 +333,7 @@ bool BlockEntity::valid_loot() const {
              kind != BlockType::hopper && kind != BlockType::shulker_box && !pot_sherds)) return false;
     } else return false;
     if (pot_sherds) return valid_pot();
-    if (!loot.seed || slots.size() != container_size(kind) ||
+    if (slots.size() != container_size(kind) ||
         !std::ranges::all_of(slots, [](const auto& stack) { return stack == ItemStack{}; })) return false;
     BlockEntity canonical{};
     canonical.kind = kind;

@@ -68,6 +68,10 @@ public:
         return read([&] { return e_.storage_updates(); });
     }
     std::vector<std::string> sequence_names() const override { return read([&] { return e_.sequence_names(); }); }
+    std::optional<gameplay::RandomSequence> random_sequence(contracts::DimensionId level, const std::string& id,
+                                                            const gameplay::SequenceIdHash& hash) const override {
+        return read([&] { return e_.random_sequence(level, id, hash); });
+    }
     std::vector<std::string> scheduled_functions() const override { return read([&] { return e_.scheduled_functions(); }); }
     std::span<const runtime::PlacementUpdate> placement_updates() const override {
         return read([&] { return e_.placement_updates(); });

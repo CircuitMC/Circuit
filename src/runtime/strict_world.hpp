@@ -173,6 +173,12 @@ public:
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
     void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
+    [[nodiscard]] gameplay::RandomSequence sequence_of(DimensionId dimension, const std::string& id,
+                                                       const gameplay::SequenceIdHash& hash) const {
+        const auto& streams = level(dimension).sequences;
+        if (const auto it = streams.find(id); it != streams.end()) return it->second;
+        return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
+    }
     [[nodiscard]] StartLight& light_source(DimensionId id) const;
     [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
 
