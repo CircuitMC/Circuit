@@ -581,7 +581,7 @@ float melee_strength(RuleContext& ctx, const Entity& attacker, float amount) {
     if (!attacker.animal_effects().empty()) {
         constexpr auto attack = Attribute::attack_damage;
         attributes::Instance strike{attack, {{"base_attack_damage", amount - attributes::base(attack),
-                                             attributes::Operation::add_value}}};
+                                             attributes::Operation::add_value}}, {}};
         for (const auto& effect : attacker.animal_effects()) {
             const auto entry = attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
             if (entry && entry->attribute == attack) strike.modifiers.push_back(entry->modifier);

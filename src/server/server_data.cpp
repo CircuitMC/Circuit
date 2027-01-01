@@ -1092,6 +1092,17 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
             game->enchantments_of = [codec](const contracts::ComponentPatch& patch, bool stored) { return codec->enchantments_of(patch, stored); };
+            game->attributes_of = [codec](const contracts::ComponentPatch& patch) -> std::optional<std::vector<gameplay::attributes::ItemModifier>> {
+                namespace at = gameplay::attributes;
+                auto records = codec->attributes_of(patch);
+                if (!records) return std::nullopt;
+                std::vector<at::ItemModifier> mods;
+                for (auto& record : *records)
+                    if (const auto attribute = at::by_name(record.attribute))
+                        mods.push_back({*attribute, record.group,
+                                        {std::move(record.id), record.amount, static_cast<at::Operation>(record.operation)}});
+                return mods;
+            };
             game->with_enchantments = [codec, ctx = component_context(bundle, out.registries)](
                                           const contracts::ComponentPatch& base, bool stored,
                                           const std::vector<std::pair<std::uint32_t, std::int32_t>>& levels, bool keep_empty,

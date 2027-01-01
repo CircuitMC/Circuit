@@ -378,6 +378,10 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         fresh.game_mode = prior.living.dead && ctx.host_rules().hardcore ? 3 : inv->avatar->game_mode;
         fresh.held = inv->avatar->held;
         fresh.labels = inv->avatar->labels;
+        // Death ends the modifiers and leaves the bases. The way home from the
+        // End keeps both (survival/attributes_kept).
+        fresh.living.attributes = prior.living.dead ? living::bases_only(prior.living.attributes) : prior.living.attributes;
+        fresh.living.health = static_cast<float>(living::attribute(fresh.living, attributes::Attribute::max_health));
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
         auto& resumed = ctx.player(p->player);
         if (ctx.bundle().rules->id == portal_rules) {

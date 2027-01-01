@@ -236,6 +236,40 @@ CIRCUIT_TEST("avatar: fall distance, rounding, landing step, slime and slow fall
     });
 }
 
+CIRCUIT_TEST("avatar: soft blocks shorten a fall and dripstone makes it worse") {
+    both([](const auto& b) {
+        const bool old = b.protocol == 769;
+        // Health of a player after a fall of 11 and of 18 blocks with a last
+        // move of nothing (survival/landings).
+        struct Row { std::string_view block; float eleven, eighteen; };
+        const Row rows[] = {{"stone", 12, 5}, {"hay_block", old ? 18.f : 19.f, 17}, {"honey_block", old ? 18.f : 19.f, 17},
+                            {"red_bed", old ? 17.f : 18.f, 14}, {"white_wool", 12, 5}};
+        for (const auto& row : rows) for (const bool far : {false, true}) for (const bool sneaking : {false, true}) {
+            Scene s(b);
+            s.blocks[{0, 63, 0}] = s.block_named(row.block);
+            s.p.fall_distance = far ? 18 : 11;
+            require(player::move(s, s.inv, s.p, s.p.position, 90, 0, true, false, {0, sneaking}).has_value() && !s.p.fall_distance, "land");
+            require(s.p.living.health == (far ? row.eighteen : row.eleven), std::string(row.block));
+        }
+        // survival/soft_falls: one turn in these ends the fall.
+        for (const std::string_view block : {"cobweb", "powder_snow", "ladder", "twisting_vines", "sweet_berry_bush"}) {
+            Scene s(b);
+            s.blocks[{0, 64, 0}] = s.block_named(block);
+            s.p.position.y = 64.9;
+            s.p.fall_distance = 9;
+            require(s.move({.5, 64.3, .5}, false).has_value() && !s.p.fall_distance && s.p.living.health == 20, std::string(block));
+        }
+        Scene s(b);
+        auto tip = s.block_named("pointed_dripstone");
+        s.blocks[{0, 63, 0}] = tip;
+        s.p.fall_distance = 2.7;
+        require(s.move(s.p.position, true).has_value() && s.p.living.health == 16, "minecraft:stalagmite");
+        s.p.fall_distance = 4.5;
+        s.p.living = {};
+        require(s.move(s.p.position, true).has_value() && s.p.living.health == (old ? 13 : 12), "a deeper fall");
+    });
+}
+
 CIRCUIT_TEST("avatar: sprint, jump, food threshold and the last tick of hunger") {
     both([](const auto& b) {
         Scene s(b);
@@ -308,11 +342,141 @@ CIRCUIT_TEST("avatar: regeneration and starvation thresholds depend on food, rul
         peaceful.level = 0;
         peaceful.p.food = 12;
         peaceful.p.living.health = 10;
+        peaceful.p.saturation = 0;
         peaceful.tick(20);
-        require(peaceful.p.food == 14 && peaceful.p.living.health == 11, "peaceful");
+        require(peaceful.p.food == 14 && peaceful.p.living.health == 11 && peaceful.p.saturation == 1, "peaceful feeds");
+        // survival/recovery: the rule holds back all three.
         peaceful.off = "naturalRegeneration";
         peaceful.tick(20);
-        require(peaceful.p.food == 16 && peaceful.p.living.health == 11, "food still returns");
+        require(peaceful.p.food == 14 && peaceful.p.living.health == 11 && peaceful.p.saturation == 1, "without the rule");
+        Scene hungry(b);
+        hungry.level = 0;
+        hungry.p.food = 0;
+        hungry.p.saturation = 0;
+        hungry.p.living.health = 10;
+        hungry.tick(10);
+        require(hungry.p.food == 1 && !hungry.p.food_timer, "feeding comes before the starvation clock");
+    });
+}
+
+// Each stick carries one modifier of the recorded scenes. The hotbar slot
+// names the entry of the table.
+struct Gear {
+    std::vector<std::vector<attributes::ItemModifier>> table;
+    GameData data;
+    Gear() {
+        data.attributes_of = [this](const contracts::ComponentPatch& patch) -> std::optional<std::vector<attributes::ItemModifier>> {
+            if (patch.empty()) return {};
+            return table.at(static_cast<std::size_t>(patch.added().front().value.front()));
+        };
+    }
+    contracts::ItemStack item(std::uint16_t id, std::vector<attributes::ItemModifier> mods) {
+        table.push_back(std::move(mods));
+        contracts::ItemStack stack{id, 1};
+        stack.components = contracts::ComponentPatch::make(769, {{1, {static_cast<std::byte>(table.size() - 1)}}}, {}, {});
+        return stack;
+    }
+    contracts::ItemStack one(attributes::Attribute attribute, double amount, std::uint8_t group = 0, std::string id = "t:one",
+                             attributes::Operation operation = attributes::Operation::add_value) {
+        return item(items::stick, {{attribute, group, {std::move(id), amount, operation}}});
+    }
+};
+
+double worth(const Scene& s, attributes::Attribute a) {
+    auto inv = s.inv;
+    inv.avatar = s.p;
+    return attributes::value(player::attributes(inv, s.data())[static_cast<std::size_t>(a)]);
+}
+
+CIRCUIT_TEST("item attribute modifiers work in their slot group and replace the item's own") {
+    using attributes::Attribute;
+    both([](const auto& b) {
+        // survival/modifiers and survival/modifiers_worn. Groups by index:
+        // any, mainhand, offhand, hand, feet, legs, chest, head, armor, body.
+        constexpr std::uint8_t places[] = {36, 45, 8, 7, 6, 5}; // main hand, off hand, feet to head
+        constexpr std::string_view works[] = {"111111", "100000", "010000", "110000", "001000", "000100", "000010", "000001", "001111", "000000"};
+        for (std::uint8_t group = 0; group < std::size(works); ++group)
+            for (std::size_t i = 0; i < std::size(places); ++i) {
+                Gear gear;
+                Scene s(b, &gear.data);
+                s.inv.slots[places[i]] = gear.one(Attribute::luck, 3, group);
+                s.tick();
+                require(worth(s, Attribute::luck) == (works[group][i] == '1' ? 3 : 0), "slot group");
+            }
+        Gear gear;
+        Scene s(b, &gear.data);
+        s.inv.slots[36] = {items::by_name("minecraft:iron_sword").value(), 1};
+        s.tick();
+        require(worth(s, Attribute::attack_damage) == 6, "a plain sword");
+        s.inv.slots[36] = gear.item(s.inv.slots[36].item, {});
+        s.inv.slots[6] = gear.item(items::by_name("minecraft:iron_chestplate").value(), {{Attribute::luck, 0, {"t:one", 2, {}}}});
+        s.tick();
+        require(worth(s, Attribute::attack_damage) == 1 && worth(s, Attribute::attack_speed) == 4 &&
+                worth(s, Attribute::armor) == 0 && worth(s, Attribute::luck) == 2, "a component takes the place of the defaults");
+    });
+}
+
+CIRCUIT_TEST("one modifier id in two slots counts once and ends with either item") {
+    using attributes::Attribute;
+    both([](const auto& b) {
+        for (const auto& [first, second] : {std::pair{5, 8}, {8, 5}, {36, 45}, {45, 36}, {36, 6}})
+            for (const bool first_off : {true, false}) {
+                Gear gear;
+                Scene s(b, &gear.data);
+                s.inv.slots[first] = gear.one(Attribute::luck, 3);
+                s.tick();
+                require(worth(s, Attribute::luck) == 3, "first");
+                s.inv.slots[second] = gear.one(Attribute::luck, 5);
+                s.tick(2);
+                require(worth(s, Attribute::luck) == 5, "the later one counts");
+                s.inv.slots[first_off ? first : second] = {};
+                s.tick(2);
+                require(worth(s, Attribute::luck) == 0, "either end ends it");
+            }
+        Gear gear;
+        Scene s(b, &gear.data);
+        s.inv.slots[5] = gear.one(Attribute::luck, 3);
+        s.inv.slots[8] = gear.one(Attribute::luck, 5);
+        s.tick();
+        require(worth(s, Attribute::luck) == 3, "the head comes last in one turn");
+    });
+}
+
+CIRCUIT_TEST("item modifiers change health, falls and burning as recorded") {
+    using attributes::Attribute;
+    both([](const auto& b) {
+        Gear gear;
+        Scene s(b, &gear.data);
+        s.off = "naturalRegeneration";
+        s.inv.slots[45] = gear.one(Attribute::max_health, 10);
+        s.tick();
+        require(s.p.living.health == 20, "a higher limit does not heal");
+        living::heal(s.p.living, 100);
+        require(s.p.living.health == 30 && living::valid(s.p), "healed to the new limit");
+        s.inv.slots[45] = {};
+        s.tick();
+        require(s.p.living.health == 20, "cut with the item");
+        s.inv.slots[45] = gear.one(Attribute::max_health, -15.5);
+        s.tick();
+        require(s.p.living.health == 4.5f, "a lower limit cuts at once");
+
+        const bool later = b.protocol >= 772;
+        struct Fall { double blocks, multiplier; float early, late; };
+        for (const auto& f : {Fall{4, -.5, 19, 20}, {4, 1, 18, 18}, {5, -.5, 19, 19}, {5, 1, 17, 16}, {9, .25, 12, 13}, {9, -1, 20, 20},
+                              {12, -.5, 15, 16}, {12, 1, 2, 2}}) {
+            Scene t(b, &gear.data);
+            t.inv.slots[45] = gear.one(Attribute::fall_damage_multiplier, f.multiplier);
+            t.tick();
+            // The scene takes steps of 0.9 blocks.
+            const double top = 64 + f.blocks;
+            t.p.position.y = top;
+            for (double y = top; y > 64;) {
+                y = std::max(64., y - .9);
+                require(t.move({.5, y, .5}, y == 64).has_value(), "step");
+            }
+            require(t.p.living.health == (later ? f.late : f.early), "fall of " + std::to_string(f.blocks) + " by " +
+                    std::to_string(f.multiplier) + " left " + std::to_string(t.p.living.health));
+        }
     });
 }
 

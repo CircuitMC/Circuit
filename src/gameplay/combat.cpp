@@ -335,7 +335,8 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
 
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
-    const auto weapon = weapon_strike(ctx, from, "minecraft:player");
+    auto weapon = weapon_strike(ctx, from, "minecraft:player");
+    weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
     const auto& bonus = weapon.bonus;
     if (!(base > 0 || bonus.extra * charge > 0)) return std::vector<PlayerKey>{};
     const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
@@ -542,7 +543,8 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         return {};
     }
     const detail::mace::Target impact{target->position, target->on_ground, target->id};
-    const auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind));
+    auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind));
+    weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
     const auto& bonus = weapon.bonus;
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);

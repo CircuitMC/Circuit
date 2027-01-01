@@ -19,6 +19,18 @@ namespace circuit::gameplay {
 
 // Save the causes of attribute changes. Slot contents belong to the owner's
 // inventory. The current modifiers and effective attributes are derived.
+// A modifier that an item with its own attribute_modifiers component gives
+// in an equipment slot, since the last turn that looked at the slots. An id
+// counts once for an attribute: a later item with the same id silences the
+// earlier one, and taking either off ends both (survival/modifiers_worn).
+struct WornModifier {
+    equipment::Slot slot{};
+    attributes::Attribute attribute{};
+    attributes::Modifier modifier;
+    bool silent{};
+    bool operator==(const WornModifier&) const = default;
+};
+
 struct LivingState {
     float health{20.0f}, absorption{};
     std::int32_t fire_ticks{damage::not_burning}, air{damage::max_air}, frozen_ticks{}, hurt_cooldown{};
@@ -26,6 +38,10 @@ struct LivingState {
     std::uint64_t ticks_alive{};
     bool dead{};
     std::vector<effects::Effect> effects; // ascending id, including hidden levels
+    std::vector<WornModifier> worn;       // in the order they were added
+    contracts::SavedAttributes attributes; // bases and modifiers of commands
+    static constexpr std::size_t max_worn = 1024;
+    [[nodiscard]] bool keeps_attributes() const noexcept { return !worn.empty() || !attributes.empty(); }
     bool operator==(const LivingState&) const = default;
 };
 
@@ -163,12 +179,21 @@ enum class Harm : std::uint8_t {
 };
 inline constexpr std::uint8_t harm_count = 69;
 
+struct GameData;
+
 namespace living {
 
 using Equipment = std::array<contracts::ItemStack, equipment::slot_count>;
+// What the items themselves give to an attribute, in the order of the slots.
+[[nodiscard]] std::vector<attributes::Modifier> worn_modifiers(const Equipment&, attributes::Attribute, const GameData*);
 [[nodiscard]] Equipment equipped(std::span<const contracts::ItemStack> inventory, std::uint8_t held);
 [[nodiscard]] double attribute(const LivingState&, attributes::Attribute, const Equipment& = {},
                                bool creative = false, bool sprinting = false);
+// A modifier of a saved list by the name that the instances use.
+[[nodiscard]] std::string modifier_name(std::string_view id);
+void add_saved(const LivingState&, attributes::Instance&);
+// What a death leaves of the saved attributes.
+[[nodiscard]] contracts::SavedAttributes bases_only(const contracts::SavedAttributes&);
 [[nodiscard]] std::optional<std::int32_t> amplifier(const LivingState&, std::uint8_t id);
 [[nodiscard]] bool valid_effects(const std::vector<effects::Effect>&);
 [[nodiscard]] bool valid(const LivingState&);
