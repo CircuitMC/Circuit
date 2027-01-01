@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../support/engine_under_test.hpp"
+#include <circuit/gameplay/reward_loot.hpp>
 
 namespace circuit::test::avatar {
 namespace {
@@ -116,6 +117,69 @@ CIRCUIT_TEST("frozen minecart placement, interaction, transfer and close publish
         quiet();
         require(h.engine->entity(level, cart)->minecart().load->slots.front() == ItemStack{items::stone, 9} &&
                 h.engine->player(player)->slots[hotbar_first + 1].empty(), "one debit and one deposit");
+    }
+}
+
+struct RaftReward final : RewardTable {
+    const std::string& sequence() const noexcept override { static const std::string name{"lab:raft"}; return name; }
+    SequenceIdHash sequence_hash() const noexcept override { return {}; }
+    std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom&, const RewardContext&) const override {
+        return std::vector<ItemStack>{{items::stone, 1}};
+    }
+};
+
+CIRCUIT_TEST("opening a sealed chest raft while frozen publishes its generated cargo once") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto rules = std::make_shared<GameData>();
+        rules->reward_tables["lab:raft"] = std::make_shared<RaftReward>();
+        auto data = std::make_shared<server::ServerData>();
+        data->game = rules;
+        Host h(game, portal_rules, nullptr, 0, false, data, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        SummonEntity raft{"minecraft:bamboo_chest_raft", {.5, 1., 2.5}, {}};
+        auto& hull = raft.boat.emplace();
+        hull.no_gravity = true;
+        hull.slots.resize(27);
+        hull.loot = VehicleLoot{"lab:raft", -3571};
+        h.tick({raft});
+        const auto frames = h.selected({h.packet("add_entity")});
+        require(frames.size() == 1, "one chest raft");
+        const auto number = protocol::open_packet(frames.front())->fields.varint().value();
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -1;
+        options.data = rules;
+        const auto initial = h.engine->dump();
+        const auto baseline = restore_engine(h.bundle, 7, initial, options);
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        h.input(h.play("interact").varint(number).varint(0).varint(0).boolean(true).take());
+        h.sessions.process(h.network, h.out, *baseline);
+        const auto commands = h.queue.drain();
+        require(commands.size() == 1 && contracts::get<PlayerBoat>(commands.front().body).action ==
+                PlayerBoat::Action::open, "sneaking opens the raft");
+        const auto id = contracts::get<PlayerBoat>(commands.front().body).target;
+        const auto receipt = h.engine->apply_command_prefix(commands);
+        require(receipt == oracle::oracle_engine_factory()(h.bundle, 7, options, &initial)->apply_command_prefix(commands),
+                "both engines reveal the same cargo");
+        require(receipt.events.size() == 2 && receipt.events.back().kind == TraceKind::boat_slot_changed,
+                "one newly filled slot");
+        auto wrong = receipt;
+        wrong.events.back().kind = TraceKind::cart_slot_changed;
+        bool refused{};
+        try { h.sessions.commit_prefix(commands, wrong); }
+        catch (const std::logic_error&) { refused = true; }
+        require(refused, "a minecart slot cannot fill a boat");
+        h.sessions.commit_prefix(commands, receipt);
+        h.sessions.publish(*baseline, h.out);
+        h.out.flush();
+        menu(h, false);
+        h.engine->advance({});
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        const auto load = h.engine->entity(level, id)->boat().load;
+        require(!load->loot && std::ranges::count(load->slots, ItemStack{items::stone, 1}) == 1 &&
+                h.selected({h.packet("open_screen")}).empty(), "settlement preserves the cargo and window");
     }
 }
 

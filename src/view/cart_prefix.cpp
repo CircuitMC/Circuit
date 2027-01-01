@@ -172,7 +172,8 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         check.paddles = 0;
         return;
     }
-    if (boat && boat->action != Ride::strike) {
+    // Opening a sealed chest boat reports cargo changes just like a chest cart.
+    if (boat && boat->action != Ride::strike && boat->action != Ride::open) {
         const EntityView::Target target{level, boat->target};
         if (!alive(target)) invalid_cart();
         auto& check = updates[target];
@@ -220,9 +221,6 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
                 if (!crossing.insert(event.a).second || crossing.size() > 2) invalid_cart();
                 crosses(event, *check.pos);
             }
-        } else if (boat->action == Ride::open) {
-            if (!events.empty()) invalid_cart();
-            check.inventory = true;
         } else {
             const bool board = boat->action == Ride::board;
             if (!board && events.size() == 2) {
