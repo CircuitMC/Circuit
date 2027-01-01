@@ -6,6 +6,22 @@
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
     },
+    "game_tests": {
+      "question": "Is the game test runner declared?",
+      "detect": {"command": "test stop", "accepted": true, "refused": false}
+    },
+    "waypoints": {
+      "question": "Are locator bar waypoints available?",
+      "detect": {"command": "waypoint list", "accepted": true, "refused": false}
+    },
+    "dialogs": {
+      "question": "Can operators show and clear dialogs?",
+      "detect": {"command": "dialog clear @a", "accepted": true, "refused": false}
+    },
+    "datapack_create": {
+      "question": "Can a level four operator create a data pack?",
+      "manual": "Read the recorded level four command tree below datapack. Identification should leave the world unchanged."
+    },
     "trim_provider": {
       "question": "Can a stack supply its own trim material?",
       "detect": {"command": "give @a stone[provides_trim_material=\"minecraft:gold\"]", "accepted": true, "refused": false}

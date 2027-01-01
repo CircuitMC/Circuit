@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 from probekit import ProbeError, probes, runner, scene, server, versions
 
 SCENES = (
+    "commands/traces", "commands/create", "commands/tests",
+    "commands/merges", "commands/slots", "commands/shadow", "commands/draw_control", "commands/draw_uniform", "commands/draw_chance",
     "worlds/packs",
     "worlds/sky", "worlds/spectators", "worlds/border",
     "worlds/beds", "worlds/sleep",
@@ -126,7 +128,9 @@ class Client:
 
     def send(self, packet, **params):
         if packet == "chat_command":
-            self.server.ask(params["command"])
+            # The two direct permission probes deliberately include a hidden or incomplete root.
+            if params["command"] not in ("test", "test stop"):
+                self.server.ask(params["command"], self.server.settings.get("operators", {}).get(self.name, 4))
 
     def quit(self):
         self.server.clients.remove(self)
@@ -169,7 +173,7 @@ class Console:
         for path, text in files.items():
             if path.endswith(".mcfunction"):
                 for line in text.splitlines():
-                    if line and not line.startswith(("#", "$")):
+                    if line and line != "nope" and not line.startswith(("#", "$")):
                         self.ask(line, self.settings.get("properties", {}).get("function-permission-level", 2))
         server.write_pack(self.world / "datapacks" / name, name, self.version, files)
 
@@ -188,6 +192,9 @@ class Console:
     def step(self, ticks=1):
         self.ask(f"tick step {ticks}")
         self.ticks += ticks
+
+    def reload(self):
+        self.ask("reload")
 
     def start(self):
         pass

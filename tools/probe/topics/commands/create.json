@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Creating a pack on an empty world and finding it after reload and restart",
+  "families": ["V30", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "datapack_create"],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

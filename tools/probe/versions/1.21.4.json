@@ -77,6 +77,10 @@
   },
   "capabilities": {
     "tick_command": true,
+    "game_tests": false,
+    "waypoints": false,
+    "dialogs": false,
+    "datapack_create": false,
     "trim_provider": false,
     "inline_predicates": true,
     "entity_component_predicates": false,

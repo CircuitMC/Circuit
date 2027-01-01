@@ -267,8 +267,9 @@ class OfficialServer(Server):
         write("eula.txt", "eula=true\n")
         plain = lambda value: str(value).lower() if isinstance(value, bool) else value
         write("server.properties", "".join(f"{key}={plain(value)}\n" for key, value in self.properties().items()))
-        write("ops.json", json.dumps([{"uuid": offline_uuid(OPERATOR), "name": OPERATOR, "level": 4,
-                                       "bypassesPlayerLimit": False}]))
+        operators = {OPERATOR: 4, **self.settings.get("operators", {})}
+        write("ops.json", json.dumps([{"uuid": offline_uuid(name), "name": name, "level": level,
+                                       "bypassesPlayerLimit": False} for name, level in operators.items()]))
         self.cache.mkdir(parents=True, exist_ok=True)
         self.launch([self.java, f"-Xmx{self.memory}", f"-DbundlerRepoDir={self.cache / self.identity}", "-jar",
                      str(self.jar), "nogui"], r"\]: Done \(", 900)
