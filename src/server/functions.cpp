@@ -278,6 +278,10 @@ std::optional<PassiveSpawner> parse_spawner(const protocol::nbt::Tag& data, cage
     return result;
 }
 
+bool configured_spawner(std::string_view token) {
+    return token.starts_with("spawner{") || token.starts_with("minecraft:spawner{");
+}
+
 bool heart_id(std::string_view id) {
     if (id.starts_with("minecraft:")) id.remove_prefix(10);
     return id.substr(0,id.find('[')) == "creaking_heart";
@@ -360,7 +364,7 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
             if (!value) return {};
             cell_data.emplace(std::move(*value));
         } else {
-            if (result.fill || (id != "spawner" && id != "minecraft:spawner")) return {};
+            if (result.fill || !configured_spawner(token)) return {};
             result.spawner = parse_spawner(token.substr(brace), bundle.protocol == 772);
             if (!result.spawner && !capture) {
                 const auto data = storage_literal(token.substr(brace), bundle.protocol == 772);
@@ -1858,8 +1862,13 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         step.action = *parsed;
     } else if (auto placement = parse_placement(args, bundle, capture)) {
         step.action = *placement;
-    } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) return operation();
-    else {
+    } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) {
+        // A compiled placement must validate the cage before any writes.
+        // The live operation parser accepts arbitrary block data.
+        if (!asks_world && args.front() == "setblock" && args.size() == 5 && configured_spawner(args.back()))
+            return std::unexpected("invalid spawner data");
+        return operation();
+    } else {
         return std::unexpected("uses an unsupported or malformed command");
     }
     return step;
