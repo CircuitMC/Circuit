@@ -48,7 +48,7 @@ CIRCUIT_TEST("carts and boats take aboard what they take on the official servers
             const Entity* vehicle{};
             for (const auto& e : state.level(level).entities)
                 for (const auto& tag : e.tags().values()) if (tag == "hull") vehicle = &e;
-            if (!vehicle) unknown += " " + kind;
+            if (!vehicle) unknown += unknown.empty() ? " " + kind + " (" + t->said().substr(0, 900) + ")" : " " + kind;
             else if (const bool has = !gameplay::detail::travel::riders(*vehicle).empty(); has != static_cast<bool>(taken))
                 differ += std::format(" {}/{}{}", hull, kind, has ? " taken" : " left");
             else aboard += has;

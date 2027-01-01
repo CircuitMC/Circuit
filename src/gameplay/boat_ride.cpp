@@ -114,9 +114,9 @@ bool ridden(const Entity& e) {
 
 // What a vehicle takes along by itself. Armor stands and bats stay
 // behind, golems on rails too (kinds_stop_carts, boats_meet), and tadpoles and
-// fish in boats (own_kinds_in_boats).
+// fish in boats (own_kinds_in_boats). A creaking rides nothing (vehicles/pickup).
 bool can_board(const Entity& passenger, bool rail = false) {
-    return passenger.kind != EntityKind::armor_stand && passenger.kind != EntityKind::bat &&
+    return passenger.kind != EntityKind::armor_stand && passenger.kind != EntityKind::bat && passenger.kind != EntityKind::creaking &&
            !(rail && (passenger.kind == EntityKind::iron_golem || passenger.kind == EntityKind::shulker)) && !(!rail && passenger.kind == EntityKind::tadpole) && can_carry(passenger, rail);
 }
 

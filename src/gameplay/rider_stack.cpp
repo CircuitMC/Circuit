@@ -55,7 +55,7 @@ std::optional<double> grown_height(EntityKind kind) {
     using enum EntityKind;
     switch (kind) {
     case minecart: return .1875;
-    case silverfish: case endermite: return .3f - .0625;
+    case silverfish: case endermite: return .2375f;
     case snowball: case egg: case ender_pearl: case splash: case experience_bottle: case llama_spit: return .25;
     case small_fireball: case wind_charge: case breeze_wind_charge: case wither_skull: case shulker_bullet: return .3125;
     case cod: case tadpole: return .3f;
