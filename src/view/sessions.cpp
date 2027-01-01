@@ -528,13 +528,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto roster = [&] {
         std::vector<server::PlayerListEntry> entries;
         entries.reserve(players_.size() + !current);
-        const bool initialize = current && current_roster(p);
+        const bool initialize = current && current_roster(p, client.live_settings);
         bool initialize_all = initialize;
         if (current) {
             for (const auto peer : listing_order_) {
                 const auto& other = players_.at(peer);
                 entries.push_back(other.profile);
-                initialize_all &= current_roster(other);
+                initialize_all &= current_roster(other, clients_.at(peer).live_settings);
             }
         } else {
             for (const auto& [_, other] : players_) entries.push_back(other.profile);
@@ -548,7 +548,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         net::Frame basic;
         if (initialize && !initialize_all) basic = out.share(wire_.player_info_add({p.profile}));
         for (const auto& [peer, other] : players_)
-            out.send(peer, basic && !current_roster(other) ? basic : joined);
+            out.send(peer, basic && !current_roster(other, clients_.at(peer).live_settings) ? basic : joined);
     };
     if (synchronize) {
         out.send(id, wire_.player_abilities(ability_flags(mode), 0.05f, 0.1f));
@@ -1462,11 +1462,12 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);
         p.skin_parts = settings->skin_parts;
         const bool hat = (p.skin_parts & hat_layer) != 0;
-        if (std::exchange(p.profile.show_hat, hat) != hat && current_roster(p)) {
+        if (std::exchange(p.profile.show_hat, hat) != hat && current_roster(p, turn.live_settings)) {
             const auto update = out.share(wire_.player_info_hat(p.profile.uuid, hat));
             for (const auto& [peer, other] : players_)
-                if (current_roster(other)) out.send(peer, update);
+                if (current_roster(other, clients_.at(peer).live_settings)) out.send(peer, update);
         }
+        p.locale = settings->locale;
         p.main_hand = settings->main_hand;
         if (config_.query_enabled && p.allow_server_listings && !settings->allow_server_listings)
             listed_at_.reset();

@@ -252,8 +252,10 @@ private:
     }
     // Mixed embedders retain the original roster behavior for profiles
     // whose identity or signing session they manage themselves.
-    [[nodiscard]] bool current_roster(const Player& player) const {
-        return (avatars() || config_.verified_only) && config_.chunk_projection == ChunkProjection::current &&
+    // Live tab lists also carry the hat flag under the default player rules.
+    // Chat and commands keep their own restriction to managed rosters.
+    [[nodiscard]] bool current_roster(const Player& player, bool live_tab = false) const {
+        return (live_tab || avatars() || config_.verified_only) && config_.chunk_projection == ChunkProjection::current &&
                (config_.verified_only ? player.verified : !player.verified && player.profile.properties.empty());
     }
     bool rider_camera(Player&, const gameplay::PlayerAvatar&, bool switched, net::Outbox&, const runtime::Engine&);

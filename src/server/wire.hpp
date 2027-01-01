@@ -205,6 +205,7 @@ struct ClientInformation {
     bool allow_server_listings{};
     std::int8_t view_distance{8}; // raw client preference before server limits
     std::uint8_t chat_visibility{}; // 0 full, 1 commands only, 2 hidden
+    std::string locale{};
 };
 // Interact uses the connection's network entity number. The reported
 // sneaking bit is independent of the player's effective pose.

@@ -1020,6 +1020,43 @@ CIRCUIT_TEST("offline profiles keep the hat independent of listing consent and g
     }
 }
 
+CIRCUIT_TEST("live offline tab lists follow client settings without persistent avatars") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, identity_rules);
+        view::Sessions::Config config{2, 2, 1, 64, 1000, start};
+        config.data = std::make_shared<server::ServerData>(server::load_server_data(h.bundle, {}).value());
+        config.motd = "";
+        view::Sessions sessions(h.bundle, config, h.queue);
+        sessions.restore(h.engine->dump());
+        const server::PlayerListEntry alice{{1, 5}, "Alice", {}}, bob{{2, 6}, "Bob", {}};
+        const auto connect = [&](const auto& profile, std::uint8_t skin) {
+            auto peer = h.network.connect(h.bundle.protocol);
+            h.network.admit({peer, {profile.uuid.text(), profile.name, false, {}}, "fr_fr", 2, skin, 1});
+            return peer->id();
+        };
+        const auto process = [&] {
+            sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+        };
+        h.id = connect(alice, 63);
+        const auto other = connect(bob, 127);
+        process();
+        const auto types = std::vector{h.packet("player_info_update")};
+        std::size_t read{};
+        require(h.selected(types) == std::vector<Bytes>{initial_list(h, {}), initial_list(h, {{alice, false}}),
+                                                       initial_list(h, {{bob}})} &&
+                h.selected(other, read, types) == std::vector<Bytes>{initial_list(h, {{alice, false}}), initial_list(h, {{bob}})},
+                "the snapshot and the self entry carry each player's actual hat");
+        h.input(appearance(h, 64, false));
+        h.input(appearance(h, 127, true));
+        process();
+        const auto shown = std::vector<Bytes>{hat_update(h, alice.uuid, true)};
+        require(h.selected(types) == shown && h.selected(other, read, types) == shown &&
+                sessions.find(h.id)->locale == "en_us" && sessions.find(other)->locale == "fr_fr",
+                "one hat change for both players and the current locale for each connection");
+    }
+}
+
 CIRCUIT_TEST("offline profile actions preserve verified and property-bearing identities") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (bool verified : {false, true}) {
