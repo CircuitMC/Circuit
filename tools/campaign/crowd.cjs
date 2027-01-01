@@ -127,8 +127,10 @@ serve({
       const at = p.bot.game.dimension.replace('minecraft:', ''); const x = 8 * n
       await p.command(`execute in ${at} run fill ${x - 2} 200 -2 ${x + 2} 203 2 air`)
       await p.command(`execute in ${at} run fill ${x - 2} 199 -2 ${x + 2} 199 2 stone`)
-      await p.move(x + 0.5, 200, 0.5)
-      await until(() => p.bot.entity.onGround, 'solid ground', 15000).catch(() => {})
+      for (let n = 0; n < 3; n++) {
+        await p.move(x + 0.5, 200, 0.5)
+        if (await until(() => p.bot.entity.onGround && Math.abs(p.at.y - 200) < 0.1, 'solid ground', 10000).catch(() => false)) break
+      }
     }
   },
   async survey () {

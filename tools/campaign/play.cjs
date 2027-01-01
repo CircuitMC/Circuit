@@ -503,6 +503,9 @@ class Player {
 
 // Reads requests from the host and answers each with one line.
 function serve (operations) {
+  // A connection that ends while this process does not get to run is not the server's fault.
+  let last = Date.now()
+  setInterval(() => { if (Date.now() - last > 4000) note('the players stood still for', Date.now() - last, 'ms'); last = Date.now() }, 500).unref()
   let chain = Promise.resolve()
   let rest = ''
   const answer = (value) => process.stdout.write(JSON.stringify(value) + '\n')
