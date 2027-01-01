@@ -1504,7 +1504,11 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         auto& client = clients_.at(event.from);
         // An answer to no question, or a wrong one, ends the connection.
         if (client.challenge != *reply) return refused("translate:disconnect.timeout");
-        if (now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
+        const auto delay = now_ - client.sent;
+        if (delay >= config_.keep_alive_timeout) return;   // the next pulse ends it
+        client.challenge.reset();
+        auto& latency = players_.at(event.from).profile.latency;
+        latency = static_cast<std::int32_t>((std::int64_t{latency} * 3 + std::chrono::duration_cast<std::chrono::milliseconds>(delay).count()) / 4);
         return;
     }
     if (const auto fault = rare_packet(p, *packet_name, fields, out, engine)) {
@@ -1703,7 +1707,7 @@ void Sessions::pulse(net::Outbox& out) {
     for (auto& [id, client] : clients_) {
         const auto elapsed = now_ - client.sent;
         if (client.challenge) {
-            if (elapsed > config_.keep_alive_timeout) expired.push_back(id);
+            if (elapsed >= config_.keep_alive_timeout) expired.push_back(id);
         } else if (elapsed >= config_.keep_alive_interval) {
             client.sent = now_;
             client.challenge = static_cast<std::int64_t>(++nonce_);
@@ -1713,6 +1717,18 @@ void Sessions::pulse(net::Outbox& out) {
     for (auto id : expired) {
         out.kick(id, "translate:disconnect.timeout");
         leave(id, out);
+    }
+    // The player list shows the latency of everybody anew twice a minute.
+    if (listing_order_.empty()) latency_told_ = now_;
+    else if (now_ - latency_told_ >= std::chrono::seconds(30)) {
+        latency_told_ = now_;
+        std::vector<std::pair<protocol::Uuid, std::int32_t>> latencies;
+        for (const auto id : listing_order_) {
+            const auto& profile = players_.at(id).profile;
+            latencies.emplace_back(profile.uuid, profile.latency);
+        }
+        const auto told = out.share(wire_.player_info_latency(latencies));
+        for (const auto id : listing_order_) out.send(id, told);
     }
 }
 

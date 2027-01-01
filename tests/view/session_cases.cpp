@@ -409,6 +409,7 @@ CIRCUIT_TEST("server listing refreshes consent on a monotonic clock during a fre
         const auto private_again = poll(10s);
         require(private_again && private_again->online == 1 && private_again->sample.size() == 1 &&
                 !private_again->sample[0] && visible->sample[0] && !engine->time(), "anonymous again without a tick");
+        poll(16s);
         const auto timed_out = poll(41s);
         require(timed_out && !timed_out->online && timed_out->sample.empty() &&
                 !s.sessions.find(id) && !poll(1h), "clear on timeout and keep an empty sample idle");

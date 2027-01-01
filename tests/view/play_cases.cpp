@@ -333,7 +333,7 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         poll();
         s.packets(a);
         s.packets(b);
-        s.now += 9999ms;
+        s.now += 14999ms;
         poll();
         require(s.packets(a).empty(), "no early ping");
         s.now += 1ms;
@@ -341,22 +341,20 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(1)} && s.packets(b) == std::vector<Bytes>{s.wire.keep_alive(2)},
                 "per-connection challenge");
         reply(a, 1);
-        s.now += 10s;
         poll();
-        require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(3)} && s.packets(b).empty(), "no answer yet");
-        reply(a, 3);
-        s.now += 20s;
+        s.now += 14999ms;
         poll();
-        require(s.sessions.find(b) && s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(4)}, "last millisecond still valid");
+        require(s.sessions.find(b) && s.packets(a).empty(), "one millisecond is left");
         s.now += 1ms;
         reply(b, 2);
         poll();
+        require(s.packets(a, {s.id("keep_alive")}) == std::vector<Bytes>{s.wire.keep_alive(3)}, "the next question follows the last by 15 seconds");
         require(!s.sessions.find(b) && s.network.delivered(b).kicked == "translate:disconnect.timeout", "late reply cannot extend a timeout");
         const auto c = s.join(3, "cara");
         poll();
-        s.now += 10s;
+        reply(a, 3);
+        s.now += 15s;
         poll();
-        reply(a, 4);
         reply(c, 4);
         poll();
         require(!s.sessions.find(c) && s.network.delivered(c).kicked == "translate:disconnect.timeout", "a wrong answer ends the connection at once");
@@ -364,12 +362,58 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         const auto fresh = s.join(1, "alice");
         poll();
         require(fresh.slot == a.slot && fresh.generation > a.generation, "reuse");
-        s.now += 10s;
+        s.now += 15s;
         poll();
-        reply(fresh, 4);
-        s.now += 30001ms;
+        reply(fresh, 5);
+        s.now += 15s;
         poll();
         require(!s.sessions.find(fresh) && s.engine->time() == 0, "old challenge cannot keep replacement alive while frozen");
+    }
+}
+
+// The delays and the values are from join/latency, where one client answers after 40 and another after 656 milliseconds.
+CIRCUIT_TEST("the player list tells the latency of everybody twice a minute") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto near = s.join(1, "near"), far = s.join(2, "far");
+        const auto start = s.now;
+        std::int64_t question{};
+        const auto at = [&](std::chrono::milliseconds time) { s.now = start + time; s.take(); s.out.flush(); };
+        const auto reply = [&](ConnId id, std::int64_t value) { s.network.receive(id, s.play("keep_alive").i64(value).take()); };
+        const auto told = [&](std::int32_t first, std::int32_t second) {
+            const std::vector<std::pair<protocol::Uuid, std::int32_t>> both{{{1, 1}, first}, {{1, 2}, second}};
+            const std::vector<Bytes> line{s.wire.player_info_latency(both)};
+            const auto info = std::vector<int>{s.id("player_info_update")};
+            const auto one = s.packets(near, info), two = s.packets(far, info);
+            require(one == line && two == line, std::format("both read {} and {}", first, second));
+        };
+        at(0ms);
+        s.packets(near);
+        s.packets(far);
+        const auto round = [&](std::chrono::milliseconds from) {
+            at(from);
+            reply(near, question + 1);
+            at(from + 40ms);
+            reply(far, question + 2);
+            at(from + 656ms);
+            question += 2;
+        };
+        // The questions come every 15 seconds, the list after 30 seconds.
+        round(15s);
+        require(s.packets(near, {s.id("player_info_update")}).empty(), "nothing before");
+        s.packets(far);
+        at(29999ms);
+        require(s.packets(near, {s.id("player_info_update")}).empty(), "nothing before the time");
+        at(30s);
+        told(10, 164);
+        reply(near, question + 1);
+        at(30040ms);
+        reply(far, question + 2);
+        at(30656ms);
+        question += 2;
+        round(45s);
+        at(60s);
+        told(22, 379);
     }
 }
 

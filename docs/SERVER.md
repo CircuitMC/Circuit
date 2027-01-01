@@ -823,7 +823,7 @@ game-rule.spawnChunkRadius=1
 | `max-logins-per-address` | 32 | Sockets of one address (IPv6: one /64 network) that have not joined yet, once half of `max-connections` is in use. Further ones are closed. Players in play do not count. `0` disables the limit, for example behind a proxy |
 | `compression-threshold` | 256 | Bytes before compression, or `-1` to disable |
 | `max-queued-bytes` | 16777216 | Output limit per connection |
-| `login-timeout`, `keep-alive-timeout` | 30, 30 | Seconds for login through configuration and for a keep-alive reply |
+| `login-timeout`, `keep-alive-timeout` | 30, 15 | Seconds for login through configuration and for a keep-alive reply |
 | `view-distance`, `simulation-distance` | 6, 4 | Sent radius of 2–32 chunks and simulated radius of 1–8 |
 | `pause-when-empty-seconds` | 60 | Delay until simulation pauses without players. Zero or less disables pausing |
 | `game-mode` | `survival` | Initial `survival` or `creative` mode, or `adventure` or `spectator` with v15 |
