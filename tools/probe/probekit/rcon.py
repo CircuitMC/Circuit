@@ -25,10 +25,27 @@ class Rcon:
             data += part
         return data
 
-    def _packet(self):
+    def _frame(self):
         size, = struct.unpack("<i", self._read(4))
         data = self._read(size)
-        return struct.unpack("<i", data[:4])[0], data[8:-2].decode("utf-8", "replace")
+        return struct.unpack("<i", data[:4])[0], data[8:-2]
+
+    def _packet(self):
+        number, data = self._frame()
+        return number, data.decode("utf-8", "replace")
+
+    def fragments(self, line):
+        """Use the id of a short following command to delimit an unknown number of parts."""
+        first = self._send(COMMAND, line)
+        last = self._send(COMMAND, "list")
+        result = []
+        while True:
+            number, data = self._frame()
+            if number == last:
+                return result
+            if number != first:
+                raise ProbeError(f"unexpected RCON response id {number}")
+            result.append(data)
 
     def _send(self, kind, body):
         self.last += 1

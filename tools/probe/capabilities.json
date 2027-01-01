@@ -113,7 +113,7 @@
     "play_input": {
       "question": "Which serverbound play packet carries this input?",
       "manual": "Read the packet table in src/protocol and the corresponding layout in src/view/input_codec.cpp.",
-      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities", "client_information", "custom_click_action"]
+      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities", "client_information", "sign_update", "custom_click_action"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

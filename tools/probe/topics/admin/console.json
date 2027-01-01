@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Operator feedback on saves, freeze, step, sprint and shutdown",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"broadcast-console-to-ops": true}},
+  "rules": {}
+}

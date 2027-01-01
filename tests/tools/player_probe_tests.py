@@ -11,14 +11,16 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/probe"))
-from probekit import ProbeError, probes, runner, scene, server, versions
+from probekit import ProbeError, listing, rcon, probes, runner, scene, server, versions
 
 SCENES = (
+    "admin/protection", "admin/listing", "admin/console", "admin/remote",
     "cmdblocks/placement", "cmdblocks/joints", "cmdblocks/chain", "cmdblocks/carts",
     "admin/admission",
     "join/returns", "join/latency", "admin/idle",
@@ -172,6 +174,8 @@ class Console:
         self.version, self.tree, self.directory = version, tree, work
         self.world = work / "world"
         self.clients = []
+        self.process, self.lines = self, []
+        self.port, self.rcon_port = 25565, 25575
         self.settings = {}
         self.ticks = 0
 
@@ -187,6 +191,9 @@ class Console:
 
     def answers(self, commands, **options):
         return [self.ask(command) for command in commands]
+
+    command = ask
+    raw = ask
 
     def setup(self, *commands):
         self.answers(line.lstrip("?") for line in commands)
@@ -214,6 +221,19 @@ class Console:
     def step(self, ticks=1):
         self.ask(f"tick step {ticks}")
         self.ticks += ticks
+
+    def rcon(self):
+        return self
+
+    def fragments(self, line):
+        self.ask(line)
+        return [b"ok"]
+
+    def close(self):
+        pass
+
+    def wait(self, timeout):
+        return 0
 
     def reload(self):
         self.ask("reload")
@@ -259,6 +279,14 @@ class Dry(unittest.TestCase):
                 self.assertIn(f'play, Bound::serverbound, {number:#04x}, "{name}"', packets)
         self.assertEqual(scene.varint(200), b"\xc8\x01")
 
+    def test_split_multibyte_reply(self):
+        connection = rcon.Rcon.__new__(rcon.Rcon)
+        connection._send = lambda kind, body: 2 if body == "list" else 1
+        text = ("a" * 4095 + "石").encode()
+        frames = iter(((1, text[:4096]), (1, text[4096:]), (2, b"players")))
+        connection._frame = lambda: next(frames)
+        self.assertEqual(b"".join(connection.fragments("query")), text)
+
     def test_display(self):
         display = probes.load()["menus/handwork"].module().display
         self.assertEqual(display([["recipe_book_add", {"entries": [{"recipe": {"displayId": 300}}]}]]), 300)
@@ -285,7 +313,12 @@ class Dry(unittest.TestCase):
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(context)
-                    runner.execute(module, context)
+                    with patch.object(listing, "status", return_value="00"), patch.object(listing, "query", return_value=[]), \
+                            patch.object(rcon, "Rcon", side_effect=ProbeError("refused")):
+                        # remote imports the connection class when the script is loaded.
+                        if name == "admin/remote":
+                            module = probe.module()
+                        runner.execute(module, context)
                     self.assertTrue(self.seen)
 
     def row(self, name, status, value=None, sample=0, reason=None):

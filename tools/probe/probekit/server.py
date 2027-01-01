@@ -350,7 +350,8 @@ class CircuitServer(Server):
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
         for key in ("difficulty", "view-distance", "simulation-distance", "hardcore", "enable-command-block", "max-players",
-                    "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level"):
+                    "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level",
+                    "enable-query", "query.port", "hide-online-players"):
             if key in wanted:
                 lines[key] = str(wanted[key]).lower()
         config = self.directory / "circuit.properties"
