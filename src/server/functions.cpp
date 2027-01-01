@@ -2188,7 +2188,7 @@ std::span<const std::string> Functions::notes() const noexcept {
 namespace {
 // A held or deferred batch can leave the queue empty while the read engine
 // still exposes the previous tick. Require an unbroken run of pending IDs.
-// A small movement or clock-only batch cannot have changed any blocks.
+// Small movements, clocks, scores, boss bars and the border cannot have changed any blocks.
 bool readable(const CommandSource& source, const CommandQueue& queue) {
     if (!source.settled || queue.next_admission() < *source.settled ||
         queue.next_admission() - *source.settled != queue.size() || queue.size() > 128) return false;
@@ -2199,7 +2199,9 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
         if (!contracts::holds_alternative<PlayerMove>(body) && !contracts::holds_alternative<PlayerSneak>(body) &&
             !contracts::holds_alternative<PlayerResume>(body) && !contracts::holds_alternative<SetDayTime>(body) &&
             !contracts::holds_alternative<SetWeather>(body) && !contracts::holds_alternative<SetGameRule>(body) &&
-            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body)) return false;
+            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body) &&
+            !contracts::holds_alternative<ScoreMutation>(body) && !contracts::holds_alternative<BossMutation>(body) &&
+            !contracts::holds_alternative<WorldBorderChange>(body)) return false;
     }
     return true;
 }
