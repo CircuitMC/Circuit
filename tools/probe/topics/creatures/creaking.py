@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Seed 50, four encounters per origin and five blows per link. Copy a generated heart
 between identical logs for the natural arm. The placed arm uses a real survival click.
+One pair follows the clock through dusk and dawn. The other three jump to night.
 
 Look for a first stare before movement, then compare who can hold it still with and without
 a pumpkin, including death and mode changes. Correlate successful blows with new resin faces,
@@ -47,7 +48,7 @@ def run(context):
     context.case("natural source", tree)
 
     def one(natural, ending):
-        server.rules(mob_spawning=False)
+        server.rules(mob_spawning=False, daylight_cycle=False)
         server.setup("?difficulty normal", "time set 11500", "?gamemode survival alice", "?gamemode survival bob",
                      "?clear alice", "?clear bob", "?effect clear alice", "?effect clear bob",
                      "effect give alice instant_health 1 9", "effect give bob instant_health 1 9",
@@ -66,12 +67,24 @@ def run(context):
             watch.players["alice"].use_on(15, -60, 8, cursor=(.5, 1., .5))
         server.rules(mob_spawning=True)
         result = {"day": watch.take(24)}
-        server.setup("time set 13500")
+        if ending == "dawn":
+            server.setup("tp alice 15.5 -60 51.5 180 0", "tp bob 20.5 -60 51.5 180 0", "time set 11990")
+            server.rules(daylight_cycle=True)
+            result["sunset"] = [watch.take(200) for _ in range(8)]
+            server.setup("tp alice 15.5 -60 14.5 180 0", "tp bob 24.5 -60 8.5 90 0")
+        else:
+            server.setup("time set 13500")
         result["dusk"] = watch.take(140)
-        views = result["dusk"]["views"]["alice"]["events"]
-        ids = [v["entityId"] for _, k, v in views if k == "spawn_entity" and v["type"] == "creaking"]
-        if not ids or not result["dusk"]["frames"][-1].get("heart", {}).get("creaking"):
-            raise ProbeError("no linked guardian visible at dusk")
+        ids = [v["entityId"] for part in result.get("sunset", []) + [result["dusk"]]
+               for _, k, v in part["views"]["alice"]["events"] if k == "spawn_entity" and v["type"] == "creaking"]
+        heart = result["dusk"]["frames"][-1].get("heart")
+        if not heart:
+            raise ProbeError("no heart at dusk")
+        if not heart.get("creaking"):
+            result["no link"] = watch.take(200)
+            return result
+        if not ids:
+            raise ProbeError("linked guardian never tracked")
         server.setup(f"tp {GUARDIAN} 20.5 -60 8.5", "tp alice 20.5 -60 14.5 180 0",
                      "tp bob 26.5 -60 8.5 90 0")
         for name, a, b in (("both", 180, 90), ("alice", 180, -90), ("bob", 0, 90), ("neither", 0, -90),
@@ -87,7 +100,7 @@ def run(context):
         result["blows"] = []
         for delay in (10, 10, 20, 40, 80):
             server.setup(f"tp {GUARDIAN} 20.5 -60 8.5")
-            watch.players["alice"].send("use_entity", target=ids[0], mouse=1, sneaking=False)
+            watch.players["alice"].send("use_entity", target=ids[-1], mouse=1, sneaking=False)
             result["blows"].append(watch.take(delay))
         if ending == "peaceful":
             server.setup("kill bob")
@@ -95,6 +108,7 @@ def run(context):
             watch.respawn("bob")
             server.setup("difficulty peaceful")
         elif ending == "support":
+            result["before removal"] = scheduled(server)
             server.setup("setblock 15 -58 8 air")
             result["pending"] = scheduled(server)
             watch.restart()
@@ -103,8 +117,8 @@ def run(context):
             encounter.travel(watch, "bob", "the_nether", "0.5 100 0.5")
             result["away"] = watch.take(25)
             encounter.travel(watch, "bob", "overworld", "24.5 -60 8.5")
-            server.setup("time set 23960")
-            server.rules(daylight_cycle=True)
+            server.setup("time set 22400")
+            result["sunrise"] = [watch.take(200) for _ in range(8)]
         else:
             server.setup(f"tp {GUARDIAN} 40.5 -60 8.5", "forceload remove all",
                          "forceload add " + ("40 8" if natural else "15 8"),

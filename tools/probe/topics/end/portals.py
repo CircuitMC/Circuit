@@ -7,7 +7,7 @@ respawn request. Remaining mounted at the source means a refused transfer. For e
 path compare the exit coordinates, first pearl owner landing, return block and next landing
 after restart. A missing link differs from a link to an unexpected shelf or a consumed pearl.
 """
-from probekit import ProbeError, encounter
+from probekit import encounter
 from probekit.end import END
 
 NETHER = "execute in the_nether run "
@@ -70,7 +70,8 @@ def run(context):
         result = {"pearl": watch.take(80)}
         destination = result["pearl"]["frames"][-1].get(side, {}).get("exit_portal")
         if not destination:
-            raise ProbeError("pearl left no exit coordinates")
+            result["no link"] = watch.take(100)
+            return result
         a, b, c = destination
         result["return gate"] = server.ask(END + f"data get block {a} {b} {c}")
         server.setup(END + f"tp alice {a+.5} {b} {c+.5}")

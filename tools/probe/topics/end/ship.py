@@ -74,7 +74,8 @@ def run(context):
             raise ProbeError("frame not tracked by Alice")
         watch.players["alice"].send("use_entity", target=target, mouse=1, sneaking=False)
         hit = watch.take(18)
+        saved = encounter.saved_entities(server, "item_frame", "item", "shulker", dimension="DIM1")
         watch.restart()
-        return {"search": visits, "frame": frame, "before": before, "hit": hit, "reload": watch.take(60)}
+        return {"search": visits, "frame": frame, "before": before, "hit": hit, "saved": saved, "reload": watch.take(60)}
 
     context.case("framed elytra", ship)

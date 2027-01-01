@@ -87,9 +87,9 @@ def loaded(server, dimension, x, z, last_x, last_z):
     raise ProbeError(f"columns still missing in {dimension} near {pending[0]}")
 
 
-def chunks(server, dimension=""):
+def chunks(server, dimension="", directory="region"):
     """Read completed chunks of a flushed world. Only the game's ordinary region files are used."""
-    region = server.world / dimension / "region"
+    region = server.world / dimension / directory
     if not region.is_dir():
         raise Unsupported("this observation needs saved Anvil chunks")
     for path in sorted(region.glob("r.*.mca")):
@@ -109,6 +109,14 @@ def devices(server, *kinds, dimension=""):
     server.setup("save-all flush")
     return [device for chunk in chunks(server, dimension) for device in chunk.get("block_entities", [])
             if device["id"].removeprefix("minecraft:") in kinds]
+
+
+def saved_entities(server, *kinds, dimension=""):
+    if server.kind != "official":
+        return None
+    server.setup("save-all flush")
+    return [e for chunk in chunks(server, dimension, "entities") for e in chunk.get("Entities", [])
+            if e["id"].removeprefix("minecraft:") in kinds]
 
 
 def uuid(server, name):

@@ -305,6 +305,8 @@ class Encounters(Work):
             chunks = list(encounter.chunks(world))
             kinds = {e["id"] for chunk in chunks for e in chunk.get("block_entities", [])}
             self.assertLessEqual({"minecraft:vault", "minecraft:trial_spawner", "minecraft:creaking_heart"}, kinds)
+            entities = [e["id"] for chunk in encounter.chunks(world, "DIM1", "entities") for e in chunk["Entities"]]
+            self.assertIn("minecraft:end_crystal", entities)
             self.assertIn("DragonFight", nbt.read(world.world / "level.dat")["Data"])
             path = world.world / version.path("command_storage").format(namespace="ev")
             self.assertIn("one", nbt.read(path)["data"]["contents"])
