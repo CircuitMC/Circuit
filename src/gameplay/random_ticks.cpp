@@ -75,6 +75,10 @@ const std::vector<bool>& ticking_states() {
 } // namespace
 
 bool takes_random_ticks(BlockState s) {
+    if (s.is(BlockType::other)) return ticking_states()[s.registry_state()];
+    // Of the modeled blocks only wheat and copper openings have ticking
+    // states in either report. Both halves of a door count for selection.
+    if (!s.is(BlockType::wheat) && !s.is(BlockType::door) && !s.is(BlockType::trapdoor)) return false;
     const auto state = physics::registry_state_of(s);
     return state && ticking_states()[*state];
 }
@@ -82,8 +86,9 @@ bool takes_random_ticks(BlockState s) {
 bool ticks_section_randomly(BlockState s) {
     if (!s.is(BlockType::other)) return takes_random_ticks(s) || detail::holds_water_fluid(s);
     static const std::vector<bool> out = [] {
-        std::vector<bool> v(registry::state_count() + 1, false);
-        for (std::uint32_t st = 1; st <= registry::state_count(); ++st) v[st] = ticks(st) || detail::holds_water_fluid(BlockState::registered(st));
+        auto v = ticking_states();
+        for (std::uint32_t st = 1; st <= registry::state_count(); ++st)
+            if (!v[st]) v[st] = detail::holds_water_fluid(BlockState::registered(st));
         return v;
     }();
     return out[s.registry_state()];

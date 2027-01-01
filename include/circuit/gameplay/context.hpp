@@ -13,6 +13,7 @@
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/criterion.hpp>
 #include <circuit/gameplay/score_events.hpp>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -210,6 +211,7 @@ public:
     [[nodiscard]] virtual std::int64_t inhabited_time(ChunkPos) const { return 0; }
     // Data-pack data, or nullptr: the rules then use the public registry data.
     [[nodiscard]] const GameData* data() const noexcept { return data_; }
+    [[nodiscard]] const recipes::Cooking* furnace_recipe(BlockState furnace, const ItemStack& input);
     NeighborUpdater& updater() noexcept { return updater_; }
     ReplacedBlocks& replaced() noexcept { return replaced_; }
 
@@ -672,6 +674,7 @@ private:
     LevelRandom* borrowed_{};
     const contracts::VersionBundle* bundle_;
     const GameData* data_;
+    std::array<std::vector<const recipes::Cooking*>, 3> furnace_recipes_;
     const contracts::WorldShape* shape_;
     contracts::DimensionId dimension_{};
     NeighborUpdater updater_;

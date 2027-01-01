@@ -62,40 +62,39 @@ std::int32_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
         return be ? be->signal : 0;
     };
     if (b.is(BlockType::chiseled_bookshelf)) return shelf(behind);
-    if (is_container(b.type())) return container_signal(ctx, behind);
+    if (is_container(b.type())) return container_signal(ctx, behind, b);
     if (b.is(BlockType::lectern)) return lectern_signal(ctx, behind);
     if (b.is(BlockType::composter)) return b.level();
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         if (vibration::sensor(b)) return vibration::analog(ctx, behind, b);
         if (command_cell::mode(b)) return command_cell::strength(ctx, behind);
-        if (is_decorated_pot(b)) return container_signal(ctx, behind);
+        if (is_decorated_pot(b)) return container_signal(ctx, behind, b);
         if (jukebox_record(b)) return music::signal(ctx, behind);
         if (heart_block(b)) return hearts::signal(ctx,behind);
         if (const auto output = state_output(b)) return *output;
     }
     if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(b)) return 15;
     if (is_detector_rail(b)) return cart::detector(ctx, behind);
-    auto power = diode_input(ctx, pos, s);
+    auto power = diode_input(ctx, behind, b, s.facing());
     if (power < 15 && is_conductor(b)) {
         const auto further = behind.relative(back);
-        if (ctx.bundle().rules->id == contracts::portal_rules && ctx.block(further).is_air())
-            if (const int frame = walls::output(ctx,further,back); frame >= 0) return frame;
-        if (ctx.block(further).is(BlockType::chiseled_bookshelf)) power = shelf(further);
-        else if (is_container(ctx.block(further).type()) ||
-                 (ctx.bundle().rules->id == contracts::portal_rules && is_decorated_pot(ctx.block(further))))
-            power = container_signal(ctx, further);
-        else if (ctx.block(further).is(BlockType::lectern)) power = lectern_signal(ctx, further);
-        else if (ctx.block(further).is(BlockType::composter)) power = ctx.block(further).level();
-        else if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(ctx.block(further))) power = 15;
-        else if (ctx.bundle().rules->id == contracts::portal_rules && command_cell::mode(ctx.block(further)))
-            power = command_cell::strength(ctx, further);
-        else if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(ctx.block(further)))
-            power = vibration::analog(ctx, further, ctx.block(further));
-        else if (is_detector_rail(ctx.block(further))) power = cart::detector(ctx, further);
-        else if (ctx.bundle().rules->id == contracts::portal_rules) {
-            if (jukebox_record(ctx.block(further))) power = music::signal(ctx, further);
-            else if (heart_block(ctx.block(further))) power = hearts::signal(ctx,further);
-            else if (const auto value = state_output(ctx.block(further))) power = *value;
+        const auto source = ctx.block(further);
+        const bool current = ctx.bundle().rules->id == contracts::portal_rules;
+        if (current && source.is_air())
+            if (const int frame = walls::output(ctx, further, back); frame >= 0) return frame;
+        if (source.is(BlockType::chiseled_bookshelf)) power = shelf(further);
+        else if (is_container(source.type()) || (current && is_decorated_pot(source)))
+            power = container_signal(ctx, further, source);
+        else if (source.is(BlockType::lectern)) power = lectern_signal(ctx, further);
+        else if (source.is(BlockType::composter)) power = source.level();
+        else if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(source)) power = 15;
+        else if (current && command_cell::mode(source)) power = command_cell::strength(ctx, further);
+        else if (current && vibration::sensor(source)) power = vibration::analog(ctx, further, source);
+        else if (is_detector_rail(source)) power = cart::detector(ctx, further);
+        else if (current) {
+            if (jukebox_record(source)) power = music::signal(ctx, further);
+            else if (heart_block(source)) power = hearts::signal(ctx, further);
+            else if (const auto value = state_output(source)) power = *value;
         }
     }
     return power;
@@ -127,6 +126,7 @@ std::optional<std::uint8_t> state_output(BlockState s) {
 
 std::int32_t comparator_output(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto rear = rear_input(ctx, pos, s);
+    if (!rear) return 0;
     const auto side = side_input(ctx, pos, s);
     if (s.level() == 1) return rear > side ? rear - side : 0; // subtract
     return rear >= side ? rear : 0;                                                      // compare
@@ -144,12 +144,12 @@ void check_comparator(RuleContext& ctx, BlockPos pos) {
 }
 
 void refresh_comparator(RuleContext& ctx, BlockPos pos, BlockState s) {
-    auto* be = ctx.block_entity(pos);
+    const auto* be = ctx.peek_block_entity(pos);
     if (!be) return;
     const auto next = comparator_output(ctx, pos, s);
     const auto previous = be->signal;
     if (next != previous) {
-        be->signal = next;
+        ctx.block_entity(pos)->signal = next;
         ctx.record(TraceKind::signal_changed, pos, previous, next);
     }
     // In compare mode the front is updated even when the signal stays; a

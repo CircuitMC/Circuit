@@ -127,9 +127,9 @@ void tick_crafter(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void tick_crafter_entity(RuleContext& ctx, BlockPos pos, BlockState s) {
-    auto* be = ctx.block_entity(pos);
+    const auto* be = ctx.peek_block_entity(pos);
     if (!be || be->crafting_ticks <= 0) return;
-    if (--be->crafting_ticks == 0) set_crafter(ctx, pos, s.with_extra(0));
+    if (--ctx.block_entity(pos)->crafting_ticks == 0) set_crafter(ctx, pos, s.with_extra(0));
 }
 
 } // namespace circuit::gameplay::detail

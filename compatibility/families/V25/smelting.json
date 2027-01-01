@@ -7,7 +7,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Furnaces, smokers and blast furnaces cook by the official data packs' recipes, ordered by path and then namespace. The comparisons cover fuel times, lighting, hopper transfers by face and comparator output. In v15, campfires and soul campfires cook four items independently. Each slot saves its own progress and cooking time. Progress falls by two ticks per tick while unlit.",
+  "note": "Furnaces, smokers and blast furnaces use the first matching data pack recipe ordered by path and then namespace. Every item's burn time matches both reports. Tick comparisons cover lighting, cooking, hopper transfers by face and comparator output. Under v15 rules, campfires and soul campfires cook up to four items independently using campfire recipes. Each slot saves its own progress and cooking time. While unlit, progress falls by two ticks per tick until it reaches zero.",
   "cases": [
     "trace/furnaces",
     "trace/furnaces_more",

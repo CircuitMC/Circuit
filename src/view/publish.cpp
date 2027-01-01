@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "item_numbers.hpp"
 #include "waypoint_targets.hpp"
 #include "spawner.hpp"
 #include "pot_data.hpp"
@@ -956,8 +957,8 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
 
 server::WireStack Sessions::stack(const ItemStack& item) const {
     if (item.empty()) return {};
+    if (const auto number = wire_item_number(tables_, item.item)) return {*number, item.count, item.damage, item.components};
     const auto name = mapping_.item_name(item.item);
-    if (const auto number = tables_.item_id(name)) return {*number, item.count, item.damage, item.components};
     const std::logic_error error("an item without a number in this release");
     if (!wire_.tolerance() || !wire_.tolerance()(error, name)) throw error;
     return {}; // no client could show it
@@ -972,6 +973,7 @@ void Sessions::initial_inventory(const Player& p, Client& c, const gameplay::Pla
     c.hidden_slots.clear();
     c.first_vitals = true;
     std::vector<server::WireStack> slots;
+    slots.reserve(c.items.size());
     for (const auto& item : c.items) slots.push_back(stack(item));
     send_contents(p.id, c, 0, ++c.state, std::move(slots), stack(inventory.cursor), out);
 }

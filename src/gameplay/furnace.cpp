@@ -80,17 +80,6 @@ std::int32_t burn_rule(std::string_view n) {
     return 0;
 }
 
-constexpr std::array<recipes::Cooking::Kind, 3> cooking_kinds{recipes::Cooking::Kind::smelting, recipes::Cooking::Kind::smoking,
-                                                               recipes::Cooking::Kind::blasting};
-
-const recipes::Cooking* recipe_for(RuleContext& ctx, BlockState furnace, const ItemStack& input) {
-    if (input.empty() || !ctx.data()) return nullptr;
-    const auto kind = cooking_kinds[furnace.variant() % 3];
-    for (const auto& r : ctx.data()->cooking)
-        if (r.kind == kind && r.ingredient.test(input.item)) return &r;
-    return nullptr;
-}
-
 std::uint8_t limit(const ItemStack& s) { return std::min(contracts::max_stack_size, items::max_stack(s)); }
 
 bool can_cook(const recipes::Cooking* r, const BlockEntity& be) {
@@ -118,7 +107,7 @@ std::int32_t burn_time(std::uint16_t item) {
 }
 
 std::int32_t cooking_time(RuleContext& ctx, BlockState furnace, const ItemStack& input, bool recipe_only) {
-    const auto* r = recipe_for(ctx, furnace, input);
+    const auto* r = ctx.furnace_recipe(furnace, input);
     return r ? r->time : recipe_only ? 0 : 200;
 }
 
@@ -134,16 +123,17 @@ void furnace_input_set(RuleContext& ctx, BlockPos pos, const ItemStack& before) 
 void tick_furnace(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto* current = ctx.peek_block_entity(pos);
     if (!current || current->slots.size() < 3) return;
-    // A cold furnace can still cool down or start another batch.
-    if (!current->lit_time && !current->cook_time && (current->slots[0].empty() || current->slots[1].empty())) return;
+    // The last tick of fuel burns before the furnace tests its input.
+    const bool attempt = current->lit_time > 1 || (!current->slots[0].empty() && !current->slots[1].empty());
+    const auto* r = attempt ? ctx.furnace_recipe(s, current->slots[0]) : nullptr;
+    const bool can = can_cook(r, *current);
+    if (!current->lit_time && !current->cook_time && !can) return;
     auto* be = ctx.block_entity(pos);
     const bool was_lit = be->lit_time > 0;
     bool changed = false;
     if (was_lit) --be->lit_time;
-    const bool has_input = !be->slots[0].empty(), has_fuel = !be->slots[1].empty();
-    if (be->lit_time > 0 || (has_fuel && has_input)) {
-        const auto* r = recipe_for(ctx, s, be->slots[0]);
-        if (be->lit_time <= 0 && can_cook(r, *be)) {
+    if (attempt) {
+        if (be->lit_time <= 0 && can) {
             // Smokers and blast furnaces burn their fuel twice as fast.
             const auto burn = burn_time(be->slots[1].item);
             be->lit_time = s.variant() == static_cast<std::uint8_t>(blocks::FurnaceKind::furnace) ? burn : burn / 2;
@@ -157,10 +147,10 @@ void tick_furnace(RuleContext& ctx, BlockPos pos, BlockState s) {
                 set_slot(ctx, pos, *be, 1, fuel);
             }
         }
-        if (be->lit_time > 0 && can_cook(r, *be)) {
+        if (be->lit_time > 0 && can) {
             if (++be->cook_time == be->cook_total) {
                 be->cook_time = 0;
-                be->cook_total = cooking_time(ctx, s, be->slots[0]);
+                be->cook_total = r->time;
                 auto out = be->slots[2];
                 if (out.empty()) out = r->result;
                 else out.count = static_cast<std::uint8_t>(out.count + r->result.count);
@@ -241,10 +231,11 @@ void furnace_result_taken(RuleContext& ctx, BlockPos pos, contracts::PlayerKey p
 
 // Which slots a face of a furnace reaches, in order: the top its input, the
 // bottom its result and then its fuel, the sides its fuel.
-std::vector<std::size_t> furnace_slots(Direction face) {
-    if (face == Direction::up) return {0};
-    if (face == Direction::down) return {2, 1};
-    return {1};
+std::span<const std::size_t> furnace_slots(Direction face) {
+    static constexpr std::size_t top[]{0}, bottom[]{2, 1}, side[]{1};
+    if (face == Direction::up) return top;
+    if (face == Direction::down) return bottom;
+    return side;
 }
 
 bool furnace_accepts(const BlockEntity& be, std::size_t slot, const ItemStack& stack) {
@@ -261,5 +252,24 @@ bool furnace_gives(std::size_t slot, const ItemStack& stack, Direction face) {
 } // namespace circuit::gameplay::detail
 
 namespace circuit::gameplay {
+const recipes::Cooking* RuleContext::furnace_recipe(BlockState furnace, const ItemStack& input) {
+    if (input.empty() || !data_) return nullptr;
+    using Kind = recipes::Cooking::Kind;
+    constexpr std::array kinds{Kind::smelting, Kind::smoking, Kind::blasting};
+    const auto kind = furnace.variant() % kinds.size();
+    auto& index = furnace_recipes_[kind];
+    if (index.empty()) {
+        // The pack is fixed for the life of this engine. Keep the first
+        // recipe for each ingredient item in the pack's recipe order.
+        index.resize(items::max_id + 1);
+        for (const auto& recipe : data_->cooking) {
+            if (recipe.kind != kinds[kind]) continue;
+            for (const auto item : recipe.ingredient.items)
+                if (item < index.size() && !index[item]) index[item] = &recipe;
+        }
+    }
+    return input.item < index.size() ? index[input.item] : nullptr;
+}
+
 std::int32_t fuel_burn_time(std::uint16_t item) { return detail::burn_time(item); }
 } // namespace circuit::gameplay

@@ -93,41 +93,48 @@ void brew(RuleContext& ctx, BlockPos pos, BlockEntity& be) {
 } // namespace
 
 void tick_brewing_stand(RuleContext& ctx, BlockPos pos, BlockState s) {
-    auto* be = ctx.block_entity(pos);
-    if (!be || be->slots.size() < 5) return;
+    const auto* current = ctx.peek_block_entity(pos);
+    if (!current || current->slots.size() < 5) return;
     const auto* data = ctx.data();
-    bool changed = false;
-    if (be->lit_time <= 0 && !be->slots[4].empty() && is_fuel(data, be->slots[4].item)) {
-        be->lit_time = fuel_brews;
-        auto fuel = be->slots[4];
-        fuel.count = static_cast<std::uint8_t>(fuel.count - 1);
-        if (fuel.count == 0) fuel = {};
-        set_slot(ctx, pos, *be, 4, fuel);
-        changed = true;
+    const auto& powder = current->slots[4];
+    const bool refuel = current->lit_time <= 0 && !powder.empty() && is_fuel(data, powder.item);
+    // The last charge may already be spent on a brew still in progress.
+    // Mixing reads only the bottles and ingredient, independent of slot 4.
+    const bool running = current->cook_time > 0;
+    const bool can = (running || refuel || current->lit_time > 0) && brewable(data, *current);
+    const bool changed = refuel || running || can;
+    if (changed) {
+        auto* be = ctx.block_entity(pos);
+        if (refuel) {
+            be->lit_time = fuel_brews;
+            auto fuel = powder;
+            fuel.count = static_cast<std::uint8_t>(fuel.count - 1);
+            if (fuel.count == 0) fuel = {};
+            set_slot(ctx, pos, *be, 4, fuel);
+        }
+        if (running) {
+            --be->cook_time;
+            if (be->cook_time == 0 && can) brew(ctx, pos, *be);
+            else if (!can || be->slots[3].item != be->cook_total) be->cook_time = 0;
+        } else if (can) {
+            --be->lit_time;
+            be->cook_time = brew_ticks;
+            be->cook_total = be->slots[3].item;
+        }
     }
-    const bool can = brewable(data, *be);
-    if (be->cook_time > 0) {
-        --be->cook_time;
-        if (be->cook_time == 0 && can) brew(ctx, pos, *be);
-        else if (!can || be->slots[3].item != be->cook_total) be->cook_time = 0;
-        changed = true;
-    } else if (can && be->lit_time > 0) {
-        --be->lit_time;
-        be->cook_time = brew_ticks;
-        be->cook_total = be->slots[3].item;
-        changed = true;
-    }
+    // A hopper may have changed a bottle even when the stand has no fuel.
     std::uint8_t bottles = 0;
     for (std::uint8_t k = 0; k < 3; ++k)
-        if (!be->slots[k].empty()) bottles = static_cast<std::uint8_t>(bottles | 1u << k);
+        if (!current->slots[k].empty()) bottles = static_cast<std::uint8_t>(bottles | 1u << k);
     if (bottles != s.level()) set_block_quiet(ctx, pos, s.with_level(bottles));
     if (changed) container_changed(ctx, pos);
 }
 
-std::vector<std::size_t> brewing_slots(Direction face) {
-    if (face == Direction::up) return {3};
-    if (face == Direction::down) return {0, 1, 2, 3};
-    return {0, 1, 2, 4};
+std::span<const std::size_t> brewing_slots(Direction face) {
+    static constexpr std::size_t top[]{3}, bottom[]{0, 1, 2, 3}, side[]{0, 1, 2, 4};
+    if (face == Direction::up) return top;
+    if (face == Direction::down) return bottom;
+    return side;
 }
 
 bool brewing_slot_takes(const GameData* data, std::size_t slot, std::uint16_t item) {
