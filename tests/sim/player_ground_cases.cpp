@@ -102,4 +102,20 @@ CIRCUIT_TEST("the attributes of a cow decide how it falls and what the landing c
     }
 }
 
+CIRCUIT_TEST("the tempt range attribute of a cow decides who it follows") {
+    for (auto game : games) for (const double range : {3., 10.}) {
+        Court c(game);
+        c.step({SummonEntity{"minecraft:cow", {4.5, 64, 8.5}, {}},
+                SetPlayerSlot{subject, hotbar_first, {items::by_name("minecraft:wheat").value(), 1}}});
+        auto state = c.strict->dump();
+        auto& cow = state.level(level).entities.front();
+        cow.position = {4.5, 64, 8.5};
+        require(cow.set_saved_attributes(SavedAttributes::make({{Key::tempt_range, range, {}}}).value()), "a cow has these");
+        c.open(state);
+        bool follows = false;
+        for (int i = 0; i < 20; ++i) follows |= c.step().overworld().entities.front().animal().food_follow.active;
+        require(follows == (range > 4), "four blocks away");
+    }
+}
+
 } // namespace

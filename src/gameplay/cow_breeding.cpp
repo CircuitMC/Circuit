@@ -1897,14 +1897,18 @@ bool finish_way(RuleContext& ctx, Entity& self, float& yaw) {
     return true;
 }
 
-std::optional<contracts::Vec3> food_source(RuleContext& ctx, EntityKind kind, contracts::Vec3 feet) {
+// The `tempt_range` attribute, 10 blocks without a change, is how far food
+// is seen (survival/creature_attributes).
+std::optional<contracts::Vec3> food_source(RuleContext& ctx, const Entity& self, contracts::Vec3 feet) {
+    const auto kind = self.kind;
     const auto food = [kind](const contracts::ItemStack& stack) {
         return !stack.empty() && !stack.damage && stack.components.empty() &&
                detail::breeding_food(kind, stack.item) && stack.count <= items::max_stack(stack);
     };
     // Presence order is by key, which also resolves exact distance ties.
     std::optional<contracts::Vec3> nearest;
-    double best = 64;
+    const auto range = self.attribute(contracts::AttributeKey::tempt_range, 10.);
+    double best = range * range;
     for (const auto& seen : ctx.presences()) {
         if (seen.spectator || seen.held > 8 || !contracts::within_border(seen.position)) continue;
         const double dy = seen.position.y - feet.y;
@@ -1933,7 +1937,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     }
     if (!f.active && !decision) return false;
     const auto feet = self.position;
-    const auto target = food_source(ctx, self.kind, feet);
+    const auto target = food_source(ctx, self, feet);
     if (!target && decision) {
         // The turn noticing food removal is the first of 100 idle turns.
         if (f.active) f = {false, 99, 0};
