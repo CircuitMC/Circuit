@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Axe and sword order on a shield, lethal Thorns and consecutive totems",
+  "families": ["V23", "V24"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 7,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false},
+  "defaults": {"sweeps": 12, "pairs": 6}
+}

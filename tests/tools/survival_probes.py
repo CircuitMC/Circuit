@@ -168,6 +168,10 @@ class Dry(server.Server):
                 player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1 if "sheep" in command else 2}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
+        if command == "data get storage fight:log hits":
+            return ["Storage fight:log has the following contents: [{turn:4}]"]
+        if command == "data get storage fight:log":
+            return ["Storage fight:log has the following contents: {first:{Health:1f}}"]
         if command.startswith("data get storage landing:log"):
             index = int(command.split("[")[1][:-1])
             return [f"Storage landing:log has the following contents: {{turn:{index},Health:10f,foodLevel:0,"
