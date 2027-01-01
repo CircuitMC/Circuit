@@ -169,6 +169,12 @@ class Dry(server.Server):
         self.check(f"tick step {ticks}")
         self.time += ticks
 
+    def stop(self):
+        self.clients.clear()
+
+    def start(self):
+        pass
+
     def game_time(self):
         self.check("time query gametime")
         return self.time
@@ -186,6 +192,8 @@ class Dry(server.Server):
             return ["Storage x has the following contents: [{state:0,t:0}]"]
         if "data get block" in line:
             return ["Block at 1, 2, 3 has the following block data: []"]
+        if line.endswith("get entity @s"):
+            return ["Pig has the following entity data: {Tags:[probe]}"]
         if "data get entity" in line:
             value = {"Pos": "[17.5d, -60.0d, 8.5d]", "UUID": "[I;1,2,3,4]"}.get(line.split()[-1], "1b")
             return [f"alice has the following entity data: {value}"]

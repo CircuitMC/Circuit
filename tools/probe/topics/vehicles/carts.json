@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Pickup, order and angle of cart collisions, fire, excessive motion and return of nested riders",
+  "families": ["V21", "V17", "V34", "V10"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 7,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [0, 0, 111, 47]},
+  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0,"fire_tick": false,"mob_loot": false}
+}
