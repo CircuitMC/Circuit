@@ -3,7 +3,7 @@
 Creatures wander at random, so a row of a kind does not hold their way but the rule behind it: the
 turn of a body is its most frequent tick modulo the interval. `turn` counts the moves in it, `with
 data` those out of it that came in one tick with data or attributes, `leaves ground`, `lands` and `alone` the
-others. `orders` counts which packets one tick brought, in their order, and `distances` the ticks between two moves
+others. Bodies in a pen push each other, those with the word alone have it for themselves. `orders` counts which packets one tick brought, in their order, and `distances` the ticks between two moves
 of a body. The falls, blows and pushes are the same each time and hold their packets.
 """
 import itertools
@@ -18,7 +18,8 @@ SEEN = {*MOVES, "rotate_head", "teleport_entity", "set_entity_motion", "set_enti
         "damage_event", "set_passengers", "move_minecart_along_track", "entity_event"}
 WALKERS = ("pig", "cow", "sheep", "chicken", "rabbit", "horse", "wolf", "goat", "villager", "iron_golem", "zombie", "skeleton", "creeper", "spider",
            "enderman", "slime", "endermite", "pillager", "bat", "bee", "allay", "parrot", "vex", "blaze", "ghast", "phantom", "squid", "cod", "dolphin", "turtle",
-           "pig in water", "zombie in water", "villager in water", "drowned in water")
+           "pig in water", "zombie in water", "villager in water", "drowned in water",
+           "pig alone", "cow alone", "horse alone", "goat alone", "villager alone", "zombie alone", "skeleton alone", "ghast alone", "allay alone", "blaze alone")
 SWIMMERS = {"squid", "cod", "dolphin", "pig in water", "zombie in water", "villager in water", "drowned in water"}
 STONE = 'Item:{id:"minecraft:stone",count:1}'
 
@@ -92,7 +93,7 @@ def run(context):
         server.setup(f"fill 10 -60 10 22 -57 22 {'water' if water else 'air'}")
 
         def appear():
-            for n in range(5):
+            for n in range(1 if "alone" in name else 5):
                 server.ask(f"summon {kind} {12 + 2 * n}.5 {-59 if water else -60} {14 + n % 2 * 3}.5 {{PersistenceRequired:1b,{here(n + 1)}}}")
         rows, numbers = watched(260, appear)
         found, orders, distances = Counter(), Counter(), Counter()
