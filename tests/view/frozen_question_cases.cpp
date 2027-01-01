@@ -65,4 +65,23 @@ CIRCUIT_TEST("a frozen world withholds its blocks once a change waits for the ne
         h.expect("execute if block 9 2 9 glass", "commands.execute.conditional.pass", "after the tick");
     }
 }
+
+CIRCUIT_TEST("the word of a loading client passes while the world is frozen") {
+    for (const auto* version : releases) {
+        Questions h(version);
+        h.network->ready_clients = false;
+        const PlayerKey bob{11, 12};
+        const auto peer = h.join(bob, "Bob");
+        require(h.world->read_engine().player(bob)->avatar->loading > 0, "a new body is protected");
+        h.freeze();
+        require(h.frozen_turn(), "a turn of both players");
+        h.network->receive(peer, h.packets.play("player_loaded").take());
+        require(h.frozen_turn(), "the word belongs to the players' own turns");
+        (void)h.answer();
+        h.expect("execute if block 9 2 9 stone", "commands.execute.conditional.pass", "after the word");
+        h.freeze(false);
+        h.turn();
+        require(h.world->read_engine().player(bob)->avatar->loading == 0, "the protection is over");
+    }
+}
 } // namespace circuit::test::live
