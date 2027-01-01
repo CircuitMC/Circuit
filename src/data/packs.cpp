@@ -570,6 +570,20 @@ bool verified(const auto& archive, const contracts::VersionBundle& bundle) {
 }
 } // namespace
 
+std::vector<std::string> StructureArchive::names(const DataPacks& packs, const contracts::VersionBundle& bundle) {
+    std::vector<std::string> names;
+    const auto& archive = packs.templates_;
+    if (!verified(archive, bundle)) return names;
+    names.reserve(archive->paths.size());
+    for (const auto& [path, index] : archive->paths) {
+        std::string_view id(path);
+        id.remove_prefix(std::string_view("data/minecraft/structure/").size());
+        id.remove_suffix(std::string_view(".nbt").size());
+        names.emplace_back("minecraft:" + std::string(id));
+    }
+    return names;
+}
+
 bool StructureArchive::lacks(const DataPacks& packs, const contracts::VersionBundle& bundle, std::string_view id) {
     const auto& archive = packs.templates_;
     return verified(archive, bundle) && id.starts_with(builtin) && bounded_id(id) &&

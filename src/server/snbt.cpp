@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "snbt.hpp"
+#include "snbt_suggestions.hpp"
 #include "snbt_legacy.hpp"
 #include "entity_selector.hpp"
 #include "item_argument.hpp"
@@ -39,7 +40,7 @@ void utf8(std::string& out, std::uint32_t code) {
 // there.
 class Reader {
 public:
-    Reader(std::string_view text, std::size_t at) : text_(text), at_(at) {}
+    Reader(std::string_view text, std::size_t at, std::string* hints = nullptr) : text_(text), at_(at), hints_(hints) {}
     std::expected<Value, CommandFailure> run() {
         auto tag = value(0);
         if (!tag) return std::unexpected(std::move(fault_));
@@ -51,7 +52,15 @@ private:
         if (fault_.key.empty() || at > *fault_.cursor) fault_ = {std::move(key), std::move(arguments), at};
         return std::nullopt;
     }
+    // Alternatives can offer literals even when a shorter parse succeeds
+    // (an integer can still take a decimal point, exponent or suffix).
+    void offer(std::size_t at, std::string_view choices) {
+        if (hints_ && at == text_.size())
+            for (const char c : choices)
+                if (c != '|' && !hints_->contains(c)) *hints_ += c;
+    }
     std::nullopt_t want(std::size_t at, std::string_view literal) {
+        offer(at, literal);
         return fail(at, "argument.literal.incorrect", {std::string(literal)});
     }
     char look(std::size_t at) const { return at < text_.size() ? text_[at] : '\0'; }
@@ -224,7 +233,10 @@ private:
         std::string out;
         for (;;) {
             const char c = look(p);
-            if (p >= text_.size()) return fail(p, "snbt.parser.invalid_string_contents");
+            if (p >= text_.size()) {
+                offer(p, "\"'\\");
+                return fail(p, "snbt.parser.invalid_string_contents");
+            }
             if (c == quote) break;
             if (c != '\\') { out += c; ++p; continue; }
             const auto escape = ++p;
@@ -336,6 +348,7 @@ private:
         for (;;) {
             space();
             if (look(at_) == close) return ++at_, true;
+            if (at_ == text_.size()) offer(at_, std::string_view(&close, 1));
             auto next = item();
             if (!next) return false;
             out.push_back(std::move(*next));
@@ -352,6 +365,7 @@ private:
             const auto from = at_;
             if (c == '"' || c == '\'') key = quoted();
             else if (key = word(); key->empty()) {
+                offer(from, "'");
                 want(from, "\"");
                 return std::nullopt;
             }
@@ -372,6 +386,7 @@ private:
         ++at_;
         space();
         const char kind = look(at_);
+        offer(at_, "BIL");
         std::vector<Tag> items;
         if (kind != 'B' && kind != 'I' && kind != 'L') want(at_, "B");
         else {
@@ -398,10 +413,17 @@ private:
 
     std::string_view text_;
     std::size_t at_{};
+    std::string* hints_{};
     CommandFailure fault_{};
     std::optional<CommandFailure> late_{}; // of an array element
 };
 } // namespace
+
+std::string suggestions(std::string_view input) {
+    std::string hints;
+    (void)Reader(input, 0, &hints).run();
+    return hints;
+}
 
 std::expected<Value, CommandFailure> read(std::string_view text, std::size_t at, bool modern) {
     return modern ? Reader(text, at).run() : read_legacy(text, at);

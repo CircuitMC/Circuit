@@ -317,8 +317,13 @@ class LedgerValidation(Mutations):
                 self.assertIn(f"block/minecraft:{name}", ids)
 
     def test_version_only_names_are_not_applicable_elsewhere(self):
-        ledger, _, _ = compat_ledger.produce(copy.deepcopy(INPUTS))
-        # Use a root excluded by the command table as the negative control.
+        inputs = copy.deepcopy(INPUTS)
+        ledger, _, _ = compat_ledger.produce(inputs)
+        command = next(f for f in ledger["features"] if f["id"] == "command/minecraft:test")
+        self.assertEqual(command["versions"]["java-1.21.8"]["impl"], "partial")
+        # Exclude the root in the negative control only.
+        inputs["recordings"]["java-1.21.8"]["declared"].remove("test")
+        ledger, _, _ = compat_ledger.build(inputs)
         command = next(f for f in ledger["features"] if f["id"] == "command/minecraft:test")
         self.assertEqual(command["versions"]["java-1.21.4"]["impl"], "not_applicable")
         self.assertEqual(command["versions"]["java-1.21.8"]["impl"], "missing")

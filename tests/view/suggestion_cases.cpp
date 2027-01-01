@@ -3,6 +3,7 @@
 // (tests/fixtures/commands/suggestions-*.txt).
 #include "command_exchange.hpp"
 #include "../storage/memory_fs.hpp"
+#include <filesystem>
 #include <sstream>
 
 namespace circuit::test::exchange {
@@ -28,20 +29,24 @@ std::string digest(const std::vector<view::Suggestion>& matches) {
     return std::format("{:016x}", h);
 }
 
-// Commands the tree does not declare (docs/SERVER.md). The official lists
-// that name them are compared without them.
-constexpr std::string_view absent[]{"datapack", "reload", "test"};
-// Requests with a known different answer.
-constexpr std::string_view open[]{
-    "datapack ", "test ", "/test ",
-    "item ",                          // no `item modify`
-    "place ", "place structure ig", "place feature oa", "place jigsaw",
-    "tag @e remove ",                 // `summon pig` takes no Tags
-    "tellraw @s {", "tellraw @a ", "data modify storage t:s v set value ", // 1.21.8 suggests SNBT punctuation
-};
+// The recorder loaded the fixture directory under the name "tpack".
+std::shared_ptr<const server::ServerData> recorded_packs(bool modern) {
+    namespace fs = std::filesystem;
+    const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!jar) return {};
+    auto path = (fs::temp_directory_path() / "circuit-suggestions-XXXXXX").string();
+    require(::mkdtemp(path.data()) != nullptr, "temporary pack directory");
+    const auto pack = fs::path(path) / "tpack";
+    fs::copy(fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/commands/pack", pack, fs::copy_options::recursive);
+    const auto& bundle = **BundleRegistry::select_for_replay(modern ? "java-1.21.8" : "java-1.21.4", portal_rules);
+    auto loaded = server::load_server_data(bundle, {jar, {pack}});
+    fs::remove_all(path);
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    return std::make_shared<server::ServerData>(std::move(*loaded));
+}
 
 void compare(bool modern) {
-    const auto data = content(modern);
+    const auto data = recorded_packs(modern);
     if (!data) return;
     const std::string version = modern ? "1.21.8" : "1.21.4";
     const auto path = std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/suggestions-" + version + ".txt";
@@ -57,7 +62,9 @@ void compare(bool modern) {
     std::unique_ptr<Server> server;
     for (std::size_t i = 0; i < lines.size();) {
         if (!server) {
-            server = std::make_unique<Server>(("java-" + version).c_str(), data, book);
+            server = std::make_unique<Server>(("java-" + version).c_str(), data, book, false, [](view::Sessions::Config& config) {
+                config.reload = [](const auto&) { return std::future<view::Sessions::ApplyPacks>{}; };
+            });
             (void)server->command("scoreboard objectives add zR dummy");
             (void)server->command("scoreboard objectives add zS dummy");
         }
@@ -65,7 +72,6 @@ void compare(bool modern) {
         const auto space = lines[i].find(' ');
         const auto who = kind == '%' ? lines[i].substr(1, space - 1) : std::string("alice");
         const auto text = space == std::string::npos ? std::string() : lines[i].substr(space + 1);
-        const auto root = text.substr(0, text.find(' ') + 1);
         ++i;
         if (kind == '!') { server.reset(); continue; }
         if (kind == '>') {
@@ -76,21 +82,14 @@ void compare(bool modern) {
         Answer expected;
         std::istringstream(lines[i++].substr(2)) >> expected.start >> expected.length >> expected.count >> expected.digest;
         while (i < lines.size() && lines[i][0] == '+') expected.entries.push_back(lines[i++].substr(2));
-        if (std::ranges::any_of(open, [&](auto prefix) { return text.starts_with(prefix); })) continue;
         if (who != "alice") (void)server->other(who);
         const auto got = server->suggestions(text, who);
         std::vector<std::string> actual;
         for (const auto& match : got.matches) actual.push_back(match.text + (match.tooltip.empty() ? "" : " [" + match.tooltip + "]"));
-        const auto declared = std::ranges::remove_if(expected.entries, [&](const std::string& entry) {
-            // Only a list of commands names them.
-            return std::ranges::contains(absent, entry) && (root.empty() || text.ends_with("run "));
-        });
-        const bool trimmed = !declared.empty();
-        expected.entries.erase(declared.begin(), declared.end());
         ++compared;
-        const bool same = expected.start == got.start && expected.length == got.length &&
-            (expected.count <= 100 ? expected.entries == actual : expected.count == got.matches.size() && expected.digest == digest(got.matches));
-        if (same || (trimmed && expected.entries == actual)) continue;
+        const bool same = expected.start == got.start && expected.length == got.length && expected.count == got.matches.size() &&
+            (expected.count <= 100 ? expected.entries == actual : expected.digest == digest(got.matches));
+        if (same) continue;
         ++failed;
         const auto show = [](std::vector<std::string> entries) {
             std::string line;
@@ -101,7 +100,8 @@ void compare(bool modern) {
         failures += std::format("\n{}\n  official {} {} {}{}\n  circuit  {} {} {}{}", quote(text), expected.start, expected.length, expected.count,
                                 show(expected.entries), got.start, got.length, got.matches.size(), show(actual));
     }
-    require(compared > 600 && !failed, std::format("{}: {} of {} answers differ{}", version, failed, compared, failures));
+    const auto requests = std::ranges::count_if(lines, [](const auto& line) { return line[0] == '?' || line[0] == '%'; });
+    require(compared == requests && compared > 600 && !failed, std::format("{}: {} of {} answers differ{}", version, failed, compared, failures));
 }
 
 CIRCUIT_TEST("suggestions follow the command tree and the names of a 1.21.4 server") { compare(false); }
