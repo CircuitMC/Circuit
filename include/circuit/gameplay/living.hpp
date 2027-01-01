@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/world_operation.hpp>
 #include <circuit/contracts/waypoint.hpp>
 #include <circuit/gameplay/actor_state.hpp>
 #include <circuit/gameplay/entity_tags.hpp>
