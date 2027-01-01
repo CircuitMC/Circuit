@@ -1,0 +1,10 @@
+{"probe": "vehicles/kept", "revision": "43ac18dabdd801ff", "version": "1.21.8"}
+{"case": "a split slime", "value": ["{'Size': 1, 'Tags': ['low', 'part'], 'CustomName': 'Blob', 'NoAI': 1, 'PersistenceRequired': 1}"]}
+{"case": "a split magma_cube", "value": ["{'Size': 1, 'Tags': ['low', 'part'], 'CustomName': 'Blob', 'NoAI': 1, 'PersistenceRequired': 1}"]}
+{"case": "a cow on a pig", "value": [[null, "p0", [["minecraft:cow", "p1", []]]], [null, "p1", []]]}
+{"case": "a pig on a cow on a zombie", "value": [[null, "p0", [["minecraft:cow", "p1", [["minecraft:pig", "p2", []]]]]], [null, "p1", [["minecraft:pig", "p2", []]]], [null, "p2", []]]}
+{"case": "a cow on a stand", "value": [[null, "p0", [["minecraft:cow", "p1", []]]], [null, "p1", []]]}
+{"case": "a stand on a cow in a cart", "value": [[null, "p0", [["minecraft:cow", "p1", [["minecraft:armor_stand", "p2", []]]]]], [null, "p1", [["minecraft:armor_stand", "p2", []]]], [null, "p2", []]]}
+{"case": "a slime on a display", "value": [[null, "p0", [["minecraft:slime", "p1", []]]], [null, "p1", []]]}
+{"case": "a cart on a boat", "value": [[null, "p0", [["minecraft:minecart", "p1", []]]], [null, "p1", []]]}
+{"case": "a pig on a phantom", "value": [[null, "p0", [["minecraft:pig", "p1", []]]], [null, "p1", []]]}
