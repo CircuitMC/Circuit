@@ -1,0 +1,1101 @@
+{"probe": "loot/block_tables", "revision": "9374d9d6a009aaf3", "version": "1.21.8"}
+{"case": "acacia_button", "value": {"hand": [[["acacia_button 1"], "*"]]}}
+{"case": "acacia_door", "value": {"half=upper": [[[], "*"]], "hand": [[["acacia_door 1"], "*"]]}}
+{"case": "acacia_fence", "value": {"hand": [[["acacia_fence 1"], "*"]]}}
+{"case": "acacia_fence_gate", "value": {"hand": [[["acacia_fence_gate 1"], "*"]]}}
+{"case": "acacia_hanging_sign", "value": {"hand": [[["acacia_hanging_sign 1"], "*"]]}}
+{"case": "acacia_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["acacia_leaves 1"], "*"]], "silk touch": [[["acacia_leaves 1"], "*"]]}}
+{"case": "acacia_log", "value": {"hand": [[["acacia_log 1"], "*"]]}}
+{"case": "acacia_planks", "value": {"hand": [[["acacia_planks 1"], "*"]]}}
+{"case": "acacia_pressure_plate", "value": {"hand": [[["acacia_pressure_plate 1"], "*"]]}}
+{"case": "acacia_sapling", "value": {"hand": [[["acacia_sapling 1"], "*"]]}}
+{"case": "acacia_sign", "value": {"hand": [[["acacia_sign 1"], "*"]]}}
+{"case": "acacia_slab", "value": {"hand": [[["acacia_slab 1"], "*"]], "type=double": [[["acacia_slab 2"], "*"]]}}
+{"case": "acacia_stairs", "value": {"hand": [[["acacia_stairs 1"], "*"]]}}
+{"case": "acacia_trapdoor", "value": {"hand": [[["acacia_trapdoor 1"], "*"]]}}
+{"case": "acacia_wall_hanging_sign", "value": {"hand": [[["acacia_hanging_sign 1"], "*"]]}}
+{"case": "acacia_wall_sign", "value": {"hand": [[["acacia_sign 1"], "*"]]}}
+{"case": "acacia_wood", "value": {"hand": [[["acacia_wood 1"], "*"]]}}
+{"case": "activator_rail", "value": {"hand": [[["activator_rail 1"], "*"]]}}
+{"case": "allium", "value": {"hand": [[["allium 1"], "*"]]}}
+{"case": "amethyst_block", "value": {"hand": [[["amethyst_block 1"], "*"]]}}
+{"case": "amethyst_cluster", "value": {"hand": [[["amethyst_shard 2"], "*"]], "pickaxe 0": [[["amethyst_shard 4"], "*"]], "pickaxe 1": [[["amethyst_shard 8"], 182003227], [["amethyst_shard 4"], 194700929], [["amethyst_shard 4"], 132432979], [["amethyst_shard 8"], 950698857], [["amethyst_shard 4"], 356614114], [["amethyst_shard 4"], 837539614]], "pickaxe 3": [[["amethyst_shard 16"], 182003227], [["amethyst_shard 8"], 194700929], [["amethyst_shard 8"], 132432979], [["amethyst_shard 16"], 950698857], [["amethyst_shard 8"], 356614114], [["amethyst_shard 12"], 837539614]], "silk touch": [[["amethyst_cluster 1"], "*"]]}}
+{"case": "ancient_debris", "value": {"hand": [[["ancient_debris 1"], "*"]]}}
+{"case": "andesite", "value": {"hand": [[["andesite 1"], "*"]]}}
+{"case": "andesite_slab", "value": {"hand": [[["andesite_slab 1"], "*"]], "type=double": [[["andesite_slab 2"], "*"]]}}
+{"case": "andesite_stairs", "value": {"hand": [[["andesite_stairs 1"], "*"]]}}
+{"case": "andesite_wall", "value": {"hand": [[["andesite_wall 1"], "*"]]}}
+{"case": "anvil", "value": {"hand": [[["anvil 1"], "*"]]}}
+{"case": "attached_melon_stem", "value": {"hand": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 3"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 2"], 27513661], [["melon_seeds 2"], 266235476]]}}
+{"case": "attached_pumpkin_stem", "value": {"hand": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 3"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 2"], 27513661], [["pumpkin_seeds 2"], 266235476]]}}
+{"case": "azalea", "value": {"hand": [[["azalea 1"], "*"]]}}
+{"case": "azalea_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["azalea_leaves 1"], "*"]], "silk touch": [[["azalea_leaves 1"], "*"]]}}
+{"case": "azure_bluet", "value": {"hand": [[["azure_bluet 1"], "*"]]}}
+{"case": "bamboo", "value": {"hand": [[["bamboo 1"], "*"]]}}
+{"case": "bamboo_block", "value": {"hand": [[["bamboo_block 1"], "*"]]}}
+{"case": "bamboo_button", "value": {"hand": [[["bamboo_button 1"], "*"]]}}
+{"case": "bamboo_door", "value": {"half=upper": [[[], "*"]], "hand": [[["bamboo_door 1"], "*"]]}}
+{"case": "bamboo_fence", "value": {"hand": [[["bamboo_fence 1"], "*"]]}}
+{"case": "bamboo_fence_gate", "value": {"hand": [[["bamboo_fence_gate 1"], "*"]]}}
+{"case": "bamboo_hanging_sign", "value": {"hand": [[["bamboo_hanging_sign 1"], "*"]]}}
+{"case": "bamboo_mosaic", "value": {"hand": [[["bamboo_mosaic 1"], "*"]]}}
+{"case": "bamboo_mosaic_slab", "value": {"hand": [[["bamboo_mosaic_slab 1"], "*"]], "type=double": [[["bamboo_mosaic_slab 2"], "*"]]}}
+{"case": "bamboo_mosaic_stairs", "value": {"hand": [[["bamboo_mosaic_stairs 1"], "*"]]}}
+{"case": "bamboo_planks", "value": {"hand": [[["bamboo_planks 1"], "*"]]}}
+{"case": "bamboo_pressure_plate", "value": {"hand": [[["bamboo_pressure_plate 1"], "*"]]}}
+{"case": "bamboo_sapling", "value": {"hand": [[["bamboo 1"], "*"]]}}
+{"case": "bamboo_sign", "value": {"hand": [[["bamboo_sign 1"], "*"]]}}
+{"case": "bamboo_slab", "value": {"hand": [[["bamboo_slab 1"], "*"]], "type=double": [[["bamboo_slab 2"], "*"]]}}
+{"case": "bamboo_stairs", "value": {"hand": [[["bamboo_stairs 1"], "*"]]}}
+{"case": "bamboo_trapdoor", "value": {"hand": [[["bamboo_trapdoor 1"], "*"]]}}
+{"case": "bamboo_wall_hanging_sign", "value": {"hand": [[["bamboo_hanging_sign 1"], "*"]]}}
+{"case": "bamboo_wall_sign", "value": {"hand": [[["bamboo_sign 1"], "*"]]}}
+{"case": "barrel", "value": {"hand": [[["barrel 1"], "*"]]}}
+{"case": "barrier", "value": {"hand": [[["barrel 1"], "*"]]}}
+{"case": "basalt", "value": {"hand": [[["basalt 1"], "*"]]}}
+{"case": "beacon", "value": {"hand": [[["beacon 1"], "*"]]}}
+{"case": "bedrock", "value": {"hand": [[["beacon 1"], "*"]]}}
+{"case": "bee_nest", "value": {"hand": [[[], "*"]], "silk touch": [[["bee_nest 1"], "*"]]}}
+{"case": "beehive", "value": {"hand": [[["beehive 1"], "*"]]}}
+{"case": "beetroots", "value": {"age=3": [[["beetroot 1", "beetroot_seeds 3"], 311415858], [["beetroot 1", "beetroot_seeds 2"], 668009067], [["beetroot 1", "beetroot_seeds 4"], 827464641], [["beetroot 1", "beetroot_seeds 2"], 593120258], [["beetroot 1", "beetroot_seeds 3"], 27513661], [["beetroot 1", "beetroot_seeds 3"], 266235476]], "age=3, hoe 3": [[["beetroot 1", "beetroot_seeds 5"], 330037110], [["beetroot 1", "beetroot_seeds 5"], 858882727], [["beetroot 1", "beetroot_seeds 5"], 380608612], [["beetroot 1", "beetroot_seeds 4"], 301249970], [["beetroot 1", "beetroot_seeds 3"], 665683153], [["beetroot 1", "beetroot_seeds 4"], 59850221]], "hand": [[["beetroot_seeds 1"], "*"]]}}
+{"case": "bell", "value": {"hand": [[["bell 1"], "*"]]}}
+{"case": "big_dripleaf", "value": {"hand": [[["big_dripleaf 1"], "*"]]}}
+{"case": "big_dripleaf_stem", "value": {"hand": [[["big_dripleaf 1"], "*"]]}}
+{"case": "birch_button", "value": {"hand": [[["birch_button 1"], "*"]]}}
+{"case": "birch_door", "value": {"half=upper": [[[], "*"]], "hand": [[["birch_door 1"], "*"]]}}
+{"case": "birch_fence", "value": {"hand": [[["birch_fence 1"], "*"]]}}
+{"case": "birch_fence_gate", "value": {"hand": [[["birch_fence_gate 1"], "*"]]}}
+{"case": "birch_hanging_sign", "value": {"hand": [[["birch_hanging_sign 1"], "*"]]}}
+{"case": "birch_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["birch_leaves 1"], "*"]], "silk touch": [[["birch_leaves 1"], "*"]]}}
+{"case": "birch_log", "value": {"hand": [[["birch_log 1"], "*"]]}}
+{"case": "birch_planks", "value": {"hand": [[["birch_planks 1"], "*"]]}}
+{"case": "birch_pressure_plate", "value": {"hand": [[["birch_pressure_plate 1"], "*"]]}}
+{"case": "birch_sapling", "value": {"hand": [[["birch_sapling 1"], "*"]]}}
+{"case": "birch_sign", "value": {"hand": [[["birch_sign 1"], "*"]]}}
+{"case": "birch_slab", "value": {"hand": [[["birch_slab 1"], "*"]], "type=double": [[["birch_slab 2"], "*"]]}}
+{"case": "birch_stairs", "value": {"hand": [[["birch_stairs 1"], "*"]]}}
+{"case": "birch_trapdoor", "value": {"hand": [[["birch_trapdoor 1"], "*"]]}}
+{"case": "birch_wall_hanging_sign", "value": {"hand": [[["birch_hanging_sign 1"], "*"]]}}
+{"case": "birch_wall_sign", "value": {"hand": [[["birch_sign 1"], "*"]]}}
+{"case": "birch_wood", "value": {"hand": [[["birch_wood 1"], "*"]]}}
+{"case": "black_banner", "value": {"hand": [[["black_banner 1"], "*"]]}}
+{"case": "black_bed", "value": {"hand": [[[], "*"]], "part=head": [[["black_bed 1"], "*"]]}}
+{"case": "black_candle", "value": {"candles=2": [[["black_candle 2"], "*"]], "candles=3": [[["black_candle 3"], "*"]], "candles=4": [[["black_candle 4"], "*"]], "hand": [[["black_candle 1"], "*"]]}}
+{"case": "black_candle_cake", "value": {"hand": [[["black_candle 1"], "*"]]}}
+{"case": "black_carpet", "value": {"hand": [[["black_carpet 1"], "*"]]}}
+{"case": "black_concrete", "value": {"hand": [[["black_concrete 1"], "*"]]}}
+{"case": "black_concrete_powder", "value": {"hand": [[["black_concrete_powder 1"], "*"]]}}
+{"case": "black_glazed_terracotta", "value": {"hand": [[["black_glazed_terracotta 1"], "*"]]}}
+{"case": "black_shulker_box", "value": {"hand": [[["black_shulker_box 1"], "*"]]}}
+{"case": "black_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["black_stained_glass 1"], "*"]]}}
+{"case": "black_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["black_stained_glass_pane 1"], "*"]]}}
+{"case": "black_terracotta", "value": {"hand": [[["black_terracotta 1"], "*"]]}}
+{"case": "black_wall_banner", "value": {"hand": [[["black_banner 1"], "*"]]}}
+{"case": "black_wool", "value": {"hand": [[["black_wool 1"], "*"]]}}
+{"case": "blackstone", "value": {"hand": [[["blackstone 1"], "*"]]}}
+{"case": "blackstone_slab", "value": {"hand": [[["blackstone_slab 1"], "*"]], "type=double": [[["blackstone_slab 2"], "*"]]}}
+{"case": "blackstone_stairs", "value": {"hand": [[["blackstone_stairs 1"], "*"]]}}
+{"case": "blackstone_wall", "value": {"hand": [[["blackstone_wall 1"], "*"]]}}
+{"case": "blast_furnace", "value": {"hand": [[["blast_furnace 1"], "*"]]}}
+{"case": "blue_banner", "value": {"hand": [[["blue_banner 1"], "*"]]}}
+{"case": "blue_bed", "value": {"hand": [[[], "*"]], "part=head": [[["blue_bed 1"], "*"]]}}
+{"case": "blue_candle", "value": {"candles=2": [[["blue_candle 2"], "*"]], "candles=3": [[["blue_candle 3"], "*"]], "candles=4": [[["blue_candle 4"], "*"]], "hand": [[["blue_candle 1"], "*"]]}}
+{"case": "blue_candle_cake", "value": {"hand": [[["blue_candle 1"], "*"]]}}
+{"case": "blue_carpet", "value": {"hand": [[["blue_carpet 1"], "*"]]}}
+{"case": "blue_concrete", "value": {"hand": [[["blue_concrete 1"], "*"]]}}
+{"case": "blue_concrete_powder", "value": {"hand": [[["blue_concrete_powder 1"], "*"]]}}
+{"case": "blue_glazed_terracotta", "value": {"hand": [[["blue_glazed_terracotta 1"], "*"]]}}
+{"case": "blue_ice", "value": {"hand": [[[], "*"]], "silk touch": [[["blue_ice 1"], "*"]]}}
+{"case": "blue_orchid", "value": {"hand": [[["blue_orchid 1"], "*"]]}}
+{"case": "blue_shulker_box", "value": {"hand": [[["blue_shulker_box 1"], "*"]]}}
+{"case": "blue_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["blue_stained_glass 1"], "*"]]}}
+{"case": "blue_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["blue_stained_glass_pane 1"], "*"]]}}
+{"case": "blue_terracotta", "value": {"hand": [[["blue_terracotta 1"], "*"]]}}
+{"case": "blue_wall_banner", "value": {"hand": [[["blue_banner 1"], "*"]]}}
+{"case": "blue_wool", "value": {"hand": [[["blue_wool 1"], "*"]]}}
+{"case": "bone_block", "value": {"hand": [[["bone_block 1"], "*"]]}}
+{"case": "bookshelf", "value": {"hand": [[["book 3"], "*"]], "silk touch": [[["bookshelf 1"], "*"]]}}
+{"case": "brain_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["brain_coral 1"], "*"]]}}
+{"case": "brain_coral_block", "value": {"hand": [[["dead_brain_coral_block 1"], "*"]], "silk touch": [[["brain_coral_block 1"], "*"]]}}
+{"case": "brain_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["brain_coral_fan 1"], "*"]]}}
+{"case": "brain_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["brain_coral_fan 1"], "*"]]}}
+{"case": "brewing_stand", "value": {"hand": [[["brewing_stand 1"], "*"]]}}
+{"case": "brick_slab", "value": {"hand": [[["brick_slab 1"], "*"]], "type=double": [[["brick_slab 2"], "*"]]}}
+{"case": "brick_stairs", "value": {"hand": [[["brick_stairs 1"], "*"]]}}
+{"case": "brick_wall", "value": {"hand": [[["brick_wall 1"], "*"]]}}
+{"case": "bricks", "value": {"hand": [[["bricks 1"], "*"]]}}
+{"case": "brown_banner", "value": {"hand": [[["brown_banner 1"], "*"]]}}
+{"case": "brown_bed", "value": {"hand": [[[], "*"]], "part=head": [[["brown_bed 1"], "*"]]}}
+{"case": "brown_candle", "value": {"candles=2": [[["brown_candle 2"], "*"]], "candles=3": [[["brown_candle 3"], "*"]], "candles=4": [[["brown_candle 4"], "*"]], "hand": [[["brown_candle 1"], "*"]]}}
+{"case": "brown_candle_cake", "value": {"hand": [[["brown_candle 1"], "*"]]}}
+{"case": "brown_carpet", "value": {"hand": [[["brown_carpet 1"], "*"]]}}
+{"case": "brown_concrete", "value": {"hand": [[["brown_concrete 1"], "*"]]}}
+{"case": "brown_concrete_powder", "value": {"hand": [[["brown_concrete_powder 1"], "*"]]}}
+{"case": "brown_glazed_terracotta", "value": {"hand": [[["brown_glazed_terracotta 1"], "*"]]}}
+{"case": "brown_mushroom", "value": {"hand": [[["brown_mushroom 1"], "*"]]}}
+{"case": "brown_mushroom_block", "value": {"hand": [[["brown_mushroom 2"], 182003227], [[], 194700929], [[], 132432979], [["brown_mushroom 2"], 950698857], [[], 356614114], [[], 837539614]], "silk touch": [[["brown_mushroom_block 1"], "*"]]}}
+{"case": "brown_shulker_box", "value": {"hand": [[["brown_shulker_box 1"], "*"]]}}
+{"case": "brown_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["brown_stained_glass 1"], "*"]]}}
+{"case": "brown_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["brown_stained_glass_pane 1"], "*"]]}}
+{"case": "brown_terracotta", "value": {"hand": [[["brown_terracotta 1"], "*"]]}}
+{"case": "brown_wall_banner", "value": {"hand": [[["brown_banner 1"], "*"]]}}
+{"case": "brown_wool", "value": {"hand": [[["brown_wool 1"], "*"]]}}
+{"case": "bubble_column", "value": {"hand": [[["brown_wool 1"], "*"]]}}
+{"case": "bubble_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["bubble_coral 1"], "*"]]}}
+{"case": "bubble_coral_block", "value": {"hand": [[["dead_bubble_coral_block 1"], "*"]], "silk touch": [[["bubble_coral_block 1"], "*"]]}}
+{"case": "bubble_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["bubble_coral_fan 1"], "*"]]}}
+{"case": "bubble_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["bubble_coral_fan 1"], "*"]]}}
+{"case": "budding_amethyst", "value": {"hand": [[[], "*"]]}}
+{"case": "bush", "value": {"hand": [[[], "*"]], "shears": [[["bush 1"], "*"]], "silk touch": [[["bush 1"], "*"]]}}
+{"case": "cactus", "value": {"hand": [[["cactus 1"], "*"]]}}
+{"case": "cactus_flower", "value": {"hand": [[["cactus_flower 1"], "*"]]}}
+{"case": "cake", "value": {"hand": [[[], "*"]]}}
+{"case": "calcite", "value": {"hand": [[["calcite 1"], "*"]]}}
+{"case": "calibrated_sculk_sensor", "value": {"hand": [[[], "*"]], "silk touch": [[["calibrated_sculk_sensor 1"], "*"]]}}
+{"case": "campfire", "value": {"hand": [[["charcoal 2"], "*"]], "silk touch": [[["campfire 1"], "*"]]}}
+{"case": "candle", "value": {"candles=2": [[["candle 2"], "*"]], "candles=3": [[["candle 3"], "*"]], "candles=4": [[["candle 4"], "*"]], "hand": [[["candle 1"], "*"]]}}
+{"case": "candle_cake", "value": {"hand": [[["candle 1"], "*"]]}}
+{"case": "carrots", "value": {"age=7": [[["carrot 1", "carrot 3"], 311415858], [["carrot 1", "carrot 2"], 668009067], [["carrot 1", "carrot 4"], 827464641], [["carrot 1", "carrot 2"], 593120258], [["carrot 1", "carrot 3"], 27513661], [["carrot 1", "carrot 3"], 266235476]], "age=7, hoe 3": [[["carrot 1", "carrot 5"], 330037110], [["carrot 1", "carrot 5"], 858882727], [["carrot 1", "carrot 5"], 380608612], [["carrot 1", "carrot 4"], 301249970], [["carrot 1", "carrot 3"], 665683153], [["carrot 1", "carrot 4"], 59850221]], "hand": [[["carrot 1"], "*"]]}}
+{"case": "cartography_table", "value": {"hand": [[["cartography_table 1"], "*"]]}}
+{"case": "carved_pumpkin", "value": {"hand": [[["carved_pumpkin 1"], "*"]]}}
+{"case": "cauldron", "value": {"hand": [[["cauldron 1"], "*"]]}}
+{"case": "cave_vines", "value": {"berries=true": [[["glow_berries 1"], "*"]], "hand": [[[], "*"]]}}
+{"case": "cave_vines_plant", "value": {"berries=true": [[["glow_berries 1"], "*"]], "hand": [[[], "*"]]}}
+{"case": "chain", "value": {"hand": [[["chain 1"], "*"]]}}
+{"case": "chain_command_block", "value": {"hand": [[["chain 1"], "*"]]}}
+{"case": "cherry_button", "value": {"hand": [[["cherry_button 1"], "*"]]}}
+{"case": "cherry_door", "value": {"half=upper": [[[], "*"]], "hand": [[["cherry_door 1"], "*"]]}}
+{"case": "cherry_fence", "value": {"hand": [[["cherry_fence 1"], "*"]]}}
+{"case": "cherry_fence_gate", "value": {"hand": [[["cherry_fence_gate 1"], "*"]]}}
+{"case": "cherry_hanging_sign", "value": {"hand": [[["cherry_hanging_sign 1"], "*"]]}}
+{"case": "cherry_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["cherry_leaves 1"], "*"]], "silk touch": [[["cherry_leaves 1"], "*"]]}}
+{"case": "cherry_log", "value": {"hand": [[["cherry_log 1"], "*"]]}}
+{"case": "cherry_planks", "value": {"hand": [[["cherry_planks 1"], "*"]]}}
+{"case": "cherry_pressure_plate", "value": {"hand": [[["cherry_pressure_plate 1"], "*"]]}}
+{"case": "cherry_sapling", "value": {"hand": [[["cherry_sapling 1"], "*"]]}}
+{"case": "cherry_sign", "value": {"hand": [[["cherry_sign 1"], "*"]]}}
+{"case": "cherry_slab", "value": {"hand": [[["cherry_slab 1"], "*"]], "type=double": [[["cherry_slab 2"], "*"]]}}
+{"case": "cherry_stairs", "value": {"hand": [[["cherry_stairs 1"], "*"]]}}
+{"case": "cherry_trapdoor", "value": {"hand": [[["cherry_trapdoor 1"], "*"]]}}
+{"case": "cherry_wall_hanging_sign", "value": {"hand": [[["cherry_hanging_sign 1"], "*"]]}}
+{"case": "cherry_wall_sign", "value": {"hand": [[["cherry_sign 1"], "*"]]}}
+{"case": "cherry_wood", "value": {"hand": [[["cherry_wood 1"], "*"]]}}
+{"case": "chipped_anvil", "value": {"hand": [[["chipped_anvil 1"], "*"]]}}
+{"case": "chiseled_bookshelf", "value": {"hand": [[[], "*"]], "silk touch": [[["chiseled_bookshelf 1"], "*"]]}}
+{"case": "chiseled_copper", "value": {"hand": [[["chiseled_copper 1"], "*"]]}}
+{"case": "chiseled_deepslate", "value": {"hand": [[["chiseled_deepslate 1"], "*"]]}}
+{"case": "chiseled_nether_bricks", "value": {"hand": [[["chiseled_nether_bricks 1"], "*"]]}}
+{"case": "chiseled_polished_blackstone", "value": {"hand": [[["chiseled_polished_blackstone 1"], "*"]]}}
+{"case": "chiseled_quartz_block", "value": {"hand": [[["chiseled_quartz_block 1"], "*"]]}}
+{"case": "chiseled_red_sandstone", "value": {"hand": [[["chiseled_red_sandstone 1"], "*"]]}}
+{"case": "chiseled_resin_bricks", "value": {"hand": [[["chiseled_resin_bricks 1"], "*"]]}}
+{"case": "chiseled_sandstone", "value": {"hand": [[["chiseled_sandstone 1"], "*"]]}}
+{"case": "chiseled_stone_bricks", "value": {"hand": [[["chiseled_stone_bricks 1"], "*"]]}}
+{"case": "chiseled_tuff", "value": {"hand": [[["chiseled_tuff 1"], "*"]]}}
+{"case": "chiseled_tuff_bricks", "value": {"hand": [[["chiseled_tuff_bricks 1"], "*"]]}}
+{"case": "chorus_flower", "value": {"hand": [[[], "*"]]}}
+{"case": "chorus_plant", "value": {"hand": [[["chorus_fruit 1"], 182003227], [[], 194700929], [[], 132432979], [["chorus_fruit 1"], 950698857], [[], 356614114], [["chorus_fruit 1"], 837539614]]}}
+{"case": "clay", "value": {"hand": [[["clay_ball 4"], "*"]], "silk touch": [[["clay 1"], "*"]]}}
+{"case": "closed_eyeblossom", "value": {"hand": [[["closed_eyeblossom 1"], "*"]]}}
+{"case": "coal_block", "value": {"hand": [[["coal_block 1"], "*"]]}}
+{"case": "coal_ore", "value": {"hand": [[["coal 1"], "*"]], "hoe 1": [[["coal 2"], 182003227], [["coal 1"], 194700929], [["coal 1"], 132432979], [["coal 2"], 950698857], [["coal 1"], 356614114], [["coal 1"], 837539614]], "hoe 3": [[["coal 4"], 182003227], [["coal 2"], 194700929], [["coal 2"], 132432979], [["coal 4"], 950698857], [["coal 2"], 356614114], [["coal 3"], 837539614]], "pickaxe 1": [[["coal 2"], 182003227], [["coal 1"], 194700929], [["coal 1"], 132432979], [["coal 2"], 950698857], [["coal 1"], 356614114], [["coal 1"], 837539614]], "pickaxe 3": [[["coal 4"], 182003227], [["coal 2"], 194700929], [["coal 2"], 132432979], [["coal 4"], 950698857], [["coal 2"], 356614114], [["coal 3"], 837539614]], "silk touch": [[["coal_ore 1"], "*"]]}}
+{"case": "coarse_dirt", "value": {"hand": [[["coarse_dirt 1"], "*"]]}}
+{"case": "cobbled_deepslate", "value": {"hand": [[["cobbled_deepslate 1"], "*"]]}}
+{"case": "cobbled_deepslate_slab", "value": {"hand": [[["cobbled_deepslate_slab 1"], "*"]], "type=double": [[["cobbled_deepslate_slab 2"], "*"]]}}
+{"case": "cobbled_deepslate_stairs", "value": {"hand": [[["cobbled_deepslate_stairs 1"], "*"]]}}
+{"case": "cobbled_deepslate_wall", "value": {"hand": [[["cobbled_deepslate_wall 1"], "*"]]}}
+{"case": "cobblestone", "value": {"hand": [[["cobblestone 1"], "*"]]}}
+{"case": "cobblestone_slab", "value": {"hand": [[["cobblestone_slab 1"], "*"]], "type=double": [[["cobblestone_slab 2"], "*"]]}}
+{"case": "cobblestone_stairs", "value": {"hand": [[["cobblestone_stairs 1"], "*"]]}}
+{"case": "cobblestone_wall", "value": {"hand": [[["cobblestone_wall 1"], "*"]]}}
+{"case": "cobweb", "value": {"hand": [[["string 1"], "*"]], "shears": [[["cobweb 1"], "*"]], "silk touch": [[["cobweb 1"], "*"]]}}
+{"case": "cocoa", "value": {"age=2": [[["cocoa_beans 3"], "*"]], "hand": [[["cocoa_beans 1"], "*"]]}}
+{"case": "command_block", "value": {"hand": [[["cocoa_beans 3"], "*"]]}}
+{"case": "comparator", "value": {"hand": [[["comparator 1"], "*"]]}}
+{"case": "composter", "value": {"hand": [[["composter 1"], "*"]], "level=8": [[["composter 1", "bone_meal 1"], "*"]]}}
+{"case": "conduit", "value": {"hand": [[["conduit 1"], "*"]]}}
+{"case": "copper_block", "value": {"hand": [[["copper_block 1"], "*"]]}}
+{"case": "copper_bulb", "value": {"hand": [[["copper_bulb 1"], "*"]]}}
+{"case": "copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["copper_door 1"], "*"]]}}
+{"case": "copper_grate", "value": {"hand": [[["copper_grate 1"], "*"]]}}
+{"case": "copper_ore", "value": {"hand": [[["raw_copper 5"], 182003227], [["raw_copper 3"], 194700929], [["raw_copper 3"], 132432979], [["raw_copper 5"], 950698857], [["raw_copper 3"], 356614114], [["raw_copper 4"], 837539614]], "hoe 1": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 10"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 8"], 304801118]], "hoe 3": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 20"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 16"], 304801118]], "pickaxe 1": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 10"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 8"], 304801118]], "pickaxe 3": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 20"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 16"], 304801118]], "silk touch": [[["copper_ore 1"], "*"]]}}
+{"case": "copper_trapdoor", "value": {"hand": [[["copper_trapdoor 1"], "*"]]}}
+{"case": "cornflower", "value": {"hand": [[["cornflower 1"], "*"]]}}
+{"case": "cracked_deepslate_bricks", "value": {"hand": [[["cracked_deepslate_bricks 1"], "*"]]}}
+{"case": "cracked_deepslate_tiles", "value": {"hand": [[["cracked_deepslate_tiles 1"], "*"]]}}
+{"case": "cracked_nether_bricks", "value": {"hand": [[["cracked_nether_bricks 1"], "*"]]}}
+{"case": "cracked_polished_blackstone_bricks", "value": {"hand": [[["cracked_polished_blackstone_bricks 1"], "*"]]}}
+{"case": "cracked_stone_bricks", "value": {"hand": [[["cracked_stone_bricks 1"], "*"]]}}
+{"case": "crafter", "value": {"hand": [[["crafter 1"], "*"]]}}
+{"case": "crafting_table", "value": {"hand": [[["crafting_table 1"], "*"]]}}
+{"case": "creaking_heart", "value": {"hand": [[["resin_clump 3"], 152171729], [["resin_clump 2"], 192146921], [["resin_clump 2"], 297160744], [["resin_clump 3"], 340934206], [["resin_clump 2"], 62634718], [["resin_clump 2"], 304801118]], "hoe 1": [[["resin_clump 3"], 152171729], [["resin_clump 2"], 192146921], [["resin_clump 2"], 297160744], [["resin_clump 4"], 340934206], [["resin_clump 2"], 62634718], [["resin_clump 3"], 304801118]], "hoe 3": [[["resin_clump 3"], 152171729], [["resin_clump 2"], 192146921], [["resin_clump 2"], 297160744], [["resin_clump 6"], 340934206], [["resin_clump 3"], 62634718], [["resin_clump 5"], 304801118]], "pickaxe 1": [[["resin_clump 3"], 152171729], [["resin_clump 2"], 192146921], [["resin_clump 2"], 297160744], [["resin_clump 4"], 340934206], [["resin_clump 2"], 62634718], [["resin_clump 3"], 304801118]], "pickaxe 3": [[["resin_clump 3"], 152171729], [["resin_clump 2"], 192146921], [["resin_clump 2"], 297160744], [["resin_clump 6"], 340934206], [["resin_clump 3"], 62634718], [["resin_clump 5"], 304801118]], "silk touch": [[["creaking_heart 1"], "*"]]}}
+{"case": "creeper_head", "value": {"hand": [[["creeper_head 1"], "*"]]}}
+{"case": "creeper_wall_head", "value": {"hand": [[["creeper_head 1"], "*"]]}}
+{"case": "crimson_button", "value": {"hand": [[["crimson_button 1"], "*"]]}}
+{"case": "crimson_door", "value": {"half=upper": [[[], "*"]], "hand": [[["crimson_door 1"], "*"]]}}
+{"case": "crimson_fence", "value": {"hand": [[["crimson_fence 1"], "*"]]}}
+{"case": "crimson_fence_gate", "value": {"hand": [[["crimson_fence_gate 1"], "*"]]}}
+{"case": "crimson_fungus", "value": {"hand": [[["crimson_fungus 1"], "*"]]}}
+{"case": "crimson_hanging_sign", "value": {"hand": [[["crimson_hanging_sign 1"], "*"]]}}
+{"case": "crimson_hyphae", "value": {"hand": [[["crimson_hyphae 1"], "*"]]}}
+{"case": "crimson_nylium", "value": {"hand": [[["netherrack 1"], "*"]], "silk touch": [[["crimson_nylium 1"], "*"]]}}
+{"case": "crimson_planks", "value": {"hand": [[["crimson_planks 1"], "*"]]}}
+{"case": "crimson_pressure_plate", "value": {"hand": [[["crimson_pressure_plate 1"], "*"]]}}
+{"case": "crimson_roots", "value": {"hand": [[["crimson_roots 1"], "*"]]}}
+{"case": "crimson_sign", "value": {"hand": [[["crimson_sign 1"], "*"]]}}
+{"case": "crimson_slab", "value": {"hand": [[["crimson_slab 1"], "*"]], "type=double": [[["crimson_slab 2"], "*"]]}}
+{"case": "crimson_stairs", "value": {"hand": [[["crimson_stairs 1"], "*"]]}}
+{"case": "crimson_stem", "value": {"hand": [[["crimson_stem 1"], "*"]]}}
+{"case": "crimson_trapdoor", "value": {"hand": [[["crimson_trapdoor 1"], "*"]]}}
+{"case": "crimson_wall_hanging_sign", "value": {"hand": [[["crimson_hanging_sign 1"], "*"]]}}
+{"case": "crimson_wall_sign", "value": {"hand": [[["crimson_sign 1"], "*"]]}}
+{"case": "crying_obsidian", "value": {"hand": [[["crying_obsidian 1"], "*"]]}}
+{"case": "cut_copper", "value": {"hand": [[["cut_copper 1"], "*"]]}}
+{"case": "cut_copper_slab", "value": {"hand": [[["cut_copper_slab 1"], "*"]], "type=double": [[["cut_copper_slab 2"], "*"]]}}
+{"case": "cut_copper_stairs", "value": {"hand": [[["cut_copper_stairs 1"], "*"]]}}
+{"case": "cut_red_sandstone", "value": {"hand": [[["cut_red_sandstone 1"], "*"]]}}
+{"case": "cut_red_sandstone_slab", "value": {"hand": [[["cut_red_sandstone_slab 1"], "*"]], "type=double": [[["cut_red_sandstone_slab 2"], "*"]]}}
+{"case": "cut_sandstone", "value": {"hand": [[["cut_sandstone 1"], "*"]]}}
+{"case": "cut_sandstone_slab", "value": {"hand": [[["cut_sandstone_slab 1"], "*"]], "type=double": [[["cut_sandstone_slab 2"], "*"]]}}
+{"case": "cyan_banner", "value": {"hand": [[["cyan_banner 1"], "*"]]}}
+{"case": "cyan_bed", "value": {"hand": [[[], "*"]], "part=head": [[["cyan_bed 1"], "*"]]}}
+{"case": "cyan_candle", "value": {"candles=2": [[["cyan_candle 2"], "*"]], "candles=3": [[["cyan_candle 3"], "*"]], "candles=4": [[["cyan_candle 4"], "*"]], "hand": [[["cyan_candle 1"], "*"]]}}
+{"case": "cyan_candle_cake", "value": {"hand": [[["cyan_candle 1"], "*"]]}}
+{"case": "cyan_carpet", "value": {"hand": [[["cyan_carpet 1"], "*"]]}}
+{"case": "cyan_concrete", "value": {"hand": [[["cyan_concrete 1"], "*"]]}}
+{"case": "cyan_concrete_powder", "value": {"hand": [[["cyan_concrete_powder 1"], "*"]]}}
+{"case": "cyan_glazed_terracotta", "value": {"hand": [[["cyan_glazed_terracotta 1"], "*"]]}}
+{"case": "cyan_shulker_box", "value": {"hand": [[["cyan_shulker_box 1"], "*"]]}}
+{"case": "cyan_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["cyan_stained_glass 1"], "*"]]}}
+{"case": "cyan_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["cyan_stained_glass_pane 1"], "*"]]}}
+{"case": "cyan_terracotta", "value": {"hand": [[["cyan_terracotta 1"], "*"]]}}
+{"case": "cyan_wall_banner", "value": {"hand": [[["cyan_banner 1"], "*"]]}}
+{"case": "cyan_wool", "value": {"hand": [[["cyan_wool 1"], "*"]]}}
+{"case": "damaged_anvil", "value": {"hand": [[["damaged_anvil 1"], "*"]]}}
+{"case": "dandelion", "value": {"hand": [[["dandelion 1"], "*"]]}}
+{"case": "dark_oak_button", "value": {"hand": [[["dark_oak_button 1"], "*"]]}}
+{"case": "dark_oak_door", "value": {"half=upper": [[[], "*"]], "hand": [[["dark_oak_door 1"], "*"]]}}
+{"case": "dark_oak_fence", "value": {"hand": [[["dark_oak_fence 1"], "*"]]}}
+{"case": "dark_oak_fence_gate", "value": {"hand": [[["dark_oak_fence_gate 1"], "*"]]}}
+{"case": "dark_oak_hanging_sign", "value": {"hand": [[["dark_oak_hanging_sign 1"], "*"]]}}
+{"case": "dark_oak_leaves", "value": {"hand": [[[], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]], "shears": [[["dark_oak_leaves 1"], "*"]], "silk touch": [[["dark_oak_leaves 1"], "*"]]}}
+{"case": "dark_oak_log", "value": {"hand": [[["dark_oak_log 1"], "*"]]}}
+{"case": "dark_oak_planks", "value": {"hand": [[["dark_oak_planks 1"], "*"]]}}
+{"case": "dark_oak_pressure_plate", "value": {"hand": [[["dark_oak_pressure_plate 1"], "*"]]}}
+{"case": "dark_oak_sapling", "value": {"hand": [[["dark_oak_sapling 1"], "*"]]}}
+{"case": "dark_oak_sign", "value": {"hand": [[["dark_oak_sign 1"], "*"]]}}
+{"case": "dark_oak_slab", "value": {"hand": [[["dark_oak_slab 1"], "*"]], "type=double": [[["dark_oak_slab 2"], "*"]]}}
+{"case": "dark_oak_stairs", "value": {"hand": [[["dark_oak_stairs 1"], "*"]]}}
+{"case": "dark_oak_trapdoor", "value": {"hand": [[["dark_oak_trapdoor 1"], "*"]]}}
+{"case": "dark_oak_wall_hanging_sign", "value": {"hand": [[["dark_oak_hanging_sign 1"], "*"]]}}
+{"case": "dark_oak_wall_sign", "value": {"hand": [[["dark_oak_sign 1"], "*"]]}}
+{"case": "dark_oak_wood", "value": {"hand": [[["dark_oak_wood 1"], "*"]]}}
+{"case": "dark_prismarine", "value": {"hand": [[["dark_prismarine 1"], "*"]]}}
+{"case": "dark_prismarine_slab", "value": {"hand": [[["dark_prismarine_slab 1"], "*"]], "type=double": [[["dark_prismarine_slab 2"], "*"]]}}
+{"case": "dark_prismarine_stairs", "value": {"hand": [[["dark_prismarine_stairs 1"], "*"]]}}
+{"case": "daylight_detector", "value": {"hand": [[["daylight_detector 1"], "*"]]}}
+{"case": "dead_brain_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_brain_coral 1"], "*"]]}}
+{"case": "dead_brain_coral_block", "value": {"hand": [[["dead_brain_coral_block 1"], "*"]]}}
+{"case": "dead_brain_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_brain_coral_fan 1"], "*"]]}}
+{"case": "dead_brain_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_brain_coral_fan 1"], "*"]]}}
+{"case": "dead_bubble_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_bubble_coral 1"], "*"]]}}
+{"case": "dead_bubble_coral_block", "value": {"hand": [[["dead_bubble_coral_block 1"], "*"]]}}
+{"case": "dead_bubble_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_bubble_coral_fan 1"], "*"]]}}
+{"case": "dead_bubble_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_bubble_coral_fan 1"], "*"]]}}
+{"case": "dead_bush", "value": {"hand": [[["stick 2"], 182003227], [["stick 1"], 194700929], [["stick 1"], 132432979], [["stick 2"], 950698857], [["stick 1"], 356614114], [["stick 1"], 837539614]], "shears": [[["dead_bush 1"], "*"]]}}
+{"case": "dead_fire_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_fire_coral 1"], "*"]]}}
+{"case": "dead_fire_coral_block", "value": {"hand": [[["dead_fire_coral_block 1"], "*"]]}}
+{"case": "dead_fire_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_fire_coral_fan 1"], "*"]]}}
+{"case": "dead_fire_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_fire_coral_fan 1"], "*"]]}}
+{"case": "dead_horn_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_horn_coral 1"], "*"]]}}
+{"case": "dead_horn_coral_block", "value": {"hand": [[["dead_horn_coral_block 1"], "*"]]}}
+{"case": "dead_horn_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_horn_coral_fan 1"], "*"]]}}
+{"case": "dead_horn_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_horn_coral_fan 1"], "*"]]}}
+{"case": "dead_tube_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_tube_coral 1"], "*"]]}}
+{"case": "dead_tube_coral_block", "value": {"hand": [[["dead_tube_coral_block 1"], "*"]]}}
+{"case": "dead_tube_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_tube_coral_fan 1"], "*"]]}}
+{"case": "dead_tube_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["dead_tube_coral_fan 1"], "*"]]}}
+{"case": "decorated_pot", "value": {"hand": [[["decorated_pot 1"], "*"]]}}
+{"case": "deepslate", "value": {"hand": [[["cobbled_deepslate 1"], "*"]], "silk touch": [[["deepslate 1"], "*"]]}}
+{"case": "deepslate_brick_slab", "value": {"hand": [[["deepslate_brick_slab 1"], "*"]], "type=double": [[["deepslate_brick_slab 2"], "*"]]}}
+{"case": "deepslate_brick_stairs", "value": {"hand": [[["deepslate_brick_stairs 1"], "*"]]}}
+{"case": "deepslate_brick_wall", "value": {"hand": [[["deepslate_brick_wall 1"], "*"]]}}
+{"case": "deepslate_bricks", "value": {"hand": [[["deepslate_bricks 1"], "*"]]}}
+{"case": "deepslate_coal_ore", "value": {"hand": [[["coal 1"], "*"]], "hoe 1": [[["coal 2"], 182003227], [["coal 1"], 194700929], [["coal 1"], 132432979], [["coal 2"], 950698857], [["coal 1"], 356614114], [["coal 1"], 837539614]], "hoe 3": [[["coal 4"], 182003227], [["coal 2"], 194700929], [["coal 2"], 132432979], [["coal 4"], 950698857], [["coal 2"], 356614114], [["coal 3"], 837539614]], "pickaxe 1": [[["coal 2"], 182003227], [["coal 1"], 194700929], [["coal 1"], 132432979], [["coal 2"], 950698857], [["coal 1"], 356614114], [["coal 1"], 837539614]], "pickaxe 3": [[["coal 4"], 182003227], [["coal 2"], 194700929], [["coal 2"], 132432979], [["coal 4"], 950698857], [["coal 2"], 356614114], [["coal 3"], 837539614]], "silk touch": [[["deepslate_coal_ore 1"], "*"]]}}
+{"case": "deepslate_copper_ore", "value": {"hand": [[["raw_copper 5"], 182003227], [["raw_copper 3"], 194700929], [["raw_copper 3"], 132432979], [["raw_copper 5"], 950698857], [["raw_copper 3"], 356614114], [["raw_copper 4"], 837539614]], "hoe 1": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 10"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 8"], 304801118]], "hoe 3": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 20"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 16"], 304801118]], "pickaxe 1": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 10"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 8"], 304801118]], "pickaxe 3": [[["raw_copper 5"], 152171729], [["raw_copper 3"], 192146921], [["raw_copper 3"], 297160744], [["raw_copper 20"], 340934206], [["raw_copper 3"], 62634718], [["raw_copper 16"], 304801118]], "silk touch": [[["deepslate_copper_ore 1"], "*"]]}}
+{"case": "deepslate_diamond_ore", "value": {"hand": [[["diamond 1"], "*"]], "hoe 1": [[["diamond 2"], 182003227], [["diamond 1"], 194700929], [["diamond 1"], 132432979], [["diamond 2"], 950698857], [["diamond 1"], 356614114], [["diamond 1"], 837539614]], "hoe 3": [[["diamond 4"], 182003227], [["diamond 2"], 194700929], [["diamond 2"], 132432979], [["diamond 4"], 950698857], [["diamond 2"], 356614114], [["diamond 3"], 837539614]], "pickaxe 1": [[["diamond 2"], 182003227], [["diamond 1"], 194700929], [["diamond 1"], 132432979], [["diamond 2"], 950698857], [["diamond 1"], 356614114], [["diamond 1"], 837539614]], "pickaxe 3": [[["diamond 4"], 182003227], [["diamond 2"], 194700929], [["diamond 2"], 132432979], [["diamond 4"], 950698857], [["diamond 2"], 356614114], [["diamond 3"], 837539614]], "silk touch": [[["deepslate_diamond_ore 1"], "*"]]}}
+{"case": "deepslate_emerald_ore", "value": {"hand": [[["emerald 1"], "*"]], "hoe 1": [[["emerald 2"], 182003227], [["emerald 1"], 194700929], [["emerald 1"], 132432979], [["emerald 2"], 950698857], [["emerald 1"], 356614114], [["emerald 1"], 837539614]], "hoe 3": [[["emerald 4"], 182003227], [["emerald 2"], 194700929], [["emerald 2"], 132432979], [["emerald 4"], 950698857], [["emerald 2"], 356614114], [["emerald 3"], 837539614]], "pickaxe 1": [[["emerald 2"], 182003227], [["emerald 1"], 194700929], [["emerald 1"], 132432979], [["emerald 2"], 950698857], [["emerald 1"], 356614114], [["emerald 1"], 837539614]], "pickaxe 3": [[["emerald 4"], 182003227], [["emerald 2"], 194700929], [["emerald 2"], 132432979], [["emerald 4"], 950698857], [["emerald 2"], 356614114], [["emerald 3"], 837539614]], "silk touch": [[["deepslate_emerald_ore 1"], "*"]]}}
+{"case": "deepslate_gold_ore", "value": {"hand": [[["raw_gold 1"], "*"]], "hoe 1": [[["raw_gold 2"], 182003227], [["raw_gold 1"], 194700929], [["raw_gold 1"], 132432979], [["raw_gold 2"], 950698857], [["raw_gold 1"], 356614114], [["raw_gold 1"], 837539614]], "hoe 3": [[["raw_gold 4"], 182003227], [["raw_gold 2"], 194700929], [["raw_gold 2"], 132432979], [["raw_gold 4"], 950698857], [["raw_gold 2"], 356614114], [["raw_gold 3"], 837539614]], "pickaxe 1": [[["raw_gold 2"], 182003227], [["raw_gold 1"], 194700929], [["raw_gold 1"], 132432979], [["raw_gold 2"], 950698857], [["raw_gold 1"], 356614114], [["raw_gold 1"], 837539614]], "pickaxe 3": [[["raw_gold 4"], 182003227], [["raw_gold 2"], 194700929], [["raw_gold 2"], 132432979], [["raw_gold 4"], 950698857], [["raw_gold 2"], 356614114], [["raw_gold 3"], 837539614]], "silk touch": [[["deepslate_gold_ore 1"], "*"]]}}
+{"case": "deepslate_iron_ore", "value": {"hand": [[["raw_iron 1"], "*"]], "hoe 1": [[["raw_iron 2"], 182003227], [["raw_iron 1"], 194700929], [["raw_iron 1"], 132432979], [["raw_iron 2"], 950698857], [["raw_iron 1"], 356614114], [["raw_iron 1"], 837539614]], "hoe 3": [[["raw_iron 4"], 182003227], [["raw_iron 2"], 194700929], [["raw_iron 2"], 132432979], [["raw_iron 4"], 950698857], [["raw_iron 2"], 356614114], [["raw_iron 3"], 837539614]], "pickaxe 1": [[["raw_iron 2"], 182003227], [["raw_iron 1"], 194700929], [["raw_iron 1"], 132432979], [["raw_iron 2"], 950698857], [["raw_iron 1"], 356614114], [["raw_iron 1"], 837539614]], "pickaxe 3": [[["raw_iron 4"], 182003227], [["raw_iron 2"], 194700929], [["raw_iron 2"], 132432979], [["raw_iron 4"], 950698857], [["raw_iron 2"], 356614114], [["raw_iron 3"], 837539614]], "silk touch": [[["deepslate_iron_ore 1"], "*"]]}}
+{"case": "deepslate_lapis_ore", "value": {"hand": [[["lapis_lazuli 9"], 182003227], [["lapis_lazuli 6"], 194700929], [["lapis_lazuli 6"], 132432979], [["lapis_lazuli 9"], 950698857], [["lapis_lazuli 6"], 356614114], [["lapis_lazuli 7"], 837539614]], "hoe 1": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 18"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 14"], 304801118]], "hoe 3": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 36"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 28"], 304801118]], "pickaxe 1": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 18"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 14"], 304801118]], "pickaxe 3": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 36"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 28"], 304801118]], "silk touch": [[["deepslate_lapis_ore 1"], "*"]]}}
+{"case": "deepslate_redstone_ore", "value": {"hand": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 5"], 340934206], [["redstone 4"], 62634718], [["redstone 5"], 304801118]], "hoe 1": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 6"], 340934206], [["redstone 4"], 62634718], [["redstone 6"], 304801118]], "hoe 3": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 8"], 340934206], [["redstone 5"], 62634718], [["redstone 8"], 304801118]], "pickaxe 1": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 6"], 340934206], [["redstone 4"], 62634718], [["redstone 6"], 304801118]], "pickaxe 3": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 8"], 340934206], [["redstone 5"], 62634718], [["redstone 8"], 304801118]], "silk touch": [[["deepslate_redstone_ore 1"], "*"]]}}
+{"case": "deepslate_tile_slab", "value": {"hand": [[["deepslate_tile_slab 1"], "*"]], "type=double": [[["deepslate_tile_slab 2"], "*"]]}}
+{"case": "deepslate_tile_stairs", "value": {"hand": [[["deepslate_tile_stairs 1"], "*"]]}}
+{"case": "deepslate_tile_wall", "value": {"hand": [[["deepslate_tile_wall 1"], "*"]]}}
+{"case": "deepslate_tiles", "value": {"hand": [[["deepslate_tiles 1"], "*"]]}}
+{"case": "detector_rail", "value": {"hand": [[["detector_rail 1"], "*"]]}}
+{"case": "diamond_block", "value": {"hand": [[["diamond_block 1"], "*"]]}}
+{"case": "diamond_ore", "value": {"hand": [[["diamond 1"], "*"]], "hoe 1": [[["diamond 2"], 182003227], [["diamond 1"], 194700929], [["diamond 1"], 132432979], [["diamond 2"], 950698857], [["diamond 1"], 356614114], [["diamond 1"], 837539614]], "hoe 3": [[["diamond 4"], 182003227], [["diamond 2"], 194700929], [["diamond 2"], 132432979], [["diamond 4"], 950698857], [["diamond 2"], 356614114], [["diamond 3"], 837539614]], "pickaxe 1": [[["diamond 2"], 182003227], [["diamond 1"], 194700929], [["diamond 1"], 132432979], [["diamond 2"], 950698857], [["diamond 1"], 356614114], [["diamond 1"], 837539614]], "pickaxe 3": [[["diamond 4"], 182003227], [["diamond 2"], 194700929], [["diamond 2"], 132432979], [["diamond 4"], 950698857], [["diamond 2"], 356614114], [["diamond 3"], 837539614]], "silk touch": [[["diamond_ore 1"], "*"]]}}
+{"case": "diorite", "value": {"hand": [[["diorite 1"], "*"]]}}
+{"case": "diorite_slab", "value": {"hand": [[["diorite_slab 1"], "*"]], "type=double": [[["diorite_slab 2"], "*"]]}}
+{"case": "diorite_stairs", "value": {"hand": [[["diorite_stairs 1"], "*"]]}}
+{"case": "diorite_wall", "value": {"hand": [[["diorite_wall 1"], "*"]]}}
+{"case": "dirt", "value": {"hand": [[["dirt 1"], "*"]]}}
+{"case": "dirt_path", "value": {"hand": [[["dirt 1"], "*"]]}}
+{"case": "dispenser", "value": {"hand": [[["dispenser 1"], "*"]]}}
+{"case": "dragon_egg", "value": {"hand": [[["dragon_egg 1"], "*"]]}}
+{"case": "dragon_head", "value": {"hand": [[["dragon_head 1"], "*"]]}}
+{"case": "dragon_wall_head", "value": {"hand": [[["dragon_head 1"], "*"]]}}
+{"case": "dried_ghast", "value": {"hand": [[["dried_ghast 1"], "*"]]}}
+{"case": "dried_kelp_block", "value": {"hand": [[["dried_kelp_block 1"], "*"]]}}
+{"case": "dripstone_block", "value": {"hand": [[["dripstone_block 1"], "*"]]}}
+{"case": "dropper", "value": {"hand": [[["dropper 1"], "*"]]}}
+{"case": "emerald_block", "value": {"hand": [[["emerald_block 1"], "*"]]}}
+{"case": "emerald_ore", "value": {"hand": [[["emerald 1"], "*"]], "hoe 1": [[["emerald 2"], 182003227], [["emerald 1"], 194700929], [["emerald 1"], 132432979], [["emerald 2"], 950698857], [["emerald 1"], 356614114], [["emerald 1"], 837539614]], "hoe 3": [[["emerald 4"], 182003227], [["emerald 2"], 194700929], [["emerald 2"], 132432979], [["emerald 4"], 950698857], [["emerald 2"], 356614114], [["emerald 3"], 837539614]], "pickaxe 1": [[["emerald 2"], 182003227], [["emerald 1"], 194700929], [["emerald 1"], 132432979], [["emerald 2"], 950698857], [["emerald 1"], 356614114], [["emerald 1"], 837539614]], "pickaxe 3": [[["emerald 4"], 182003227], [["emerald 2"], 194700929], [["emerald 2"], 132432979], [["emerald 4"], 950698857], [["emerald 2"], 356614114], [["emerald 3"], 837539614]], "silk touch": [[["emerald_ore 1"], "*"]]}}
+{"case": "enchanting_table", "value": {"hand": [[["enchanting_table 1"], "*"]]}}
+{"case": "end_gateway", "value": {"hand": [[["enchanting_table 1"], "*"]]}}
+{"case": "end_portal", "value": {"hand": [[["enchanting_table 1"], "*"]]}}
+{"case": "end_portal_frame", "value": {"hand": [[["enchanting_table 1"], "*"]]}}
+{"case": "end_rod", "value": {"hand": [[["end_rod 1"], "*"]]}}
+{"case": "end_stone", "value": {"hand": [[["end_stone 1"], "*"]]}}
+{"case": "end_stone_brick_slab", "value": {"hand": [[["end_stone_brick_slab 1"], "*"]], "type=double": [[["end_stone_brick_slab 2"], "*"]]}}
+{"case": "end_stone_brick_stairs", "value": {"hand": [[["end_stone_brick_stairs 1"], "*"]]}}
+{"case": "end_stone_brick_wall", "value": {"hand": [[["end_stone_brick_wall 1"], "*"]]}}
+{"case": "end_stone_bricks", "value": {"hand": [[["end_stone_bricks 1"], "*"]]}}
+{"case": "ender_chest", "value": {"hand": [[["obsidian 8"], "*"]], "silk touch": [[["ender_chest 1"], "*"]]}}
+{"case": "exposed_chiseled_copper", "value": {"hand": [[["exposed_chiseled_copper 1"], "*"]]}}
+{"case": "exposed_copper", "value": {"hand": [[["exposed_copper 1"], "*"]]}}
+{"case": "exposed_copper_bulb", "value": {"hand": [[["exposed_copper_bulb 1"], "*"]]}}
+{"case": "exposed_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["exposed_copper_door 1"], "*"]]}}
+{"case": "exposed_copper_grate", "value": {"hand": [[["exposed_copper_grate 1"], "*"]]}}
+{"case": "exposed_copper_trapdoor", "value": {"hand": [[["exposed_copper_trapdoor 1"], "*"]]}}
+{"case": "exposed_cut_copper", "value": {"hand": [[["exposed_cut_copper 1"], "*"]]}}
+{"case": "exposed_cut_copper_slab", "value": {"hand": [[["exposed_cut_copper_slab 1"], "*"]], "type=double": [[["exposed_cut_copper_slab 2"], "*"]]}}
+{"case": "exposed_cut_copper_stairs", "value": {"hand": [[["exposed_cut_copper_stairs 1"], "*"]]}}
+{"case": "farmland", "value": {"hand": [[["dirt 1"], "*"]]}}
+{"case": "fern", "value": {"hand": [[[], 182003227], [[], 194700929], [[], 132432979], [[], 950698857], [[], 356614114], [[], 837539614]], "shears": [[["fern 1"], "*"]]}}
+{"case": "fire", "value": {"hand": [[[], "*"]]}}
+{"case": "fire_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["fire_coral 1"], "*"]]}}
+{"case": "fire_coral_block", "value": {"hand": [[["dead_fire_coral_block 1"], "*"]], "silk touch": [[["fire_coral_block 1"], "*"]]}}
+{"case": "fire_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["fire_coral_fan 1"], "*"]]}}
+{"case": "fire_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["fire_coral_fan 1"], "*"]]}}
+{"case": "firefly_bush", "value": {"hand": [[["firefly_bush 1"], "*"]]}}
+{"case": "fletching_table", "value": {"hand": [[["fletching_table 1"], "*"]]}}
+{"case": "flower_pot", "value": {"hand": [[["flower_pot 1"], "*"]]}}
+{"case": "flowering_azalea", "value": {"hand": [[["flowering_azalea 1"], "*"]]}}
+{"case": "flowering_azalea_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["flowering_azalea_leaves 1"], "*"]], "silk touch": [[["flowering_azalea_leaves 1"], "*"]]}}
+{"case": "frogspawn", "value": {"hand": [[[], "*"]]}}
+{"case": "frosted_ice", "value": {"hand": [[[], "*"]]}}
+{"case": "furnace", "value": {"hand": [[["furnace 1"], "*"]]}}
+{"case": "gilded_blackstone", "value": {"hand": [[["gilded_blackstone 1"], 182003227], [["gilded_blackstone 1"], 194700929], [["gilded_blackstone 1"], 132432979], [["gilded_blackstone 1"], 950698857], [["gilded_blackstone 1"], 356614114], [["gilded_blackstone 1"], 837539614]], "hoe 3": [[["gold_nugget 2"], 152171729], [["gold_nugget 2"], 192146921], [["gold_nugget 2"], 297160744], [["gold_nugget 5"], 340934206], [["gold_nugget 3"], 62634718], [["gold_nugget 5"], 304801118]], "pickaxe 3": [[["gold_nugget 2"], 152171729], [["gold_nugget 2"], 192146921], [["gold_nugget 2"], 297160744], [["gold_nugget 5"], 340934206], [["gold_nugget 3"], 62634718], [["gold_nugget 5"], 304801118]], "silk touch": [[["gilded_blackstone 1"], "*"]]}}
+{"case": "glass", "value": {"hand": [[[], "*"]], "silk touch": [[["glass 1"], "*"]]}}
+{"case": "glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["glass_pane 1"], "*"]]}}
+{"case": "glow_lichen", "value": {"hand": [[[], "*"]]}}
+{"case": "glowstone", "value": {"hand": [[["glowstone_dust 4"], 152171729], [["glowstone_dust 3"], 192146921], [["glowstone_dust 3"], 297160744], [["glowstone_dust 4"], 340934206], [["glowstone_dust 3"], 62634718], [["glowstone_dust 3"], 304801118]], "hoe 1": [[["glowstone_dust 4"], 152171729], [["glowstone_dust 3"], 192146921], [["glowstone_dust 3"], 297160744], [["glowstone_dust 4"], 340934206], [["glowstone_dust 3"], 62634718], [["glowstone_dust 4"], 304801118]], "hoe 3": [[["glowstone_dust 4"], 152171729], [["glowstone_dust 3"], 192146921], [["glowstone_dust 3"], 297160744], [["glowstone_dust 4"], 340934206], [["glowstone_dust 4"], 62634718], [["glowstone_dust 4"], 304801118]], "pickaxe 1": [[["glowstone_dust 4"], 152171729], [["glowstone_dust 3"], 192146921], [["glowstone_dust 3"], 297160744], [["glowstone_dust 4"], 340934206], [["glowstone_dust 3"], 62634718], [["glowstone_dust 4"], 304801118]], "pickaxe 3": [[["glowstone_dust 4"], 152171729], [["glowstone_dust 3"], 192146921], [["glowstone_dust 3"], 297160744], [["glowstone_dust 4"], 340934206], [["glowstone_dust 4"], 62634718], [["glowstone_dust 4"], 304801118]], "silk touch": [[["glowstone 1"], "*"]]}}
+{"case": "gold_block", "value": {"hand": [[["gold_block 1"], "*"]]}}
+{"case": "gold_ore", "value": {"hand": [[["raw_gold 1"], "*"]], "hoe 1": [[["raw_gold 2"], 182003227], [["raw_gold 1"], 194700929], [["raw_gold 1"], 132432979], [["raw_gold 2"], 950698857], [["raw_gold 1"], 356614114], [["raw_gold 1"], 837539614]], "hoe 3": [[["raw_gold 4"], 182003227], [["raw_gold 2"], 194700929], [["raw_gold 2"], 132432979], [["raw_gold 4"], 950698857], [["raw_gold 2"], 356614114], [["raw_gold 3"], 837539614]], "pickaxe 1": [[["raw_gold 2"], 182003227], [["raw_gold 1"], 194700929], [["raw_gold 1"], 132432979], [["raw_gold 2"], 950698857], [["raw_gold 1"], 356614114], [["raw_gold 1"], 837539614]], "pickaxe 3": [[["raw_gold 4"], 182003227], [["raw_gold 2"], 194700929], [["raw_gold 2"], 132432979], [["raw_gold 4"], 950698857], [["raw_gold 2"], 356614114], [["raw_gold 3"], 837539614]], "silk touch": [[["gold_ore 1"], "*"]]}}
+{"case": "granite", "value": {"hand": [[["granite 1"], "*"]]}}
+{"case": "granite_slab", "value": {"hand": [[["granite_slab 1"], "*"]], "type=double": [[["granite_slab 2"], "*"]]}}
+{"case": "granite_stairs", "value": {"hand": [[["granite_stairs 1"], "*"]]}}
+{"case": "granite_wall", "value": {"hand": [[["granite_wall 1"], "*"]]}}
+{"case": "grass_block", "value": {"hand": [[["dirt 1"], "*"]], "silk touch": [[["grass_block 1"], "*"]]}}
+{"case": "gravel", "value": {"hand": [[["gravel 1"], 182003227], [["gravel 1"], 194700929], [["gravel 1"], 132432979], [["gravel 1"], 950698857], [["gravel 1"], 356614114], [["gravel 1"], 837539614]], "hoe 3": [[["flint 1"], 182003227], [["flint 1"], 194700929], [["flint 1"], 132432979], [["flint 1"], 950698857], [["flint 1"], 356614114], [["flint 1"], 837539614]], "pickaxe 3": [[["flint 1"], 182003227], [["flint 1"], 194700929], [["flint 1"], 132432979], [["flint 1"], 950698857], [["flint 1"], 356614114], [["flint 1"], 837539614]], "silk touch": [[["gravel 1"], "*"]]}}
+{"case": "gray_banner", "value": {"hand": [[["gray_banner 1"], "*"]]}}
+{"case": "gray_bed", "value": {"hand": [[[], "*"]], "part=head": [[["gray_bed 1"], "*"]]}}
+{"case": "gray_candle", "value": {"candles=2": [[["gray_candle 2"], "*"]], "candles=3": [[["gray_candle 3"], "*"]], "candles=4": [[["gray_candle 4"], "*"]], "hand": [[["gray_candle 1"], "*"]]}}
+{"case": "gray_candle_cake", "value": {"hand": [[["gray_candle 1"], "*"]]}}
+{"case": "gray_carpet", "value": {"hand": [[["gray_carpet 1"], "*"]]}}
+{"case": "gray_concrete", "value": {"hand": [[["gray_concrete 1"], "*"]]}}
+{"case": "gray_concrete_powder", "value": {"hand": [[["gray_concrete_powder 1"], "*"]]}}
+{"case": "gray_glazed_terracotta", "value": {"hand": [[["gray_glazed_terracotta 1"], "*"]]}}
+{"case": "gray_shulker_box", "value": {"hand": [[["gray_shulker_box 1"], "*"]]}}
+{"case": "gray_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["gray_stained_glass 1"], "*"]]}}
+{"case": "gray_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["gray_stained_glass_pane 1"], "*"]]}}
+{"case": "gray_terracotta", "value": {"hand": [[["gray_terracotta 1"], "*"]]}}
+{"case": "gray_wall_banner", "value": {"hand": [[["gray_banner 1"], "*"]]}}
+{"case": "gray_wool", "value": {"hand": [[["gray_wool 1"], "*"]]}}
+{"case": "green_banner", "value": {"hand": [[["green_banner 1"], "*"]]}}
+{"case": "green_bed", "value": {"hand": [[[], "*"]], "part=head": [[["green_bed 1"], "*"]]}}
+{"case": "green_candle", "value": {"candles=2": [[["green_candle 2"], "*"]], "candles=3": [[["green_candle 3"], "*"]], "candles=4": [[["green_candle 4"], "*"]], "hand": [[["green_candle 1"], "*"]]}}
+{"case": "green_candle_cake", "value": {"hand": [[["green_candle 1"], "*"]]}}
+{"case": "green_carpet", "value": {"hand": [[["green_carpet 1"], "*"]]}}
+{"case": "green_concrete", "value": {"hand": [[["green_concrete 1"], "*"]]}}
+{"case": "green_concrete_powder", "value": {"hand": [[["green_concrete_powder 1"], "*"]]}}
+{"case": "green_glazed_terracotta", "value": {"hand": [[["green_glazed_terracotta 1"], "*"]]}}
+{"case": "green_shulker_box", "value": {"hand": [[["green_shulker_box 1"], "*"]]}}
+{"case": "green_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["green_stained_glass 1"], "*"]]}}
+{"case": "green_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["green_stained_glass_pane 1"], "*"]]}}
+{"case": "green_terracotta", "value": {"hand": [[["green_terracotta 1"], "*"]]}}
+{"case": "green_wall_banner", "value": {"hand": [[["green_banner 1"], "*"]]}}
+{"case": "green_wool", "value": {"hand": [[["green_wool 1"], "*"]]}}
+{"case": "grindstone", "value": {"hand": [[["grindstone 1"], "*"]]}}
+{"case": "hanging_roots", "value": {"hand": [[[], "*"]], "shears": [[["hanging_roots 1"], "*"]]}}
+{"case": "hay_block", "value": {"hand": [[["hay_block 1"], "*"]]}}
+{"case": "heavy_core", "value": {"hand": [[["heavy_core 1"], "*"]]}}
+{"case": "heavy_weighted_pressure_plate", "value": {"hand": [[["heavy_weighted_pressure_plate 1"], "*"]]}}
+{"case": "honey_block", "value": {"hand": [[["honey_block 1"], "*"]]}}
+{"case": "honeycomb_block", "value": {"hand": [[["honeycomb_block 1"], "*"]]}}
+{"case": "hopper", "value": {"hand": [[["hopper 1"], "*"]]}}
+{"case": "horn_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["horn_coral 1"], "*"]]}}
+{"case": "horn_coral_block", "value": {"hand": [[["dead_horn_coral_block 1"], "*"]], "silk touch": [[["horn_coral_block 1"], "*"]]}}
+{"case": "horn_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["horn_coral_fan 1"], "*"]]}}
+{"case": "horn_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["horn_coral_fan 1"], "*"]]}}
+{"case": "ice", "value": {"hand": [[[], "*"]], "silk touch": [[["ice 1"], "*"]]}}
+{"case": "infested_chiseled_stone_bricks", "value": {"hand": [[[], "*"]], "silk touch": [[["chiseled_stone_bricks 1"], "*"]]}}
+{"case": "infested_cobblestone", "value": {"hand": [[[], "*"]], "silk touch": [[["cobblestone 1"], "*"]]}}
+{"case": "infested_cracked_stone_bricks", "value": {"hand": [[[], "*"]], "silk touch": [[["cracked_stone_bricks 1"], "*"]]}}
+{"case": "infested_deepslate", "value": {"hand": [[[], "*"]], "silk touch": [[["deepslate 1"], "*"]]}}
+{"case": "infested_mossy_stone_bricks", "value": {"hand": [[[], "*"]], "silk touch": [[["mossy_stone_bricks 1"], "*"]]}}
+{"case": "infested_stone", "value": {"hand": [[[], "*"]], "silk touch": [[["stone 1"], "*"]]}}
+{"case": "infested_stone_bricks", "value": {"hand": [[[], "*"]], "silk touch": [[["stone_bricks 1"], "*"]]}}
+{"case": "iron_bars", "value": {"hand": [[["iron_bars 1"], "*"]]}}
+{"case": "iron_block", "value": {"hand": [[["iron_block 1"], "*"]]}}
+{"case": "iron_door", "value": {"half=upper": [[[], "*"]], "hand": [[["iron_door 1"], "*"]]}}
+{"case": "iron_ore", "value": {"hand": [[["raw_iron 1"], "*"]], "hoe 1": [[["raw_iron 2"], 182003227], [["raw_iron 1"], 194700929], [["raw_iron 1"], 132432979], [["raw_iron 2"], 950698857], [["raw_iron 1"], 356614114], [["raw_iron 1"], 837539614]], "hoe 3": [[["raw_iron 4"], 182003227], [["raw_iron 2"], 194700929], [["raw_iron 2"], 132432979], [["raw_iron 4"], 950698857], [["raw_iron 2"], 356614114], [["raw_iron 3"], 837539614]], "pickaxe 1": [[["raw_iron 2"], 182003227], [["raw_iron 1"], 194700929], [["raw_iron 1"], 132432979], [["raw_iron 2"], 950698857], [["raw_iron 1"], 356614114], [["raw_iron 1"], 837539614]], "pickaxe 3": [[["raw_iron 4"], 182003227], [["raw_iron 2"], 194700929], [["raw_iron 2"], 132432979], [["raw_iron 4"], 950698857], [["raw_iron 2"], 356614114], [["raw_iron 3"], 837539614]], "silk touch": [[["iron_ore 1"], "*"]]}}
+{"case": "iron_trapdoor", "value": {"hand": [[["iron_trapdoor 1"], "*"]]}}
+{"case": "jack_o_lantern", "value": {"hand": [[["jack_o_lantern 1"], "*"]]}}
+{"case": "jigsaw", "value": {"hand": [[["jack_o_lantern 1"], "*"]]}}
+{"case": "jukebox", "value": {"hand": [[["jukebox 1"], "*"]]}}
+{"case": "jungle_button", "value": {"hand": [[["jungle_button 1"], "*"]]}}
+{"case": "jungle_door", "value": {"half=upper": [[[], "*"]], "hand": [[["jungle_door 1"], "*"]]}}
+{"case": "jungle_fence", "value": {"hand": [[["jungle_fence 1"], "*"]]}}
+{"case": "jungle_fence_gate", "value": {"hand": [[["jungle_fence_gate 1"], "*"]]}}
+{"case": "jungle_hanging_sign", "value": {"hand": [[["jungle_hanging_sign 1"], "*"]]}}
+{"case": "jungle_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["jungle_leaves 1"], "*"]], "silk touch": [[["jungle_leaves 1"], "*"]]}}
+{"case": "jungle_log", "value": {"hand": [[["jungle_log 1"], "*"]]}}
+{"case": "jungle_planks", "value": {"hand": [[["jungle_planks 1"], "*"]]}}
+{"case": "jungle_pressure_plate", "value": {"hand": [[["jungle_pressure_plate 1"], "*"]]}}
+{"case": "jungle_sapling", "value": {"hand": [[["jungle_sapling 1"], "*"]]}}
+{"case": "jungle_sign", "value": {"hand": [[["jungle_sign 1"], "*"]]}}
+{"case": "jungle_slab", "value": {"hand": [[["jungle_slab 1"], "*"]], "type=double": [[["jungle_slab 2"], "*"]]}}
+{"case": "jungle_stairs", "value": {"hand": [[["jungle_stairs 1"], "*"]]}}
+{"case": "jungle_trapdoor", "value": {"hand": [[["jungle_trapdoor 1"], "*"]]}}
+{"case": "jungle_wall_hanging_sign", "value": {"hand": [[["jungle_hanging_sign 1"], "*"]]}}
+{"case": "jungle_wall_sign", "value": {"hand": [[["jungle_sign 1"], "*"]]}}
+{"case": "jungle_wood", "value": {"hand": [[["jungle_wood 1"], "*"]]}}
+{"case": "kelp", "value": {"hand": [[["kelp 1"], "*"]]}}
+{"case": "kelp_plant", "value": {"hand": [[["kelp 1"], "*"]]}}
+{"case": "ladder", "value": {"hand": [[["ladder 1"], "*"]]}}
+{"case": "lantern", "value": {"hand": [[["lantern 1"], "*"]]}}
+{"case": "lapis_block", "value": {"hand": [[["lapis_block 1"], "*"]]}}
+{"case": "lapis_ore", "value": {"hand": [[["lapis_lazuli 9"], 182003227], [["lapis_lazuli 6"], 194700929], [["lapis_lazuli 6"], 132432979], [["lapis_lazuli 9"], 950698857], [["lapis_lazuli 6"], 356614114], [["lapis_lazuli 7"], 837539614]], "hoe 1": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 18"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 14"], 304801118]], "hoe 3": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 36"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 28"], 304801118]], "pickaxe 1": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 18"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 14"], 304801118]], "pickaxe 3": [[["lapis_lazuli 9"], 152171729], [["lapis_lazuli 6"], 192146921], [["lapis_lazuli 6"], 297160744], [["lapis_lazuli 36"], 340934206], [["lapis_lazuli 6"], 62634718], [["lapis_lazuli 28"], 304801118]], "silk touch": [[["lapis_ore 1"], "*"]]}}
+{"case": "large_amethyst_bud", "value": {"hand": [[[], "*"]], "silk touch": [[["large_amethyst_bud 1"], "*"]]}}
+{"case": "large_fern", "value": {"hand": [[[], "*"]]}}
+{"case": "lava", "value": {"hand": [[[], "*"]]}}
+{"case": "lava_cauldron", "value": {"hand": [[["cauldron 1"], "*"]]}}
+{"case": "leaf_litter", "value": {"hand": [[["leaf_litter 1"], "*"]], "segment_amount=2": [[["leaf_litter 2"], "*"]], "segment_amount=3": [[["leaf_litter 3"], "*"]], "segment_amount=4": [[["leaf_litter 4"], "*"]]}}
+{"case": "lectern", "value": {"hand": [[["lectern 1"], "*"]]}}
+{"case": "lever", "value": {"hand": [[["lever 1"], "*"]]}}
+{"case": "light", "value": {"hand": [[["lever 1"], "*"]]}}
+{"case": "light_blue_banner", "value": {"hand": [[["light_blue_banner 1"], "*"]]}}
+{"case": "light_blue_bed", "value": {"hand": [[[], "*"]], "part=head": [[["light_blue_bed 1"], "*"]]}}
+{"case": "light_blue_candle", "value": {"candles=2": [[["light_blue_candle 2"], "*"]], "candles=3": [[["light_blue_candle 3"], "*"]], "candles=4": [[["light_blue_candle 4"], "*"]], "hand": [[["light_blue_candle 1"], "*"]]}}
+{"case": "light_blue_candle_cake", "value": {"hand": [[["light_blue_candle 1"], "*"]]}}
+{"case": "light_blue_carpet", "value": {"hand": [[["light_blue_carpet 1"], "*"]]}}
+{"case": "light_blue_concrete", "value": {"hand": [[["light_blue_concrete 1"], "*"]]}}
+{"case": "light_blue_concrete_powder", "value": {"hand": [[["light_blue_concrete_powder 1"], "*"]]}}
+{"case": "light_blue_glazed_terracotta", "value": {"hand": [[["light_blue_glazed_terracotta 1"], "*"]]}}
+{"case": "light_blue_shulker_box", "value": {"hand": [[["light_blue_shulker_box 1"], "*"]]}}
+{"case": "light_blue_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["light_blue_stained_glass 1"], "*"]]}}
+{"case": "light_blue_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["light_blue_stained_glass_pane 1"], "*"]]}}
+{"case": "light_blue_terracotta", "value": {"hand": [[["light_blue_terracotta 1"], "*"]]}}
+{"case": "light_blue_wall_banner", "value": {"hand": [[["light_blue_banner 1"], "*"]]}}
+{"case": "light_blue_wool", "value": {"hand": [[["light_blue_wool 1"], "*"]]}}
+{"case": "light_gray_banner", "value": {"hand": [[["light_gray_banner 1"], "*"]]}}
+{"case": "light_gray_bed", "value": {"hand": [[[], "*"]], "part=head": [[["light_gray_bed 1"], "*"]]}}
+{"case": "light_gray_candle", "value": {"candles=2": [[["light_gray_candle 2"], "*"]], "candles=3": [[["light_gray_candle 3"], "*"]], "candles=4": [[["light_gray_candle 4"], "*"]], "hand": [[["light_gray_candle 1"], "*"]]}}
+{"case": "light_gray_candle_cake", "value": {"hand": [[["light_gray_candle 1"], "*"]]}}
+{"case": "light_gray_carpet", "value": {"hand": [[["light_gray_carpet 1"], "*"]]}}
+{"case": "light_gray_concrete", "value": {"hand": [[["light_gray_concrete 1"], "*"]]}}
+{"case": "light_gray_concrete_powder", "value": {"hand": [[["light_gray_concrete_powder 1"], "*"]]}}
+{"case": "light_gray_glazed_terracotta", "value": {"hand": [[["light_gray_glazed_terracotta 1"], "*"]]}}
+{"case": "light_gray_shulker_box", "value": {"hand": [[["light_gray_shulker_box 1"], "*"]]}}
+{"case": "light_gray_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["light_gray_stained_glass 1"], "*"]]}}
+{"case": "light_gray_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["light_gray_stained_glass_pane 1"], "*"]]}}
+{"case": "light_gray_terracotta", "value": {"hand": [[["light_gray_terracotta 1"], "*"]]}}
+{"case": "light_gray_wall_banner", "value": {"hand": [[["light_gray_banner 1"], "*"]]}}
+{"case": "light_gray_wool", "value": {"hand": [[["light_gray_wool 1"], "*"]]}}
+{"case": "light_weighted_pressure_plate", "value": {"hand": [[["light_weighted_pressure_plate 1"], "*"]]}}
+{"case": "lightning_rod", "value": {"hand": [[["lightning_rod 1"], "*"]]}}
+{"case": "lilac", "value": {"half=upper": [[[], "*"]], "hand": [[["lilac 1"], "*"]]}}
+{"case": "lily_of_the_valley", "value": {"hand": [[["lily_of_the_valley 1"], "*"]]}}
+{"case": "lily_pad", "value": {"hand": [[["lily_pad 1"], "*"]]}}
+{"case": "lime_banner", "value": {"hand": [[["lime_banner 1"], "*"]]}}
+{"case": "lime_bed", "value": {"hand": [[[], "*"]], "part=head": [[["lime_bed 1"], "*"]]}}
+{"case": "lime_candle", "value": {"candles=2": [[["lime_candle 2"], "*"]], "candles=3": [[["lime_candle 3"], "*"]], "candles=4": [[["lime_candle 4"], "*"]], "hand": [[["lime_candle 1"], "*"]]}}
+{"case": "lime_candle_cake", "value": {"hand": [[["lime_candle 1"], "*"]]}}
+{"case": "lime_carpet", "value": {"hand": [[["lime_carpet 1"], "*"]]}}
+{"case": "lime_concrete", "value": {"hand": [[["lime_concrete 1"], "*"]]}}
+{"case": "lime_concrete_powder", "value": {"hand": [[["lime_concrete_powder 1"], "*"]]}}
+{"case": "lime_glazed_terracotta", "value": {"hand": [[["lime_glazed_terracotta 1"], "*"]]}}
+{"case": "lime_shulker_box", "value": {"hand": [[["lime_shulker_box 1"], "*"]]}}
+{"case": "lime_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["lime_stained_glass 1"], "*"]]}}
+{"case": "lime_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["lime_stained_glass_pane 1"], "*"]]}}
+{"case": "lime_terracotta", "value": {"hand": [[["lime_terracotta 1"], "*"]]}}
+{"case": "lime_wall_banner", "value": {"hand": [[["lime_banner 1"], "*"]]}}
+{"case": "lime_wool", "value": {"hand": [[["lime_wool 1"], "*"]]}}
+{"case": "lodestone", "value": {"hand": [[["lodestone 1"], "*"]]}}
+{"case": "loom", "value": {"hand": [[["loom 1"], "*"]]}}
+{"case": "magenta_banner", "value": {"hand": [[["magenta_banner 1"], "*"]]}}
+{"case": "magenta_bed", "value": {"hand": [[[], "*"]], "part=head": [[["magenta_bed 1"], "*"]]}}
+{"case": "magenta_candle", "value": {"candles=2": [[["magenta_candle 2"], "*"]], "candles=3": [[["magenta_candle 3"], "*"]], "candles=4": [[["magenta_candle 4"], "*"]], "hand": [[["magenta_candle 1"], "*"]]}}
+{"case": "magenta_candle_cake", "value": {"hand": [[["magenta_candle 1"], "*"]]}}
+{"case": "magenta_carpet", "value": {"hand": [[["magenta_carpet 1"], "*"]]}}
+{"case": "magenta_concrete", "value": {"hand": [[["magenta_concrete 1"], "*"]]}}
+{"case": "magenta_concrete_powder", "value": {"hand": [[["magenta_concrete_powder 1"], "*"]]}}
+{"case": "magenta_glazed_terracotta", "value": {"hand": [[["magenta_glazed_terracotta 1"], "*"]]}}
+{"case": "magenta_shulker_box", "value": {"hand": [[["magenta_shulker_box 1"], "*"]]}}
+{"case": "magenta_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["magenta_stained_glass 1"], "*"]]}}
+{"case": "magenta_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["magenta_stained_glass_pane 1"], "*"]]}}
+{"case": "magenta_terracotta", "value": {"hand": [[["magenta_terracotta 1"], "*"]]}}
+{"case": "magenta_wall_banner", "value": {"hand": [[["magenta_banner 1"], "*"]]}}
+{"case": "magenta_wool", "value": {"hand": [[["magenta_wool 1"], "*"]]}}
+{"case": "magma_block", "value": {"hand": [[["magma_block 1"], "*"]]}}
+{"case": "mangrove_button", "value": {"hand": [[["mangrove_button 1"], "*"]]}}
+{"case": "mangrove_door", "value": {"half=upper": [[[], "*"]], "hand": [[["mangrove_door 1"], "*"]]}}
+{"case": "mangrove_fence", "value": {"hand": [[["mangrove_fence 1"], "*"]]}}
+{"case": "mangrove_fence_gate", "value": {"hand": [[["mangrove_fence_gate 1"], "*"]]}}
+{"case": "mangrove_hanging_sign", "value": {"hand": [[["mangrove_hanging_sign 1"], "*"]]}}
+{"case": "mangrove_leaves", "value": {"hand": [[[], 182003227], [[], 194700929], [[], 132432979], [[], 950698857], [[], 356614114], [[], 837539614]], "shears": [[["mangrove_leaves 1"], "*"]], "silk touch": [[["mangrove_leaves 1"], "*"]]}}
+{"case": "mangrove_log", "value": {"hand": [[["mangrove_log 1"], "*"]]}}
+{"case": "mangrove_planks", "value": {"hand": [[["mangrove_planks 1"], "*"]]}}
+{"case": "mangrove_pressure_plate", "value": {"hand": [[["mangrove_pressure_plate 1"], "*"]]}}
+{"case": "mangrove_propagule", "value": {"age=4": [[["mangrove_propagule 1"], "*"]], "hand": [[[], "*"]]}}
+{"case": "mangrove_roots", "value": {"hand": [[["mangrove_roots 1"], "*"]]}}
+{"case": "mangrove_sign", "value": {"hand": [[["mangrove_sign 1"], "*"]]}}
+{"case": "mangrove_slab", "value": {"hand": [[["mangrove_slab 1"], "*"]], "type=double": [[["mangrove_slab 2"], "*"]]}}
+{"case": "mangrove_stairs", "value": {"hand": [[["mangrove_stairs 1"], "*"]]}}
+{"case": "mangrove_trapdoor", "value": {"hand": [[["mangrove_trapdoor 1"], "*"]]}}
+{"case": "mangrove_wall_hanging_sign", "value": {"hand": [[["mangrove_hanging_sign 1"], "*"]]}}
+{"case": "mangrove_wall_sign", "value": {"hand": [[["mangrove_sign 1"], "*"]]}}
+{"case": "mangrove_wood", "value": {"hand": [[["mangrove_wood 1"], "*"]]}}
+{"case": "medium_amethyst_bud", "value": {"hand": [[[], "*"]], "silk touch": [[["medium_amethyst_bud 1"], "*"]]}}
+{"case": "melon", "value": {"hand": [[["melon_slice 7"], 152171729], [["melon_slice 5"], 192146921], [["melon_slice 5"], 297160744], [["melon_slice 7"], 340934206], [["melon_slice 5"], 62634718], [["melon_slice 6"], 304801118]], "hoe 1": [[["melon_slice 7"], 152171729], [["melon_slice 5"], 192146921], [["melon_slice 5"], 297160744], [["melon_slice 8"], 340934206], [["melon_slice 5"], 62634718], [["melon_slice 7"], 304801118]], "hoe 3": [[["melon_slice 7"], 152171729], [["melon_slice 5"], 192146921], [["melon_slice 5"], 297160744], [["melon_slice 9"], 340934206], [["melon_slice 6"], 62634718], [["melon_slice 9"], 304801118]], "pickaxe 1": [[["melon_slice 7"], 152171729], [["melon_slice 5"], 192146921], [["melon_slice 5"], 297160744], [["melon_slice 8"], 340934206], [["melon_slice 5"], 62634718], [["melon_slice 7"], 304801118]], "pickaxe 3": [[["melon_slice 7"], 152171729], [["melon_slice 5"], 192146921], [["melon_slice 5"], 297160744], [["melon_slice 9"], 340934206], [["melon_slice 6"], 62634718], [["melon_slice 9"], 304801118]], "silk touch": [[["melon 1"], "*"]]}}
+{"case": "melon_stem", "value": {"age=2": [[["melon_seeds 1"], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]], "age=2, hoe 3": [[["melon_seeds 1"], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]], "age=3": [[["melon_seeds 2"], 311415858], [[], 668009067], [[], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [[], 266235476]], "age=3, hoe 3": [[["melon_seeds 2"], 311415858], [[], 668009067], [[], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [[], 266235476]], "age=4": [[["melon_seeds 2"], 311415858], [[], 668009067], [["melon_seeds 1"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [[], 266235476]], "age=4, hoe 3": [[["melon_seeds 2"], 311415858], [[], 668009067], [["melon_seeds 1"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [[], 266235476]], "age=5": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 2"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [["melon_seeds 2"], 266235476]], "age=5, hoe 3": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 2"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [["melon_seeds 2"], 266235476]], "age=6": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 2"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [["melon_seeds 2"], 266235476]], "age=6, hoe 3": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 2"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 1"], 27513661], [["melon_seeds 2"], 266235476]], "age=7": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 3"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 2"], 27513661], [["melon_seeds 2"], 266235476]], "age=7, hoe 3": [[["melon_seeds 2"], 311415858], [["melon_seeds 1"], 668009067], [["melon_seeds 3"], 827464641], [["melon_seeds 1"], 593120258], [["melon_seeds 2"], 27513661], [["melon_seeds 2"], 266235476]], "hand": [[[], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]]}}
+{"case": "moss_block", "value": {"hand": [[["moss_block 1"], "*"]]}}
+{"case": "moss_carpet", "value": {"hand": [[["moss_carpet 1"], "*"]]}}
+{"case": "mossy_cobblestone", "value": {"hand": [[["mossy_cobblestone 1"], "*"]]}}
+{"case": "mossy_cobblestone_slab", "value": {"hand": [[["mossy_cobblestone_slab 1"], "*"]], "type=double": [[["mossy_cobblestone_slab 2"], "*"]]}}
+{"case": "mossy_cobblestone_stairs", "value": {"hand": [[["mossy_cobblestone_stairs 1"], "*"]]}}
+{"case": "mossy_cobblestone_wall", "value": {"hand": [[["mossy_cobblestone_wall 1"], "*"]]}}
+{"case": "mossy_stone_brick_slab", "value": {"hand": [[["mossy_stone_brick_slab 1"], "*"]], "type=double": [[["mossy_stone_brick_slab 2"], "*"]]}}
+{"case": "mossy_stone_brick_stairs", "value": {"hand": [[["mossy_stone_brick_stairs 1"], "*"]]}}
+{"case": "mossy_stone_brick_wall", "value": {"hand": [[["mossy_stone_brick_wall 1"], "*"]]}}
+{"case": "mossy_stone_bricks", "value": {"hand": [[["mossy_stone_bricks 1"], "*"]]}}
+{"case": "mud", "value": {"hand": [[["mud 1"], "*"]]}}
+{"case": "mud_brick_slab", "value": {"hand": [[["mud_brick_slab 1"], "*"]], "type=double": [[["mud_brick_slab 2"], "*"]]}}
+{"case": "mud_brick_stairs", "value": {"hand": [[["mud_brick_stairs 1"], "*"]]}}
+{"case": "mud_brick_wall", "value": {"hand": [[["mud_brick_wall 1"], "*"]]}}
+{"case": "mud_bricks", "value": {"hand": [[["mud_bricks 1"], "*"]]}}
+{"case": "muddy_mangrove_roots", "value": {"hand": [[["muddy_mangrove_roots 1"], "*"]]}}
+{"case": "mushroom_stem", "value": {"hand": [[[], "*"]], "silk touch": [[["mushroom_stem 1"], "*"]]}}
+{"case": "mycelium", "value": {"hand": [[["dirt 1"], "*"]], "silk touch": [[["mycelium 1"], "*"]]}}
+{"case": "nether_brick_fence", "value": {"hand": [[["nether_brick_fence 1"], "*"]]}}
+{"case": "nether_brick_slab", "value": {"hand": [[["nether_brick_slab 1"], "*"]], "type=double": [[["nether_brick_slab 2"], "*"]]}}
+{"case": "nether_brick_stairs", "value": {"hand": [[["nether_brick_stairs 1"], "*"]]}}
+{"case": "nether_brick_wall", "value": {"hand": [[["nether_brick_wall 1"], "*"]]}}
+{"case": "nether_bricks", "value": {"hand": [[["nether_bricks 1"], "*"]]}}
+{"case": "nether_gold_ore", "value": {"hand": [[["gold_nugget 6"], 182003227], [["gold_nugget 4"], 194700929], [["gold_nugget 4"], 132432979], [["gold_nugget 6"], 950698857], [["gold_nugget 4"], 356614114], [["gold_nugget 5"], 837539614]], "hoe 1": [[["gold_nugget 6"], 152171729], [["gold_nugget 4"], 192146921], [["gold_nugget 4"], 297160744], [["gold_nugget 12"], 340934206], [["gold_nugget 4"], 62634718], [["gold_nugget 10"], 304801118]], "hoe 3": [[["gold_nugget 6"], 152171729], [["gold_nugget 4"], 192146921], [["gold_nugget 4"], 297160744], [["gold_nugget 24"], 340934206], [["gold_nugget 4"], 62634718], [["gold_nugget 20"], 304801118]], "pickaxe 1": [[["gold_nugget 6"], 152171729], [["gold_nugget 4"], 192146921], [["gold_nugget 4"], 297160744], [["gold_nugget 12"], 340934206], [["gold_nugget 4"], 62634718], [["gold_nugget 10"], 304801118]], "pickaxe 3": [[["gold_nugget 6"], 152171729], [["gold_nugget 4"], 192146921], [["gold_nugget 4"], 297160744], [["gold_nugget 24"], 340934206], [["gold_nugget 4"], 62634718], [["gold_nugget 20"], 304801118]], "silk touch": [[["nether_gold_ore 1"], "*"]]}}
+{"case": "nether_portal", "value": {"hand": [[[], "*"]]}}
+{"case": "nether_quartz_ore", "value": {"hand": [[["quartz 1"], "*"]], "hoe 1": [[["quartz 2"], 182003227], [["quartz 1"], 194700929], [["quartz 1"], 132432979], [["quartz 2"], 950698857], [["quartz 1"], 356614114], [["quartz 1"], 837539614]], "hoe 3": [[["quartz 4"], 182003227], [["quartz 2"], 194700929], [["quartz 2"], 132432979], [["quartz 4"], 950698857], [["quartz 2"], 356614114], [["quartz 3"], 837539614]], "pickaxe 1": [[["quartz 2"], 182003227], [["quartz 1"], 194700929], [["quartz 1"], 132432979], [["quartz 2"], 950698857], [["quartz 1"], 356614114], [["quartz 1"], 837539614]], "pickaxe 3": [[["quartz 4"], 182003227], [["quartz 2"], 194700929], [["quartz 2"], 132432979], [["quartz 4"], 950698857], [["quartz 2"], 356614114], [["quartz 3"], 837539614]], "silk touch": [[["nether_quartz_ore 1"], "*"]]}}
+{"case": "nether_sprouts", "value": {"hand": [[[], "*"]], "shears": [[["nether_sprouts 1"], "*"]]}}
+{"case": "nether_wart", "value": {"age=3": [[["nether_wart 4"], 152171729], [["nether_wart 3"], 192146921], [["nether_wart 3"], 297160744], [["nether_wart 4"], 340934206], [["nether_wart 3"], 62634718], [["nether_wart 3"], 304801118]], "age=3, hoe 3": [[["nether_wart 4"], 152171729], [["nether_wart 3"], 192146921], [["nether_wart 3"], 297160744], [["nether_wart 7"], 340934206], [["nether_wart 4"], 62634718], [["nether_wart 6"], 304801118]], "hand": [[["nether_wart 1"], "*"]]}}
+{"case": "nether_wart_block", "value": {"hand": [[["nether_wart_block 1"], "*"]]}}
+{"case": "netherite_block", "value": {"hand": [[["netherite_block 1"], "*"]]}}
+{"case": "netherrack", "value": {"hand": [[["netherrack 1"], "*"]]}}
+{"case": "note_block", "value": {"hand": [[["note_block 1"], "*"]]}}
+{"case": "oak_button", "value": {"hand": [[["oak_button 1"], "*"]]}}
+{"case": "oak_door", "value": {"half=upper": [[[], "*"]], "hand": [[["oak_door 1"], "*"]]}}
+{"case": "oak_fence", "value": {"hand": [[["oak_fence 1"], "*"]]}}
+{"case": "oak_fence_gate", "value": {"hand": [[["oak_fence_gate 1"], "*"]]}}
+{"case": "oak_hanging_sign", "value": {"hand": [[["oak_hanging_sign 1"], "*"]]}}
+{"case": "oak_leaves", "value": {"hand": [[[], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]], "shears": [[["oak_leaves 1"], "*"]], "silk touch": [[["oak_leaves 1"], "*"]]}}
+{"case": "oak_log", "value": {"hand": [[["oak_log 1"], "*"]]}}
+{"case": "oak_planks", "value": {"hand": [[["oak_planks 1"], "*"]]}}
+{"case": "oak_pressure_plate", "value": {"hand": [[["oak_pressure_plate 1"], "*"]]}}
+{"case": "oak_sapling", "value": {"hand": [[["oak_sapling 1"], "*"]]}}
+{"case": "oak_sign", "value": {"hand": [[["oak_sign 1"], "*"]]}}
+{"case": "oak_slab", "value": {"hand": [[["oak_slab 1"], "*"]], "type=double": [[["oak_slab 2"], "*"]]}}
+{"case": "oak_stairs", "value": {"hand": [[["oak_stairs 1"], "*"]]}}
+{"case": "oak_trapdoor", "value": {"hand": [[["oak_trapdoor 1"], "*"]]}}
+{"case": "oak_wall_hanging_sign", "value": {"hand": [[["oak_hanging_sign 1"], "*"]]}}
+{"case": "oak_wall_sign", "value": {"hand": [[["oak_sign 1"], "*"]]}}
+{"case": "oak_wood", "value": {"hand": [[["oak_wood 1"], "*"]]}}
+{"case": "observer", "value": {"hand": [[["observer 1"], "*"]]}}
+{"case": "obsidian", "value": {"hand": [[["obsidian 1"], "*"]]}}
+{"case": "ochre_froglight", "value": {"hand": [[["ochre_froglight 1"], "*"]]}}
+{"case": "open_eyeblossom", "value": {"hand": [[["open_eyeblossom 1"], "*"]]}}
+{"case": "orange_banner", "value": {"hand": [[["orange_banner 1"], "*"]]}}
+{"case": "orange_bed", "value": {"hand": [[[], "*"]], "part=head": [[["orange_bed 1"], "*"]]}}
+{"case": "orange_candle", "value": {"candles=2": [[["orange_candle 2"], "*"]], "candles=3": [[["orange_candle 3"], "*"]], "candles=4": [[["orange_candle 4"], "*"]], "hand": [[["orange_candle 1"], "*"]]}}
+{"case": "orange_candle_cake", "value": {"hand": [[["orange_candle 1"], "*"]]}}
+{"case": "orange_carpet", "value": {"hand": [[["orange_carpet 1"], "*"]]}}
+{"case": "orange_concrete", "value": {"hand": [[["orange_concrete 1"], "*"]]}}
+{"case": "orange_concrete_powder", "value": {"hand": [[["orange_concrete_powder 1"], "*"]]}}
+{"case": "orange_glazed_terracotta", "value": {"hand": [[["orange_glazed_terracotta 1"], "*"]]}}
+{"case": "orange_shulker_box", "value": {"hand": [[["orange_shulker_box 1"], "*"]]}}
+{"case": "orange_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["orange_stained_glass 1"], "*"]]}}
+{"case": "orange_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["orange_stained_glass_pane 1"], "*"]]}}
+{"case": "orange_terracotta", "value": {"hand": [[["orange_terracotta 1"], "*"]]}}
+{"case": "orange_tulip", "value": {"hand": [[["orange_tulip 1"], "*"]]}}
+{"case": "orange_wall_banner", "value": {"hand": [[["orange_banner 1"], "*"]]}}
+{"case": "orange_wool", "value": {"hand": [[["orange_wool 1"], "*"]]}}
+{"case": "oxeye_daisy", "value": {"hand": [[["oxeye_daisy 1"], "*"]]}}
+{"case": "oxidized_chiseled_copper", "value": {"hand": [[["oxidized_chiseled_copper 1"], "*"]]}}
+{"case": "oxidized_copper", "value": {"hand": [[["oxidized_copper 1"], "*"]]}}
+{"case": "oxidized_copper_bulb", "value": {"hand": [[["oxidized_copper_bulb 1"], "*"]]}}
+{"case": "oxidized_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["oxidized_copper_door 1"], "*"]]}}
+{"case": "oxidized_copper_grate", "value": {"hand": [[["oxidized_copper_grate 1"], "*"]]}}
+{"case": "oxidized_copper_trapdoor", "value": {"hand": [[["oxidized_copper_trapdoor 1"], "*"]]}}
+{"case": "oxidized_cut_copper", "value": {"hand": [[["oxidized_cut_copper 1"], "*"]]}}
+{"case": "oxidized_cut_copper_slab", "value": {"hand": [[["oxidized_cut_copper_slab 1"], "*"]], "type=double": [[["oxidized_cut_copper_slab 2"], "*"]]}}
+{"case": "oxidized_cut_copper_stairs", "value": {"hand": [[["oxidized_cut_copper_stairs 1"], "*"]]}}
+{"case": "packed_ice", "value": {"hand": [[[], "*"]], "silk touch": [[["packed_ice 1"], "*"]]}}
+{"case": "packed_mud", "value": {"hand": [[["packed_mud 1"], "*"]]}}
+{"case": "pale_hanging_moss", "value": {"hand": [[[], "*"]], "shears": [[["pale_hanging_moss 1"], "*"]], "silk touch": [[["pale_hanging_moss 1"], "*"]]}}
+{"case": "pale_moss_block", "value": {"hand": [[["pale_moss_block 1"], "*"]]}}
+{"case": "pale_moss_carpet", "value": {"hand": [[["pale_moss_carpet 1"], "*"]]}}
+{"case": "pale_oak_button", "value": {"hand": [[["pale_oak_button 1"], "*"]]}}
+{"case": "pale_oak_door", "value": {"half=upper": [[[], "*"]], "hand": [[["pale_oak_door 1"], "*"]]}}
+{"case": "pale_oak_fence", "value": {"hand": [[["pale_oak_fence 1"], "*"]]}}
+{"case": "pale_oak_fence_gate", "value": {"hand": [[["pale_oak_fence_gate 1"], "*"]]}}
+{"case": "pale_oak_hanging_sign", "value": {"hand": [[["pale_oak_hanging_sign 1"], "*"]]}}
+{"case": "pale_oak_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["pale_oak_leaves 1"], "*"]], "silk touch": [[["pale_oak_leaves 1"], "*"]]}}
+{"case": "pale_oak_log", "value": {"hand": [[["pale_oak_log 1"], "*"]]}}
+{"case": "pale_oak_planks", "value": {"hand": [[["pale_oak_planks 1"], "*"]]}}
+{"case": "pale_oak_pressure_plate", "value": {"hand": [[["pale_oak_pressure_plate 1"], "*"]]}}
+{"case": "pale_oak_sapling", "value": {"hand": [[["pale_oak_sapling 1"], "*"]]}}
+{"case": "pale_oak_sign", "value": {"hand": [[["pale_oak_sign 1"], "*"]]}}
+{"case": "pale_oak_slab", "value": {"hand": [[["pale_oak_slab 1"], "*"]], "type=double": [[["pale_oak_slab 2"], "*"]]}}
+{"case": "pale_oak_stairs", "value": {"hand": [[["pale_oak_stairs 1"], "*"]]}}
+{"case": "pale_oak_trapdoor", "value": {"hand": [[["pale_oak_trapdoor 1"], "*"]]}}
+{"case": "pale_oak_wall_hanging_sign", "value": {"hand": [[["pale_oak_hanging_sign 1"], "*"]]}}
+{"case": "pale_oak_wall_sign", "value": {"hand": [[["pale_oak_sign 1"], "*"]]}}
+{"case": "pale_oak_wood", "value": {"hand": [[["pale_oak_wood 1"], "*"]]}}
+{"case": "pearlescent_froglight", "value": {"hand": [[["pearlescent_froglight 1"], "*"]]}}
+{"case": "peony", "value": {"half=upper": [[[], "*"]], "hand": [[["peony 1"], "*"]]}}
+{"case": "petrified_oak_slab", "value": {"hand": [[["petrified_oak_slab 1"], "*"]], "type=double": [[["petrified_oak_slab 2"], "*"]]}}
+{"case": "piglin_head", "value": {"hand": [[["piglin_head 1"], "*"]]}}
+{"case": "piglin_wall_head", "value": {"hand": [[["piglin_head 1"], "*"]]}}
+{"case": "pink_banner", "value": {"hand": [[["pink_banner 1"], "*"]]}}
+{"case": "pink_bed", "value": {"hand": [[[], "*"]], "part=head": [[["pink_bed 1"], "*"]]}}
+{"case": "pink_candle", "value": {"candles=2": [[["pink_candle 2"], "*"]], "candles=3": [[["pink_candle 3"], "*"]], "candles=4": [[["pink_candle 4"], "*"]], "hand": [[["pink_candle 1"], "*"]]}}
+{"case": "pink_candle_cake", "value": {"hand": [[["pink_candle 1"], "*"]]}}
+{"case": "pink_carpet", "value": {"hand": [[["pink_carpet 1"], "*"]]}}
+{"case": "pink_concrete", "value": {"hand": [[["pink_concrete 1"], "*"]]}}
+{"case": "pink_concrete_powder", "value": {"hand": [[["pink_concrete_powder 1"], "*"]]}}
+{"case": "pink_glazed_terracotta", "value": {"hand": [[["pink_glazed_terracotta 1"], "*"]]}}
+{"case": "pink_petals", "value": {"flower_amount=2": [[["pink_petals 2"], "*"]], "flower_amount=3": [[["pink_petals 3"], "*"]], "flower_amount=4": [[["pink_petals 4"], "*"]], "hand": [[["pink_petals 1"], "*"]]}}
+{"case": "pink_shulker_box", "value": {"hand": [[["pink_shulker_box 1"], "*"]]}}
+{"case": "pink_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["pink_stained_glass 1"], "*"]]}}
+{"case": "pink_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["pink_stained_glass_pane 1"], "*"]]}}
+{"case": "pink_terracotta", "value": {"hand": [[["pink_terracotta 1"], "*"]]}}
+{"case": "pink_tulip", "value": {"hand": [[["pink_tulip 1"], "*"]]}}
+{"case": "pink_wall_banner", "value": {"hand": [[["pink_banner 1"], "*"]]}}
+{"case": "pink_wool", "value": {"hand": [[["pink_wool 1"], "*"]]}}
+{"case": "piston", "value": {"hand": [[["piston 1"], "*"]]}}
+{"case": "piston_head", "value": {"hand": [[["piston 1"], "*"]]}}
+{"case": "pitcher_crop", "value": {"age=4": [[["pitcher_plant 1"], "*"]], "half=upper": [[[], "*"]], "hand": [[["pitcher_pod 1"], "*"]]}}
+{"case": "pitcher_plant", "value": {"half=upper": [[[], "*"]], "hand": [[["pitcher_plant 1"], "*"]]}}
+{"case": "player_head", "value": {"hand": [[["player_head 1"], "*"]]}}
+{"case": "player_wall_head", "value": {"hand": [[["player_head 1"], "*"]]}}
+{"case": "podzol", "value": {"hand": [[["dirt 1"], "*"]], "silk touch": [[["podzol 1"], "*"]]}}
+{"case": "pointed_dripstone", "value": {"hand": [[["pointed_dripstone 1"], "*"]]}}
+{"case": "polished_andesite", "value": {"hand": [[["polished_andesite 1"], "*"]]}}
+{"case": "polished_andesite_slab", "value": {"hand": [[["polished_andesite_slab 1"], "*"]], "type=double": [[["polished_andesite_slab 2"], "*"]]}}
+{"case": "polished_andesite_stairs", "value": {"hand": [[["polished_andesite_stairs 1"], "*"]]}}
+{"case": "polished_basalt", "value": {"hand": [[["polished_basalt 1"], "*"]]}}
+{"case": "polished_blackstone", "value": {"hand": [[["polished_blackstone 1"], "*"]]}}
+{"case": "polished_blackstone_brick_slab", "value": {"hand": [[["polished_blackstone_brick_slab 1"], "*"]], "type=double": [[["polished_blackstone_brick_slab 2"], "*"]]}}
+{"case": "polished_blackstone_brick_stairs", "value": {"hand": [[["polished_blackstone_brick_stairs 1"], "*"]]}}
+{"case": "polished_blackstone_brick_wall", "value": {"hand": [[["polished_blackstone_brick_wall 1"], "*"]]}}
+{"case": "polished_blackstone_bricks", "value": {"hand": [[["polished_blackstone_bricks 1"], "*"]]}}
+{"case": "polished_blackstone_button", "value": {"hand": [[["polished_blackstone_button 1"], "*"]]}}
+{"case": "polished_blackstone_pressure_plate", "value": {"hand": [[["polished_blackstone_pressure_plate 1"], "*"]]}}
+{"case": "polished_blackstone_slab", "value": {"hand": [[["polished_blackstone_slab 1"], "*"]], "type=double": [[["polished_blackstone_slab 2"], "*"]]}}
+{"case": "polished_blackstone_stairs", "value": {"hand": [[["polished_blackstone_stairs 1"], "*"]]}}
+{"case": "polished_blackstone_wall", "value": {"hand": [[["polished_blackstone_wall 1"], "*"]]}}
+{"case": "polished_deepslate", "value": {"hand": [[["polished_deepslate 1"], "*"]]}}
+{"case": "polished_deepslate_slab", "value": {"hand": [[["polished_deepslate_slab 1"], "*"]], "type=double": [[["polished_deepslate_slab 2"], "*"]]}}
+{"case": "polished_deepslate_stairs", "value": {"hand": [[["polished_deepslate_stairs 1"], "*"]]}}
+{"case": "polished_deepslate_wall", "value": {"hand": [[["polished_deepslate_wall 1"], "*"]]}}
+{"case": "polished_diorite", "value": {"hand": [[["polished_diorite 1"], "*"]]}}
+{"case": "polished_diorite_slab", "value": {"hand": [[["polished_diorite_slab 1"], "*"]], "type=double": [[["polished_diorite_slab 2"], "*"]]}}
+{"case": "polished_diorite_stairs", "value": {"hand": [[["polished_diorite_stairs 1"], "*"]]}}
+{"case": "polished_granite", "value": {"hand": [[["polished_granite 1"], "*"]]}}
+{"case": "polished_granite_slab", "value": {"hand": [[["polished_granite_slab 1"], "*"]], "type=double": [[["polished_granite_slab 2"], "*"]]}}
+{"case": "polished_granite_stairs", "value": {"hand": [[["polished_granite_stairs 1"], "*"]]}}
+{"case": "polished_tuff", "value": {"hand": [[["polished_tuff 1"], "*"]]}}
+{"case": "polished_tuff_slab", "value": {"hand": [[["polished_tuff_slab 1"], "*"]], "type=double": [[["polished_tuff_slab 2"], "*"]]}}
+{"case": "polished_tuff_stairs", "value": {"hand": [[["polished_tuff_stairs 1"], "*"]]}}
+{"case": "polished_tuff_wall", "value": {"hand": [[["polished_tuff_wall 1"], "*"]]}}
+{"case": "poppy", "value": {"hand": [[["poppy 1"], "*"]]}}
+{"case": "potatoes", "value": {"age=7": [[["potato 1", "potato 3"], 882216619], [["potato 1", "potato 2"], 178681334], [["potato 1", "potato 4"], 163635897], [["potato 1", "potato 2"], 820269823], [["potato 1", "potato 3"], 473676422], [["potato 1", "potato 3"], 173484607]], "age=7, hoe 3": [[["potato 1", "potato 5"], 330037110], [["potato 1", "potato 5"], 52284093], [["potato 1", "potato 5"], 458375884], [["potato 1", "potato 4"], 555682200], [["potato 1", "potato 3"], 108634383], [["potato 1", "potato 4"], 104082115]], "hand": [[["potato 1"], "*"]]}}
+{"case": "potted_acacia_sapling", "value": {"hand": [[["flower_pot 1", "acacia_sapling 1"], "*"]]}}
+{"case": "potted_allium", "value": {"hand": [[["flower_pot 1", "allium 1"], "*"]]}}
+{"case": "potted_azalea_bush", "value": {"hand": [[["flower_pot 1", "azalea 1"], "*"]]}}
+{"case": "potted_azure_bluet", "value": {"hand": [[["flower_pot 1", "azure_bluet 1"], "*"]]}}
+{"case": "potted_bamboo", "value": {"hand": [[["flower_pot 1", "bamboo 1"], "*"]]}}
+{"case": "potted_birch_sapling", "value": {"hand": [[["flower_pot 1", "birch_sapling 1"], "*"]]}}
+{"case": "potted_blue_orchid", "value": {"hand": [[["flower_pot 1", "blue_orchid 1"], "*"]]}}
+{"case": "potted_brown_mushroom", "value": {"hand": [[["flower_pot 1", "brown_mushroom 1"], "*"]]}}
+{"case": "potted_cactus", "value": {"hand": [[["flower_pot 1", "cactus 1"], "*"]]}}
+{"case": "potted_cherry_sapling", "value": {"hand": [[["flower_pot 1", "cherry_sapling 1"], "*"]]}}
+{"case": "potted_closed_eyeblossom", "value": {"hand": [[["flower_pot 1", "closed_eyeblossom 1"], "*"]]}}
+{"case": "potted_cornflower", "value": {"hand": [[["flower_pot 1", "cornflower 1"], "*"]]}}
+{"case": "potted_crimson_fungus", "value": {"hand": [[["flower_pot 1", "crimson_fungus 1"], "*"]]}}
+{"case": "potted_crimson_roots", "value": {"hand": [[["flower_pot 1", "crimson_roots 1"], "*"]]}}
+{"case": "potted_dandelion", "value": {"hand": [[["flower_pot 1", "dandelion 1"], "*"]]}}
+{"case": "potted_dark_oak_sapling", "value": {"hand": [[["flower_pot 1", "dark_oak_sapling 1"], "*"]]}}
+{"case": "potted_dead_bush", "value": {"hand": [[["flower_pot 1", "dead_bush 1"], "*"]]}}
+{"case": "potted_fern", "value": {"hand": [[["flower_pot 1", "fern 1"], "*"]]}}
+{"case": "potted_flowering_azalea_bush", "value": {"hand": [[["flower_pot 1", "flowering_azalea 1"], "*"]]}}
+{"case": "potted_jungle_sapling", "value": {"hand": [[["flower_pot 1", "jungle_sapling 1"], "*"]]}}
+{"case": "potted_lily_of_the_valley", "value": {"hand": [[["flower_pot 1", "lily_of_the_valley 1"], "*"]]}}
+{"case": "potted_mangrove_propagule", "value": {"hand": [[["flower_pot 1", "mangrove_propagule 1"], "*"]]}}
+{"case": "potted_oak_sapling", "value": {"hand": [[["flower_pot 1", "oak_sapling 1"], "*"]]}}
+{"case": "potted_open_eyeblossom", "value": {"hand": [[["flower_pot 1", "open_eyeblossom 1"], "*"]]}}
+{"case": "potted_orange_tulip", "value": {"hand": [[["flower_pot 1", "orange_tulip 1"], "*"]]}}
+{"case": "potted_oxeye_daisy", "value": {"hand": [[["flower_pot 1", "oxeye_daisy 1"], "*"]]}}
+{"case": "potted_pale_oak_sapling", "value": {"hand": [[["flower_pot 1", "pale_oak_sapling 1"], "*"]]}}
+{"case": "potted_pink_tulip", "value": {"hand": [[["flower_pot 1", "pink_tulip 1"], "*"]]}}
+{"case": "potted_poppy", "value": {"hand": [[["flower_pot 1", "poppy 1"], "*"]]}}
+{"case": "potted_red_mushroom", "value": {"hand": [[["flower_pot 1", "red_mushroom 1"], "*"]]}}
+{"case": "potted_red_tulip", "value": {"hand": [[["flower_pot 1", "red_tulip 1"], "*"]]}}
+{"case": "potted_spruce_sapling", "value": {"hand": [[["flower_pot 1", "spruce_sapling 1"], "*"]]}}
+{"case": "potted_torchflower", "value": {"hand": [[["flower_pot 1", "torchflower 1"], "*"]]}}
+{"case": "potted_warped_fungus", "value": {"hand": [[["flower_pot 1", "warped_fungus 1"], "*"]]}}
+{"case": "potted_warped_roots", "value": {"hand": [[["flower_pot 1", "warped_roots 1"], "*"]]}}
+{"case": "potted_white_tulip", "value": {"hand": [[["flower_pot 1", "white_tulip 1"], "*"]]}}
+{"case": "potted_wither_rose", "value": {"hand": [[["flower_pot 1", "wither_rose 1"], "*"]]}}
+{"case": "powder_snow", "value": {"hand": [[[], "*"]]}}
+{"case": "powder_snow_cauldron", "value": {"hand": [[["cauldron 1"], "*"]]}}
+{"case": "powered_rail", "value": {"hand": [[["powered_rail 1"], "*"]]}}
+{"case": "prismarine", "value": {"hand": [[["prismarine 1"], "*"]]}}
+{"case": "prismarine_brick_slab", "value": {"hand": [[["prismarine_brick_slab 1"], "*"]], "type=double": [[["prismarine_brick_slab 2"], "*"]]}}
+{"case": "prismarine_brick_stairs", "value": {"hand": [[["prismarine_brick_stairs 1"], "*"]]}}
+{"case": "prismarine_bricks", "value": {"hand": [[["prismarine_bricks 1"], "*"]]}}
+{"case": "prismarine_slab", "value": {"hand": [[["prismarine_slab 1"], "*"]], "type=double": [[["prismarine_slab 2"], "*"]]}}
+{"case": "prismarine_stairs", "value": {"hand": [[["prismarine_stairs 1"], "*"]]}}
+{"case": "prismarine_wall", "value": {"hand": [[["prismarine_wall 1"], "*"]]}}
+{"case": "pumpkin", "value": {"hand": [[["pumpkin 1"], "*"]]}}
+{"case": "pumpkin_stem", "value": {"age=2": [[["pumpkin_seeds 1"], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]], "age=2, hoe 3": [[["pumpkin_seeds 1"], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]], "age=3": [[["pumpkin_seeds 2"], 311415858], [[], 668009067], [[], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [[], 266235476]], "age=3, hoe 3": [[["pumpkin_seeds 2"], 311415858], [[], 668009067], [[], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [[], 266235476]], "age=4": [[["pumpkin_seeds 2"], 311415858], [[], 668009067], [["pumpkin_seeds 1"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [[], 266235476]], "age=4, hoe 3": [[["pumpkin_seeds 2"], 311415858], [[], 668009067], [["pumpkin_seeds 1"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [[], 266235476]], "age=5": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 2"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [["pumpkin_seeds 2"], 266235476]], "age=5, hoe 3": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 2"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [["pumpkin_seeds 2"], 266235476]], "age=6": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 2"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [["pumpkin_seeds 2"], 266235476]], "age=6, hoe 3": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 2"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 1"], 27513661], [["pumpkin_seeds 2"], 266235476]], "age=7": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 3"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 2"], 27513661], [["pumpkin_seeds 2"], 266235476]], "age=7, hoe 3": [[["pumpkin_seeds 2"], 311415858], [["pumpkin_seeds 1"], 668009067], [["pumpkin_seeds 3"], 827464641], [["pumpkin_seeds 1"], 593120258], [["pumpkin_seeds 2"], 27513661], [["pumpkin_seeds 2"], 266235476]], "hand": [[[], 311415858], [[], 668009067], [[], 827464641], [[], 593120258], [[], 27513661], [[], 266235476]]}}
+{"case": "purple_banner", "value": {"hand": [[["purple_banner 1"], "*"]]}}
+{"case": "purple_bed", "value": {"hand": [[[], "*"]], "part=head": [[["purple_bed 1"], "*"]]}}
+{"case": "purple_candle", "value": {"candles=2": [[["purple_candle 2"], "*"]], "candles=3": [[["purple_candle 3"], "*"]], "candles=4": [[["purple_candle 4"], "*"]], "hand": [[["purple_candle 1"], "*"]]}}
+{"case": "purple_candle_cake", "value": {"hand": [[["purple_candle 1"], "*"]]}}
+{"case": "purple_carpet", "value": {"hand": [[["purple_carpet 1"], "*"]]}}
+{"case": "purple_concrete", "value": {"hand": [[["purple_concrete 1"], "*"]]}}
+{"case": "purple_concrete_powder", "value": {"hand": [[["purple_concrete_powder 1"], "*"]]}}
+{"case": "purple_glazed_terracotta", "value": {"hand": [[["purple_glazed_terracotta 1"], "*"]]}}
+{"case": "purple_shulker_box", "value": {"hand": [[["purple_shulker_box 1"], "*"]]}}
+{"case": "purple_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["purple_stained_glass 1"], "*"]]}}
+{"case": "purple_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["purple_stained_glass_pane 1"], "*"]]}}
+{"case": "purple_terracotta", "value": {"hand": [[["purple_terracotta 1"], "*"]]}}
+{"case": "purple_wall_banner", "value": {"hand": [[["purple_banner 1"], "*"]]}}
+{"case": "purple_wool", "value": {"hand": [[["purple_wool 1"], "*"]]}}
+{"case": "purpur_block", "value": {"hand": [[["purpur_block 1"], "*"]]}}
+{"case": "purpur_pillar", "value": {"hand": [[["purpur_pillar 1"], "*"]]}}
+{"case": "purpur_slab", "value": {"hand": [[["purpur_slab 1"], "*"]], "type=double": [[["purpur_slab 2"], "*"]]}}
+{"case": "purpur_stairs", "value": {"hand": [[["purpur_stairs 1"], "*"]]}}
+{"case": "quartz_block", "value": {"hand": [[["quartz_block 1"], "*"]]}}
+{"case": "quartz_bricks", "value": {"hand": [[["quartz_bricks 1"], "*"]]}}
+{"case": "quartz_pillar", "value": {"hand": [[["quartz_pillar 1"], "*"]]}}
+{"case": "quartz_slab", "value": {"hand": [[["quartz_slab 1"], "*"]], "type=double": [[["quartz_slab 2"], "*"]]}}
+{"case": "quartz_stairs", "value": {"hand": [[["quartz_stairs 1"], "*"]]}}
+{"case": "rail", "value": {"hand": [[["rail 1"], "*"]]}}
+{"case": "raw_copper_block", "value": {"hand": [[["raw_copper_block 1"], "*"]]}}
+{"case": "raw_gold_block", "value": {"hand": [[["raw_gold_block 1"], "*"]]}}
+{"case": "raw_iron_block", "value": {"hand": [[["raw_iron_block 1"], "*"]]}}
+{"case": "red_banner", "value": {"hand": [[["red_banner 1"], "*"]]}}
+{"case": "red_bed", "value": {"hand": [[[], "*"]], "part=head": [[["red_bed 1"], "*"]]}}
+{"case": "red_candle", "value": {"candles=2": [[["red_candle 2"], "*"]], "candles=3": [[["red_candle 3"], "*"]], "candles=4": [[["red_candle 4"], "*"]], "hand": [[["red_candle 1"], "*"]]}}
+{"case": "red_candle_cake", "value": {"hand": [[["red_candle 1"], "*"]]}}
+{"case": "red_carpet", "value": {"hand": [[["red_carpet 1"], "*"]]}}
+{"case": "red_concrete", "value": {"hand": [[["red_concrete 1"], "*"]]}}
+{"case": "red_concrete_powder", "value": {"hand": [[["red_concrete_powder 1"], "*"]]}}
+{"case": "red_glazed_terracotta", "value": {"hand": [[["red_glazed_terracotta 1"], "*"]]}}
+{"case": "red_mushroom", "value": {"hand": [[["red_mushroom 1"], "*"]]}}
+{"case": "red_mushroom_block", "value": {"hand": [[["red_mushroom 2"], 182003227], [[], 194700929], [[], 132432979], [["red_mushroom 2"], 950698857], [[], 356614114], [[], 837539614]], "silk touch": [[["red_mushroom_block 1"], "*"]]}}
+{"case": "red_nether_brick_slab", "value": {"hand": [[["red_nether_brick_slab 1"], "*"]], "type=double": [[["red_nether_brick_slab 2"], "*"]]}}
+{"case": "red_nether_brick_stairs", "value": {"hand": [[["red_nether_brick_stairs 1"], "*"]]}}
+{"case": "red_nether_brick_wall", "value": {"hand": [[["red_nether_brick_wall 1"], "*"]]}}
+{"case": "red_nether_bricks", "value": {"hand": [[["red_nether_bricks 1"], "*"]]}}
+{"case": "red_sand", "value": {"hand": [[["red_sand 1"], "*"]]}}
+{"case": "red_sandstone", "value": {"hand": [[["red_sandstone 1"], "*"]]}}
+{"case": "red_sandstone_slab", "value": {"hand": [[["red_sandstone_slab 1"], "*"]], "type=double": [[["red_sandstone_slab 2"], "*"]]}}
+{"case": "red_sandstone_stairs", "value": {"hand": [[["red_sandstone_stairs 1"], "*"]]}}
+{"case": "red_sandstone_wall", "value": {"hand": [[["red_sandstone_wall 1"], "*"]]}}
+{"case": "red_shulker_box", "value": {"hand": [[["red_shulker_box 1"], "*"]]}}
+{"case": "red_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["red_stained_glass 1"], "*"]]}}
+{"case": "red_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["red_stained_glass_pane 1"], "*"]]}}
+{"case": "red_terracotta", "value": {"hand": [[["red_terracotta 1"], "*"]]}}
+{"case": "red_tulip", "value": {"hand": [[["red_tulip 1"], "*"]]}}
+{"case": "red_wall_banner", "value": {"hand": [[["red_banner 1"], "*"]]}}
+{"case": "red_wool", "value": {"hand": [[["red_wool 1"], "*"]]}}
+{"case": "redstone_block", "value": {"hand": [[["redstone_block 1"], "*"]]}}
+{"case": "redstone_lamp", "value": {"hand": [[["redstone_lamp 1"], "*"]]}}
+{"case": "redstone_ore", "value": {"hand": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 5"], 340934206], [["redstone 4"], 62634718], [["redstone 5"], 304801118]], "hoe 1": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 6"], 340934206], [["redstone 4"], 62634718], [["redstone 6"], 304801118]], "hoe 3": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 8"], 340934206], [["redstone 5"], 62634718], [["redstone 8"], 304801118]], "pickaxe 1": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 6"], 340934206], [["redstone 4"], 62634718], [["redstone 6"], 304801118]], "pickaxe 3": [[["redstone 5"], 152171729], [["redstone 4"], 192146921], [["redstone 4"], 297160744], [["redstone 8"], 340934206], [["redstone 5"], 62634718], [["redstone 8"], 304801118]], "silk touch": [[["redstone_ore 1"], "*"]]}}
+{"case": "redstone_torch", "value": {"hand": [[["redstone_torch 1"], "*"]]}}
+{"case": "redstone_wall_torch", "value": {"hand": [[["redstone_torch 1"], "*"]]}}
+{"case": "redstone_wire", "value": {"hand": [[["redstone 1"], "*"]]}}
+{"case": "reinforced_deepslate", "value": {"hand": [[[], "*"]]}}
+{"case": "repeater", "value": {"hand": [[["repeater 1"], "*"]]}}
+{"case": "repeating_command_block", "value": {"hand": [[["repeater 1"], "*"]]}}
+{"case": "resin_block", "value": {"hand": [[["resin_block 1"], "*"]]}}
+{"case": "resin_brick_slab", "value": {"hand": [[["resin_brick_slab 1"], "*"]], "type=double": [[["resin_brick_slab 2"], "*"]]}}
+{"case": "resin_brick_stairs", "value": {"hand": [[["resin_brick_stairs 1"], "*"]]}}
+{"case": "resin_brick_wall", "value": {"hand": [[["resin_brick_wall 1"], "*"]]}}
+{"case": "resin_bricks", "value": {"hand": [[["resin_bricks 1"], "*"]]}}
+{"case": "resin_clump", "value": {"hand": [[[], "*"]]}}
+{"case": "respawn_anchor", "value": {"hand": [[["respawn_anchor 1"], "*"]]}}
+{"case": "rooted_dirt", "value": {"hand": [[["rooted_dirt 1"], "*"]]}}
+{"case": "rose_bush", "value": {"half=upper": [[[], "*"]], "hand": [[["rose_bush 1"], "*"]]}}
+{"case": "sand", "value": {"hand": [[["sand 1"], "*"]]}}
+{"case": "sandstone", "value": {"hand": [[["sandstone 1"], "*"]]}}
+{"case": "sandstone_slab", "value": {"hand": [[["sandstone_slab 1"], "*"]], "type=double": [[["sandstone_slab 2"], "*"]]}}
+{"case": "sandstone_stairs", "value": {"hand": [[["sandstone_stairs 1"], "*"]]}}
+{"case": "sandstone_wall", "value": {"hand": [[["sandstone_wall 1"], "*"]]}}
+{"case": "scaffolding", "value": {"hand": [[["scaffolding 1"], "*"]]}}
+{"case": "sculk", "value": {"hand": [[[], "*"]], "silk touch": [[["sculk 1"], "*"]]}}
+{"case": "sculk_catalyst", "value": {"hand": [[[], "*"]], "silk touch": [[["sculk_catalyst 1"], "*"]]}}
+{"case": "sculk_sensor", "value": {"hand": [[[], "*"]], "silk touch": [[["sculk_sensor 1"], "*"]]}}
+{"case": "sculk_shrieker", "value": {"hand": [[[], "*"]], "silk touch": [[["sculk_shrieker 1"], "*"]]}}
+{"case": "sculk_vein", "value": {"hand": [[[], "*"]]}}
+{"case": "sea_lantern", "value": {"hand": [[["prismarine_crystals 3"], 152171729], [["prismarine_crystals 2"], 192146921], [["prismarine_crystals 2"], 297160744], [["prismarine_crystals 3"], 340934206], [["prismarine_crystals 2"], 62634718], [["prismarine_crystals 3"], 304801118]], "hoe 1": [[["prismarine_crystals 3"], 152171729], [["prismarine_crystals 2"], 192146921], [["prismarine_crystals 2"], 297160744], [["prismarine_crystals 4"], 340934206], [["prismarine_crystals 2"], 62634718], [["prismarine_crystals 4"], 304801118]], "hoe 3": [[["prismarine_crystals 3"], 152171729], [["prismarine_crystals 2"], 192146921], [["prismarine_crystals 2"], 297160744], [["prismarine_crystals 5"], 340934206], [["prismarine_crystals 3"], 62634718], [["prismarine_crystals 5"], 304801118]], "pickaxe 1": [[["prismarine_crystals 3"], 152171729], [["prismarine_crystals 2"], 192146921], [["prismarine_crystals 2"], 297160744], [["prismarine_crystals 4"], 340934206], [["prismarine_crystals 2"], 62634718], [["prismarine_crystals 4"], 304801118]], "pickaxe 3": [[["prismarine_crystals 3"], 152171729], [["prismarine_crystals 2"], 192146921], [["prismarine_crystals 2"], 297160744], [["prismarine_crystals 5"], 340934206], [["prismarine_crystals 3"], 62634718], [["prismarine_crystals 5"], 304801118]], "silk touch": [[["sea_lantern 1"], "*"]]}}
+{"case": "sea_pickle", "value": {"hand": [[["sea_pickle 1"], "*"]], "pickles=2": [[["sea_pickle 2"], "*"]], "pickles=3": [[["sea_pickle 3"], "*"]], "pickles=4": [[["sea_pickle 4"], "*"]]}}
+{"case": "seagrass", "value": {"hand": [[[], "*"]], "shears": [[["seagrass 1"], "*"]]}}
+{"case": "short_dry_grass", "value": {"hand": [[[], "*"]], "shears": [[["short_dry_grass 1"], "*"]], "silk touch": [[["short_dry_grass 1"], "*"]]}}
+{"case": "short_grass", "value": {"hand": [[[], 182003227], [[], 194700929], [[], 132432979], [[], 950698857], [[], 356614114], [[], 837539614]], "shears": [[["short_grass 1"], "*"]]}}
+{"case": "shroomlight", "value": {"hand": [[["shroomlight 1"], "*"]]}}
+{"case": "shulker_box", "value": {"hand": [[["shulker_box 1"], "*"]]}}
+{"case": "skeleton_skull", "value": {"hand": [[["skeleton_skull 1"], "*"]]}}
+{"case": "skeleton_wall_skull", "value": {"hand": [[["skeleton_skull 1"], "*"]]}}
+{"case": "slime_block", "value": {"hand": [[["slime_block 1"], "*"]]}}
+{"case": "small_amethyst_bud", "value": {"hand": [[[], "*"]], "silk touch": [[["small_amethyst_bud 1"], "*"]]}}
+{"case": "small_dripleaf", "value": {"hand": [[[], "*"]], "shears": [[["small_dripleaf 1"], "*"]]}}
+{"case": "smithing_table", "value": {"hand": [[["smithing_table 1"], "*"]]}}
+{"case": "smoker", "value": {"hand": [[["smoker 1"], "*"]]}}
+{"case": "smooth_basalt", "value": {"hand": [[["smooth_basalt 1"], "*"]]}}
+{"case": "smooth_quartz", "value": {"hand": [[["smooth_quartz 1"], "*"]]}}
+{"case": "smooth_quartz_slab", "value": {"hand": [[["smooth_quartz_slab 1"], "*"]], "type=double": [[["smooth_quartz_slab 2"], "*"]]}}
+{"case": "smooth_quartz_stairs", "value": {"hand": [[["smooth_quartz_stairs 1"], "*"]]}}
+{"case": "smooth_red_sandstone", "value": {"hand": [[["smooth_red_sandstone 1"], "*"]]}}
+{"case": "smooth_red_sandstone_slab", "value": {"hand": [[["smooth_red_sandstone_slab 1"], "*"]], "type=double": [[["smooth_red_sandstone_slab 2"], "*"]]}}
+{"case": "smooth_red_sandstone_stairs", "value": {"hand": [[["smooth_red_sandstone_stairs 1"], "*"]]}}
+{"case": "smooth_sandstone", "value": {"hand": [[["smooth_sandstone 1"], "*"]]}}
+{"case": "smooth_sandstone_slab", "value": {"hand": [[["smooth_sandstone_slab 1"], "*"]], "type=double": [[["smooth_sandstone_slab 2"], "*"]]}}
+{"case": "smooth_sandstone_stairs", "value": {"hand": [[["smooth_sandstone_stairs 1"], "*"]]}}
+{"case": "smooth_stone", "value": {"hand": [[["smooth_stone 1"], "*"]]}}
+{"case": "smooth_stone_slab", "value": {"hand": [[["smooth_stone_slab 1"], "*"]], "type=double": [[["smooth_stone_slab 2"], "*"]]}}
+{"case": "sniffer_egg", "value": {"hand": [[["sniffer_egg 1"], "*"]]}}
+{"case": "snow", "value": {"hand": [[[], "*"]]}}
+{"case": "snow_block", "value": {"hand": [[["snowball 4"], "*"]], "silk touch": [[["snow_block 1"], "*"]]}}
+{"case": "soul_campfire", "value": {"hand": [[["soul_soil 1"], "*"]], "silk touch": [[["soul_campfire 1"], "*"]]}}
+{"case": "soul_fire", "value": {"hand": [[["soul_soil 1"], "*"]]}}
+{"case": "soul_lantern", "value": {"hand": [[["soul_lantern 1"], "*"]]}}
+{"case": "soul_sand", "value": {"hand": [[["soul_sand 1"], "*"]]}}
+{"case": "soul_soil", "value": {"hand": [[["soul_soil 1"], "*"]]}}
+{"case": "soul_torch", "value": {"hand": [[["soul_torch 1"], "*"]]}}
+{"case": "soul_wall_torch", "value": {"hand": [[["soul_torch 1"], "*"]]}}
+{"case": "spawner", "value": {"hand": [[[], "*"]]}}
+{"case": "sponge", "value": {"hand": [[["sponge 1"], "*"]]}}
+{"case": "spore_blossom", "value": {"hand": [[["spore_blossom 1"], "*"]]}}
+{"case": "spruce_button", "value": {"hand": [[["spruce_button 1"], "*"]]}}
+{"case": "spruce_door", "value": {"half=upper": [[[], "*"]], "hand": [[["spruce_door 1"], "*"]]}}
+{"case": "spruce_fence", "value": {"hand": [[["spruce_fence 1"], "*"]]}}
+{"case": "spruce_fence_gate", "value": {"hand": [[["spruce_fence_gate 1"], "*"]]}}
+{"case": "spruce_hanging_sign", "value": {"hand": [[["spruce_hanging_sign 1"], "*"]]}}
+{"case": "spruce_leaves", "value": {"hand": [[[], 152171729], [[], 192146921], [[], 297160744], [[], 340934206], [[], 62634718], [[], 304801118]], "shears": [[["spruce_leaves 1"], "*"]], "silk touch": [[["spruce_leaves 1"], "*"]]}}
+{"case": "spruce_log", "value": {"hand": [[["spruce_log 1"], "*"]]}}
+{"case": "spruce_planks", "value": {"hand": [[["spruce_planks 1"], "*"]]}}
+{"case": "spruce_pressure_plate", "value": {"hand": [[["spruce_pressure_plate 1"], "*"]]}}
+{"case": "spruce_sapling", "value": {"hand": [[["spruce_sapling 1"], "*"]]}}
+{"case": "spruce_sign", "value": {"hand": [[["spruce_sign 1"], "*"]]}}
+{"case": "spruce_slab", "value": {"hand": [[["spruce_slab 1"], "*"]], "type=double": [[["spruce_slab 2"], "*"]]}}
+{"case": "spruce_stairs", "value": {"hand": [[["spruce_stairs 1"], "*"]]}}
+{"case": "spruce_trapdoor", "value": {"hand": [[["spruce_trapdoor 1"], "*"]]}}
+{"case": "spruce_wall_hanging_sign", "value": {"hand": [[["spruce_hanging_sign 1"], "*"]]}}
+{"case": "spruce_wall_sign", "value": {"hand": [[["spruce_sign 1"], "*"]]}}
+{"case": "spruce_wood", "value": {"hand": [[["spruce_wood 1"], "*"]]}}
+{"case": "sticky_piston", "value": {"hand": [[["sticky_piston 1"], "*"]]}}
+{"case": "stone", "value": {"hand": [[["cobblestone 1"], "*"]], "silk touch": [[["stone 1"], "*"]]}}
+{"case": "stone_brick_slab", "value": {"hand": [[["stone_brick_slab 1"], "*"]], "type=double": [[["stone_brick_slab 2"], "*"]]}}
+{"case": "stone_brick_stairs", "value": {"hand": [[["stone_brick_stairs 1"], "*"]]}}
+{"case": "stone_brick_wall", "value": {"hand": [[["stone_brick_wall 1"], "*"]]}}
+{"case": "stone_bricks", "value": {"hand": [[["stone_bricks 1"], "*"]]}}
+{"case": "stone_button", "value": {"hand": [[["stone_button 1"], "*"]]}}
+{"case": "stone_pressure_plate", "value": {"hand": [[["stone_pressure_plate 1"], "*"]]}}
+{"case": "stone_slab", "value": {"hand": [[["stone_slab 1"], "*"]], "type=double": [[["stone_slab 2"], "*"]]}}
+{"case": "stone_stairs", "value": {"hand": [[["stone_stairs 1"], "*"]]}}
+{"case": "stonecutter", "value": {"hand": [[["stonecutter 1"], "*"]]}}
+{"case": "stripped_acacia_log", "value": {"hand": [[["stripped_acacia_log 1"], "*"]]}}
+{"case": "stripped_acacia_wood", "value": {"hand": [[["stripped_acacia_wood 1"], "*"]]}}
+{"case": "stripped_bamboo_block", "value": {"hand": [[["stripped_bamboo_block 1"], "*"]]}}
+{"case": "stripped_birch_log", "value": {"hand": [[["stripped_birch_log 1"], "*"]]}}
+{"case": "stripped_birch_wood", "value": {"hand": [[["stripped_birch_wood 1"], "*"]]}}
+{"case": "stripped_cherry_log", "value": {"hand": [[["stripped_cherry_log 1"], "*"]]}}
+{"case": "stripped_cherry_wood", "value": {"hand": [[["stripped_cherry_wood 1"], "*"]]}}
+{"case": "stripped_crimson_hyphae", "value": {"hand": [[["stripped_crimson_hyphae 1"], "*"]]}}
+{"case": "stripped_crimson_stem", "value": {"hand": [[["stripped_crimson_stem 1"], "*"]]}}
+{"case": "stripped_dark_oak_log", "value": {"hand": [[["stripped_dark_oak_log 1"], "*"]]}}
+{"case": "stripped_dark_oak_wood", "value": {"hand": [[["stripped_dark_oak_wood 1"], "*"]]}}
+{"case": "stripped_jungle_log", "value": {"hand": [[["stripped_jungle_log 1"], "*"]]}}
+{"case": "stripped_jungle_wood", "value": {"hand": [[["stripped_jungle_wood 1"], "*"]]}}
+{"case": "stripped_mangrove_log", "value": {"hand": [[["stripped_mangrove_log 1"], "*"]]}}
+{"case": "stripped_mangrove_wood", "value": {"hand": [[["stripped_mangrove_wood 1"], "*"]]}}
+{"case": "stripped_oak_log", "value": {"hand": [[["stripped_oak_log 1"], "*"]]}}
+{"case": "stripped_oak_wood", "value": {"hand": [[["stripped_oak_wood 1"], "*"]]}}
+{"case": "stripped_pale_oak_log", "value": {"hand": [[["stripped_pale_oak_log 1"], "*"]]}}
+{"case": "stripped_pale_oak_wood", "value": {"hand": [[["stripped_pale_oak_wood 1"], "*"]]}}
+{"case": "stripped_spruce_log", "value": {"hand": [[["stripped_spruce_log 1"], "*"]]}}
+{"case": "stripped_spruce_wood", "value": {"hand": [[["stripped_spruce_wood 1"], "*"]]}}
+{"case": "stripped_warped_hyphae", "value": {"hand": [[["stripped_warped_hyphae 1"], "*"]]}}
+{"case": "stripped_warped_stem", "value": {"hand": [[["stripped_warped_stem 1"], "*"]]}}
+{"case": "structure_block", "value": {"hand": [[["stripped_warped_stem 1"], "*"]]}}
+{"case": "structure_void", "value": {"hand": [[["stripped_warped_stem 1"], "*"]]}}
+{"case": "sugar_cane", "value": {"hand": [[["sugar_cane 1"], "*"]]}}
+{"case": "sunflower", "value": {"half=upper": [[[], "*"]], "hand": [[["sunflower 1"], "*"]]}}
+{"case": "suspicious_gravel", "value": {"hand": [[[], "*"]]}}
+{"case": "suspicious_sand", "value": {"hand": [[[], "*"]]}}
+{"case": "sweet_berry_bush", "value": {"age=2": [[["sweet_berries 2"], 152171729], [["sweet_berries 1"], 192146921], [["sweet_berries 1"], 297160744], [["sweet_berries 2"], 340934206], [["sweet_berries 1"], 62634718], [["sweet_berries 2"], 304801118]], "age=2, hoe 3": [[["sweet_berries 2"], 152171729], [["sweet_berries 1"], 192146921], [["sweet_berries 1"], 297160744], [["sweet_berries 5"], 340934206], [["sweet_berries 2"], 62634718], [["sweet_berries 5"], 304801118]], "age=3": [[["sweet_berries 3"], 152171729], [["sweet_berries 2"], 192146921], [["sweet_berries 2"], 297160744], [["sweet_berries 3"], 340934206], [["sweet_berries 2"], 62634718], [["sweet_berries 3"], 304801118]], "age=3, hoe 3": [[["sweet_berries 3"], 152171729], [["sweet_berries 2"], 192146921], [["sweet_berries 2"], 297160744], [["sweet_berries 6"], 340934206], [["sweet_berries 3"], 62634718], [["sweet_berries 6"], 304801118]], "hand": [[[], "*"]]}}
+{"case": "tall_dry_grass", "value": {"hand": [[[], "*"]], "shears": [[["tall_dry_grass 1"], "*"]], "silk touch": [[["tall_dry_grass 1"], "*"]]}}
+{"case": "tall_grass", "value": {"hand": [[[], "*"]]}}
+{"case": "tall_seagrass", "value": {"hand": [[[], "*"]], "shears": [[["seagrass 2"], "*"]]}}
+{"case": "target", "value": {"hand": [[["target 1"], "*"]]}}
+{"case": "terracotta", "value": {"hand": [[["terracotta 1"], "*"]]}}
+{"case": "test_block", "value": {"hand": [[["terracotta 1"], "*"]]}}
+{"case": "test_instance_block", "value": {"hand": [[["terracotta 1"], "*"]]}}
+{"case": "tinted_glass", "value": {"hand": [[["tinted_glass 1"], "*"]]}}
+{"case": "tnt", "value": {"hand": [[["tnt 1"], "*"]]}}
+{"case": "torch", "value": {"hand": [[["torch 1"], "*"]]}}
+{"case": "torchflower", "value": {"hand": [[["torchflower 1"], "*"]]}}
+{"case": "torchflower_crop", "value": {"hand": [[["torchflower_seeds 1"], "*"]]}}
+{"case": "trapped_chest", "value": {"hand": [[["trapped_chest 1"], "*"]]}}
+{"case": "trial_spawner", "value": {"hand": [[[], "*"]]}}
+{"case": "tripwire", "value": {"hand": [[["string 1"], "*"]]}}
+{"case": "tripwire_hook", "value": {"hand": [[["tripwire_hook 1"], "*"]]}}
+{"case": "tube_coral", "value": {"hand": [[[], "*"]], "silk touch": [[["tube_coral 1"], "*"]]}}
+{"case": "tube_coral_block", "value": {"hand": [[["dead_tube_coral_block 1"], "*"]], "silk touch": [[["tube_coral_block 1"], "*"]]}}
+{"case": "tube_coral_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["tube_coral_fan 1"], "*"]]}}
+{"case": "tube_coral_wall_fan", "value": {"hand": [[[], "*"]], "silk touch": [[["tube_coral_fan 1"], "*"]]}}
+{"case": "tuff", "value": {"hand": [[["tuff 1"], "*"]]}}
+{"case": "tuff_brick_slab", "value": {"hand": [[["tuff_brick_slab 1"], "*"]], "type=double": [[["tuff_brick_slab 2"], "*"]]}}
+{"case": "tuff_brick_stairs", "value": {"hand": [[["tuff_brick_stairs 1"], "*"]]}}
+{"case": "tuff_brick_wall", "value": {"hand": [[["tuff_brick_wall 1"], "*"]]}}
+{"case": "tuff_bricks", "value": {"hand": [[["tuff_bricks 1"], "*"]]}}
+{"case": "tuff_slab", "value": {"hand": [[["tuff_slab 1"], "*"]], "type=double": [[["tuff_slab 2"], "*"]]}}
+{"case": "tuff_stairs", "value": {"hand": [[["tuff_stairs 1"], "*"]]}}
+{"case": "tuff_wall", "value": {"hand": [[["tuff_wall 1"], "*"]]}}
+{"case": "turtle_egg", "value": {"hand": [[[], "*"]], "silk touch": [[["turtle_egg 1"], "*"]]}}
+{"case": "twisting_vines", "value": {"age=1, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=10, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=11, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=12, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=13, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=14, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=15, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=16, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=17, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=18, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=19, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=2, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=20, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=21, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=22, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=23, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=24, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=25, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=3, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=4, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=5, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=6, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=7, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=8, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "age=9, hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "hand": [[["twisting_vines 1"], 182003227], [[], 194700929], [["twisting_vines 1"], 132432979], [[], 950698857], [["twisting_vines 1"], 356614114], [[], 837539614]], "hoe 1": [[["twisting_vines 1"], 182003227], [[], 194700929], [["twisting_vines 1"], 132432979], [[], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "hoe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "pickaxe 1": [[["twisting_vines 1"], 182003227], [[], 194700929], [["twisting_vines 1"], 132432979], [[], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "pickaxe 3": [[["twisting_vines 1"], 182003227], [["twisting_vines 1"], 194700929], [["twisting_vines 1"], 132432979], [["twisting_vines 1"], 950698857], [["twisting_vines 1"], 356614114], [["twisting_vines 1"], 837539614]], "shears": [[["twisting_vines 1"], "*"]], "silk touch": [[["twisting_vines 1"], "*"]]}}
+{"case": "twisting_vines_plant", "value": {"hand": [[[], "*"]], "hoe 1": [[["twisting_vines 1"], "*"]], "hoe 3": [[["twisting_vines 1"], "*"]], "pickaxe 3": [[["twisting_vines 1"], "*"]], "shears": [[["twisting_vines 1"], "*"]], "silk touch": [[["twisting_vines 1"], "*"]]}}
+{"case": "vault", "value": {"hand": [[[], "*"]]}}
+{"case": "verdant_froglight", "value": {"hand": [[["verdant_froglight 1"], "*"]]}}
+{"case": "vine", "value": {"hand": [[[], "*"]], "shears": [[["vine 1"], "*"]]}}
+{"case": "wall_torch", "value": {"hand": [[["torch 1"], "*"]]}}
+{"case": "warped_button", "value": {"hand": [[["warped_button 1"], "*"]]}}
+{"case": "warped_door", "value": {"half=upper": [[[], "*"]], "hand": [[["warped_door 1"], "*"]]}}
+{"case": "warped_fence", "value": {"hand": [[["warped_fence 1"], "*"]]}}
+{"case": "warped_fence_gate", "value": {"hand": [[["warped_fence_gate 1"], "*"]]}}
+{"case": "warped_fungus", "value": {"hand": [[["warped_fungus 1"], "*"]]}}
+{"case": "warped_hanging_sign", "value": {"hand": [[["warped_hanging_sign 1"], "*"]]}}
+{"case": "warped_hyphae", "value": {"hand": [[["warped_hyphae 1"], "*"]]}}
+{"case": "warped_nylium", "value": {"hand": [[["netherrack 1"], "*"]], "silk touch": [[["warped_nylium 1"], "*"]]}}
+{"case": "warped_planks", "value": {"hand": [[["warped_planks 1"], "*"]]}}
+{"case": "warped_pressure_plate", "value": {"hand": [[["warped_pressure_plate 1"], "*"]]}}
+{"case": "warped_roots", "value": {"hand": [[["warped_roots 1"], "*"]]}}
+{"case": "warped_sign", "value": {"hand": [[["warped_sign 1"], "*"]]}}
+{"case": "warped_slab", "value": {"hand": [[["warped_slab 1"], "*"]], "type=double": [[["warped_slab 2"], "*"]]}}
+{"case": "warped_stairs", "value": {"hand": [[["warped_stairs 1"], "*"]]}}
+{"case": "warped_stem", "value": {"hand": [[["warped_stem 1"], "*"]]}}
+{"case": "warped_trapdoor", "value": {"hand": [[["warped_trapdoor 1"], "*"]]}}
+{"case": "warped_wall_hanging_sign", "value": {"hand": [[["warped_hanging_sign 1"], "*"]]}}
+{"case": "warped_wall_sign", "value": {"hand": [[["warped_sign 1"], "*"]]}}
+{"case": "warped_wart_block", "value": {"hand": [[["warped_wart_block 1"], "*"]]}}
+{"case": "water", "value": {"hand": [[["warped_wart_block 1"], "*"]]}}
+{"case": "water_cauldron", "value": {"hand": [[["cauldron 1"], "*"]]}}
+{"case": "waxed_chiseled_copper", "value": {"hand": [[["waxed_chiseled_copper 1"], "*"]]}}
+{"case": "waxed_copper_block", "value": {"hand": [[["waxed_copper_block 1"], "*"]]}}
+{"case": "waxed_copper_bulb", "value": {"hand": [[["waxed_copper_bulb 1"], "*"]]}}
+{"case": "waxed_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["waxed_copper_door 1"], "*"]]}}
+{"case": "waxed_copper_grate", "value": {"hand": [[["waxed_copper_grate 1"], "*"]]}}
+{"case": "waxed_copper_trapdoor", "value": {"hand": [[["waxed_copper_trapdoor 1"], "*"]]}}
+{"case": "waxed_cut_copper", "value": {"hand": [[["waxed_cut_copper 1"], "*"]]}}
+{"case": "waxed_cut_copper_slab", "value": {"hand": [[["waxed_cut_copper_slab 1"], "*"]], "type=double": [[["waxed_cut_copper_slab 2"], "*"]]}}
+{"case": "waxed_cut_copper_stairs", "value": {"hand": [[["waxed_cut_copper_stairs 1"], "*"]]}}
+{"case": "waxed_exposed_chiseled_copper", "value": {"hand": [[["waxed_exposed_chiseled_copper 1"], "*"]]}}
+{"case": "waxed_exposed_copper", "value": {"hand": [[["waxed_exposed_copper 1"], "*"]]}}
+{"case": "waxed_exposed_copper_bulb", "value": {"hand": [[["waxed_exposed_copper_bulb 1"], "*"]]}}
+{"case": "waxed_exposed_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["waxed_exposed_copper_door 1"], "*"]]}}
+{"case": "waxed_exposed_copper_grate", "value": {"hand": [[["waxed_exposed_copper_grate 1"], "*"]]}}
+{"case": "waxed_exposed_copper_trapdoor", "value": {"hand": [[["waxed_exposed_copper_trapdoor 1"], "*"]]}}
+{"case": "waxed_exposed_cut_copper", "value": {"hand": [[["waxed_exposed_cut_copper 1"], "*"]]}}
+{"case": "waxed_exposed_cut_copper_slab", "value": {"hand": [[["waxed_exposed_cut_copper_slab 1"], "*"]], "type=double": [[["waxed_exposed_cut_copper_slab 2"], "*"]]}}
+{"case": "waxed_exposed_cut_copper_stairs", "value": {"hand": [[["waxed_exposed_cut_copper_stairs 1"], "*"]]}}
+{"case": "waxed_oxidized_chiseled_copper", "value": {"hand": [[["waxed_oxidized_chiseled_copper 1"], "*"]]}}
+{"case": "waxed_oxidized_copper", "value": {"hand": [[["waxed_oxidized_copper 1"], "*"]]}}
+{"case": "waxed_oxidized_copper_bulb", "value": {"hand": [[["waxed_oxidized_copper_bulb 1"], "*"]]}}
+{"case": "waxed_oxidized_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["waxed_oxidized_copper_door 1"], "*"]]}}
+{"case": "waxed_oxidized_copper_grate", "value": {"hand": [[["waxed_oxidized_copper_grate 1"], "*"]]}}
+{"case": "waxed_oxidized_copper_trapdoor", "value": {"hand": [[["waxed_oxidized_copper_trapdoor 1"], "*"]]}}
+{"case": "waxed_oxidized_cut_copper", "value": {"hand": [[["waxed_oxidized_cut_copper 1"], "*"]]}}
+{"case": "waxed_oxidized_cut_copper_slab", "value": {"hand": [[["waxed_oxidized_cut_copper_slab 1"], "*"]], "type=double": [[["waxed_oxidized_cut_copper_slab 2"], "*"]]}}
+{"case": "waxed_oxidized_cut_copper_stairs", "value": {"hand": [[["waxed_oxidized_cut_copper_stairs 1"], "*"]]}}
+{"case": "waxed_weathered_chiseled_copper", "value": {"hand": [[["waxed_weathered_chiseled_copper 1"], "*"]]}}
+{"case": "waxed_weathered_copper", "value": {"hand": [[["waxed_weathered_copper 1"], "*"]]}}
+{"case": "waxed_weathered_copper_bulb", "value": {"hand": [[["waxed_weathered_copper_bulb 1"], "*"]]}}
+{"case": "waxed_weathered_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["waxed_weathered_copper_door 1"], "*"]]}}
+{"case": "waxed_weathered_copper_grate", "value": {"hand": [[["waxed_weathered_copper_grate 1"], "*"]]}}
+{"case": "waxed_weathered_copper_trapdoor", "value": {"hand": [[["waxed_weathered_copper_trapdoor 1"], "*"]]}}
+{"case": "waxed_weathered_cut_copper", "value": {"hand": [[["waxed_weathered_cut_copper 1"], "*"]]}}
+{"case": "waxed_weathered_cut_copper_slab", "value": {"hand": [[["waxed_weathered_cut_copper_slab 1"], "*"]], "type=double": [[["waxed_weathered_cut_copper_slab 2"], "*"]]}}
+{"case": "waxed_weathered_cut_copper_stairs", "value": {"hand": [[["waxed_weathered_cut_copper_stairs 1"], "*"]]}}
+{"case": "weathered_chiseled_copper", "value": {"hand": [[["weathered_chiseled_copper 1"], "*"]]}}
+{"case": "weathered_copper", "value": {"hand": [[["weathered_copper 1"], "*"]]}}
+{"case": "weathered_copper_bulb", "value": {"hand": [[["weathered_copper_bulb 1"], "*"]]}}
+{"case": "weathered_copper_door", "value": {"half=upper": [[[], "*"]], "hand": [[["weathered_copper_door 1"], "*"]]}}
+{"case": "weathered_copper_grate", "value": {"hand": [[["weathered_copper_grate 1"], "*"]]}}
+{"case": "weathered_copper_trapdoor", "value": {"hand": [[["weathered_copper_trapdoor 1"], "*"]]}}
+{"case": "weathered_cut_copper", "value": {"hand": [[["weathered_cut_copper 1"], "*"]]}}
+{"case": "weathered_cut_copper_slab", "value": {"hand": [[["weathered_cut_copper_slab 1"], "*"]], "type=double": [[["weathered_cut_copper_slab 2"], "*"]]}}
+{"case": "weathered_cut_copper_stairs", "value": {"hand": [[["weathered_cut_copper_stairs 1"], "*"]]}}
+{"case": "weeping_vines", "value": {"age=1, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=10, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=11, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=12, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=13, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=14, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=15, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=16, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=17, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=18, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=19, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=2, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=20, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=21, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=22, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=23, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=24, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=25, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=3, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=4, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=5, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=6, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=7, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=8, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "age=9, hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "hand": [[["weeping_vines 1"], 182003227], [[], 194700929], [["weeping_vines 1"], 132432979], [[], 950698857], [["weeping_vines 1"], 356614114], [[], 837539614]], "hoe 1": [[["weeping_vines 1"], 182003227], [[], 194700929], [["weeping_vines 1"], 132432979], [[], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "hoe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "pickaxe 1": [[["weeping_vines 1"], 182003227], [[], 194700929], [["weeping_vines 1"], 132432979], [[], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "pickaxe 3": [[["weeping_vines 1"], 182003227], [["weeping_vines 1"], 194700929], [["weeping_vines 1"], 132432979], [["weeping_vines 1"], 950698857], [["weeping_vines 1"], 356614114], [["weeping_vines 1"], 837539614]], "shears": [[["weeping_vines 1"], "*"]], "silk touch": [[["weeping_vines 1"], "*"]]}}
+{"case": "weeping_vines_plant", "value": {"hand": [[[], "*"]], "hoe 1": [[["weeping_vines 1"], "*"]], "hoe 3": [[["weeping_vines 1"], "*"]], "pickaxe 3": [[["weeping_vines 1"], "*"]], "shears": [[["weeping_vines 1"], "*"]], "silk touch": [[["weeping_vines 1"], "*"]]}}
+{"case": "wet_sponge", "value": {"hand": [[["wet_sponge 1"], "*"]]}}
+{"case": "wheat", "value": {"age=7": [[["wheat 1", "wheat_seeds 3"], 311415858], [["wheat 1", "wheat_seeds 2"], 668009067], [["wheat 1", "wheat_seeds 4"], 827464641], [["wheat 1", "wheat_seeds 2"], 593120258], [["wheat 1", "wheat_seeds 3"], 27513661], [["wheat 1", "wheat_seeds 3"], 266235476]], "age=7, hoe 3": [[["wheat 1", "wheat_seeds 5"], 330037110], [["wheat 1", "wheat_seeds 5"], 858882727], [["wheat 1", "wheat_seeds 5"], 380608612], [["wheat 1", "wheat_seeds 4"], 301249970], [["wheat 1", "wheat_seeds 3"], 665683153], [["wheat 1", "wheat_seeds 4"], 59850221]], "hand": [[["wheat_seeds 1"], "*"]]}}
+{"case": "white_banner", "value": {"hand": [[["white_banner 1"], "*"]]}}
+{"case": "white_bed", "value": {"hand": [[[], "*"]], "part=head": [[["white_bed 1"], "*"]]}}
+{"case": "white_candle", "value": {"candles=2": [[["white_candle 2"], "*"]], "candles=3": [[["white_candle 3"], "*"]], "candles=4": [[["white_candle 4"], "*"]], "hand": [[["white_candle 1"], "*"]]}}
+{"case": "white_candle_cake", "value": {"hand": [[["white_candle 1"], "*"]]}}
+{"case": "white_carpet", "value": {"hand": [[["white_carpet 1"], "*"]]}}
+{"case": "white_concrete", "value": {"hand": [[["white_concrete 1"], "*"]]}}
+{"case": "white_concrete_powder", "value": {"hand": [[["white_concrete_powder 1"], "*"]]}}
+{"case": "white_glazed_terracotta", "value": {"hand": [[["white_glazed_terracotta 1"], "*"]]}}
+{"case": "white_shulker_box", "value": {"hand": [[["white_shulker_box 1"], "*"]]}}
+{"case": "white_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["white_stained_glass 1"], "*"]]}}
+{"case": "white_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["white_stained_glass_pane 1"], "*"]]}}
+{"case": "white_terracotta", "value": {"hand": [[["white_terracotta 1"], "*"]]}}
+{"case": "white_tulip", "value": {"hand": [[["white_tulip 1"], "*"]]}}
+{"case": "white_wall_banner", "value": {"hand": [[["white_banner 1"], "*"]]}}
+{"case": "white_wool", "value": {"hand": [[["white_wool 1"], "*"]]}}
+{"case": "wildflowers", "value": {"flower_amount=2": [[["wildflowers 2"], "*"]], "flower_amount=3": [[["wildflowers 3"], "*"]], "flower_amount=4": [[["wildflowers 4"], "*"]], "hand": [[["wildflowers 1"], "*"]]}}
+{"case": "wither_rose", "value": {"hand": [[["wither_rose 1"], "*"]]}}
+{"case": "wither_skeleton_skull", "value": {"hand": [[["wither_skeleton_skull 1"], "*"]]}}
+{"case": "wither_skeleton_wall_skull", "value": {"hand": [[["wither_skeleton_skull 1"], "*"]]}}
+{"case": "yellow_banner", "value": {"hand": [[["yellow_banner 1"], "*"]]}}
+{"case": "yellow_bed", "value": {"hand": [[[], "*"]], "part=head": [[["yellow_bed 1"], "*"]]}}
+{"case": "yellow_candle", "value": {"candles=2": [[["yellow_candle 2"], "*"]], "candles=3": [[["yellow_candle 3"], "*"]], "candles=4": [[["yellow_candle 4"], "*"]], "hand": [[["yellow_candle 1"], "*"]]}}
+{"case": "yellow_candle_cake", "value": {"hand": [[["yellow_candle 1"], "*"]]}}
+{"case": "yellow_carpet", "value": {"hand": [[["yellow_carpet 1"], "*"]]}}
+{"case": "yellow_concrete", "value": {"hand": [[["yellow_concrete 1"], "*"]]}}
+{"case": "yellow_concrete_powder", "value": {"hand": [[["yellow_concrete_powder 1"], "*"]]}}
+{"case": "yellow_glazed_terracotta", "value": {"hand": [[["yellow_glazed_terracotta 1"], "*"]]}}
+{"case": "yellow_shulker_box", "value": {"hand": [[["yellow_shulker_box 1"], "*"]]}}
+{"case": "yellow_stained_glass", "value": {"hand": [[[], "*"]], "silk touch": [[["yellow_stained_glass 1"], "*"]]}}
+{"case": "yellow_stained_glass_pane", "value": {"hand": [[[], "*"]], "silk touch": [[["yellow_stained_glass_pane 1"], "*"]]}}
+{"case": "yellow_terracotta", "value": {"hand": [[["yellow_terracotta 1"], "*"]]}}
+{"case": "yellow_wall_banner", "value": {"hand": [[["yellow_banner 1"], "*"]]}}
+{"case": "yellow_wool", "value": {"hand": [[["yellow_wool 1"], "*"]]}}
+{"case": "zombie_head", "value": {"hand": [[["zombie_head 1"], "*"]]}}
+{"case": "zombie_wall_head", "value": {"hand": [[["zombie_head 1"], "*"]]}}

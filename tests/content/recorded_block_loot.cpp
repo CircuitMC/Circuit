@@ -99,7 +99,7 @@ std::vector<std::string> blocks_differing(std::string_view release, std::size_t&
 }
 
 CIRCUIT_TEST("every block table yields the recorded stacks and moves its sequence as recorded") {
-    for (const std::string_view release : {"1.21.4"}) { // 1.21.8 is not recorded yet
+    for (const std::string_view release : {"1.21.4", "1.21.8"}) {
         if (!official_jar(release == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4")) continue;
         std::size_t checked{};
         const auto wrong = blocks_differing(release, checked);
