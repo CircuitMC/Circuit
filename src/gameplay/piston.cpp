@@ -146,12 +146,13 @@ class Edit {
 public:
     explicit Edit(RuleContext& ctx) : ctx_(ctx) {}
     // Every write is recorded as it happens, including intermediate states.
-    void write(BlockPos p, BlockState s, bool shapes = true) {
+    // A cell that is not `told` sends no neighbor updates of its own.
+    void write(BlockPos p, BlockState s, bool shapes = true, bool told = true) {
         const auto before = ctx_.block(p);
         if (before == s) return;
         ctx_.write_block(p, s);
         ctx_.record(TraceKind::block_changed, p, before.raw(), s.raw());
-        if (touched_.insert(p).second) {
+        if (told && touched_.insert(p).second) {
             changed_.push_back(p);
             // Updates come from the block that was there (the moved block
             // at its old position, the destroyed block, the base).
@@ -186,12 +187,13 @@ public:
         // A registry block's saved block entity goes with it.
         if (has_block_entity(s.type()) || (s.is(BlockType::other) && ctx_.peek_block_entity(p))) ctx_.remove_block_entity(p);
         write(p, blocks::air(), false);
+        if (live(ctx_)) destroyed_.emplace_back(p, s);
         if (!vibration::dampens(s)) vibration::block(ctx_, vibration::Event::block_destroy, p); // sensor_machines
     }
     // Places a moving piston that turns into `carried` after the move.
-    void moving(BlockPos p, BlockState carried, Motion motion, bool sticky_type) {
+    void moving(BlockPos p, BlockState carried, Motion motion, bool sticky_type, bool told = true) {
         if (has_block_entity(ctx_.block(p).type())) ctx_.remove_block_entity(p);
-        write(p, blocks::moving_piston(motion.facing, sticky_type));
+        write(p, blocks::moving_piston(motion.facing, sticky_type), true, told);
         ctx_.create_block_entity(p, BlockType::moving_piston);
         auto* be = ctx_.block_entity(p);
         be->moving = carried.raw();
@@ -215,7 +217,10 @@ public:
         std::set<BlockPos> occupied;
         for (std::size_t i = structure.moved.size(); i-- > 0;) {
             const auto destination = structure.moved[i].relative(dir);
-            moving(destination, states[i], motion, false);
+            // The free cell a structure moves into is told of it only when the
+            // structure arrives (piston_fronts).
+            moving(destination, states[i], motion, false,
+                   !live(ctx_) || std::ranges::contains(structure.moved, destination));
             occupied.insert(destination);
         }
         if (head) {
@@ -230,6 +235,9 @@ public:
     }
     void finish() {
         for (auto p : placed_) on_placed(ctx_, p, ctx_.block(p), blocks::moving_piston(Direction::down, false));
+        // Dust that climbed to a destroyed wire lets go before any neighbor update (piston_fronts).
+        for (const auto& [p, s] : destroyed_) indirect_shapes(ctx_, p, s);
+        destroyed_.clear();
         for (auto p : changed_) notify_neighbors(ctx_, p, std::nullopt, causes_.at(p));
         placed_.clear();
         changed_.clear();
@@ -241,6 +249,7 @@ private:
     std::vector<BlockPos> changed_;
     std::map<BlockPos, BlockState> causes_;
     std::vector<BlockPos> placed_;
+    std::vector<std::pair<BlockPos, BlockState>> destroyed_;
 };
 
 bool extend(RuleContext& ctx, BlockPos pos, BlockState s) {

@@ -358,6 +358,11 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     // its water alone until it goes itself (attached_support).
     if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s) && !growth::tall_sea_grass(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
     switch (s.type()) {
+    // Flowing water flows again when a block that holds a source changes
+    // beside it, though that block tells only shapes (trapdoor_water).
+    case BlockType::water:
+        if (growth::live(ctx) && waterlogged(ctx.block(from))) schedule(ctx, TickList::fluid, target, BlockType::water, 5, 0);
+        break;
     case BlockType::observer:
         if (s.facing() == *d) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
         break;
