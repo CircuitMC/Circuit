@@ -111,6 +111,9 @@ struct GameData {
     // the trim registries); nullopt when the registries lack them. Set by
     // the server, which knows the components' encoding.
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::string_view material, std::string_view pattern)> trimmed;
+    // The trim material that a stack's own components name: nullopt without
+    // such a component, empty when it was removed or has no registry id.
+    std::function<std::optional<std::string>(const contracts::ComponentPatch&)> trim_material;
     // The level of an enchantment (an id of the synchronized registry) on a
     // stack; 0 when absent. Set by the server, which reads the components.
     std::function<long(const contracts::ItemStack&, std::uint32_t enchantment)> enchantment_level;
@@ -327,6 +330,13 @@ struct GameData {
     // An unopened shulker box can carry its table and seed instead of slots.
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::string_view, std::int64_t)>
         with_container_loot;
+    // The table and seed (0: none) of such a stack, and its other components.
+    struct SealedItem {
+        std::string table;
+        std::int64_t seed{};
+        contracts::ComponentPatch rest;
+    };
+    std::function<std::optional<SealedItem>(const contracts::ComponentPatch&)> container_loot_of;
     // Ordered bundle contents. No empty slots are allowed. A removed
     // component or an unrepresentable child must leave the item untouched.
     std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> bundle_of;

@@ -443,7 +443,7 @@ bool write(Tag& out, const Entity& e, const VersionBundle& bundle, const project
         out.set("Fire", Tag::short_(static_cast<std::int16_t>(clock.arrow_fire)));
         out.set("Health", Tag::float_(e.animal_health()));
         out.set("AbsorptionAmount", Tag::float_(0.f));
-        out.set("HurtTime", Tag::short_(p.restored_hurt ? p.restored_hurt : p.injury.hurt_time));
+        out.set("HurtTime", Tag::short_(p.restored_hurt ? p.restored_hurt : p.snow_contact.value_or(p.injury.hurt_time)));
         out.set("DeathTime", Tag::short_(p.injury.death_time));
     }
     write_attacker(out, e);

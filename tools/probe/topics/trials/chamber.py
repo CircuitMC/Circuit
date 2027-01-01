@@ -41,7 +41,7 @@ def run(context):
         raise ProbeError("structure has no saved trial spawner")
     watch = encounter.Watch(context)
     server.setup("fill 1 89 1 15 89 15 stone", "tp alice 8.5 90 11.5", "tp bob 11.5 90 8.5",
-                 "effect give alice resistance infinite 4 true", "effect give bob resistance infinite 4 true")
+                 "?effect give alice resistance infinite 4 true", "?effect give bob resistance infinite 4 true")
     server.step(10)
 
     def unlock(key, other, mode):
@@ -127,7 +127,7 @@ def run(context):
         result["loaded"] = encounter.passed(server.ask(f"execute if loaded {pos}"))
         server.load(x-16, z-16, x+16, z+16)
         server.setup(f"tp alice {x+.5} {y} {z+3.5}", f"tp bob {x+1.5} {y} {z+3.5}",
-                     "effect give bob resistance infinite 4 true", "data modify storage watch:log sweep set value 1b")
+                     "?effect give bob resistance infinite 4 true", "data modify storage watch:log sweep set value 1b")
         result["finish"] = [watch.take(200) for _ in range(4)]
         server.setup("data remove storage watch:log sweep")
         return result

@@ -22,7 +22,7 @@ def run(context):
 
     def reset():
         server.setup("?difficulty normal", "?gamemode spectator bob", "?gamemode survival alice",
-                     "?clear alice", "effect give alice resistance infinite 4 true")
+                     "?clear alice", "?effect give alice resistance infinite 4 true")
         watch.clear("?fill 3 -60 3 14 -54 14 air", "?fill 0 -61 0 16 -61 16 obsidian",
                     "tp bob 8.5 -58 14.5", "tp alice 8.5 -60 11.5 180 0")
 

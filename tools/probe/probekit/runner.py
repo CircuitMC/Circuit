@@ -42,10 +42,10 @@ class Settings:
     """Where things are on this machine. Nothing of it is written to a recording."""
 
     def __init__(self, recordings, work, jars, modules=None, circuit=None, java="java", memory="2G", port=None,
-                 keep=False):
+                 keep=False, turns=False):
         self.recordings, self.work, self.jars = Path(recordings), Path(work), jars
         self.modules, self.circuit, self.java, self.memory = modules, circuit, java, memory
-        self.port, self.keep = port, keep
+        self.port, self.keep, self.turns = port, keep, turns
 
     def server(self, kind, version, probe, directory):
         options = {"world": probe.data.get("world"), "seed": probe.seed, "port": self.port, "modules": self.modules}
@@ -60,7 +60,8 @@ class Settings:
             raise ProbeError("no circuit-server binary: use --circuit")
         if len(packs) > 1 or any(pack not in version.feature_packs for pack in packs):
             raise Unsupported("Circuit needs one known built-in experiment")
-        return CircuitServer(version, directory, self.circuit, jar, builtin=packs[0] if packs else None, **options)
+        return CircuitServer(version, directory, self.circuit, jar, builtin=packs[0] if packs else None, turns=self.turns,
+                             **options)
 
 
 def describe(probe, version, kind):

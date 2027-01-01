@@ -64,11 +64,11 @@ def run(context):
         # Choose the nearer side of the frame from its facing.
         dx, dz = {2: (0, -1), 3: (0, 1), 4: (-1, 0), 5: (1, 0)}.get(frame.get("Facing"), (0, 1))
         server.setup(END + f"tp alice {x+2*dx} {y-1} {z+2*dz}", END + f"tp bob {x+4*dx} {y} {z+4*dz}",
-                     "gamemode survival alice", "effect give alice resistance infinite 4 true")
+                     "gamemode survival alice", "?effect give alice resistance infinite 4 true")
         encounter.full(server, "alice")
         before = watch.take(8)
         identity = str(UUID(bytes=b"".join(n.to_bytes(4, "big", signed=True) for n in frame["UUID"])))
-        target = next((v["entityId"] for part in (before, visit) for _, k, v in part["views"]["alice"]["events"]
+        target = next((v["entityId"] for part in (before, visit) for _, k, v, *_ in part["views"]["alice"]["events"]
                        if k == "spawn_entity" and v["objectUUID"] == identity), None)
         if target is None:
             raise ProbeError("frame not tracked by Alice")

@@ -18,7 +18,7 @@ def run(context):
     server = context.server
     watch = encounter.Watch(context)
     server.setup("gamemode spectator bob", "tp bob 14.5 -58 12.5", "tp alice 12.5 -60 8.5",
-                 "effect give alice resistance infinite 4 true")
+                 "?effect give alice resistance infinite 4 true")
 
     def open_shell():
         server.setup("?difficulty normal")

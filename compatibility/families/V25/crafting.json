@@ -8,7 +8,6 @@
   "impl": "partial",
   "evidence": "compared",
   "deviations": [
-    "recipes whose results carry components (suspicious stew) make nothing",
     "among several kinds of items for one ingredient, placing a recipe from the book takes them in the order the inventory first holds them; the official servers' choice varies from run to run",
     "the recipes unlocked in one tick come in advancement id order (the official servers' order varies). Only v15 sends advancement updates",
     "placing a recipe from the book sends the grid's result once when it changed; the official servers send it again for each grid change the placement makes (the same window either way)",

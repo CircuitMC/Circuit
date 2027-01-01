@@ -602,6 +602,7 @@ bool shulker_keeps_contents(RuleContext& ctx);
 struct ContainerContents {
     std::vector<ItemStack> slots;
     contracts::ComponentPatch components;
+    DeferredLoot loot{};
 };
 bool has_block_payload(const contracts::ComponentPatch& patch) noexcept;
 std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockState state);

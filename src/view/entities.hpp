@@ -269,9 +269,8 @@ private:
         std::unique_ptr<DragonImage> dragon{};
     };
     struct Mount {
-        std::array<gameplay::BoatSeat, 4> seats{};
-        std::array<std::int32_t, 4> sent{};
-        std::size_t count{};
+        std::vector<gameplay::BoatSeat> seats{};
+        std::vector<std::int32_t> sent{};
     };
     struct Link {
         entity::Uuid holder{};

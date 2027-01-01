@@ -29,9 +29,9 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
         be.slots.resize(27);
         const auto prior = encode_column(column, 55);
         require(prior.at(11) != std::byte{159}, "ordinary empty inventories use the old representation");
-        for (const auto seed : {INT64_MIN, std::int64_t{-57}, std::int64_t{1}, INT64_MAX}) {
+        for (const auto seed : {INT64_MIN, std::int64_t{-57}, std::int64_t{0}, std::int64_t{1}, INT64_MAX}) {
             be.loot = {DeferredLoot::Table::spawn_bonus_chest, seed};
-            require(be.valid_loot(), "nonzero signed seed");
+            require(be.valid_loot(), "signed seed");
             const auto bytes = encode_column(column, 55);
             require(bytes.at(11) == std::byte{159} && decode_column(bytes, key, 55) == circuit::test::column_payload(column), "column round trip");
             auto bad = bytes;
@@ -62,14 +62,14 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
         const auto& rules = **BundleRegistry::select_for_replay(game, portal_rules);
         const auto type = registry::find_block(rules.schema.content_release, "decorated_pot").value();
         const auto pot = BlockState::registered(registry::block(type).default_state);
-        for (auto block : {blocks::hopper(), blocks::shulker_box(Direction::up), blocks::dispenser(Direction::north),
+        for (const std::int64_t seed : {-471, 0}) for (auto block : {blocks::hopper(), blocks::shulker_box(Direction::up), blocks::dispenser(Direction::north),
                            blocks::dispenser(Direction::south, true), pot}) {
             be = {};
             column.blocks.front().second = block.raw();
             be.kind = block.type();
             if (block == pot) be.pot_sherds = brick_sides;
             be.slots.resize(block == pot ? 1 : container_size(be.kind));
-            be.loot = {DeferredLoot::Table::named, -471, "lab:structure/treasure"};
+            be.loot = {DeferredLoot::Table::named, seed, "lab:structure/treasure"};
             if (block.is(BlockType::hopper)) be.cooldown = -1;
             require(be.valid_loot(), "valid unopened structure inventory");
             auto bytes = encode_column(column, 55);
@@ -91,8 +91,6 @@ CIRCUIT_TEST("sealed chest marker 159 round trips signed seeds and disappears af
         be.kind = BlockType::chest;
         column.blocks.front().second = blocks::chest().raw();
         be.loot = {DeferredLoot::Table::spawn_bonus_chest, 1};
-        be.loot.seed = 0;
-        require(!be.valid_loot(), "zero would draw new entropy");
         be.loot = {DeferredLoot::Table::none, 1};
         require(!be.valid_loot(), "orphan seed");
         be.loot = {DeferredLoot::Table::spawn_bonus_chest, 1};

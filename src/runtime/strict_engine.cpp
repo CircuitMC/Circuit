@@ -195,6 +195,11 @@ public:
         for (const auto& [name, state] : world_.level(contracts::DimensionId::overworld).sequences) names.push_back(name);
         return names;
     }
+    std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
+                                                            const gameplay::SequenceIdHash& hash) const override {
+        require_complete();
+        return world_.sequence_of(id, hash);
+    }
     std::vector<std::string> scheduled_functions() const override {
         require_complete();
         std::set<std::string> names;

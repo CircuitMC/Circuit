@@ -58,6 +58,14 @@ struct Trial {
         t.ticks(3);
         return t;
     }
+    // The text of what the server said since this was last asked.
+    std::string said() {
+        std::string out;
+        for (const auto& frame : h->selected({h->packet("system_chat")}))
+            for (const auto byte : frame)
+                if (const auto c = static_cast<char>(byte); c >= ' ' && c < 127) out += c;
+        return out;
+    }
     void ticks(int n) { while (n-- > 0) h->tick(); }
     void run(std::string_view command) {
         h->command(command);
@@ -68,6 +76,17 @@ struct Trial {
         h->confirm(++teleports);
         h->tick();
     }
+    // Confirms every place that the server has set since this was last called,
+    void arrive() {
+        for (const auto& frame : h->selected(h->id, places, {h->packet("player_position")})) {
+            protocol::Reader in(frame);
+            (void)in.varint();
+            h->confirm(in.varint().value());
+        }
+        h->calm(0); // and that the player is still there
+        h->tick();
+    }
+    std::size_t places{};
     void move(double x, double y, double z, bool ground) {
         h->input(h->play("move_player_pos_rot").f64(x).f64(y).f64(z).f32(0).f32(0).u8(ground).take());
         h->tick();

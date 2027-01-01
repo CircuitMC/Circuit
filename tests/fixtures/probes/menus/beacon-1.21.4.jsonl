@@ -1,0 +1,126 @@
+{"probe": "menus/beacon", "revision": "515aad0b50c12361", "version": "1.21.4"}
+{"case": "speed, level 1", "value": {"choice": [["slot", 0, null], ["property", 1, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "speed, level 1: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:speed\"", "secondary_effect": null}}
+{"case": "speed, level 1: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "speed, level 1: dropped", "value": []}
+{"case": "speed, level 1: effects", "value": ["speed"]}
+{"case": "shift click a stack of three", "value": {"choice": [], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {"1": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "shift click a stack of three: stored", "value": {"Levels": "1", "primary_effect": null, "secondary_effect": null}}
+{"case": "shift click a stack of three: inventory", "value": {"slots": "[{count: 3, Slot: 9b, id: \"minecraft:diamond\"}]"}}
+{"case": "shift click a stack of three: dropped", "value": []}
+{"case": "shift click a stack of three: effects", "value": []}
+{"case": "shift click one", "value": {"choice": [["slot", 0, null], ["property", 1, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 1]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {"0": ["diamond", 1]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "shift click one: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:speed\"", "secondary_effect": null}}
+{"case": "shift click one: inventory", "value": {"slots": "[]"}}
+{"case": "shift click one: dropped", "value": []}
+{"case": "shift click one: effects", "value": ["speed"]}
+{"case": "left click a stack of three", "value": {"choice": [["slot", 0, null], ["property", 1, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "left click a stack of three: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:speed\"", "secondary_effect": null}}
+{"case": "left click a stack of three: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "left click a stack of three: dropped", "value": []}
+{"case": "left click a stack of three: effects", "value": ["speed"]}
+{"case": "without payment", "value": {"choice": [], "opened": [["open", "beacon"], ["items", {}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": []}}
+{"case": "without payment: stored", "value": {"Levels": "1", "primary_effect": null, "secondary_effect": null}}
+{"case": "without payment: inventory", "value": {"slots": "[]"}}
+{"case": "without payment: dropped", "value": []}
+{"case": "without payment: effects", "value": []}
+{"case": "strength at level 1", "value": {"choice": [["slot", 0, null], ["property", 1, 5]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "strength at level 1: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:strength\"", "secondary_effect": null}}
+{"case": "strength at level 1: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "strength at level 1: dropped", "value": []}
+{"case": "strength at level 1: effects", "value": ["strength"]}
+{"case": "jump boost at level 2", "value": {"choice": [["slot", 0, null], ["property", 1, 8]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 2], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 2], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 2], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 2], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "jump boost at level 2: stored", "value": {"Levels": "2", "primary_effect": "\"minecraft:jump_boost\"", "secondary_effect": null}}
+{"case": "jump boost at level 2: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "jump boost at level 2: dropped", "value": []}
+{"case": "jump boost at level 2: effects", "value": ["jump_boost"]}
+{"case": "regeneration as primary", "value": {"choice": [["slot", 0, null], ["property", 1, 10]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "regeneration as primary: stored", "value": {"Levels": "4", "primary_effect": "\"minecraft:regeneration\"", "secondary_effect": null}}
+{"case": "regeneration as primary: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "regeneration as primary: dropped", "value": []}
+{"case": "regeneration as primary: effects", "value": ["regeneration"]}
+{"case": "nothing", "value": {"choice": [["slot", 0, null]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "nothing: stored", "value": {"Levels": "1", "primary_effect": null, "secondary_effect": null}}
+{"case": "nothing: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "nothing: dropped", "value": []}
+{"case": "nothing: effects", "value": []}
+{"case": "nothing over a set one", "value": {"choice": [["slot", 0, null], ["property", 1, 0]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 1], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 1], ["property", 1, 1], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 1], ["property", 1, 1], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 1], ["property", 1, 1], ["property", 2, 0]]}}
+{"case": "nothing over a set one: stored", "value": {"Levels": "1", "primary_effect": null, "secondary_effect": null}}
+{"case": "nothing over a set one: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "nothing over a set one: dropped", "value": []}
+{"case": "nothing over a set one: effects", "value": []}
+{"case": "speed twice at level 4", "value": {"choice": [["slot", 0, null], ["property", 1, 1], ["property", 2, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "speed twice at level 4: stored", "value": {"Levels": "4", "primary_effect": "\"minecraft:speed\"", "secondary_effect": "\"minecraft:speed\""}}
+{"case": "speed twice at level 4: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "speed twice at level 4: dropped", "value": []}
+{"case": "speed twice at level 4: effects", "value": ["speed"]}
+{"case": "speed twice at level 1", "value": {"choice": [["slot", 0, null], ["property", 1, 1], ["property", 2, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "speed twice at level 1: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:speed\"", "secondary_effect": "\"minecraft:speed\""}}
+{"case": "speed twice at level 1: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "speed twice at level 1: dropped", "value": []}
+{"case": "speed twice at level 1: effects", "value": ["speed"]}
+{"case": "speed and regeneration at level 4", "value": {"choice": [["slot", 0, null], ["property", 1, 1], ["property", 2, 10]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "speed and regeneration at level 4: stored", "value": {"Levels": "4", "primary_effect": "\"minecraft:speed\"", "secondary_effect": "\"minecraft:regeneration\""}}
+{"case": "speed and regeneration at level 4: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "speed and regeneration at level 4: dropped", "value": []}
+{"case": "speed and regeneration at level 4: effects", "value": ["regeneration", "speed"]}
+{"case": "speed and regeneration at level 3", "value": {"choice": [["slot", 0, null], ["property", 1, 1], ["property", 2, 10]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 3], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 3], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 3], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 3], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "speed and regeneration at level 3: stored", "value": {"Levels": "3", "primary_effect": "\"minecraft:speed\"", "secondary_effect": "\"minecraft:regeneration\""}}
+{"case": "speed and regeneration at level 3: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "speed and regeneration at level 3: dropped", "value": []}
+{"case": "speed and regeneration at level 3: effects", "value": ["speed"]}
+{"case": "speed and haste at level 4", "value": {"choice": [["slot", 0, null], ["property", 1, 1], ["property", 2, 3]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "speed and haste at level 4: stored", "value": {"Levels": "4", "primary_effect": "\"minecraft:speed\"", "secondary_effect": "\"minecraft:haste\""}}
+{"case": "speed and haste at level 4: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "speed and haste at level 4: dropped", "value": []}
+{"case": "speed and haste at level 4: effects", "value": ["haste", "speed"]}
+{"case": "regeneration only as secondary", "value": {"choice": [["slot", 0, null], ["property", 2, 10]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "regeneration only as secondary: stored", "value": {"Levels": "4", "primary_effect": null, "secondary_effect": "\"minecraft:regeneration\""}}
+{"case": "regeneration only as secondary: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "regeneration only as secondary: dropped", "value": []}
+{"case": "regeneration only as secondary: effects", "value": []}
+{"case": "nausea", "value": {"choice": [["slot", 0, null]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "nausea: stored", "value": {"Levels": "4", "primary_effect": null, "secondary_effect": null}}
+{"case": "nausea: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "nausea: dropped", "value": []}
+{"case": "nausea: effects", "value": []}
+{"case": "nausea secondary", "value": {"choice": [["slot", 0, null], ["property", 1, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 4], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "nausea secondary: stored", "value": {"Levels": "4", "primary_effect": "\"minecraft:speed\"", "secondary_effect": null}}
+{"case": "nausea secondary: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "nausea secondary: dropped", "value": []}
+{"case": "nausea secondary: effects", "value": ["speed"]}
+{"case": "level 0", "value": {"choice": [["slot", 0, null], ["property", 1, 1]], "opened": [["open", "beacon"], ["items", {"28": ["diamond", 3]}, null], ["property", 0, 0], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["diamond", 3]], ["property", 0, 0], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1]}, ["diamond", 2]], ["property", 0, 0], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["diamond", 1], "28": ["diamond", 2]}, null], ["property", 0, 0], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "level 0: stored", "value": {"Levels": "0", "primary_effect": "\"minecraft:speed\"", "secondary_effect": null}}
+{"case": "level 0: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:diamond\"}]"}}
+{"case": "level 0: dropped", "value": []}
+{"case": "level 0: effects", "value": []}
+{"case": "stick", "value": {"choice": [], "opened": [["open", "beacon"], ["items", {"28": ["stick", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["stick", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {}, ["stick", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"28": ["stick", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "stick: stored", "value": {"Levels": "1", "primary_effect": null, "secondary_effect": null}}
+{"case": "stick: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:stick\"}]"}}
+{"case": "stick: dropped", "value": []}
+{"case": "stick: effects", "value": []}
+{"case": "pay emerald", "value": {"choice": [["slot", 0, null], ["property", 1, 3]], "opened": [["open", "beacon"], ["items", {"28": ["emerald", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["emerald", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["emerald", 1]}, ["emerald", 1]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["emerald", 1], "28": ["emerald", 1]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "pay emerald: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:haste\"", "secondary_effect": null}}
+{"case": "pay emerald: inventory", "value": {"slots": "[{count: 1, Slot: 0b, id: \"minecraft:emerald\"}]"}}
+{"case": "pay emerald: dropped", "value": []}
+{"case": "pay emerald: effects", "value": ["haste"]}
+{"case": "pay gold_ingot", "value": {"choice": [["slot", 0, null], ["property", 1, 3]], "opened": [["open", "beacon"], ["items", {"28": ["gold_ingot", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["gold_ingot", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["gold_ingot", 1]}, ["gold_ingot", 1]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["gold_ingot", 1], "28": ["gold_ingot", 1]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "pay gold_ingot: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:haste\"", "secondary_effect": null}}
+{"case": "pay gold_ingot: inventory", "value": {"slots": "[{count: 1, Slot: 0b, id: \"minecraft:gold_ingot\"}]"}}
+{"case": "pay gold_ingot: dropped", "value": []}
+{"case": "pay gold_ingot: effects", "value": ["haste"]}
+{"case": "pay iron_ingot", "value": {"choice": [["slot", 0, null], ["property", 1, 3]], "opened": [["open", "beacon"], ["items", {"28": ["iron_ingot", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["iron_ingot", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["iron_ingot", 1]}, ["iron_ingot", 1]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["iron_ingot", 1], "28": ["iron_ingot", 1]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "pay iron_ingot: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:haste\"", "secondary_effect": null}}
+{"case": "pay iron_ingot: inventory", "value": {"slots": "[{count: 1, Slot: 0b, id: \"minecraft:iron_ingot\"}]"}}
+{"case": "pay iron_ingot: dropped", "value": []}
+{"case": "pay iron_ingot: effects", "value": ["haste"]}
+{"case": "pay netherite_ingot", "value": {"choice": [["slot", 0, null], ["property", 1, 3]], "opened": [["open", "beacon"], ["items", {"28": ["netherite_ingot", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["netherite_ingot", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["netherite_ingot", 1]}, ["netherite_ingot", 1]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"0": ["netherite_ingot", 1], "28": ["netherite_ingot", 1]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "pay netherite_ingot: stored", "value": {"Levels": "1", "primary_effect": "\"minecraft:haste\"", "secondary_effect": null}}
+{"case": "pay netherite_ingot: inventory", "value": {"slots": "[{count: 1, Slot: 0b, id: \"minecraft:netherite_ingot\"}]"}}
+{"case": "pay netherite_ingot: dropped", "value": []}
+{"case": "pay netherite_ingot: effects", "value": ["haste"]}
+{"case": "pay copper_ingot", "value": {"choice": [], "opened": [["open", "beacon"], ["items", {"28": ["copper_ingot", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]], "payment": [["items", {}, ["copper_ingot", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {}, ["copper_ingot", 2]], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0], ["items", {"28": ["copper_ingot", 2]}, null], ["property", 0, 1], ["property", 1, 0], ["property", 2, 0]]}}
+{"case": "pay copper_ingot: stored", "value": {"Levels": "1", "primary_effect": null, "secondary_effect": null}}
+{"case": "pay copper_ingot: inventory", "value": {"slots": "[{count: 2, Slot: 0b, id: \"minecraft:copper_ingot\"}]"}}
+{"case": "pay copper_ingot: dropped", "value": []}
+{"case": "pay copper_ingot: effects", "value": []}

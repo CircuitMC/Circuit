@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 
 from . import ProbeError
@@ -48,6 +49,17 @@ class Reports:
             raise ProbeError(f"{self.version} has no registry {registry}")
         return {entry["protocol_id"]: name.removeprefix("minecraft:")
                 for name, entry in self.tables[f"minecraft:{registry}"]["entries"].items()}
+
+    def resources(self, directory):
+        """The ids of the built-in data pack files below `directory`, e.g. loot_table."""
+        if not self.jar or file_hash(self.jar, "sha1") != self.version.server_sha1:
+            raise ProbeError(f"names of built-in data files need the jar of {self.version}")
+        with zipfile.ZipFile(self.jar) as outer:
+            inner = next(name for name in outer.namelist() if name.startswith("META-INF/versions/") and name.endswith(".jar"))
+            with outer.open(inner) as stream, zipfile.ZipFile(stream) as server:
+                prefix = f"data/minecraft/{directory}/"
+                return sorted(name.removeprefix(prefix).removesuffix(".json") for name in server.namelist()
+                              if name.startswith(prefix) and name.endswith(".json"))
 
     def default_states(self):
         """{block: its default state} in the form of states()."""
