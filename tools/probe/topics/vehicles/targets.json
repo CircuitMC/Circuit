@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Every projectile against every kind of target",
+  "families": ["V21"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-32, -32, 127, 127]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0, "mob_loot": false}
+}
