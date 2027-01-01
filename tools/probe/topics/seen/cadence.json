@@ -2,7 +2,7 @@
   "schema": "circuit-probe-1",
   "title": "In which ticks and by which packets a viewer learns that something moved",
   "families": ["V32"],
-  "needs": ["client", "ticks"],
+  "needs": ["client"],
   "requires": [],
   "minutes": 4,
   "seed": 0,
