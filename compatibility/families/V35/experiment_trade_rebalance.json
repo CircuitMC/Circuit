@@ -6,7 +6,7 @@
   ],
   "impl": "partial",
   "evidence": "none",
-  "note": "The selected pack affects trade generation. The offers of villagers and wandering traders replay the recording villages/offers_rebalance of both releases; villages/stock_rebalance is recorded and compared with the probe tool.",
+  "note": "The selected pack affects trade generation. The offers of villagers and wandering traders replay the recording villages/offers_rebalance of both releases; villages/stock_rebalance is recorded on the official servers and not compared yet.",
   "sources": [
     "src/gameplay/village_trade.cpp",
     "src/gameplay/trader_stock.cpp",
