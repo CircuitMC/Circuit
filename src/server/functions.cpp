@@ -1687,8 +1687,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     }
     if (args.front() == "forceload") {
         const auto tail = text.substr(args.front().data() - text.data());
-        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) || !view::valid_forceload(tail))
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || !view::valid_forceload(tail))
             return std::unexpected("expected a supported forced chunk command");
         step.action = ForceLine{std::string(tail)};
         return step;
@@ -1703,8 +1702,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     }
     if (args.front() == "attribute") {
         const auto tail = text.substr(args.front().data() - text.data());
-        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) || !view::parse_attribute(tail, args))
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || !view::parse_attribute(tail, args))
             return std::unexpected("expected a supported player attribute query");
         step.action = AttributeLine{std::string(tail)};
         return step;
@@ -1719,8 +1717,6 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
             if (!read) return std::unexpected("invalid boss bar query");
             line.command = std::move(*read);
         } else {
-            if (std::ranges::any_of(step.modifiers, needs_number))
-                return std::unexpected("unknown numeric result for a boss bar change");
             // Keep only the selector unresolved. An omitted audience is
             // already a valid write that clears the membership.
             if (args.size() == 5 && args[1] == "set" && args[3] == "players") {
@@ -1743,7 +1739,6 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         const auto tail = text.substr(args.front().data() - text.data());
         view::CommandEffect effect{};
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) ||
             view::parse_effect(effect, tail, args, bundle.protocol, 0, 0) || !valid_execution_target(effect.target, true))
             return std::unexpected("expected a supported effect command");
         step.action = EffectLine{std::string(tail)};
@@ -5999,7 +5994,8 @@ struct Plan {
         target_budget -= count;
         CommandQueue writes;
         protocol::nbt::Tag output;
-        const bool ok = view::plan_forceload(*report.forced, writes, source.bundle, frame.level, origin(frame), line.text, output);
+        std::int32_t result{};
+        const bool ok = view::plan_forceload(*report.forced, writes, source.bundle, frame.level, origin(frame), line.text, output, result);
         for (auto& command : writes.drain())
             if (!queue_body(frame.level, std::move(command.body))) return std::unexpected("Too many forced chunk changes.");
         if (top) report.reply = Reply::group;
@@ -6007,7 +6003,7 @@ struct Plan {
             if (!feedback_budget.spend(output)) return std::unexpected("Forced chunk reply too large.");
             report.feedback.push_back(std::move(output));
         }
-        return deliver(frame, ok, 0);
+        return deliver(frame, ok, result);
     }
 
     std::expected<void, std::string> attribute_action(const AttributeLine& line, const Frame& frame, bool top, bool fork) {
@@ -6025,7 +6021,8 @@ struct Plan {
             !source.open_inventory((*player)->key, inventory) || !inventory.avatar)
             return std::unexpected("Wait for earlier player changes.");
         const auto values = gameplay::player::attributes(inventory, source.inventory_data);
-        auto reply = view::attribute_reply(*query, (*player)->name, values[static_cast<std::size_t>(query->attribute)]);
+        const auto& current = values[static_cast<std::size_t>(query->attribute)];
+        auto reply = view::attribute_reply(*query, (*player)->name, current);
         if (top) report.reply = Reply::group;
         if (top || (fork && reply)) {
             auto output = reply ? std::move(*reply) :
@@ -6033,7 +6030,7 @@ struct Plan {
             if (!feedback_budget.spend(output)) return std::unexpected("Attribute output too large.");
             report.feedback.push_back(std::move(output));
         }
-        return deliver(frame, reply.has_value(), 0);
+        return deliver(frame, reply.has_value(), reply ? view::attribute_result(*query, current) : 0);
     }
 
     std::expected<void, std::string> bar_action(const BarLine& line, const Frame& frame, bool top, bool fork) {
@@ -6125,9 +6122,16 @@ struct Plan {
         }
         if (visible && !answer(view::boss_success(change, removed ? *removed : *bars->find(change.id), modern, names)))
             return std::unexpected("Boss bar output too large.");
+        // The new number, the new audience or how many bars there are now. The rest of the changes store zero.
+        std::int32_t number{};
+        if (const auto* value = std::get_if<BossMutation::Value>(&change.write)) number = value->amount;
+        else if (const auto* maximum = std::get_if<BossMutation::Maximum>(&change.write)) number = maximum->amount;
+        else if (const auto* players = std::get_if<BossMutation::Players>(&change.write)) number = static_cast<std::int32_t>(players->members.size());
+        else if (std::holds_alternative<BossMutation::Create>(change.write) || std::holds_alternative<BossMutation::Remove>(change.write))
+            number = static_cast<std::int32_t>(bars->entries().size());
         if (++bar_writes > 4096 || !queue_body(DimensionId::overworld, std::move(change)))
             return std::unexpected("Too many boss bar writes.");
-        return deliver(frame, true, 0);
+        return deliver(frame, true, number);
     }
 
     std::expected<void, std::string> effect_action(const EffectLine& line, const Frame& frame, bool top, bool fork) {
@@ -6155,7 +6159,8 @@ struct Plan {
             if (!board) return std::unexpected(board.error());
             effect.scores = *board;
         }
-        auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications);
+        std::int32_t reached{};
+        auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications, reached);
         if (!reply) return std::unexpected("Effect delivery exceeds the command budget.");
         if (reply->type() == protocol::nbt::TagType::end)
             return refuse({effect.kind == view::CommandEffect::Kind::play ? "commands.playsound.failed" :
@@ -6166,7 +6171,7 @@ struct Plan {
             report.feedback.push_back(std::move(*reply));
         }
         if (top) report.reply = Reply::group;
-        return deliver(frame, true, 0);
+        return deliver(frame, true, reached);
     }
 
     std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {

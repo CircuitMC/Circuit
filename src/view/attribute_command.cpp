@@ -71,7 +71,7 @@ std::expected<AttributeQuery, CommandError> parse_attribute(std::string_view tex
     if (i == args.size()) return request;
 
     // The optional scale controls the integer command result, not the
-    // chat component. This entry point only emits the unscaled value.
+    // chat component.
     const auto token = args[i];
     const auto number = token.substr(0, token.find_first_not_of("0123456789.-"));
     if (number.empty()) return std::unexpected(CommandError{translated("parsing.double.expected"), at(i)});
@@ -82,6 +82,7 @@ std::expected<AttributeQuery, CommandError> parse_attribute(std::string_view tex
     if (number != token)
         return std::unexpected(CommandError{translated("command.expected.separator"), at(i) + number.size()});
     if (++i != args.size()) return unexpected(i);
+    request.scale = scale;
     return request;
 }
 
@@ -170,6 +171,14 @@ void Sessions::attribute_command(Player& sender, std::string_view text, std::spa
     auto reply = attribute_reply(*query, player->profile.name, *current);
     if (!reply) return fail(reply.error());
     out.send(sender.id, wire_.system_chat(*reply));
+}
+
+std::int32_t attribute_result(const AttributeQuery& query, const attr::Instance& current) {
+    double value = query.base ? attr::base(query.attribute) : attr::value(current);
+    if (!query.modifier.empty())
+        for (const auto& mod : current.modifiers)
+            if (canonical(mod.id) == query.modifier) value = mod.amount;
+    return static_cast<std::int32_t>(std::clamp(value * query.scale, double(INT32_MIN), double(INT32_MAX)));
 }
 
 std::expected<Tag, CommandError> attribute_reply(const AttributeQuery& query, std::string_view name,
