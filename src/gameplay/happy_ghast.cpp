@@ -154,9 +154,9 @@ void advance(RuleContext& ctx, Entity& e) {
     auto& h = std::get<HappyGhastData>(p.data);
     if (!m.health) return;
     e.fall_distance = 0;
-    if (m.health < 20.f && e.tick_count % 20 == 0 &&
+    if (m.health < e.maximum_health() && e.tick_count % 20 == 0 &&
         (e.tick_count % 600 == 0 || exposed(ctx, e.position)))
-        m.health = std::min(20.f, m.health + 1.f);
+        m.health = std::min(e.maximum_health(), m.health + 1.f);
     if (p.age == -1) {
         a.flight_goal.reset();
         a.flight_delay = 0;

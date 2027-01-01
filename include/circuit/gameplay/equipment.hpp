@@ -53,6 +53,9 @@ std::string_view armor_modifier(Slot s) noexcept;
 // The slot's name: mainhand, offhand, feet, legs, chest or head (what an
 // enchantment's modifier id ends in: client/ench_attributes).
 std::string_view slot_name(Slot s) noexcept;
+// Whether a slot group of an attribute modifier (its index in any, mainhand,
+// offhand, hand, feet, legs, chest, head, armor, body, saddle) has the slot.
+bool in_group(Slot s, std::uint8_t group) noexcept;
 // What a weapon or tool gives in the main hand: the attack damage and speed
 // it adds to a hand's 1 and 4 (the base_attack_damage and base_attack_speed
 // modifiers).

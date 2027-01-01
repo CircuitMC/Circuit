@@ -139,7 +139,7 @@ bool accessible(RuleContext& ctx, contracts::PlayerKey player, EntityId id, bool
     const auto q = a.position;
     const auto square = [](double x) { return x*x; };
     if (!opening) return square(p.x-q.x) + square(p.y-q.y) + square(p.z-q.z) < 64.;
-    const auto y = q.y + 1.62;
+    const auto y = q.y + player::tall(1.62, player::stance(a));
     const auto reach = a.game_mode == 1 ? 6. : 4.5;
     return square(std::max(0., std::abs(p.x-q.x) - .49)) +
            square(y - std::clamp(y, p.y, p.y + .7)) +

@@ -28,6 +28,8 @@ std::vector<WorldOperation> samples() {
             RunCommand{"function d:me", {7, 8}},
             SummonData{"minecraft:pig", {1.5, 60, -2.5}, std::string("\x0a\0", 2)},
             SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
+            SetAttribute{user(), AttributeKey::scale, SetAttribute::Write::modifier_add, -0.5, "ev:x",
+                         AttributeOperation::add_multiplied_total},
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
@@ -42,11 +44,11 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 16, "one sample per published id, and a second MoveActors");
+    require(all.size() == 17, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 15 ? i + 1 : std::size_t{11};
+        const auto id = i < 16 ? i + 1 : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
@@ -77,6 +79,27 @@ CIRCUIT_TEST("replay tag 303 carries every operation with its stores and only th
         require(!supports_extensions(input.commands, old), "old rules reject the tag");
     CommandQueue queue;
     for (const auto& command : input.commands) require(bool(queue.admit(command.body, command.dimension)), "admitted");
+}
+
+CIRCUIT_TEST("replay tag 326 carries attribute writes and no other operation") {
+    using Write = SetAttribute::Write;
+    for (const auto& op : {SetAttribute{user(), AttributeKey::max_health, Write::base_set, -1e300},
+                           SetAttribute{pig(4), AttributeKey::waypoint_receive_range, Write::base_reset},
+                           SetAttribute{user(), AttributeKey::armor, Write::modifier_add, -0.0, "minecraft:a/b",
+                                        AttributeOperation::add_multiplied_base},
+                           SetAttribute{user(), AttributeKey::armor, Write::modifier_remove, 0, "minecraft:a/b"}}) {
+        const TickInput input{1, {{1, framed(op)}}};
+        auto bytes = encode_tick_input(input);
+        require(bytes[20] == std::byte{255} && bytes[21] == std::byte{0x46} && bytes[22] == std::byte{1}, "tag 326");
+        require(decode_tick_input(bytes) == input, "exact record");
+        for (std::size_t size = 0; size < bytes.size(); ++size)
+            require(!decode_tick_input(std::span(bytes).first(size)), "incomplete write");
+        bytes[21] = std::byte{0x2F};
+        require(!decode_tick_input(bytes), "tag 303 refuses it");
+    }
+    auto other = encode_tick_input({1, {{1, framed(ClearSchedule{"t:say", false})}}});
+    other[21] = std::byte{0x46};
+    require(!decode_tick_input(other), "tag 326 takes nothing else");
 }
 
 CIRCUIT_TEST("an operation at each limit is admitted and readable, one past it is refused") {
@@ -142,6 +165,18 @@ CIRCUIT_TEST("an operation at each limit is admitted and readable, one past it i
     check(RunCommand{"", {1, 2}}, false);
     check(RunCommand{"function a:b", {}}, false);
     check(EnchantAction{"minecraft:sharpness", 256, {pig(1)}}, false);
+    using Write = SetAttribute::Write;
+    constexpr auto key = AttributeKey::scale;
+    constexpr auto never = std::numeric_limits<double>::infinity();
+    check(SetAttribute{user(), key, Write::modifier_add, 1, id(SavedAttributes::max_id)}, true);
+    check(SetAttribute{user(), key, Write::modifier_add, 1, id(SavedAttributes::max_id + 1)}, false);
+    check(SetAttribute{user(), key, Write::modifier_add, 1, "x"}, false);
+    check(SetAttribute{user(), key, Write::modifier_add, never, "a:b"}, false);
+    check(SetAttribute{user(), key, Write::base_set, std::numeric_limits<double>::quiet_NaN()}, false);
+    check(SetAttribute{user(), key, Write::base_set, 1, "a:b"}, false);
+    check(SetAttribute{user(), key, Write::base_reset, 1}, false);
+    check(SetAttribute{user(), AttributeKey::count, Write::base_reset}, false);
+    check(SetAttribute{{}, key, Write::base_reset}, false);
     check(DamageAction{pig(1), -1.f, "minecraft:generic"}, false);
     check(DamageAction{pig(1), std::numeric_limits<float>::infinity(), "minecraft:generic"}, false);
     check(DamageAction{pig(1), 1.f, "minecraft:generic", {}, {}, pig(2)}, false);

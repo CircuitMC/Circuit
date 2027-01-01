@@ -742,7 +742,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     } else if (life.dead && a.dead_ticks < 20 && ++a.dead_ticks == 20) {
         avatar_hide(p, true, out);
         auto eye = p.position;
-        eye.y += 1.62;
+        eye.y += player::tall(1.62, a.scale());
         admit(CloseContainer{key, eye, {}, true, client.window ? client.window->location() : std::nullopt}, {p.id});
         client.window.reset();
     }
@@ -877,7 +877,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             const auto state = engine.block(p.dimension, cell);
             if (!state) return {};
             return physics::collision_boxes(*state, cell, bundle_);
-        });
+        }, player::scale(life));
     } else a.forced_pose = 0;
     // The burning flag follows health. Fire from a direct attack reaches
     // the player in the same update as that attack's delayed health.
@@ -1042,7 +1042,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             if (std::ranges::find(replaced, mod.id) != replaced.end()) return true;
             const auto suffix = mod.id.rfind('/');
             return suffix != std::string_view::npos &&
-                   std::ranges::find(enchanted_slots, mod.id.substr(suffix + 1)) != enchanted_slots.end();
+                   std::ranges::find(enchanted_slots, std::string_view(mod.id).substr(suffix + 1)) != enchanted_slots.end();
         }) != 0;
         for (auto id : changes) {
             const auto effect = attributes::effect_modifier(id, 0);

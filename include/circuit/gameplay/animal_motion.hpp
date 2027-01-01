@@ -53,10 +53,10 @@ struct AnimalMotionEffects {
 
     [[nodiscard]] float jump_velocity() const noexcept { return .42f + .1f * jump_boost; }
 
-    [[nodiscard]] double safe_fall_distance() const noexcept {
-        const auto base = attributes::base(attributes::Attribute::safe_fall_distance);
+    // What Jump Boost adds to the distance that a fall may have.
+    [[nodiscard]] double safe_fall_bonus() const noexcept {
         const auto jump = jump_modifier();
-        return jump ? base + jump->amount : base;
+        return jump ? jump->amount : 0.;
     }
 
 private:

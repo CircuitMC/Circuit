@@ -481,7 +481,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     bool seen{};
     const auto eye = [&](const Presence& p) {
         const auto pose = ctx.player_pose(p.player);
-        return Vec3{p.position.x, p.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f), p.position.z};
+        return Vec3{p.position.x, p.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), p.position.z};
     };
     const Vec3 start{e.position.x, e.position.y + profile.eyes, e.position.z};
     const bool tall = e.kind == EntityKind::enderman;
@@ -891,10 +891,11 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         if (ctx.bundle().rules->falls != contracts::FallDistance::with_landing)
             e.fall_distance = static_cast<float>(e.fall_distance);
     }
+    const double gravity = profile.no_gravity ? 0. : e.attribute(contracts::AttributeKey::gravity, .08);
     if (alive && !water.inside && ((e.kind == EntityKind::breeze && breeze::jumping(e.mob().breeze())) || goats::launched(e))) {
         // Gravity remains active during a long jump but friction does
         // not resume until the landing action on the next turn.
-        e.velocity = {v.x, v.y - (profile.no_gravity ? 0. : .08), v.z};
+        e.velocity = {v.x, v.y - gravity, v.z};
     } else if (e.kind == EntityKind::ghast || e.kind == EntityKind::happy_ghast ||
         e.kind == EntityKind::allay || e.kind == EntityKind::vex) {
         const auto scale = water.inside ? .8f : in_lava(ctx, entity_box(e)) ? .5f : drag;
@@ -918,10 +919,9 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                is_lava(ctx.block(contracts::block_of(e.position))) && in_lava(ctx, entity_box(e), &depth)) {
         // Recorded wither skeletons keep half of their speed, but fall more
         // freely while less than .4 deep (nav_water, air_over_lava).
-        const double gravity = profile.no_gravity ? 0. : .08;
         e.velocity = {v.x * .5, (depth <= .4 ? v.y * .8f - gravity / 16. : v.y * .5) - gravity / 4., v.z * .5};
     } else if (water.inside) {
-        e.velocity = {v.x * .8f, v.y * .8f - (profile.no_gravity ? 0. : .005), v.z * .8f};
+        e.velocity = {v.x * .8f, v.y * .8f - gravity / 16., v.z * .8f};
         // Against a bank it rises, if there is room above the edge: exactly
         // this much in the next turn in both releases (nav_water).
         if (alive && ctx.bundle().rules->id == contracts::portal_rules &&
@@ -930,7 +930,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             if (!in_blocks(ctx, over)) e.velocity.y = .3;
         }
     } else
-        e.velocity = {v.x * drag, (v.y - (profile.no_gravity ? 0. : .08)) * .98f, v.z * drag};
+        e.velocity = {v.x * drag, (v.y - gravity) * .98f, v.z * drag};
     // On slime it loses speed by what is left of its fall now, not by its
     // bounce (low_floors, seen with armor stands).
     if (e.on_ground && ctx.bundle().rules->id == contracts::portal_rules && std::abs(e.velocity.y) < .1) {

@@ -12,6 +12,7 @@
 #include "raid.hpp"
 #include "splash.hpp"
 #include "cart.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -51,7 +52,7 @@
 #include "cow_group.hpp"
 #include "animal_internal.hpp"
 #include "mob_reward.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include <circuit/gameplay/attributes.hpp>
 #include "ground_walk.hpp"
 #include "internal.hpp"
@@ -77,6 +78,19 @@
 
 namespace circuit::gameplay::animal {
 namespace {
+Dimensions body_size(const Entity& body, std::int32_t age) {
+    auto size = *dimensions(*animal_species(body.kind), age);
+    if (const auto scale = creature_size(body); scale != 1.f) {
+        size.width *= scale;
+        size.height *= scale;
+    }
+    return size;
+}
+
+double gravity(const Entity& body) noexcept {
+    return body.animal().no_gravity ? 0. : body.attribute(contracts::AttributeKey::gravity, .08);
+}
+
 
 BreedCandidate pose(const Entity& e) {
     return {e.uuid, e.position, e.animal().timers, *animal_species(e.kind)};
@@ -411,7 +425,15 @@ void publish_animal_extra(Entity& out, const Entity& source) {
             : out.set_splash_effects(source.animal_effects());
         if (!ok) throw std::logic_error("invalid animal health or effect transfer");
     }
+    if (out.raised_health() != source.raised_health() && !out.set_raised_health(source.raised_health()))
+        throw std::logic_error("invalid raised animal health");
     detail::remember_impact(out, source.animal_effect_profile().high_hit);
+}
+
+std::optional<float> saved_speed(const Entity& body) {
+    if (body.saved_attributes().empty()) return {};
+    return static_cast<float>(body.attribute(contracts::AttributeKey::movement_speed,
+                                             ground_speed(*animal_species(body.kind))));
 }
 
 // Share the hidden-level
@@ -421,7 +443,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
     auto list = body.animal_effects();
     auto& p = body.animal();
     auto& wound = p.injury;
-    const auto limit = static_cast<float>(AnimalInjury::maximum(body.kind));
+    const auto limit = body.own_health(), most = body.maximum_health();
     for (auto it = list.begin(); it != list.end();) {
         const auto& top = it->levels.front();
         const auto time = top.duration == effects::infinite
@@ -436,7 +458,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
                 (it->id == 19 || (it->id == 18 && hp > 1)) ? 1.f : 0.f;
             const float prior = wound.hurt_time ? detail::prior_impact(body) : 0.f;
             if (heal) {
-                if (hp < limit) apply_health(body, std::min(limit, hp + heal), body.animal_last_hit());
+                if (hp < most) apply_health(body, std::min(most, hp + heal), body.animal_last_hit());
             } else if (harm > prior && (prior || !wound.hurt_time)) {
                 const auto source = it->id == 19 ? contracts::animal_arrow_event::wither :
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
@@ -503,7 +525,7 @@ void move_fixed_victim(RuleContext& ctx, Entity& body) {
     const auto trim = [](double n) { return std::abs(n) < 0.003 ? 0.0 : n; };
     v = {trim(v.x), trim(v.y), trim(v.z)};
     if (v == contracts::Vec3{}) return;
-    const auto size = *dimensions(*animal_species(body.kind), body.animal().timers.age);
+    const auto size = body_size(body, body.animal().timers.age);
     auto end = body.position;
     const auto movement = creature_displacement(body.contact.drag, v);
     const bool grounded = detail::move_entity(ctx, end, v, movement, size.width, size.height);
@@ -528,7 +550,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     trim(body.velocity.x);
     trim(body.velocity.y);
     trim(body.velocity.z);
-    const auto size = *dimensions(*animal_species(body.kind), body.animal().timers.age);
+    const auto size = body_size(body, body.animal().timers.age);
     contracts::Vec3 moved;
     const auto movement = creature_displacement(body.contact.drag, body.velocity);
     body.on_ground = detail::move_entity(ctx, body.position, body.velocity, movement, size.width, size.height, nullptr, &moved);
@@ -540,7 +562,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     }
     body.velocity.x *= drag;
     body.velocity.z *= drag;
-    body.velocity.y = (body.velocity.y - (body.animal().no_gravity ? 0. : 0.08)) * 0.98F;
+    body.velocity.y = (body.velocity.y - gravity(body)) * 0.98F;
     if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
     // Without a known column at its new place it stays where it was.
     if (contracts::within_border(body.position) && valid_animal_height(body, ctx.bundle(), ctx.world()) &&
@@ -586,11 +608,11 @@ double land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload
     if (last && start.y > body.position.y) distance += static_cast<float>(start.y - body.position.y);
     // Observed four-block impacts on the newer server retain a double
     // sum just below four, but still cost one point after rounding.
-    const auto safe = AnimalMotionEffects::read(body.animal_effects(), body.animal_effect_profile().detached).safe_fall_distance();
-    const auto points = detail::fall_points(static_cast<float>(distance), safe, last);
-    if (points <= 0 || body.position.y != std::floor(body.position.y) ||
-        !dry_surface(ctx.block(contracts::block_of(body.position).relative(contracts::Direction::down))))
-        return 0;
+    const auto points = detail::creature_fall(
+        ctx, body, distance, AnimalMotionEffects::read(body.animal_effects(), body.animal_effect_profile().detached).safe_fall_bonus());
+    // survival/animal_falls: the block below only changes the damage, and
+    // water on the floor takes it all.
+    if (points <= 0 || detail::water_at(ctx, detail::entity_box(body)).inside) return 0;
     auto& wound = body.animal().injury;
     wound.hurt_time = 10;
     // Fixed profiles use the saved last-hit field for all direct
@@ -959,7 +981,12 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
                        zombie ? body.zombie_family() && body.zombie().baby :
                        !mite && !fish && !unarmored && body.animal().timers.age < 0;
     const auto species = animal_species(body.kind).value_or(contracts::AnimalSpecies{});
-    contracts::AnimalStrike event{body.id, species, young, hp, hp, flags, body.position};
+    contracts::AnimalStrike event{body.id, species, young, hp, hp, flags, body.position, false};
+    if (!body.saved_attributes().empty()) {
+        const auto ground = ground_species(body.kind);
+        event.raised = hp > (zombie || body.kind == EntityKind::creeper ? 20.f : body.slime_family() || ground == contracts::GroundSpecies{}
+            ? body.own_health() : contracts::ground_max_health(ground));
+    }
     if (body.kind == EntityKind::drowned) event.flags |= hit::drowned;
     if (body.kind == EntityKind::zombie_villager)
         event.flags |= hit::ground_flags(ground_species(body.kind), body.undead().silent);
@@ -1041,8 +1068,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
     event.flags |= static_cast<std::uint64_t>(damage::damage_indicators(event.before - event.after)) << 32;
     if (!event.after) event.flags |= hit::killed;
     const auto yaw = actor.yaw * std::numbers::pi / 180;
-    const double scale = zombie ? 1. - detail::zombie_combat(body).knockback_resistance :
-                         unarmored ? 1. - ground_mob_profile(body.kind)->knockback_resistance : 1.;
+    const double scale = 1. - detail::push_resistance(body);
     const auto push = [&](double force, double x, double z) {
         const auto v = body.velocity;
         const auto next = damage::knock({v.x, v.y, v.z}, force * scale, x, z, body.on_ground);
@@ -1790,7 +1816,7 @@ void apply_motion(RuleContext& ctx, Entity& body, const CowMotion& move) {
 // Momentum, gravity and water over the real shapes of blocks.
 void drift(RuleContext& ctx, Entity& body) {
     const auto start = body.position;
-    const auto size = *dimensions(*animal_species(body.kind), 0);
+    const auto size = body_size(body, 0);
     const auto water = detail::water_at(ctx, detail::entity_box(body));
     auto& v = body.velocity;
     for (auto* part : {&v.x, &v.y, &v.z})
@@ -1810,14 +1836,14 @@ void drift(RuleContext& ctx, Entity& body) {
         if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
             body.fall_distance = static_cast<float>(body.fall_distance);
     }
-    const double gravity = body.animal().no_gravity ? 0. : .08;
+    const double pull = gravity(body);
     if (water.inside) {
-        v = {v.x * .8f, v.y * .8f - gravity / 16., v.z * .8f};
+        v = {v.x * .8f, v.y * .8f - pull / 16., v.z * .8f};
         if (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7) {
             const auto& p = body.position;
             if (!detail::in_blocks(ctx, physics::box_at({p.x + step.x, p.y + .6, p.z + step.z}, size.width, size.height))) v.y = .3;
         }
-    } else v = {v.x * drag, (v.y - gravity) * .98f, v.z * drag};
+    } else v = {v.x * drag, (v.y - pull) * .98f, v.z * drag};
     if (body.kind == EntityKind::chicken && !body.on_ground && v.y < 0) v.y *= .6;
     // Without a known column at its new place it stays where it was.
     if (contracts::within_border(body.position) && valid_animal_height(body, ctx.bundle(), ctx.world()) &&
@@ -1830,7 +1856,7 @@ void coast_adult(RuleContext& ctx, Entity& self) {
     // A missing floor stops a pursuit, not gravity. Unsupported material
     // or an unknown swept column still prevents speculative movement.
     const CowMotion motion{self.position, self.velocity, self.on_ground, self.animal().activity.yaw,
-                           {}, {}, self.animal().no_gravity, self.contact.drag};
+                           {}, {}, gravity(self), self.contact.drag};
     const auto move = coast_cow(terrain_at(ctx, true), motion, *animal_species(self.kind));
     if (move) apply_motion(ctx, self, *move);
     else if (move.error() == NavigationError::unsupported) drift(ctx, self);
@@ -1843,7 +1869,7 @@ float usual_speed(EntityKind kind) noexcept {
 // The walk over whatever is not a plain cube, with the way of the other
 // walkers. Its next cell is kept in the same byte.
 void walk_on_shapes(RuleContext& ctx, Entity& self, contracts::Vec3 goal, float factor, std::uint8_t& waypoint, float& yaw) {
-    const auto size = *dimensions(*animal_species(self.kind), 0);
+    const auto size = body_size(self, 0);
     const auto cell = detail::path_anchor(self.position, 1);
     // The byte only describes a cell at a whole height: in the air and on low
     // shapes it plans again.
@@ -1881,14 +1907,18 @@ bool finish_way(RuleContext& ctx, Entity& self, float& yaw) {
     return true;
 }
 
-std::optional<contracts::Vec3> food_source(RuleContext& ctx, EntityKind kind, contracts::Vec3 feet) {
+// The `tempt_range` attribute, 10 blocks without a change, is how far food
+// is seen (survival/creature_attributes).
+std::optional<contracts::Vec3> food_source(RuleContext& ctx, const Entity& self, contracts::Vec3 feet) {
+    const auto kind = self.kind;
     const auto food = [kind](const contracts::ItemStack& stack) {
         return !stack.empty() && !stack.damage && stack.components.empty() &&
                detail::breeding_food(kind, stack.item) && stack.count <= items::max_stack(stack);
     };
     // Presence order is by key, which also resolves exact distance ties.
     std::optional<contracts::Vec3> nearest;
-    double best = 64;
+    const auto range = self.attribute(contracts::AttributeKey::tempt_range, 10.);
+    double best = range * range;
     for (const auto& seen : ctx.presences()) {
         if (seen.spectator || seen.held > 8 || !contracts::within_border(seen.position)) continue;
         const double dy = seen.position.y - feet.y;
@@ -1917,7 +1947,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     }
     if (!f.active && !decision) return false;
     const auto feet = self.position;
-    const auto target = food_source(ctx, self.kind, feet);
+    const auto target = food_source(ctx, self, feet);
     if (!target && decision) {
         // The turn noticing food removal is the first of 100 idle turns.
         if (f.active) f = {false, 99, 0};
@@ -1953,7 +1983,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     const CowMotion motion{feet, self.velocity, self.on_ground, next.activity.yaw, waypoint,
                            AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                      self.contact.frost_modifier ? self.frozen_ticks : 0),
-                           self.animal().no_gravity, self.contact.drag};
+                           gravity(self), self.contact.drag, saved_speed(self)};
     const auto move = follow_food(terrain, motion, goal, input, species);
     if (!move || rough || !has_walking_floor(terrain, move->position, species)) {
         const float factor = self.kind == EntityKind::cow ? 1.25f : self.kind == EntityKind::pig ? 1.2f :
@@ -2135,7 +2165,7 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
     const CowMotion body{self.position, self.velocity, self.on_ground, steering.yaw, steering.waypoint,
                          AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                    self.contact.frost_modifier ? self.frozen_ticks : 0),
-                         self.animal().no_gravity, self.contact.drag};
+                         gravity(self), self.contact.drag, saved_speed(self)};
     const auto input = bundle.protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
     const auto move = plan_cow_approach(terrain, pose(self), peers, body, prior, turn, input);
     if (!move) {
@@ -2574,8 +2604,7 @@ void raiders::hit(RuleContext& ctx, const Entity& actor, const Entity& victim, f
 void nether::strike_creature(RuleContext& ctx, const Entity& actor, const Entity& victim, float damage) {
     const auto id = victim.id;
     const auto dx = victim.position.x - actor.position.x, dz = victim.position.z - actor.position.z;
-    const double resistance = victim.undead_family() ? zombie_combat(victim).knockback_resistance :
-        victim.has_ground_body() ? ground_mob_profile(victim.kind)->knockback_resistance : 0.;
+    const double resistance = push_resistance(victim);
     if (!animal::hit_projectile(ctx, actor, id, victim.position, damage, {}, nullptr)) return;
     const auto force = toss(ctx, actor.id, dx, dz, resistance);
     if (auto* target = ctx.entity(id)) {
@@ -2589,8 +2618,7 @@ void wardens::strike_creature(RuleContext& ctx, const Entity& actor, const Entit
     const bool sonic = sonic_impact(actor);
     const float amount = sonic ? 10.f : melee_strength(ctx, actor, 30.f);
     const auto id = victim.id;
-    const double scale = victim.undead_family() ? 1. - zombie_combat(victim).knockback_resistance :
-        victim.has_ground_body() ? 1. - ground_mob_profile(victim.kind)->knockback_resistance : 1.;
+    const double scale = 1. - push_resistance(victim);
     // The common hit resolves the normal hurt impulse and any lethal
     // drops. Reacquire by identity before applying the second impulse.
     if (!animal::hit_projectile(ctx, actor, id, victim.position, amount, {}, nullptr) || scale <= 0.) return;

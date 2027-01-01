@@ -18,9 +18,12 @@ struct AnimalStrike {
     float before, after;
     std::uint64_t flags; // strike bits and the high 32-bit indicator count
     Vec3 feet;
+    // A saved attribute allowed more health than the kind has. The sign of
+    // the first value says so on record.
+    bool raised{};
 
     [[nodiscard]] constexpr std::uint64_t health_bits() const noexcept {
-        return (std::uint64_t{std::bit_cast<std::uint32_t>(before)} << 32) | std::bit_cast<std::uint32_t>(after);
+        return (std::uint64_t{std::bit_cast<std::uint32_t>(raised ? -before : before)} << 32) | std::bit_cast<std::uint32_t>(after);
     }
     [[nodiscard]] constexpr std::uint64_t result_bits() const noexcept {
         return flags | (static_cast<std::uint64_t>(species) << 16) | (std::uint64_t{baby} << 24);
@@ -51,12 +54,16 @@ melee_pair(const TraceRecord& result, const TraceRecord& sound, TraceKind kind) 
                            (kind == TraceKind::hostile_hurt ? strike::drowned | strike::submerged |
                                strike::skeleton_mask | strike::zombified_piglin | strike::creeper |
                                strike::creeper_guard | strike::creeper_silent | strike::undead_silent : 0);
+    const auto opening = std::bit_cast<float>(std::uint32_t(result.b >> 32));
     const AnimalStrike parsed{{result.a}, (slime || coded_species(ground)) ? AnimalSpecies{} : static_cast<AnimalSpecies>((result.c >> 16) & 255),
-                              bool(result.c & (1U << 24)), std::bit_cast<float>(std::uint32_t(result.b >> 32)),
+                              bool(result.c & (1U << 24)), std::abs(opening),
                               std::bit_cast<float>(std::uint32_t(result.b)), result.c & flags,
-                              {bits_double(sound.a), bits_double(sound.b), bits_double(sound.c)}};
+                              {bits_double(sound.a), bits_double(sound.b), bits_double(sound.c)}, std::signbit(opening)};
+    const auto above = [&](float limit) {
+        return parsed.raised ? parsed.before <= limit || parsed.before > raised_health_limit : parsed.before > limit;
+    };
     if (kind == TraceKind::endermite_hurt) {
-        if (parsed.species != AnimalSpecies{} || parsed.baby || parsed.before > 8) return std::nullopt;
+        if (parsed.species != AnimalSpecies{} || parsed.baby || above(8)) return std::nullopt;
     } else if (slime) {
         const auto size = slime_size(parsed.flags);
         const auto maximum = ground_max_health(GroundSpecies::slime, size);
@@ -64,26 +71,26 @@ melee_pair(const TraceRecord& result, const TraceRecord& sound, TraceKind kind) 
             // A spawn egg can override size before health is clamped on the
             // first turn. The rolled size carries at most 16 HP. Fresh
             // explicit 769 summons may instead carry exactly 20 HP.
-            (parsed.before > maximum && parsed.before > 16.f && parsed.before != 20.f) ||
-            (parsed.after < parsed.before && parsed.after > maximum)) return std::nullopt;
+            (parsed.raised ? above(maximum) : parsed.before > maximum && parsed.before > 16.f && parsed.before != 20.f) ||
+            (!parsed.raised && parsed.after < parsed.before && parsed.after > maximum)) return std::nullopt;
     } else if (ground != GroundSpecies{}) {
         if (parsed.species != AnimalSpecies{} || (parsed.baby && (!coded_species(ground) ||
             ground == GroundSpecies::allay || ground == GroundSpecies::piglin_brute)) ||
-            parsed.before > ground_max_health(ground) ||
+            above(ground_max_health(ground)) ||
             (parsed.flags & (ground_guard | warden | coded_mask)) != ground_flags(ground, false)) return std::nullopt;
     } else if (kind == TraceKind::spider_hurt) {
         if (parsed.species != AnimalSpecies{} || parsed.baby || (parsed.flags & spider) != spider ||
-            parsed.before > ((parsed.flags & cave_spider) ? 12.f : 16.f)) return std::nullopt;
+            above((parsed.flags & cave_spider) ? 12.f : 16.f)) return std::nullopt;
     } else if (kind == TraceKind::fish_hurt) {
-        if (parsed.species != AnimalSpecies{} || parsed.baby || parsed.before > 3 ||
+        if (parsed.species != AnimalSpecies{} || parsed.baby || above(3) ||
             !valid_fish_species(fish_species(parsed.flags))) return std::nullopt;
     } else if (kind == TraceKind::undead_variant_hurt) {
         const auto arch = parsed.flags & skeleton_mask;
-        if (parsed.species != AnimalSpecies{} || parsed.before > 20 ||
+        if (parsed.species != AnimalSpecies{} || above(20) ||
             (parsed.flags & variant_guard) != variant_guard || (arch && (arch != skeleton_mask || parsed.baby)))
             return std::nullopt;
     } else if (kind == TraceKind::hostile_hurt) {
-        if (parsed.species != AnimalSpecies{} || parsed.before > 20) return std::nullopt;
+        if (parsed.species != AnimalSpecies{} || above(20)) return std::nullopt;
         if (bool(parsed.flags & creeper) != bool(parsed.flags & creeper_guard)) return std::nullopt;
         if ((parsed.flags & undead_silent) && (parsed.flags & creeper)) return std::nullopt;
         if ((parsed.flags & creeper_silent) && !(parsed.flags & creeper)) return std::nullopt;

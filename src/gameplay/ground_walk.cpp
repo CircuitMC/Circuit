@@ -40,7 +40,7 @@ bool sinks(EntityKind kind) noexcept {
 int longest_drop(RuleContext& ctx, const Entity& e) {
     if (!e.undead_family() || !e.undead().activity.hunting()) return 3;
     const auto health = e.undead().health;
-    const auto spare = static_cast<int>(health - contracts::skeleton_max_health(skeleton_species(e.kind)) * .33f) -
+    const auto spare = static_cast<int>(health - e.maximum_health() * .33f) -
                        (3 - std::clamp<int>(ctx.difficulty(), 1, 3)) * 4;
     return std::min(14, 3 + std::max(0, spare));
 }
@@ -83,9 +83,10 @@ bool shuns_fire(EntityKind kind) noexcept {
 }
 } // namespace
 
-float climbing_step(EntityKind kind) noexcept {
-    if (const auto* body = ground_mob_profile(kind)) return body->step_height;
-    return kind == EntityKind::drowned ? 1.f : .6f;
+float climbing_step(const Entity& e) noexcept {
+    const auto* body = ground_mob_profile(e.kind);
+    return static_cast<float>(e.attribute(contracts::AttributeKey::step_height,
+                                          body ? body->step_height : e.kind == EntityKind::drowned ? 1.f : .6f));
 }
 
 bool ground_climber(const Entity& e) noexcept {
@@ -123,7 +124,7 @@ PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
     PathBody b;
     b.wide = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.width) + 1, 1, 4));
     b.tall = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.height) + 1, 1, 5));
-    b.step = climbing_step(e.kind);
+    b.step = climbing_step(e);
     b.drop = b.water_drop = static_cast<std::uint8_t>(longest_drop(ctx, e));
     b.floats = !sinks(e.kind);
     b.travel = std::clamp(walker.follow, 1., 128.);

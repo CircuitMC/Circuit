@@ -114,10 +114,7 @@ Plan guarded(RuleContext& ctx, const DamageAction& op, PlayerKey key, Harm cause
         auto& live = ctx.player(key);
         player::wear_guard(ctx, live, slot, amount);
         auto& body = live.avatar->living;
-        if (body.hurt_cooldown <= 10) {
-            body.hurt_cooldown = 20;
-            body.last_hurt = 0;
-        }
+        living::block(body, ctx.bundle().protocol);
         ctx.record(TraceKind::player_hurt, block_of(live.avatar->position), key.hi, key.lo,
                    static_cast<std::uint64_t>(cause) | hurt_event::blocked);
     };
@@ -196,8 +193,7 @@ bool pushes(std::string_view type) {
 
 // A wound with a known origin pushes its victim away from there.
 void shove(Entity& body, Vec3 from) {
-    const double resistance = body.undead_family() ? detail::zombie_combat(body).knockback_resistance :
-        body.has_ground_body() ? ground_mob_profile(body.kind)->knockback_resistance : 0.;
+    const double resistance = detail::push_resistance(body);
     const auto v = body.velocity;
     const auto next = damage::knock({v.x, v.y, v.z}, .4f * (1. - resistance), body.position.x - from.x,
                                     body.position.z - from.z, body.on_ground);

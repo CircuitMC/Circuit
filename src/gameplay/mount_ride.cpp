@@ -192,7 +192,8 @@ void fall(RuleContext& ctx, Riders riders, double distance, float transferred) {
             ctx.dimension() != inv->avatar->dimension || !survival_like(inv->avatar->game_mode)) continue;
         const auto safe = living::attribute(inv->avatar->living, attributes::Attribute::safe_fall_distance);
         const auto amount = !last && transferred > 0 ? transferred :
-            static_cast<float>(fall_points(static_cast<float>(distance), safe, last));
+            static_cast<float>(fall_points(static_cast<float>(distance), safe, last,
+                                          living::attribute(inv->avatar->living, attributes::Attribute::fall_damage_multiplier)));
         if (!(amount > 0)) continue;
         auto& owner = ctx.player(key);
         auto& avatar = *owner.avatar;

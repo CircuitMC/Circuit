@@ -22,6 +22,9 @@ enum class NavigationError { invalid, unavailable, unsupported };
 courtship_route(const GroundView&, const Cow& self, std::span<const Cow> candidates, entity::Uuid retained = {});
 
 enum class WalkingInput { damped, direct };
+// The movement speed of a grown or young animal before its effects.
+[[nodiscard]] float ground_speed(contracts::AnimalSpecies) noexcept;
+
 struct CowMotion {
     contracts::Vec3 position{};
     contracts::Vec3 velocity{};
@@ -31,8 +34,9 @@ struct CowMotion {
     // target change or when a new approach starts.
     std::optional<contracts::BlockPos> waypoint{};
     AnimalMotionEffects effects{};
-    bool no_gravity{};
+    double gravity{.08};
     CreatureDrag contact{};
+    std::optional<float> speed{}; // where a saved attribute changes that of the kind
     bool operator==(const CowMotion&) const = default;
 };
 

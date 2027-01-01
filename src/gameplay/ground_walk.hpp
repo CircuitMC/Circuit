@@ -43,7 +43,7 @@ void roam_ground(RuleContext&, Entity&, GroundWalker, float& yaw, float& head_ya
 // A villager or piglin that a closed door on its way stops opens it by hand.
 void open_ahead(RuleContext&, const Entity&, contracts::Vec3 feet);
 // What it climbs without a jump, in blocks.
-[[nodiscard]] float climbing_step(EntityKind) noexcept;
+[[nodiscard]] float climbing_step(const Entity&) noexcept;
 // Whether it is a living walker that climbs small steps.
 [[nodiscard]] bool ground_climber(const Entity&) noexcept;
 // Whether it swims up in water instead of walking on the bottom.

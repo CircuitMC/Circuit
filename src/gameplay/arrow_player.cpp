@@ -28,6 +28,7 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <algorithm>
@@ -116,10 +117,7 @@ void block_projectile(RuleContext& ctx, const Entity& projectile, PlayerInventor
     const auto& components = inv.slots[slot].components;
     if (damage >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
         player::damage_slot(ctx, inv, slot, std::min(damage, contracts::max_held_wear - 1) + 1);
-    if (a.living.hurt_cooldown <= 10) {
-        a.living.hurt_cooldown = 20;
-        a.living.last_hurt = 0;
-    }
+    living::block(a.living, ctx.bundle().protocol);
     ctx.credit(inv.player, {.trigger = "minecraft:entity_hurt_player", .direct = entity_kind_name(projectile.kind),
                             .damage = projectile.kind == EntityKind::trident ? "minecraft:trident" : "minecraft:arrow",
                             .dealt = static_cast<float>(damage), .taken = 0.f, .blocked = true});
@@ -333,10 +331,7 @@ void hit_player_blast(RuleContext& ctx, PlayerInventory& inv, const Entity& sour
         const auto& parts = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(parts.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, static_cast<int>(amount) + 1);
-        if (a.living.hurt_cooldown <= 10) {
-            a.living.hurt_cooldown = 20;
-            a.living.last_hurt = 0;
-        }
+        living::block(a.living, ctx.bundle().protocol);
         flags |= contracts::hurt_event::blocked;
     } else {
         auto actor = ball ? caster(ctx, actor_id) : (crystal || cart) ? player::LivingSource::shooter(ctx, owner) :
@@ -399,10 +394,7 @@ static void incendiary_hit(RuleContext& ctx, PlayerKey victim, const Entity& sou
         const auto& parts = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(parts.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, std::min(static_cast<int>(amount) + 1, static_cast<int>(contracts::max_held_wear)));
-        if (a.living.hurt_cooldown <= 10) {
-            a.living.hurt_cooldown = 20;
-            a.living.last_hurt = 0;
-        }
+        living::block(a.living, ctx.bundle().protocol);
         flags |= contracts::hurt_event::blocked;
     } else {
         const auto attrs = player::attributes(inv, ctx.data());
@@ -486,7 +478,7 @@ void direct_fireball_hit(RuleContext& ctx, const Entity& source, PlayerKey targe
     incendiary_hit(ctx, target, source, amount, at, owner, harm);
 }
 
-void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, std::int32_t pose) {
+void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, player::Stance pose) {
     if (!ctx.difficulty() || a.living.dead || !survival_like(a.game_mode) || a.awaiting_credits ||
         ctx.bundle().rules->id != contracts::portal_rules) return;
     // Widen the original float dimensions only after choosing the pose.
@@ -503,7 +495,7 @@ void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, s
             if (!actor->mob().health || actor->mob().no_ai || !slime_damage(*actor) ||
                 !entity_box(*actor).inflate(melee_reach_padding, 0., melee_reach_padding).intersects(body)) continue;
             const Vec3 eyes{origin.x, origin.y + ground_body(*actor).eyes, origin.z};
-            const Vec3 player_eyes{a.position.x, a.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f),
+            const Vec3 player_eyes{a.position.x, a.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose),
                                    a.position.z};
             if (first_block(ctx, eyes, player_eyes, RayPurpose::item)) continue;
         } else if (actor->kind != EntityKind::pufferfish || !actor->fish().health || !actor->fish().puff) continue;
@@ -520,10 +512,7 @@ void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, s
             const auto& components = inv.slots[*shield].components;
             if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
                 player::damage_slot(ctx, inv, *shield, static_cast<int>(amount) + 1);
-            if (a.living.hurt_cooldown <= 10) {
-                a.living.hurt_cooldown = 20;
-                a.living.last_hurt = 0;
-            }
+            living::block(a.living, ctx.bundle().protocol);
             flags |= contracts::hurt_event::blocked;
         } else {
             const auto type = slime ? entity_kind_name(actor->kind) : "minecraft:pufferfish";
@@ -581,7 +570,7 @@ float melee_strength(RuleContext& ctx, const Entity& attacker, float amount) {
     if (!attacker.animal_effects().empty()) {
         constexpr auto attack = Attribute::attack_damage;
         attributes::Instance strike{attack, {{"base_attack_damage", amount - attributes::base(attack),
-                                             attributes::Operation::add_value}}};
+                                             attributes::Operation::add_value}}, {}};
         for (const auto& effect : attacker.animal_effects()) {
             const auto entry = attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
             if (entry && entry->attribute == attack) strike.modifiers.push_back(entry->modifier);
@@ -638,7 +627,11 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
     const auto origin = contracts::block_of(attacker.position);
     const bool lift = !armor && attacker.kind == EntityKind::iron_golem;
     const bool armed = !beam && !roar && harm == Harm::mob_attack;
-    const auto weapon = armed ? animal::mob_bonus(ctx.data(), attacker, "minecraft:player") : animal::WeaponBonus{};
+    auto weapon = armed ? animal::mob_bonus(ctx.data(), attacker, "minecraft:player") : animal::WeaponBonus{};
+    // Kinds that always push harder have their own rules below.
+    constexpr auto force = contracts::AttributeKey::attack_knockback;
+    if (armed && attacker.saved_attributes().find(force) && own_attribute(attacker, force, ctx.bundle().protocol).value_or(0.) == 0.)
+        weapon.knockback += static_cast<float>(attacker.attribute(force, 0.));
     const auto bearing = weapon.knockback > 0 ? (attacker.undead_family() ? attacker.undead().yaw :
                                                  attacker.hostile_mob().yaw) * std::numbers::pi / 180. : 0.;
     if (armed) amount = melee_strength(ctx, attacker, amount) + weapon.extra;
@@ -661,10 +654,7 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
         const auto& components = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, static_cast<int>(amount) + 1);
-        if (a.living.hurt_cooldown <= 10) {
-            a.living.hurt_cooldown = 20;
-            a.living.last_hurt = 0;
-        }
+        living::block(a.living, ctx.bundle().protocol);
         flags |= contracts::hurt_event::blocked;
         const auto* weapon = attacker.kind == EntityKind::vindicator ?
             items::info(attacker.mob().equipped().profile.gear[0].item) : nullptr;

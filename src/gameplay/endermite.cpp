@@ -7,7 +7,8 @@
 #include "endermite.hpp"
 #include "animal_impact.hpp"
 #include "arrow_target.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/animal_motion.hpp>
@@ -35,7 +36,7 @@ void advance_magic(RuleContext& ctx, Entity& e) {
         const auto time = level.duration == effects::infinite
             ? static_cast<std::int32_t>(e.tick_count % 0x7fffffff) : level.duration;
         if (m.health && effects::acts(it->id, time, level.amplifier)) {
-            if (it->id == 9) m.health = std::min(8.f, m.health + 1.f);
+            if (it->id == 9) m.health = std::min(e.maximum_health(), m.health + 1.f);
             else if (it->id == 19 || (it->id == 18 && m.health > 1)) {
                 const auto before = m.health;
                 const bool guarded = m.hurt_time != 0;
@@ -75,9 +76,7 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
     auto& body = *ctx.entity(id);
     auto& m = body.endermite();
     if (!m.health || m.hurt_time || water_at(ctx, entity_box(body)).inside) return;
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(body.animal_effects()).safe_fall_distance();
-    const auto points = fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, body, distance, AnimalMotionEffects::read(body.animal_effects()).safe_fall_bonus());
     if (points <= 0) return;
     const auto before = m.health;
     const auto after = std::max(0.f, before - animal_damage(body, static_cast<float>(points)));
@@ -205,7 +204,10 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
         return;
     }
     if (!m.traits.no_ai) m.pitch = 0;
-    const HostileProfile profile{.4f, .3f, .25f, .13f, 16., 2.f, m.traits.no_ai, m.traits.no_gravity, keep};
+    const auto size = creature_size(e);
+    using Key = contracts::AttributeKey;
+    const HostileProfile profile{.4f * size, .3f * size, static_cast<float>(e.attribute(Key::movement_speed, .25)), .13f * size,
+                                 e.attribute(Key::follow_range, 16.), static_cast<float>(e.attribute(Key::attack_damage, 2.)), m.traits.no_ai, m.traits.no_gravity, keep};
     const bool alive = m.health > 0.f;
     if (alive && !sense_hostile(ctx, e, profile)) {
         remove(RemovalReason::despawned);

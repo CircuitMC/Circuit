@@ -46,7 +46,7 @@
 #include "animal_environment.hpp"
 #include "creature_targets.hpp"
 #include "creeper_hit.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include "hostile.hpp"
 #include "airborne.hpp"
 #include "witch.hpp"
@@ -142,7 +142,7 @@ void tick_effects(RuleContext& ctx, EntityId id) {
             const bool undead = body.undead_effects();
             const auto effect = undead && (it->id == 5 || it->id == 6) ? 11 - it->id : it->id;
             if (effect == 5 || (effect == 9 && !undead)) {
-                const auto maximum = ground_body(body).health;
+                const auto maximum = body.maximum_health();
                 hp = std::min(maximum, hp + (effect == 5 ? 4U * scale : 1U));
             } else if (effect == 6 || effect == 19 || (effect == 18 && !undead && hp > 1.f && !body.spider_family())) {
                 const auto source = effect == 6 ? contracts::animal_arrow_event::instant_damage :
@@ -231,11 +231,8 @@ void land(RuleContext& ctx, EntityId id, double distance) {
             c.swell = static_cast<std::uint16_t>(std::min(limit, c.swell + 1.5 * distance));
         }
     }
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(actor.animal_effects()).safe_fall_distance() + (actor.kind == EntityKind::goat ? 10.f : 0.f);
     const bool mount = mounts::mount(actor.kind);
-    const auto points = mount ? fall_points(static_cast<float>(distance) * .5f, (safe + 3.f) * .5f, last)
-                              : fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, actor, distance, AnimalMotionEffects::read(actor.animal_effects()).safe_fall_bonus());
     if (points <= 0) return;
     const auto riders = mounts::rideable(actor.kind) ? mounts::passengers(actor) : mounts::Riders{};
     expose_hostile_mob(ctx, id, TraceKind::animal_fall_hurt, static_cast<float>(points));
@@ -327,13 +324,13 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
     }
     if (equine(kind)) {
         auto& m = initial.mob();
-        m.health = std::min(m.health, ground_body(initial).health);
+        m.health = std::min(m.health, initial.maximum_health());
     }
     if (initial.slime_family()) {
         // In 769 the first observer can see Health 20 on a small
         // explicit summon. The first living update applies its cap.
         auto& m = initial.mob();
-        m.health = std::min(m.health, m.slime.maximum());
+        m.health = std::min(m.health, initial.maximum_health());
     }
     animal::check_breathing(ctx, initial);
     if (kind == EntityKind::armor_stand && stand::retire(ctx, id)) return;
@@ -399,8 +396,13 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         return;
     }
     if (equipped_kind(kind) && equipped::convert(ctx, body)) return;
-    const auto species = ground_body(body);
-    const auto follow = std::clamp(species.follow * (1. + c.follow_bonus.value_or(0.)), 0., 2048.);
+    auto species = ground_body(body);
+    const auto follow = std::clamp(body.attribute(contracts::AttributeKey::follow_range, species.follow,
+        {{c.follow_bonus.value_or(0.), contracts::AttributeOperation::add_multiplied_base}}), 0., 2048.);
+    if (!body.saved_attributes().empty()) {
+        species.speed = static_cast<float>(body.attribute(contracts::AttributeKey::movement_speed, species.speed));
+        species.attack = static_cast<float>(body.attribute(contracts::AttributeKey::attack_damage, species.attack));
+    }
     HostileProfile profile{species.width, species.height, species.speed, species.eyes, follow, species.attack,
                                  c.no_ai, c.no_gravity, c.persistent || kind == EntityKind::iron_golem || kind == EntityKind::villager ||
                              (kind == EntityKind::enderman && !body.mob().enderman.carried.is_air()) ||

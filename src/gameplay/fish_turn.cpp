@@ -6,6 +6,7 @@
 #include "entity_turn.hpp"
 #include "fish_hit.hpp"
 #include "cow_breeding.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/living.hpp>
@@ -37,7 +38,7 @@ void tick_effects(RuleContext& ctx, EntityId id) {
         if (hp && effects::acts(it->id, time, top.amplifier)) {
             const auto scale = 1U << std::min(3, top.amplifier);
             if (it->id == 5 || it->id == 9) {
-                hp = std::min(3.f, hp + (it->id == 5 ? 4U * scale : 1U));
+                hp = std::min(e.maximum_health(), hp + (it->id == 5 ? 4U * scale : 1U));
             } else if (it->id == 6 || it->id == 19 || (it->id == 18 && hp > 1.f)) {
                 const auto source = it->id == 6 ? contracts::animal_arrow_event::instant_damage :
                                     it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
@@ -233,11 +234,12 @@ void move_fish(RuleContext& ctx, EntityId id, InWater water) {
     }
     const auto size = fish::dimensions(e.kind, f);
     Vec3 moved{};
-    e.on_ground = move_entity(ctx, p, v, size.width, size.height, &e, &moved);
+    const double scale = creature_size(e);
+    e.on_ground = move_entity(ctx, p, v, size.width * scale, size.height * scale, &e, &moved);
     if (e.on_ground || water.inside) e.fall_distance = 0;
     else if (moved.y < 0) e.fall_distance = longer_fall(e.fall_distance, static_cast<float>(-moved.y));
     if (water.inside) e.velocity = {v.x * .9, v.y * .9 - .005, v.z * .9};
-    else e.velocity = {v.x * .91f, (v.y - (f.no_gravity ? 0. : .08)) * .98f, v.z * .91f};
+    else e.velocity = {v.x * .91f, (v.y - (f.no_gravity ? 0. : e.attribute(contracts::AttributeKey::gravity, .08))) * .98f, v.z * .91f};
     if (p == e.position) return;
     const auto from = contracts::chunk_of(contracts::block_of(e.position));
     const auto to = contracts::chunk_of(contracts::block_of(p));
