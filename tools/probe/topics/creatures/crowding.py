@@ -22,7 +22,7 @@ STILL = "NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Invulnerable:1b"
 
 
 def prepare(context):
-    field.prepare(context, ("Pos", "Motion"), selectors=("@e[tag=subject]", "@a"))
+    field.prepare(context, ("Pos", "Motion"), selectors=("@e[tag=subject]", "@a"), events=True)
 
 
 def paths(result):
@@ -102,7 +102,7 @@ def run(context):
     for mode, sneak in (("survival", False), ("creative", False), ("survival", True), ("spectator", False)):
         def beside():
             field.clear(s)
-            s.setup(f"gamemode {mode} alice", "effect give alice resistance infinite 4 true", "tp alice 4.5 -60 4.5 0 0")
+            s.setup(f"gamemode {mode} alice", "?effect give alice resistance infinite 4 true", "tp alice 4.5 -60 4.5 0 0")
             s.step(5)
             alice.sneak(sneak)
             s.step(3)

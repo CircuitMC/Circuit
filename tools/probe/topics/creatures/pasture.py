@@ -63,7 +63,7 @@ def run(context):
     for kind in KINDS:
         def watched():
             x, z = SPOTS[5]
-            s.setup("gamemode survival alice", "effect give alice resistance infinite 4 true", f"tp alice {x}.5 -60 {z + 5}.5")
+            s.setup("gamemode survival alice", "?effect give alice resistance infinite 4 true", f"tp alice {x}.5 -60 {z + 5}.5")
             alice.look(180, 0)
             return trial(kind, 800)
         context.case(f"{kind} near a player", watched)

@@ -12,13 +12,13 @@ NEST = "turtle_egg[eggs=4]"
 
 
 def prepare(context):
-    field.prepare(context, ("Pos", "Rotation"))
+    field.prepare(context, ("Pos", "Rotation"), events=True)
 
 
 def run(context):
     s = context.server
     alice = s.join("alice")
-    s.setup("tick rate 500", "time set midnight", "effect give alice resistance infinite 4 true")
+    s.setup("tick rate 500", "time set midnight", "?effect give alice resistance infinite 4 true")
 
     def trial(places, ticks=2400, kind="zombie", extra="IsBaby:0b", alice_at=None, griefing=True):
         """For each place the offsets of the nests from the creature, and what else is built there."""
