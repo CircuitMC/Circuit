@@ -1051,7 +1051,9 @@ Marker 328 selects the doors that villagers, piglins, piglin brutes and vindicat
 
 Marker 326 selects one boolean before the server rules, which must be true: an operator locked the difficulty. World operation 18 under replay tag 303 sets or clears it with one byte.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 321, 323, 328, 307, 306, 301, 316, 299, 298, 297, 295, 294.
+Marker 329 selects the visits of zombies and their kin to turtle eggs: for every entity one byte with the stage, zero for a creature that has none. In stage 1 it waits, and a 16-bit number of turns until it looks for eggs follows, at most 400. In stages 2 (on the way) and 3 (on the nest) the place of the nest follows, then in stage 2 the turns since it last planned its way as 16 bits, below 40, and a byte: on the way 0, 1 after the way ended and 2 while it lands first; on the nest the turns it has spent there, at most 61. Per entity the visit comes after the clock of marker 307. In a world saved before the marker, creatures take their first look for eggs after 40 turns.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 321, 323, 328, 329, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 

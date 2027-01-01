@@ -22,6 +22,9 @@ struct GroundWalker {
 // nothing nearer.
 void pursue_ground(RuleContext&, Entity&, GroundWalker, contracts::BlockPos goal, float& yaw, contracts::Vec3& velocity,
                    bool wall_pursuit = false);
+// One turn of a way from the middle of one cell to that of the next, as near to
+// the goal as it leads. False: it ended, or there is none.
+[[nodiscard]] bool walk_middles(RuleContext&, Entity&, GroundWalker, contracts::BlockPos goal, float& yaw, contracts::Vec3& velocity);
 // The next point of a way through water or air, or the goal itself in the last
 // cells; none where nothing nearer can be reached. The trip holds the next
 // cell. It is planned again there, and after a second.

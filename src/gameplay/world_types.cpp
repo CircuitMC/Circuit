@@ -695,6 +695,8 @@ std::string text(const Entity& e) {
     if (e.voice) result += std::format(" voice={}", e.voice);
     for (const auto& s : e.aboard.read().seats)
         result += std::format(" aboard={}:{}/{}", s.player.hi, s.player.lo, s.creature.value);
+    if (const auto& visit = e.egg_visit; visit.stage != EggVisit::Stage::none)
+        result += std::format(" eggs={}:{} {} {} turns={} steps={}", std::to_underlying(visit.stage), visit.nest.x, visit.nest.y, visit.nest.z, visit.turns, visit.steps);
     for (const auto* a : {fields.zombie ? &fields.zombie->activity : nullptr, fields.skeleton ? &fields.skeleton->activity : nullptr,
                           fields.endermite ? &fields.endermite->activity : nullptr, fields.spider ? &fields.spider->activity : nullptr,
                           fields.creeper ? &fields.creeper->activity : nullptr})
@@ -2706,6 +2708,9 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.variant); h.add(fields.status); h.add(contracts::double_bits(fields.last_dy)); h.add(fields.in_water);
             h.add(e.piston_tick); h.add(e.piston_push);
             if (e.voice) { h.add(0x766f696365ULL); h.add(e.voice); }
+            if (const auto& visit = e.egg_visit; visit.stage != EggVisit::Stage::none) {
+                h.add(0x65676773ULL); h.add(visit.nest); h.add(visit.turns); h.add(visit.steps); h.add(std::to_underlying(visit.stage));
+            }
             if (e.in_transit()) {
                 h.add(UINT64_MAX); h.add(0x47415454); h.add(e.gateway_wait);
                 if (e.gateway_cell) h.add(*e.gateway_cell);
@@ -5640,6 +5645,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         (!e.leash_body() || !link->valid() || (e.uuid != entity::Uuid{} && e.uuid == link->holder)))
         return "invalid leash";
     if (!e.saved_attributes().empty() && !e.living_body()) return "attributes on a lifeless entity";
+    if (e.egg_visit.stage != EggVisit::Stage::none && (!e.zombie_family() || !e.egg_visit.valid())) return "a visit to turtle eggs out of range";
     if (!e.valid_raised_health(e.raised_health())) return "health above the limit";
     const auto raised = e.saved_attributes().find(contracts::AttributeKey::max_health) ? e.maximum_health() : 0.f;
     if (e.has_ground_body()) {

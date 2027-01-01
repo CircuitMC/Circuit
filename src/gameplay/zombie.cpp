@@ -4,6 +4,7 @@
 #include <circuit/gameplay/ruin_resident.hpp>
 #include "zombie.hpp"
 #include "natural_gear.hpp"
+#include "egg_raid.hpp"
 #include "reinforcements.hpp"
 #include "undead_pickup.hpp"
 #include "village_command.hpp"
@@ -368,6 +369,11 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     const bool alive = hunter.undead().health > 0;
     std::optional<contracts::Vec3> prey;
     if (alive) prey = targets::hunt(ctx, hunter, profile);
+    if (alive && !archer && !profile.no_ai && ctx.bundle().rules->id == contracts::portal_rules) {
+        auto& raider = *ctx.entity(id);
+        if (prey || raider.undead().activity.hunting()) egg_raid::leave(raider);
+        else prey = egg_raid::turn(ctx, raider);
+    }
     if (alive) {
         auto& current = *ctx.entity(id);
         auto& active = current.undead();

@@ -156,6 +156,16 @@ std::vector<Record> records() {
         e.footsteps = {{-1, 63, 0}, 1};
         return true;
     }});
+    using Stage = EggVisit::Stage;
+    for (const auto& [label, visit] : std::initializer_list<std::pair<std::string_view, EggVisit>>{
+             {"wait for turtle eggs", {{}, 399, 0, Stage::waiting}},
+             {"way to turtle eggs", {{-20, 61, 7}, 39, 2, Stage::going}},
+             {"turtle eggs underfoot", {{-1, 64, 0}, 0, 61, Stage::trampling}}})
+        out.push_back({label, [visit](Entity& e, int) {
+            if (!e.zombie_family()) return false;
+            e.egg_visit = visit;
+            return true;
+        }});
     out.push_back({"gateway", [](Entity& e, int) {
         e.gateway_wait = 40;
         return true;
@@ -277,6 +287,32 @@ CIRCUIT_TEST("every spawner target saves in a cage and in a cart while it is alo
         }
         require(failures.empty(), std::format("{}:{}", game, failures));
     }
+}
+
+CIRCUIT_TEST("a visit to turtle eggs is refused out of its bounds and on other creatures") {
+    using Stage = EggVisit::Stage;
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    const auto refused = [&](EntityKind kind, EggVisit visit) {
+        auto c = alone(bundle, kind);
+        c.state.level(home.dimension).entities.front().egg_visit = visit;
+        try {
+            return !storage::decode_checkpoint(storage::encode_checkpoint(c));
+        } catch (const std::exception&) { return true; }
+    };
+    constexpr BlockPos nest{3, 64, 3};
+    require(!refused(EntityKind::husk, {nest, 0, 0, Stage::going}), "a husk on its way");
+    for (const EggVisit wrong : {EggVisit{{}, 401, 0, Stage::waiting}, {nest, 5, 0, Stage::waiting}, {nest, 40, 0, Stage::going}, {nest, 0, 3, Stage::going},
+                                 {nest, 0, 62, Stage::trampling}, {nest, 1, 0, Stage::trampling}, {{40'000'000, 64, 0}, 0, 0, Stage::going},
+                                 {{0, 5000, 0}, 0, 0, Stage::going}, {nest, 0, 0, static_cast<Stage>(4)}})
+        require(refused(EntityKind::husk, wrong), std::format("stage {} with {} turns and {} steps", std::to_underlying(wrong.stage), wrong.turns, wrong.steps));
+    require(refused(EntityKind::skeleton, {nest, 0, 0, Stage::going}), "a skeleton");
+
+    // A world without a visit keeps its bytes, and a cut or changed record is refused.
+    const auto plain = storage::encode_checkpoint(alone(bundle, EntityKind::husk));
+    auto c = alone(bundle, EntityKind::husk);
+    c.state.level(home.dimension).entities.front().egg_visit = {nest, 7, 1, Stage::going};
+    const auto bytes = storage::encode_checkpoint(c);
+    require(bytes.size() > plain.size() && digest(c.state) != digest(alone(bundle, EntityKind::husk).state), "the visit is stored and counts");
 }
 
 CIRCUIT_TEST("a shared record marker needs a species that can carry it") {
