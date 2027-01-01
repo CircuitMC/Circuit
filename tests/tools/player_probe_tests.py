@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 import probe as cli
 from probekit import ProbeError, listing, nbt, probes, rcon, runner, server, views, versions
 
-SCENES = [name for group in versions.catalogue()["scenes"].values() for name in group]
+SCENES = [name for group in versions.catalogue()["player_scenes"].values() for name in group]
 
 
 def words(line):
@@ -334,6 +334,7 @@ class Dry(unittest.TestCase):
                 circuit = server.CircuitServer.__new__(server.CircuitServer)
                 server.Server.__init__(circuit, version, Path(tmp) / "server", world, port=25565)
                 circuit.binary, circuit.jar, circuit.packs = "unused", "unused", []
+                circuit.builtin = None
                 circuit.launch = Mock()
                 circuit.start()
                 config = (circuit.directory / "circuit.properties").read_text().splitlines()

@@ -16,7 +16,7 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import BODY, MENU, Scene, check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = tuple(name for group in versions.catalogue()["scenes"].values() for name in group)
+SCENES = tuple(name for group in versions.catalogue()["village_scenes"].values() for name in group)
 
 
 def registries(version):
@@ -339,7 +339,7 @@ class Dry(server.Server):
 
 class SceneTests(unittest.TestCase):
     def test_index(self):
-        self.assertEqual(set(versions.catalogue()["scenes"]), {"Doors", "Raids", "Villagers", "Breeding", "Merchants"})
+        self.assertEqual(set(versions.catalogue()["village_scenes"]), {"Doors", "Raids", "Villagers", "Breeding", "Merchants"})
         self.assertEqual(len(SCENES), len(set(SCENES)))
         catalogue = probes.load()
         for name in SCENES:

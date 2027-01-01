@@ -27,7 +27,7 @@ from probe_scenes import SceneTests
 from probekit import encounter, snbt
 from probe_commands import Commands, dry
 from survival_probes import Survival
-from survival_probes import SurvivalProbes
+from block_probes import SurvivalProbes
 from probe_creatures import CreatureTopics
 from probe_scene_tests import Scenes  # include the socket-free topic checks in the tool gate
 from player_probe_tests import Dry as PlayerScenes

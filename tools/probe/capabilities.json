@@ -1,59 +1,6 @@
 {
   "schema": "circuit-probe-capabilities-1",
   "scenes": {
-    "screens": ["menus/handwork", "menus/interrupted", "menus/workshops"],
-    "scores": ["progress/pickup", "commands/slots", "commands/shadow", "commands/draw_control", "commands/draw_uniform", "commands/draw_chance"],
-    "worldrules": ["worlds/beds", "worlds/sleep", "worlds/sky", "worlds/packs", "worlds/spectators", "worlds/border"],
-    "seen": ["seen/tracking", "seen/events", "seen/updates", "seen/voices", "seen/targets", "seen/timers"],
-    "join": ["join/returns", "join/latency", "join/required", "join/registries", "join/transfer"],
-    "chat": ["chat/teams", "chat/locator", "chat/notices"],
-    "admin": ["admin/admission", "admin/protection", "admin/idle", "admin/listing", "admin/console", "admin/remote"],
-    "cmdblocks": ["cmdblocks/placement", "cmdblocks/carts", "cmdblocks/chain", "cmdblocks/joints"],
-    "commands": ["commands/merges", "commands/tests", "commands/traces", "commands/create"]
-  },
-  "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
-  "scenes": {
-    "Doors": [
-      "creatures/closing",
-      "creatures/door_controls",
-      "creatures/breakers",
-      "creatures/natural_breakers",
-      "villages/raid_doors",
-      "creatures/door_routes"
-    ],
-    "Raids": [
-      "villages/omens",
-      "villages/waves",
-      "villages/membership",
-      "villages/hero_returns",
-      "villages/patrols",
-      "villages/sieges"
-    ],
-    "Villagers": [
-      "villages/worksites",
-      "villages/bells",
-      "villages/bedtime",
-      "villages/pantries",
-      "villages/gossip",
-      "villages/anger",
-      "villages/cures"
-    ],
-    "Breeding": [
-      "creatures/feeding",
-      "creatures/parents",
-      "creatures/conversions",
-      "creatures/flashes"
-    ],
-    "Merchants": [
-      "villages/stock",
-      "villages/stock_rebalance",
-      "villages/promotions",
-      "villages/refills",
-      "villages/refunds",
-      "villages/caravan",
-      "creatures/outfits",
-      "creatures/displays"
-    ],
     "ghast": [
       "hatching",
       "growing",
@@ -107,6 +54,113 @@
       "merge"
     ]
   },
+  "player_scenes": {
+    "screens": [
+      "menus/handwork",
+      "menus/interrupted",
+      "menus/workshops"
+    ],
+    "scores": [
+      "progress/pickup",
+      "commands/slots",
+      "commands/shadow",
+      "commands/draw_control",
+      "commands/draw_uniform",
+      "commands/draw_chance"
+    ],
+    "worldrules": [
+      "worlds/beds",
+      "worlds/sleep",
+      "worlds/sky",
+      "worlds/packs",
+      "worlds/spectators",
+      "worlds/border"
+    ],
+    "seen": [
+      "seen/tracking",
+      "seen/events",
+      "seen/updates",
+      "seen/voices",
+      "seen/targets",
+      "seen/timers"
+    ],
+    "join": [
+      "join/returns",
+      "join/latency",
+      "join/required",
+      "join/registries",
+      "join/transfer"
+    ],
+    "chat": [
+      "chat/teams",
+      "chat/locator",
+      "chat/notices"
+    ],
+    "admin": [
+      "admin/admission",
+      "admin/protection",
+      "admin/idle",
+      "admin/listing",
+      "admin/console",
+      "admin/remote"
+    ],
+    "cmdblocks": [
+      "cmdblocks/placement",
+      "cmdblocks/carts",
+      "cmdblocks/chain",
+      "cmdblocks/joints"
+    ],
+    "commands": [
+      "commands/merges",
+      "commands/tests",
+      "commands/traces",
+      "commands/create"
+    ]
+  },
+  "village_scenes": {
+    "Doors": [
+      "creatures/closing",
+      "creatures/door_controls",
+      "creatures/breakers",
+      "creatures/natural_breakers",
+      "villages/raid_doors",
+      "creatures/door_routes"
+    ],
+    "Raids": [
+      "villages/omens",
+      "villages/waves",
+      "villages/membership",
+      "villages/hero_returns",
+      "villages/patrols",
+      "villages/sieges"
+    ],
+    "Villagers": [
+      "villages/worksites",
+      "villages/bells",
+      "villages/bedtime",
+      "villages/pantries",
+      "villages/gossip",
+      "villages/anger",
+      "villages/cures"
+    ],
+    "Breeding": [
+      "creatures/feeding",
+      "creatures/parents",
+      "creatures/conversions",
+      "creatures/flashes"
+    ],
+    "Merchants": [
+      "villages/stock",
+      "villages/stock_rebalance",
+      "villages/promotions",
+      "villages/refills",
+      "villages/refunds",
+      "villages/caravan",
+      "creatures/outfits",
+      "creatures/displays"
+    ]
+  },
+  "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "capabilities": {
     "tick_command": {
       "probes": [
@@ -149,15 +203,27 @@
     },
     "game_tests": {
       "question": "Is the game test runner declared?",
-      "detect": {"command": "test stop", "accepted": true, "refused": false}
+      "detect": {
+        "command": "test stop",
+        "accepted": true,
+        "refused": false
+      }
     },
     "waypoints": {
       "question": "Are locator bar waypoints available?",
-      "detect": {"command": "waypoint list", "accepted": true, "refused": false}
+      "detect": {
+        "command": "waypoint list",
+        "accepted": true,
+        "refused": false
+      }
     },
     "dialogs": {
       "question": "Can operators show and clear dialogs?",
-      "detect": {"command": "dialog clear @a", "accepted": true, "refused": false}
+      "detect": {
+        "command": "dialog clear @a",
+        "accepted": true,
+        "refused": false
+      }
     },
     "datapack_create": {
       "question": "Can a level four operator create a data pack?",
@@ -165,7 +231,11 @@
     },
     "trim_provider": {
       "question": "Can a stack supply its own trim material?",
-      "detect": {"command": "give @a stone[provides_trim_material=\"minecraft:gold\"]", "accepted": true, "refused": false}
+      "detect": {
+        "command": "give @a stone[provides_trim_material=\"minecraft:gold\"]",
+        "accepted": true,
+        "refused": false
+      }
     },
     "inline_predicates": {
       "question": "Does `execute if predicate` take a predicate written in the command?",
@@ -310,12 +380,12 @@
       }
     },
     "enchantments": {
-      "question": "Are levels nested in the enchantments component or given directly?",
-      "manual": "Read the components of an enchanted tool in Inventory.",
+      "question": "Does the enchantments component wrap its map in levels?",
       "values": [
         "levels",
         "direct"
-      ]
+      ],
+      "manual": "Compare the sword and enchanted book in the component recordings."
     },
     "sneaking": {
       "question": "Does the client start to sneak with an action of its entity or with the keys it holds?",
@@ -325,14 +395,12 @@
       ],
       "manual": "The protocol library's definition of entity_action: whether it has start_sneaking."
     },
-    "enchantments": {
-      "question": "Does the enchantments component wrap its map in levels?",
-      "values": ["levels", "direct"],
-      "manual": "Compare the sword and enchanted book in the component recordings."
-    },
     "turtle_nest": {
       "question": "Does a turtle carry its home position as a vector?",
-      "values": ["coordinates", "vector"],
+      "values": [
+        "coordinates",
+        "vector"
+      ],
       "manual": "Check the turtle home and egg fields in the entity data."
     },
     "window_click_carried": {
@@ -397,12 +465,25 @@
     "configuration_input": {
       "question": "Which configuration packets select known data, answer a resource pack and finish?",
       "manual": "Read the serverbound configuration table in src/protocol.",
-      "keys": ["finish_configuration", "select_known_packs", "resource_pack"]
+      "keys": [
+        "finish_configuration",
+        "select_known_packs",
+        "resource_pack"
+      ]
     },
     "play_input": {
       "question": "Which serverbound play packet carries this input?",
       "manual": "Read the packet table in src/protocol and the corresponding layout in src/view/input_codec.cpp.",
-      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities", "client_information", "sign_update", "custom_click_action", "custom_payload"]
+      "keys": [
+        "place_recipe",
+        "rename_item",
+        "jigsaw_generate",
+        "player_abilities",
+        "client_information",
+        "sign_update",
+        "custom_click_action",
+        "custom_payload"
+      ]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",
