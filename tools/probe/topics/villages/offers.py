@@ -8,6 +8,7 @@ from probekit.stage import FLOOR
 
 JOBS = ("armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "leatherworker", "librarian", "mason", "shepherd", "toolsmith", "weaponsmith")
 BIOMES = ("desert", "jungle", "plains", "savanna", "snow", "swamp", "taiga")
+WIDE = {("fletcher", 5), ("mason", 4), ("shepherd", 2), ("shepherd", 3)}   # more than twenty goods for two places
 LIVE = {"minecraft:stored_enchantments", "minecraft:enchantments"}
 
 
@@ -55,7 +56,7 @@ def run(context, jobs=JOBS, biomes=("plains",), times=60):
     for job in jobs:
         for level in range(1, 6):
             for biome in biomes:
-                many = times * 5 if job == "librarian" else times
+                many = times * 5 if job == "librarian" or (job, level) in WIDE else times
                 context.case(f"{job} {level} {biome}", lambda: sample(
                     f'summon villager 0.5 {FLOOR} 0.5 {{NoAI:1b,Silent:1b,Tags:["seller"],Xp:300,VillagerData:{{profession:"minecraft:{job}",level:{level},type:"minecraft:{biome}"}}}}', many))
     # These depend on the biome everywhere, and maps need a structure to point at.

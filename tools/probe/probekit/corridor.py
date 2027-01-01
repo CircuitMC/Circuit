@@ -46,7 +46,8 @@ class Watch:
             elif packet in HEARD:
                 where = {key: p[key] for key in ("x", "y", "z", "location", "entityId") if key in p}
                 self.events.append([tick, packet, told(p, packet, self.sounds), where])
-            elif packet in ("block_break_animation", "block_destruction", "animation", "entity_destroy", "spawn_entity"):
+            elif packet in ("block_break_animation", "block_destruction", "world_event", "animation", "entity_destroy",
+                            "spawn_entity"):
                 if packet == "spawn_entity":
                     p = {**p, "type": self.kinds[p["type"]]}
                 self.events.append([tick, packet, p])
