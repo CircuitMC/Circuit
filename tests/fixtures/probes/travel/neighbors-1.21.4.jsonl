@@ -1,4 +1,4 @@
-{"probe": "travel/neighbors", "revision": "08554b1d4e193950", "version": "1.21.4"}
+{"probe": "travel/neighbors", "revision": "7e293391d8337695", "version": "1.21.4"}
 {"case": "kind allay", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "chat.type.advancement.task"], ["system_chat", "sleep.not_possible"]], "there": true}}
 {"case": "kind armadillo", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]], "there": true}}
 {"case": "kind armor_stand", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]], "there": true}}
@@ -23,6 +23,7 @@
 {"case": "kind enderman", "value": {"asleep": false, "bound": 8, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "block.minecraft.bed.not_safe"]], "there": true}}
 {"case": "kind endermite", "value": {"asleep": false, "bound": 8, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "block.minecraft.bed.not_safe"]], "there": true}}
 {"case": "kind evoker", "value": {"asleep": false, "bound": 8, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "block.minecraft.bed.not_safe"]], "there": true}}
+{"case": "kind experience_orb", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]], "there": true}}
 {"case": "kind fox", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]], "there": true}}
 {"case": "kind frog", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]], "there": true}}
 {"case": "kind ghast", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]], "there": true}}
@@ -205,7 +206,7 @@
 {"case": "iron_bars over head", "value": {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]]}}
 {"case": "soul_sand over foot", "value": {"asleep": false, "bound": 0, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.bed.obstructed"]]}}
 {"case": "soul_sand over head", "value": {"asleep": false, "bound": 0, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.bed.obstructed"]]}}
-{"case": "taken bed", "value": [{"asleep": false, "bound": 0, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.bed.occupied"]]}, {"Pos": [8.5, -59.3125, 8.5], "SleepTimer": 22}, [false, false], {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]]}]}
+{"case": "taken bed", "value": [{"asleep": false, "bound": 0, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.bed.occupied"]]}, {"Pos": [8.5, -59.3125, 8.5], "SleepTimer": 31}, [false, false], {"asleep": true, "bound": 8, "pos": [8.5, -59.3125, 8.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "sleep.not_possible"]]}]}
 {"case": "clear at 0", "value": {"asleep": false, "bound": 8, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "block.minecraft.bed.no_sleep"]]}}
 {"case": "rain at 0", "value": {"asleep": false, "bound": 8, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "block.minecraft.bed.no_sleep"]]}}
 {"case": "clear at 11000", "value": {"asleep": false, "bound": 8, "pos": [7.5, -60.0, 6.5], "said": [["system_chat", "block.minecraft.set_spawn"], ["system_chat", "block.minecraft.bed.no_sleep"]]}}

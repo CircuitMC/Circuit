@@ -39,7 +39,7 @@ std::string passage(const std::string& version, Opening entry, DimensionId from,
     const int reach = to == lower ? 3 : 2;
     const ChunkPos middle = chunk_of({to == lower ? entry.origin.x >> 3 : entry.origin.x * 8, 0,
                                       to == lower ? entry.origin.z >> 3 : entry.origin.z * 8});
-    ground.push_back(ticket(7, middle, static_cast<std::uint8_t>(reach)));
+    world.advance(world.admit({ticket(7, middle, static_cast<std::uint8_t>(reach))}, [&](auto) { return to; }));
     for (const auto& line : built) build(line, ground);
     // The flat ground of the recording.
     if (to == surface) build(std::format("fill {} -61 {} {} -61 {} grass_block", middle.x * 16 - 16, middle.z * 16 - 16,
@@ -99,7 +99,8 @@ void exits(const std::string& version) {
         if (!built) return;
         Transit world("java-" + version);
         const auto there = [](auto) { return destination; };
-        std::vector<CommandBody> blocks{ticket(7, chunk_of(exit), 3), SetGameRule{"doTileDrops", 0}, place(from, registry_block("end_gateway"))};
+        world.advance(world.admit({ticket(7, chunk_of(exit), 3)}, there));
+        std::vector<CommandBody> blocks{SetGameRule{"doTileDrops", 0}, place(from, registry_block("end_gateway"))};
         for (const auto& b : built->items())
             blocks.push_back(place({number(b, 0), number(b, 1), number(b, 2)}, recorded::block(b.items().at(3).as_string())));
         auto scene = world.advance(world.admit(std::move(blocks), there));

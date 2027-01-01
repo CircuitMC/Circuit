@@ -492,8 +492,9 @@ bool spawn_uses_neighbors(DimensionId dimension, BlockState s) {
 static bool leaves_room(BlockState s) {
     const auto type = s.type();
     if (type == BlockType::water || is_lava(s)) return false;
+    const auto state = physics::registry_state_of(s);
     return type == BlockType::pressure_plate || type == BlockType::weighted_plate || is_sign(s) || is_banner(s) ||
-           !registry::solid(s.registry_state());
+           !state || (!registry::solid(*state) && registry::block_of(*state) != registry::find_block("1.21.8", "bubble_column"));
 }
 
 Result<std::optional<SpawnLanding>> personal_spawn(RuleContext& ctx, const PlayerAvatar& avatar) {
