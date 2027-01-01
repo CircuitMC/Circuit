@@ -92,13 +92,27 @@ struct Reader {
         return whole == static_cast<std::int32_t>(whole) ? Tag::int_(static_cast<std::int32_t>(whole)) : Tag::long_(whole);
     }
 
+    // 1.21.4 sends a list of whole numbers of one type as an array.
+    Tag arguments(std::vector<Tag> parts) const {
+        const auto all = [&](TagType type) { return !modern() && std::ranges::all_of(parts, [&](const Tag& part) { return part.type() == type; }); };
+        const auto numbers = [&]<class T>(T) {
+            std::vector<T> out;
+            for (const auto& part : parts) out.push_back(static_cast<T>(part.integer()));
+            return out;
+        };
+        if (all(TagType::byte_)) return Tag::byte_array(numbers(std::int8_t{}));
+        if (all(TagType::int_)) return Tag::int_array(numbers(std::int32_t{}));
+        if (all(TagType::long_)) return Tag::long_array(numbers(std::int64_t{}));
+        return protocol::nbt::list_elements(std::move(parts));
+    }
+
     std::optional<std::vector<Tag>> list(const Json* value, int depth, bool arguments = false) const {
         std::vector<Tag> parts;
         if (!value) return parts;
         if (value->kind() != Json::Kind::array) return {};
         for (const auto& item : value->items()) {
-            auto part = arguments && item.kind() != Json::Kind::string && item.kind() != Json::Kind::object ? argument(item)
-                                                                                                         : component(item, depth + 1);
+            const bool value = item.kind() == Json::Kind::number || item.kind() == Json::Kind::boolean;
+            auto part = arguments && value ? argument(item) : component(item, depth + 1);
             if (!part) return {};
             parts.push_back(std::move(*part));
         }
@@ -482,7 +496,7 @@ struct Reader {
             if (const auto* with = node.find("with")) {
                 auto parts = list(with, depth, true);
                 if (!parts) return {};
-                if (!parts->empty()) out.set("with", protocol::nbt::list_elements(std::move(*parts)));
+                if (!parts->empty()) out.set("with", arguments(std::move(*parts)));
             }
         } else if (kind == "selector") {
             const auto* token = copy("selector");
@@ -668,7 +682,7 @@ struct Resolver {
             const auto& value = tag.items()[i];
             constexpr std::string_view consumed[]{"selector", "score", "nbt", "separator", "interpret", "block", "entity", "storage"};
             if (own_dynamic(tag) && std::ranges::contains(consumed, key)) continue;
-            if (key == "extra" || key == "with") {
+            if ((key == "extra" || key == "with") && value.type() == TagType::list) {
                 std::vector<Tag> parts;
                 for (const auto& item : value.items()) {
                     auto part = run(element(item), depth + 1);

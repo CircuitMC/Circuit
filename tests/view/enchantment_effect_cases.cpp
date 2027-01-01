@@ -154,13 +154,12 @@ struct Lab {
     }
 };
 
-void effects(const std::string& release) {
-    const bool modern = release == "1.21.8";
-    const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
-    if (!jar) return;
-    const auto version = "java-" + release;
+// The vanilla data under the pack of a scene, without the official jar nothing.
+std::shared_ptr<const server::ServerData> scene_data(const std::string& scene, const std::string& release) {
+    const auto* jar = official_jar(release == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!jar) return {};
     PackExchange files;
-    std::ifstream in(CIRCUIT_SOURCE_DIR "/tests/fixtures/probes/packs/effects.json");
+    std::ifstream in(CIRCUIT_SOURCE_DIR "/tests/fixtures/probes/packs/" + scene + ".json");
     const auto pack = Json::parse(std::string(std::istreambuf_iterator<char>(in), {}));
     require(pack.has_value(), "the pack of the scene");
     const auto root = files.root / "lab";
@@ -170,8 +169,15 @@ void effects(const std::string& release) {
         fs::create_directories((root / path).parent_path());
         std::ofstream(root / path, std::ios::binary) << text.as_string();
     }
-    const auto data = std::make_shared<server::ServerData>(
-        server::load_server_data(**BundleRegistry::select_for_replay(version, portal_rules), {jar, {root}}).value());
+    return std::make_shared<server::ServerData>(
+        server::load_server_data(**BundleRegistry::select_for_replay("java-" + release, portal_rules), {jar, {root}}).value());
+}
+
+void effects(const std::string& release) {
+    const bool modern = release == "1.21.8";
+    const auto version = "java-" + release;
+    const auto data = scene_data("effects", release);
+    if (!data) return;
     Lab lab(version.c_str(), data);
     const std::string armor = modern ?
         ",equipment:{chest:{id:\"minecraft:diamond_chestplate\",count:1},legs:{id:\"minecraft:diamond_leggings\",count:1}}" :
@@ -194,6 +200,101 @@ void effects(const std::string& release) {
         return lab.wear(verb + "_" + name, scene == "test level" ? 2 : 1, theirs);
     });
 }
+// Bows, crossbows and tools with such enchantments (packs/shooting).
+struct Range : Lab {
+    Range(const char* version, const std::shared_ptr<const server::ServerData>& data) : Lab(version, data) {
+        run({"gamerule doMobLoot true", "fill -12 -60 20 12 -45 20 gold_block"});
+    }
+    void ready(const std::string& item, const std::string& enchantment, const std::string& level, const std::string& more) {
+        clear();
+        run({"fill -8 -60 -8 8 -50 19 air", "experience set alice 0 points", "experience set alice 0 levels",
+             std::format("item replace entity alice weapon.mainhand with {}[enchantments={{\"lab:{}\":{}}}]", item, enchantment, level), more});
+        server.tick(8);
+    }
+    void use() { server.network.receive(server.id, server.play("use_item").varint(0).varint(++sequence).f32(0).f32(0).take()); }
+    void draw(int ticks) {
+        use();
+        server.tick(ticks);
+        server.network.receive(server.id, server.play("player_action").varint(5).position({0, 0, 0}).i8(0).varint(0).take());
+        server.tick();
+    }
+    int left() { return count("run clear alice arrow 0"); }
+    void flown(const Json& theirs) {
+        const auto flying = static_cast<int>(theirs.find("courses")->items().size());
+        differ("arrows", count("if entity @e[type=arrow]"), flying);
+        // Each one's level of piercing, who may pick it up and whether it burns, in any order.
+        for (const auto& [key, path] : {std::pair{"piercing", "PierceLevel"}, std::pair{"pickup", "pickup"}, std::pair{"fire", "Fire"}}) {
+            std::map<double, int> wanted;
+            for (const auto& value : theirs.find(key)->items()) ++wanted[numbers(&value).at(0)];
+            for (const auto& [value, n] : wanted) {
+                const auto form = std::format("{:.0f}{}", value, std::string_view(key) == "fire" ? "s" : "b");
+                // The fire of a flight goes out tick by tick.
+                if (std::string_view(key) == "fire" && value > 0) differ("burning", count("if entity @e[type=arrow,nbt=!{Fire:0s}]"), n);
+                else differ(key, count(std::format("if entity @e[type=arrow,nbt={{{}:{}}}]", path, form)), n);
+            }
+        }
+        std::vector<int> theirs_turned, ours_turned;
+        for (const auto& course : theirs.find("courses")->items()) theirs_turned.push_back(static_cast<int>(course.items().at(0).as_number()));
+        std::ranges::sort(theirs_turned);
+        for (const int turned : theirs_turned) {
+            // The course to the nearest five degrees, from the way since the shot.
+            const int found = count(std::format("if entity @e[type=arrow,tag=!seen,y_rotation={}..{}]", -turned - 2.6, -turned + 2.6));
+            if (found < std::ranges::count(theirs_turned, turned)) ours_turned.push_back(turned);
+        }
+        if (!ours_turned.empty()) differences += std::format("{}no arrow at {} degrees", differences.empty() ? "" : "; ", ours_turned.front());
+        differ("left", left(), static_cast<int>(theirs.find("left")->as_number()));
+        differ("wear", read("alice", "SelectedItem.components.minecraft:damage"), numbers(theirs.find("wear")));
+        server.tick(12);
+        differ("calls", calls(), static_cast<std::size_t>(std::ranges::count(*theirs.string("calls"), '{')));
+        differ("stands", count("if entity @e[type=armor_stand]"), static_cast<int>(theirs.find("stands")->items().size()));
+        differ("flying", count("if entity @e[type=arrow]"), static_cast<int>(theirs.find("flying")->as_number()));
+    }
+    std::string bow(const std::string& name, const std::string& level, const Json& theirs) {
+        ready("bow", name, level, "give alice arrow 20");
+        draw(25);
+        flown(theirs);
+        return std::exchange(differences, {});
+    }
+    std::string crossbow(const std::string& name, const std::string& level, int ticks, const Json& theirs) {
+        ready("crossbow", name, level, "give alice arrow 20");
+        draw(ticks);
+        const auto loaded = theirs.string("loaded");
+        differ("loaded", count("run data get entity alice SelectedItem.components.minecraft:charged_projectiles"),
+               loaded ? static_cast<int>(pieces(*loaded)) : 0);
+        differ("left", left(), static_cast<int>(theirs.find("left")->as_number()));
+        if (const auto* shot = theirs.find("shot")) {
+            use();
+            server.tick();
+            flown(*shot);
+        }
+        return std::exchange(differences, {});
+    }
+    static std::size_t pieces(std::string_view text) {
+        std::size_t found{};
+        for (auto at = text.find("id:"); at != text.npos; at = text.find("id:", at + 1)) ++found;
+        return found;
+    }
+private:
+    int sequence{};
+};
+
+void shooting(const std::string& release) {
+    const auto data = scene_data("shooting", release);
+    if (!data) return;
+    Range range(("java-" + release).c_str(), data);
+    replay_probe("packs/shooting", release, [&](const std::string& scene, const Json& theirs) -> std::string {
+        std::istringstream in(scene);
+        std::string verb, name, level;
+        in >> verb >> name >> level;
+        if (verb == "bow") return range.bow(name, level, theirs);
+        if (verb == "crossbow") return range.crossbow(name, level, 26, theirs);
+        if (verb == "charge") return range.crossbow("charge_" + name, "1", std::stoi(level), theirs);
+        return {}; // tridents, blocks and mobs: compared with tools/probe alone
+    });
+}
+CIRCUIT_TEST("bows and crossbows with pack enchantments shoot like on the official server (1.21.4)") { shooting("1.21.4"); }
+CIRCUIT_TEST("bows and crossbows with pack enchantments shoot like on the official server (1.21.8)") { shooting("1.21.8"); }
+
 CIRCUIT_TEST("effects of pack enchantments do what they do on the official server (1.21.4)") { effects("1.21.4"); }
 CIRCUIT_TEST("effects of pack enchantments do what they do on the official server (1.21.8)") { effects("1.21.8"); }
 

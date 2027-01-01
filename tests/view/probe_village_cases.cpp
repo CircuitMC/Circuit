@@ -156,6 +156,9 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
     words >> job >> tier >> type;
     const bool trader = name == "wandering trader";
     const int samples = trader ? 400 : job == "librarian" ? 300 : 60;
+    // The rows count the offers of 400 recorded traders, all with as many.
+    double stock{};
+    for (const auto& [_, row] : value.members()) stock += row.items().at(0).as_number() / 400;
     std::set<std::string> seen;
     std::string problem;
     for (int n = 0; n < samples; n += 20) {
@@ -184,7 +187,7 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
             if (e.kind != (trader ? EntityKind::wandering_trader : EntityKind::villager)) return;
             ++count;
             const auto& offers = e.resident().profile.offers;
-            if (trader && offers.size() != 6) problem = "wrong number of trader offers";
+            if (trader && static_cast<double>(offers.size()) != stock) problem = std::format("{} trader offers for {}", offers.size(), stock);
             for (const auto& offer : offers) {
                 const auto id = [](ItemStack stack) { return std::string(items::info(stack.item)->name).substr(10); };
                 std::string key = "buy " + id(offer.buy);

@@ -83,6 +83,7 @@ struct PackWorld {
         std::string painting, enchantment;
         int width{}, height{};
         bool operator==(const Seen&) const = default;
+        std::string text() const { return std::format("{} {}x{} and {}", painting, width, height, enchantment); }
     };
     Seen seen(World::Open mode = World::Open::play) const {
         World w(config, mode);
@@ -127,7 +128,8 @@ CIRCUIT_TEST("a saved world names the pack entries behind its numbers and refuse
     both([](PackWorld& world) {
         world.furnish("lab:mill", "lab:keen");
         const PackWorld::Seen before{"lab:mill", "lab:keen", 2, 1};
-        require(world.seen() == before, "the same packs give the same world");
+        const auto after = world.seen();
+        require(after == before, "the same packs give the same world, not " + after.text());
         require(world.sidecar() == "enchantment lab:keen\npainting_variant lab:mill\n" ||
                 world.sidecar() == "painting_variant lab:mill\nenchantment lab:keen\n", world.sidecar());
         const auto kept = world.sidecar();
@@ -160,7 +162,7 @@ CIRCUIT_TEST("saved numbers of pack entries win over the order of changed packs"
         world.enchantment("zeal");
         world.furnish("lab:zoo", "lab:zeal");
         const auto before = world.seen();
-        require(before == PackWorld::Seen{"lab:zoo", "lab:zeal", 1, 2}, "the last entries of the order");
+        require(before == PackWorld::Seen{"lab:zoo", "lab:zeal", 1, 2}, "the last entries of the order, not " + before.text());
         // Entries that sort first arrive in another pack, and others go.
         world.put("more", "pack.mcmeta", R"({"pack":{"description":"","pack_format":71,"supported_formats":[61,81]}})");
         world.painting("abbey", 3, 3, "more");
