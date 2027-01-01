@@ -33,7 +33,11 @@ CIRCUIT_TEST("tp turns everybody above a body by the same angles and rotate only
         {"on a display", "item_display 2.5 0 2.5 {Tags:[low],Rotation:[30f,20f],Passengers:[{id:\"minecraft:cow\",NoAI:1b,Tags:[mid],"
                          "Rotation:[50f,5f],Passengers:[{id:\"minecraft:pig\",NoAI:1b,Tags:[top],Rotation:[-20f,0f]}]}]}"},
         {"on a zombie", "zombie 2.5 0 2.5 {NoAI:1b,Tags:[low],Rotation:[30f,20f],Passengers:[{id:\"minecraft:armor_stand\","
-                        "Tags:[mid],Rotation:[50f,5f],Passengers:[{id:\"minecraft:item_display\",Tags:[top],Rotation:[-20f,0f]}]}]}"}};
+                        "Tags:[mid],Rotation:[50f,5f],Passengers:[{id:\"minecraft:item_display\",Tags:[top],Rotation:[-20f,0f]}]}]}"},
+        {"in a cart", "minecart 2.5 0 2.5 {Tags:[low],Rotation:[30f,0f],Passengers:[{id:\"minecraft:cow\",NoAI:1b,Tags:[mid],"
+                      "Rotation:[50f,5f],Passengers:[{id:\"minecraft:pig\",NoAI:1b,Tags:[top],Rotation:[-20f,0f]}]}]}"},
+        {"in a boat", "oak_boat 2.5 0 2.5 {Tags:[low],Rotation:[30f,0f],Passengers:[{id:\"minecraft:cow\",NoAI:1b,Tags:[mid],"
+                      "Rotation:[50f,5f]},{id:\"minecraft:pig\",NoAI:1b,Tags:[top],Rotation:[-20f,0f]}]}"}};
     for (const std::string version : {"1.21.4", "1.21.8"}) {
         auto t = quiet(version);
         if (!t) continue;
@@ -47,6 +51,7 @@ CIRCUIT_TEST("tp turns everybody above a body by the same angles and rotate only
             if (tower == towers.end()) continue;
             t->run("kill @e[type=!player]");
             t->ticks(22);
+            t->h->answer();
             t->run("summon " + tower->second);
             t->ticks(2);
             // In the order of the probe; the recording sorts them by name.
@@ -70,7 +75,7 @@ CIRCUIT_TEST("tp turns everybody above a body by the same angles and rotate only
             }
         }
         require(differ.empty(), version + differ);
-        require(seen == 30, std::format("{}: {} bodies compared", version, seen));
+        require(seen == 60, std::format("{}: {} bodies compared", version, seen));
     }
 }
 
@@ -104,16 +109,25 @@ CIRCUIT_TEST("a player on a body of any kind turns with it and hears where it lo
                 told = true;
             }
             if (!told) continue;
+            const float recorded_turn = rider[0];
             t->run("ride @s dismount");
             t->arrive();
             t->run("kill @e[type=!player]");
             t->ticks(22);
+            t->h->answer();
             t->run("tp @s 2.5 1 2.5 0 0");
             t->arrive();
             t->run(std::format("summon {} 4.5 0 4.5 {{NoAI:1b,Rotation:[30f,20f],Tags:[mount]{}}}", kind,
                                kind == "item" ? ",Item:{id:\"minecraft:stone\",count:1},PickupDelay:32767" : ""));
             t->run("ride @s mount @e[tag=mount,limit=1]");
             t->arrive();
+            // These turn to the ground by themselves. The rider turns by as much
+            // as the command turns them from there.
+            if (kind == "arrow" || kind == "spectral_arrow" || kind == "trident")
+                for (const auto& e : t->h->engine->dump().level(level).entities) {
+                    rider[0] += 30 - gameplay::detail::travel::yaw(e);
+                    rider[1] += 20 - gameplay::detail::travel::pitch(e);
+                }
             (void)t->h->selected({t->h->packet("player_position"), t->h->packet("teleport_entity")});
             t->run("tp @e[tag=mount,limit=1] 5.5 0 5.5 90 10");
             float have[2]{}, mine[2]{};
@@ -129,7 +143,7 @@ CIRCUIT_TEST("a player on a body of any kind turns with it and hears where it lo
             t->arrive();
             ++seen;
             // A thing that flies has turned since its birth; how far depends on the ticks that the recording waited.
-            const bool flies = std::abs(rider[0] - 60) > 1e-3f;
+            const bool flies = std::abs(recorded_turn - 60) > 1e-3f;
             const auto other = near(have[0], body[0]) + near(have[1], body[1]) + (flies ? "" : near(mine[0], rider[0]) + near(mine[1], rider[1]));
             if (!other.empty()) differ += std::format("\n{}:{}", kind, other);
         }
@@ -167,6 +181,7 @@ CIRCUIT_TEST("a summoned body holds items with short names, without counts and w
                         text.replace(at, number.size() + 1, slots ? "Slot:" + number + "b," : "");
                 t->run("kill @e[type=!player]");
                 t->ticks(22);
+                t->h->answer();
                 t->run("kill @e[type=!player]");
                 t->ticks(2);
                 t->run(std::format("summon {} 2.5 1 8.5 {{Tags:[holder],{}{}:[{}]}}", kind, extra == more.end() ? "" : extra->second,
@@ -306,6 +321,7 @@ CIRCUIT_TEST("the small ones of a split slime keep its tags and flags, and the d
             const std::string name(*row->string("case"));
             t->run("kill @e[type=!player]");
             t->ticks(22);
+            t->h->answer();
             t->run("kill @e[type=!player]");
             t->ticks(2);
             if (name.starts_with("on an interaction")) {
