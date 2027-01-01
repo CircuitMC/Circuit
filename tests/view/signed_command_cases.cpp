@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/server/refusal.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -62,7 +63,9 @@ void check_bad_command(bool trailing) {
         h.input(std::move(body));
         h.tick();
         require(!h.engine->dump().game_rules.contains("keepInventory"), "malformed signed command changed the world");
-        require(!h.sessions.find(h.id) && h.network.delivered(h.id).kicked == "Malformed play packet",
+        require(!h.sessions.find(h.id) && h.network.delivered(h.id).kicked ==
+                    (trailing ? server::refusal::generic(server::refusal::oversized("play", "chat_command_signed", 1)) :
+                                server::refusal::generic(server::refusal::undecodable("chat_command_signed"))),
                 "malformed signed command closes the session");
     }
 }

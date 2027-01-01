@@ -31,8 +31,13 @@ class Login {
 public:
     Login(const contracts::VersionBundle& bundle, const ListenerConfig& config);
     [[nodiscard]] std::int32_t protocol_number() const { return wire_.protocol(); }
+    // From the name to the acknowledged login.
     pace::task<std::optional<JoinRequest>> run(PacketStream& stream, protocol::FrameDecoder& handshake,
                                                std::int32_t client_protocol, bool transfer) const;
+    // The configuration takes as long as the player needs to answer, for
+    // instance to a resource pack. A silent client is asked every 15 seconds
+    // whether it is still there and leaves without an answer to the last one.
+    pace::task<std::optional<JoinRequest>> configure(PacketStream& stream, JoinRequest join) const;
 
 private:
     pace::task<std::optional<Identity>> verify_online(PacketStream& stream, const std::string& name) const;
@@ -45,6 +50,7 @@ private:
     std::int32_t threshold_;
     std::shared_ptr<const std::atomic_uint32_t> online_;
     std::uint32_t capacity_;
+    std::chrono::milliseconds question_interval_;
     bool accepts_transfers_;
     bool local_operators_;
     std::shared_ptr<const server::access::Book> access_;

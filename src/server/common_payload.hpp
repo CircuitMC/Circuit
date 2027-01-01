@@ -6,6 +6,8 @@
 namespace circuit::server::common {
 inline constexpr std::size_t cookie_limit = 5 * 1024;
 inline constexpr std::size_t serverbound_limit = 32767;
+inline constexpr std::int32_t click_limit = 65536;
+inline constexpr std::size_t click_budget = 32768, click_depth = 16; // the depth counts lists and compounds
 inline constexpr std::size_t clientbound_limit = 1024 * 1024;
 
 // Byte spans borrow the enclosing packet. A missing entry differs from an

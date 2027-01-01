@@ -4,6 +4,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/merchant.hpp>
 #include "wire_ids.hpp"
+#include "../server/refusal.hpp"
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <format>
@@ -752,16 +753,7 @@ Bytes Wire::open_screen(std::int32_t window, std::int32_t menu_type, const proto
 Bytes Wire::close_screen(std::int32_t window) const { return packet(id_->container_close, Writer().varint(window)); }
 Bytes Wire::play_disconnect(std::string_view reason) const {
     Writer w;
-    if (reason.starts_with("translate:")) {
-        // A key the client translates (see Peer::kick).
-        auto t = nbt::Tag::compound();
-        t.set("translate", nbt::Tag::string(std::string(reason.substr(10))));
-        nbt::write_network(w, t);
-    } else {
-        // The prefix keeps an operator's own words from naming a key.
-        if (reason.starts_with("text:")) reason.remove_prefix(5);
-        nbt::write_network(w, nbt::text(std::string(reason)));
-    }
+    nbt::write_network(w, refusal::component(reason));
     return packet(id_->disconnect, w);
 }
 Bytes Wire::empty_commands() const {

@@ -93,7 +93,6 @@ protocol::Decoded<Envelope> read_envelope(protocol::Reader& r, bool command, boo
         if (!checksum) return std::unexpected(checksum.error());
         result.ack.checksum = *checksum;
     }
-    if (r.remaining()) return std::unexpected(CodecError::malformed);
     return result;
 }
 } // namespace circuit::server::signed_chat

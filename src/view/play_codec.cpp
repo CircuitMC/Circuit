@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../server/exhibit_data.hpp"
+#include "../server/particle_options.hpp"
 #include <circuit/protocol/nbt_text.hpp>
 #include <circuit/contracts/decorated_pot.hpp>
 #include <circuit/contracts/tripwire.hpp>
@@ -456,15 +457,15 @@ Bytes Wire::stop_sound(std::optional<std::uint8_t> source, std::string_view name
 }
 
 Bytes Wire::simple_particle(std::string_view name, Vec3 at, Vec3 delta, float speed,
-                            std::int32_t count, bool force) const {
-    const auto id = effect_data::particle(protocol_, name);
+                            std::int32_t count, bool force, std::span<const std::byte> options) const {
+    const auto id = options.empty() ? effect_data::particle(protocol_, name) : particle_options::type(protocol_, name);
     if (!id || !std::isfinite(speed) || speed < 0 || count < 0 ||
         !std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z) ||
         !effect_data::delta_valid(delta)) throw std::invalid_argument("invalid simple particle parameters");
     Writer w;
     w.boolean(force).boolean(false).f64(at.x).f64(at.y).f64(at.z)
         .f32(static_cast<float>(delta.x)).f32(static_cast<float>(delta.y)).f32(static_cast<float>(delta.z))
-        .f32(speed).i32(count).varint(*id);
+        .f32(speed).i32(count).varint(*id).raw(options);
     return packet(id_->level_particles, w);
 }
 

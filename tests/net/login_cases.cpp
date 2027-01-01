@@ -1292,8 +1292,40 @@ CIRCUIT_TEST("resource pack intermediate states and silent clients remain subjec
                 const auto pending = disposition(client, config.resource_pack->id, state);
                 co_await client.socket.write_all(pending);
             }
+            const auto asked = co_await client.next();
+            require(asked.size() == 9 && asked.front() == std::byte{4}, "a silent client is asked once");
             co_await client.closed();
             require(host.joins.empty(), "neither finish nor play before timeout");
+        });
+    }
+}
+
+CIRCUIT_TEST("a player who answers keeps the configuration open for as long as the pack question takes") {
+    for (bool wrong : {false, true}) {
+        net::ListenerConfig config{.timeout = 400ms, .offline_login = true, .resource_pack = local_resource(true)};
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await receive_resource(client, 772, false, required_offer);
+            for (int i = 0; i < 4; ++i) {
+                auto question = co_await client.next();
+                require(question.size() == 9 && question.front() == std::byte{4}, "the next question");
+                if (wrong && i == 2) question.back() ^= std::byte{1};
+                const auto answer = protocol::encode_frame(question, 256);
+                co_await client.socket.write_all(answer);
+                if (!wrong || i != 2) continue;
+                const auto disconnect = co_await client.next();
+                protocol::Reader reader(disconnect);
+                require(reader.u8() == 2 && protocol::nbt::read_network(reader)->find("translate")->text() == "disconnect.timeout", "another answer");
+                co_await client.closed();
+                co_return;
+            }
+            const auto loaded = disposition(client, config.resource_pack->id, 0);
+            co_await client.socket.write_all(loaded);
+            require(co_await client.next() == bytes({3}), "the configuration finishes after more than its silent time");
+            const auto ack = client.frame(Writer().varint(3));
+            co_await client.socket.write_all(ack);
+            co_await client.closed();
+            require(host.joins.size() == 1, "joined");
         });
     }
 }
@@ -1301,21 +1333,37 @@ CIRCUIT_TEST("resource pack intermediate states and silent clients remain subjec
 CIRCUIT_TEST("resource pack rejects malformed status, repeated selection and premature configuration finish") {
     net::ListenerConfig config{.offline_login = true, .resource_pack = local_resource(true)};
     const auto uuid = config.resource_pack->id;
-    const std::vector<Bytes> bad{
-        bytes({6}), Writer().u8(6).uuid(uuid).take(), Writer().u8(6).uuid(uuid).varint(-1).take(),
-        Writer().u8(6).uuid(uuid).u8(8).take(), Writer().u8(6).uuid(uuid).u8(0).u8(1).take(),
-        bytes({7, 0}), bytes({3}),
+    // Recorded with join/early. Without an open offer a second selection only
+    // ends the connection, and an early acknowledgement changes nothing.
+    const std::string broken = "io.netty.handler.codec.DecoderException: ";
+    const auto pack = broken + "Failed to decode packet 'serverbound/minecraft:resource_pack'";
+    const std::vector<std::pair<Bytes, std::string>> bad{
+        {bytes({6}), pack}, {Writer().u8(6).uuid(uuid).take(), pack}, {Writer().u8(6).uuid(uuid).varint(-1).take(), pack},
+        {Writer().u8(6).uuid(uuid).u8(8).take(), pack},
+        {Writer().u8(6).uuid(uuid).u8(0).u8(1).take(),
+         broken + "java.io.IOException: Packet configuration/serverbound/minecraft:resource_pack was larger than I expected, "
+                  "found 1 bytes extra whilst reading packet serverbound/minecraft:resource_pack"},
+        {bytes({99}), broken + "Received unknown packet id 99"},
+        {Writer().u8(4).i64(7).take(), ""}, {bytes({7, 0}), "closed"},
     };
     probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-        for (const auto& packet : bad) {
+        for (const auto& [packet, reason] : bad) {
             Client client{co_await pace::tcp::connect(endpoint), 256};
             co_await receive_resource(client, 772, false, required_offer);
             const auto request = protocol::encode_frame(packet, 256);
             co_await client.socket.write_all(request);
-            const auto disconnect = co_await client.next();
-            protocol::Reader reader(disconnect);
-            require(reader.u8() == 2 && protocol::nbt::read_network(reader) == protocol::nbt::text("Invalid configuration") &&
-                    !reader.remaining(), "ordinary malformed configuration response");
+            if (reason != "closed") {
+                const auto disconnect = co_await client.next();
+                protocol::Reader reader(disconnect);
+                require(reader.u8() == 2, "a disconnect of the configuration");
+                const auto shown = protocol::nbt::read_network(reader);
+                const auto* key = shown ? shown->find("translate") : nullptr;
+                const auto* with = shown ? shown->find("with") : nullptr;
+                require(key && !reader.remaining(), "a translated reason");
+                if (reason.empty()) require(key->text() == "disconnect.timeout" && !with, "an answer to no question");
+                else require(key->text() == "disconnect.genericReason" && with && with->items().size() == 1 &&
+                             with->items()[0].text() == "Internal Exception: " + reason, "recorded reason: " + reason);
+            }
             co_await client.closed();
         }
         require(host.joins.empty(), "invalid responses do not admit");
@@ -1585,7 +1633,7 @@ CIRCUIT_TEST("interleaved encrypted connections send errors in their own protoco
         const auto success = co_await second.next();
         require(!success.empty() && success.front() == std::byte{2}, "second login success");
         co_await send_encrypted(second, second.frame(Writer().varint(3).u8(1)));
-        co_await disconnected(second, "Unexpected login packet");
+        co_await second.closed(); // official servers close without a text here
 
         co_await send_encrypted(first, protocol::encode_frame(settings(2), 1));
         const auto error = co_await first.next();
