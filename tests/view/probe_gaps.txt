@@ -169,3 +169,7 @@ frame plain of 30000
 frame unknown packet
 frame without packet
 still online
+
+# The strip still held the water of the scene before it.
+[seen/steps]
+in powder_snow over stone

@@ -27,7 +27,7 @@ struct Strip {
         } else if (scene.starts_with("on ")) floor = scenes::state_of(release, scene.substr(3));
         else if (const auto end = scene.find(" over stone"); end != std::string::npos) {
             const auto name = scene.substr(3, end - 3);
-            static const std::set<std::string> lost{"lily_pad", "pink_petals", "leaf_litter", "sculk_vein"};
+            static const std::set<std::string> lost{"lily_pad", "pink_petals", "sculk_vein"};
             if (!lost.contains(name)) top = scenes::state_of(release, name);
         }
     }
