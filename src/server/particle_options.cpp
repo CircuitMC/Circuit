@@ -173,7 +173,14 @@ struct Encoder {
                     removed.push_back(*type);
                     continue;
                 }
-                auto value = codec->from_save(*type, given->items()[i], context);
+                // Circuit keeps wear outside the components, so the older
+                // release has no form of it there.
+                const auto& item = given->items()[i];
+                if (key == "damage" && !modern && number(item) && whole(item) >= 0) {
+                    added.push_back({*type, Writer().varint(whole(item)).take()});
+                    continue;
+                }
+                auto value = codec->from_save(*type, item, context);
                 if (!value) return fault(std::move(value.error()));
                 added.push_back({*type, std::move(*value)});
             }
