@@ -32,6 +32,7 @@ struct Night {
     WorldDump state;
     std::set<int> open;
     Moves moves;
+    std::string way; // where the walker was in each tick
     int now{}, first{-1};
 
     static BlockState leaf(bool opened, bool upper) {
@@ -64,6 +65,8 @@ struct Night {
     void step(std::vector<CommandBody> input = {}) {
         state = scene.step(std::move(input));
         ++now;
+        if (!state.level(level).entities.empty())
+            way += std::format("{}:{:.2f} ", now, state.level(level).entities.front().position.x - base);
         for (int x = 1; x < 15; ++x) {
             if (opened(x) == open.contains(x)) continue;
             if (first < 0) first = now;
@@ -78,7 +81,7 @@ struct Night {
         while (first >= 0 && now - first < ticks) step();
     }
     void expect(const Moves& wanted, const std::string& name) const {
-        require(moves == wanted, std::format("{}: {}instead of {}", name, text(moves), text(wanted)));
+        require(moves == wanted, std::format("{}: {}instead of {}on the way {}", name, text(moves), text(wanted), way));
     }
 };
 
