@@ -1120,6 +1120,10 @@ LevelRandom own_random(const Entity& e) {
     }
     return r;
 }
+LevelRandom beside_level(RuleContext& ctx) {
+    const auto state = ctx.random_draws([](LevelRandom& level) { return level.state(); });
+    return LevelRandom(static_cast<std::int64_t>((state ^ static_cast<std::uint64_t>(ctx.now())) * 0x9e3779b97f4a7c15u));
+}
 void keep_random(Entity& e, const LevelRandom& r) {
     e.seeded = true;
     e.own_random = r.state();

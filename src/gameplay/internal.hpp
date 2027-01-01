@@ -286,6 +286,10 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
 // keep after drawing from it.
 LevelRandom own_random(const Entity& e);
 void keep_random(Entity& e, const LevelRandom& r);
+// A stream for what a new entity decides by its own random. It starts from
+// the level's state and leaves that where it was, as both official servers'
+// draw counts show for dispensed shots and rockets.
+LevelRandom beside_level(RuleContext& ctx);
 Vec3 projectile_velocity(LevelRandom&, float horizontal, float vertical, float speed, float lift = 0.f);
 void projectile_sound(RuleContext&, contracts::TraceKind, EntityId, Vec3, float);
 void arrow_impact_sound(RuleContext& ctx, const Entity& arrow, contracts::Vec3 at);
@@ -920,7 +924,7 @@ void weathering_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // Redstone ore of either kind that is not lit.
 bool is_dark_ore(BlockState s);
 // Redstone ore lights up under a hand or under what moves on it. Its dust
-// draws three numbers at each face that no solid cube covers.
+// draws three numbers at each face that no solid cube covers, lit or not.
 void light_ore(RuleContext& ctx, BlockPos pos, BlockState s);
 // Pointed dripstone (dripstone.cpp).
 bool is_pointed_dripstone(BlockState s);
