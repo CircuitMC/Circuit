@@ -773,14 +773,15 @@ int main() {
     suite.run("farm variant components save by name and restore the official slot bytes", [] {
         const auto& codec = *ComponentCodec::for_protocol(772);
         auto ctx = open_context(772);
-        // The three registries in registries/java-1.21.8.txt start with cold.
-        const std::set<std::string_view> registries{"pig_variant", "cow_variant", "chicken_variant"};
+        // All three registries start with cold. Only resolve the one belonging
+        // to this component so a lookup in another animal's registry fails.
+        std::string expected_registry;
         ctx.name_of = [&](std::string_view registry, std::uint32_t id) -> std::optional<std::string_view> {
-            if (registries.contains(registry) && id == 0) return "minecraft:cold";
+            if (registry == expected_registry && id == 0) return "minecraft:cold";
             return {};
         };
         ctx.id_of = [&](std::string_view registry, std::string_view name) -> std::optional<std::uint32_t> {
-            if (registries.contains(registry) && name == "minecraft:cold") return 0;
+            if (registry == expected_registry && name == "minecraft:cold") return 0;
             return {};
         };
         const std::set<std::string_view> variants{"pig/variant", "cow/variant", "chicken/variant"};
@@ -793,6 +794,8 @@ int main() {
             for (const auto& part : patch.rest.added()) {
                 const auto key = codec.type_name(part.type);
                 if (!variants.contains(key)) continue;
+                expected_registry = key;
+                std::ranges::replace(expected_registry, '/', '_');
                 const auto saved = codec.to_save(part.type, part.value, ctx);
                 require(saved && *saved == nbt::Tag::string("minecraft:cold") &&
                         codec.from_save(part.type, *saved, ctx) == part.value, std::string(key));
