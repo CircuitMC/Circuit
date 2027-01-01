@@ -32,6 +32,7 @@ struct PackTalk {
     const char* folder;              // below tests/fixtures/commands
     std::vector<std::string> packs;
     std::string experiments{};
+    std::map<std::string, std::string> written{}; // files too large for the repository
 };
 void pack_talk(const std::string& name, bool modern, PackTalk from = {"talk_packs", {"one", "two"}}) {
     const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
@@ -48,6 +49,7 @@ void pack_talk(const std::string& name, bool modern, PackTalk from = {"talk_pack
         fs::copy(source / pack, dir, fs::copy_options::recursive);
         files.options.packs.push_back(dir);
     }
+    for (const auto& [path, text] : from.written) std::ofstream(files.root / path, std::ios::binary) << text;
     auto loaded = from.experiments.empty() ? server::load_server_data(bundle, files.options)
         : server::load_experimental_server_data(bundle, files.options, from.experiments);
     require(loaded.has_value(), loaded ? "" : loaded.error());
@@ -101,8 +103,42 @@ CIRCUIT_TEST("selectors with predicates of a pack find what the official servers
 }
 CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.4)") { pack_talk("talk_item_tests-1.21.4", false, {"", {}}); }
 CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.8)") { pack_talk("talk_item_tests-1.21.8", true, {"", {}}); }
+CIRCUIT_TEST("recipes of every kind load and craft like on the official servers (1.21.4)") { pack_talk("talk_recipes-1.21.4", false, {"talk_recipes", {"lab"}}); }
+CIRCUIT_TEST("recipes of every kind load and craft like on the official servers (1.21.8)") { pack_talk("talk_recipes-1.21.8", true, {"talk_recipes", {"lab"}}); }
 CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.4)") { pack_talk("talk_found-1.21.4", false, {"", {}}); }
 CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.8)") { pack_talk("talk_found-1.21.8", true, {"", {}}); }
+
+// Lines of a function file, by the name of the function.
+PackTalk function_talk(const char* folder, const std::map<std::string, std::string>& lines) {
+    PackTalk talk{folder, {"lab"}};
+    for (const auto& [name, text] : lines) talk.written["lab/data/lab/function/" + name + ".mcfunction"] = text;
+    return talk;
+}
+std::string repeated(std::string_view text, std::size_t n) {
+    std::string out;
+    while (n--) out += text;
+    return out;
+}
+std::string assignment(std::size_t length) {
+    std::string out = "data modify storage lab:s v set value ";
+    out.append(length - out.size(), 'z');
+    return out + '\n';
+}
+const PackTalk written_lines = function_talk("talk_lines", {
+    {"very_long", "data modify storage lab:s w set value \"" + repeated("z", 40000) + "\"\nsay b\n"},
+    {"longest", "data modify storage lab:s w set value \"" + repeated("z", 1000000) + "\"\nsay b\n"},
+    {"many_parts", "say a" + repeated(" \\\n  b", 3000) + "\n"}});
+const PackTalk joined_lines = function_talk("talk_joined", {
+    {"below", assignment(1999999)}, {"at", assignment(2000000)}, {"above", assignment(2000001)}, {"far", assignment(2100000)},
+    {"parts", "data modify storage lab:s v set value " + repeated(repeated("z", 1000) + "\\\n", 1999) + "z\n"},
+    {"parts_above", "data modify storage lab:s v set value " + repeated(repeated("z", 1000) + "\\\n", 2000) + "z\n"}});
+const PackTalk recursive = function_talk("talk_recursion", {{"long", repeated("scoreboard players add #n c 1\n", 6000)}});
+CIRCUIT_TEST("functions load with their lines written in every way (1.21.4)") { pack_talk("talk_lines-1.21.4", false, written_lines); }
+CIRCUIT_TEST("functions load with their lines written in every way (1.21.8)") { pack_talk("talk_lines-1.21.8", true, written_lines); }
+CIRCUIT_TEST("continued lines of functions make the recorded text (1.21.4)") { pack_talk("talk_joined-1.21.4", false, joined_lines); }
+CIRCUIT_TEST("continued lines of functions make the recorded text (1.21.8)") { pack_talk("talk_joined-1.21.8", true, joined_lines); }
+CIRCUIT_TEST("functions that call themselves run to the recorded limit (1.21.4)") { pack_talk("talk_recursion-1.21.4", false, recursive); }
+CIRCUIT_TEST("functions that call themselves run to the recorded limit (1.21.8)") { pack_talk("talk_recursion-1.21.8", true, recursive); }
 
 CIRCUIT_TEST("faulty text components pass or are refused like on the official servers (1.21.4)") { pack_talk("talk_styles-1.21.4", false, {"", {}}); }
 CIRCUIT_TEST("faulty text components pass or are refused like on the official servers (1.21.8)") { pack_talk("talk_styles-1.21.8", true, {"", {}}); }

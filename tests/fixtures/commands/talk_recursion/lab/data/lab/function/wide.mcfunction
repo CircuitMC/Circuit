@@ -1,0 +1,10 @@
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in
+execute as @e[type=armor_stand] at @s run function lab:wide_in

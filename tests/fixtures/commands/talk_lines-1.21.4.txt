@@ -1,0 +1,172 @@
+# commands/talk_lines, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# plain lines
+> function lab:plain
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:plain"]}
+> function lab:no_end
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:no_end"]}
+> function lab:crlf
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:crlf"]}
+> function lab:indent
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:indent"]}
+> function lab:trailing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:trailing"]}
+> function lab:slash
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:slash"]}],text:""}
+> function lab:space_comment
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:space_comment"]}
+> function lab:only_comment
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:only_comment"]}
+> function lab:empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:empty"]}
+> function lab:blank
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:blank"]}
+> function lab:unknown
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:unknown"]}],text:""}
+> function lab:unknown_first
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:unknown_first"]}],text:""}
+> function lab:bom
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:bom"]}],text:""}
+> function lab:nul_free
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:nul_free"]}
+> function lab:nbsp
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:nbsp"]}],text:""}
+> function lab:form_feed
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:form_feed"]}
+# continued lines
+> function lab:two
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two"]}
+> function lab:two_space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two_space"]}
+> function lab:two_indent
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two_indent"]}
+> function lab:two_indent_space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two_indent_space"]}
+> function lab:two_tab
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two_tab"]}
+> function lab:three
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:three"]}
+> function lab:after_space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:after_space"]}
+> function lab:after_tab
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:after_tab"]}
+> function lab:crlf_two
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:crlf_two"]}
+> function lab:blank_between
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:blank_between"]}],text:""}
+> function lab:end
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:end"]}],text:""}
+> function lab:end_line
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:end_line"]}],text:""}
+> function lab:double
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:double"]}
+> function lab:comment_two
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:comment_two"]}
+> function lab:comment_in
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:comment_in"]}
+> function lab:word
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:word"]}
+> function lab:execute
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:execute"]}
+> function lab:json
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:json"]}
+< {color:"red",text:"a"}
+> function lab:only_slash
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:only_slash"]}],text:""}
+> function lab:say_slash
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:say_slash"]}
+# macros
+> function lab:macro_two
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:macro_two"]}
+< {color:"red",extra:[{translate:"commands.function.instantiationFailure",with:[{"":"lab:macro_two"},{translate:"commands.function.error.missing_arguments",with:["lab:macro_two"]}]}],text:""}
+> function lab:macro_two {x:"u v"}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_two"]}
+> function lab:macro_second
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_second"]}
+> function lab:macro_second {x:"u v"}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_second"]}
+> function lab:macro_late
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_late"]}
+> function lab:macro_late {x:"u v"}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_late"]}
+> function lab:macro_space
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:macro_space"]}
+< {color:"red",extra:[{translate:"commands.function.instantiationFailure",with:[{"":"lab:macro_space"},{translate:"commands.function.error.missing_arguments",with:["lab:macro_space"]}]}],text:""}
+> function lab:macro_space {x:"u v"}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_space"]}
+> function lab:macro_none
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:macro_none"]}],text:""}
+> function lab:macro_none {x:"u v"}
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:macro_none"]}],text:""}
+> function lab:long_macro
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:long_macro"]}
+< {color:"red",extra:[{translate:"commands.function.instantiationFailure",with:[{"":"lab:long_macro"},{translate:"commands.function.error.missing_arguments",with:["lab:long_macro"]}]}],text:""}
+> function lab:long_macro {x:"u v"}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long_macro"]}
+# long lines
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> function lab:long_tell
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long_tell"]}
+< {extra:["abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh","abcdefgh"],text:"abcdefgh"}
+> function lab:very_long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:very_long"]}
+> function lab:longest
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:longest"]}
+> function lab:many_parts
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:many_parts"]}],text:""}
+> function lab:spoken_256
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:spoken_256"]}],text:""}
