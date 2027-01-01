@@ -2876,9 +2876,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 }
                 break;
             }
-            const bool snow = current_projection && destroyed && e.key.phase == Phase::block_ticks;
+            const bool snow = current_projection && destroyed &&
+                (e.key.phase == Phase::block_ticks || ignition::fallen_door(events, i));
             if (!snow && ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
-            const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
+            // The upper half of a fallen door is told as air (creatures/doors).
+            const bool air = current_projection && destroyed && !e.b && ignition::fallen_door(events, i);
+            const auto data = destroyed && !air ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
             send(nearby(center, 64, level), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             if (i == cage_effect) view_.animal_event({level, {events[i - 3].a}}, out, animal_frames, 20);
             break;
@@ -3640,6 +3643,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     sound.hostile ? server::Wire::SoundCategory::hostile : server::Wire::SoundCategory::neutral)));
             break;
         }
+        case door_crack:
+            if (!current_projection) break;
+            if (!e.a || e.b > 11 || e.c) throw std::logic_error("invalid door crack");
+            // As far as the cracks of a player's block: from its corner.
+            for (const auto viewer : nearby({double(pos.x), double(pos.y), double(pos.z)}, 32, level))
+                if (const auto number = view_.network_id(viewer, {level, {e.a}}))
+                    out.send(viewer, wire_.block_destruction(*number, wire_pos(pos), static_cast<std::int32_t>(e.b) - 1));
+            break;
         case wolf_shake: case wolf_stop_shaking:
             if (!current_projection) break;
             if (e.key.phase != Phase::entities || !e.a || e.b || e.c)

@@ -10,6 +10,7 @@ bool valid_stack(const contracts::ItemStack& s) {
 } // namespace
 
 bool VillageState::valid(bool zombie) const noexcept {
+    if (!doors.valid() || (zombie && !doors.empty())) return false;
     if ((released_work && !work) || (returning_home && !home) ||
         (gift_delay && (zombie || gift_delay > longest_gift_delay)) ||
         (skipped_jobs && (zombie || work || potential_job || (skipped_jobs != 5 && skipped_jobs != 10)))) return false;

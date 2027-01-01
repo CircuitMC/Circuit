@@ -1,0 +1,78 @@
+{"probe": "villages/places", "revision": "7c5c51bba0e2718d", "version": "1.21.8"}
+{"case": "types", "value": ["armorer", "bee_nest", "beehive", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "home", "leatherworker", "librarian", "lightning_rod", "lodestone", "mason", "meeting", "nether_portal", "shepherd", "test_instance", "toolsmith", "weaponsmith"]}
+{"case": "block red_bed[part=head,facing=north]", "value": {"home": ["minecraft:home", "8", "~", "8", "4"]}}
+{"case": "block red_bed[part=foot,facing=north]", "value": {}}
+{"case": "block red_bed[part=head,facing=north,occupied=true]", "value": {"home": ["minecraft:home", "8", "~", "8", "4"]}}
+{"case": "block white_bed[part=head,facing=east]", "value": {"home": ["minecraft:home", "8", "~", "8", "4"]}}
+{"case": "block bell", "value": {"meeting": ["minecraft:meeting", "8", "~", "8", "4"]}}
+{"case": "block bell[attachment=ceiling]", "value": {"meeting": ["minecraft:meeting", "8", "~", "8", "4"]}}
+{"case": "block blast_furnace", "value": {"armorer": ["minecraft:armorer", "8", "~", "8", "4"]}}
+{"case": "block blast_furnace[lit=true]", "value": {"armorer": ["minecraft:armorer", "8", "~", "8", "4"]}}
+{"case": "block smoker", "value": {"butcher": ["minecraft:butcher", "8", "~", "8", "4"]}}
+{"case": "block cartography_table", "value": {"cartographer": ["minecraft:cartographer", "8", "~", "8", "4"]}}
+{"case": "block brewing_stand", "value": {"cleric": ["minecraft:cleric", "8", "~", "8", "4"]}}
+{"case": "block composter", "value": {"farmer": ["minecraft:farmer", "8", "~", "8", "4"]}}
+{"case": "block composter[level=8]", "value": {"farmer": ["minecraft:farmer", "8", "~", "8", "4"]}}
+{"case": "block barrel", "value": {"fisherman": ["minecraft:fisherman", "8", "~", "8", "4"]}}
+{"case": "block barrel[open=true]", "value": {"fisherman": ["minecraft:fisherman", "8", "~", "8", "4"]}}
+{"case": "block fletching_table", "value": {"fletcher": ["minecraft:fletcher", "8", "~", "8", "4"]}}
+{"case": "block cauldron", "value": {"leatherworker": ["minecraft:leatherworker", "8", "~", "8", "4"]}}
+{"case": "block water_cauldron[level=1]", "value": {"leatherworker": ["minecraft:leatherworker", "8", "~", "8", "4"]}}
+{"case": "block water_cauldron[level=3]", "value": {"leatherworker": ["minecraft:leatherworker", "8", "~", "8", "4"]}}
+{"case": "block lava_cauldron", "value": {"leatherworker": ["minecraft:leatherworker", "8", "~", "8", "4"]}}
+{"case": "block powder_snow_cauldron[level=2]", "value": {"leatherworker": ["minecraft:leatherworker", "8", "~", "8", "4"]}}
+{"case": "block lectern", "value": {"librarian": ["minecraft:librarian", "8", "~", "8", "4"]}}
+{"case": "block lectern[has_book=true]", "value": {"librarian": ["minecraft:librarian", "8", "~", "8", "4"]}}
+{"case": "block stonecutter", "value": {"mason": ["minecraft:mason", "8", "~", "8", "4"]}}
+{"case": "block loom", "value": {"shepherd": ["minecraft:shepherd", "8", "~", "8", "4"]}}
+{"case": "block smithing_table", "value": {"toolsmith": ["minecraft:toolsmith", "8", "~", "8", "4"]}}
+{"case": "block grindstone", "value": {"weaponsmith": ["minecraft:weaponsmith", "8", "~", "8", "4"]}}
+{"case": "block grindstone[face=ceiling]", "value": {"weaponsmith": ["minecraft:weaponsmith", "8", "~", "8", "4"]}}
+{"case": "block beehive", "value": {"beehive": ["minecraft:beehive", "8", "~", "8", "4"]}}
+{"case": "block beehive[honey_level=5]", "value": {"beehive": ["minecraft:beehive", "8", "~", "8", "4"]}}
+{"case": "block bee_nest", "value": {"bee_nest": ["minecraft:bee_nest", "8", "~", "8", "4"]}}
+{"case": "block nether_portal[axis=x]", "value": {"nether_portal": ["minecraft:nether_portal", "8", "~", "8", "4"]}}
+{"case": "block nether_portal[axis=z]", "value": {"nether_portal": ["minecraft:nether_portal", "8", "~", "8", "4"]}}
+{"case": "block lodestone", "value": {"lodestone": ["minecraft:lodestone", "8", "~", "8", "4"]}}
+{"case": "block lightning_rod", "value": {"lightning_rod": ["minecraft:lightning_rod", "8", "~", "8", "4"]}}
+{"case": "block lightning_rod[facing=down]", "value": {"lightning_rod": ["minecraft:lightning_rod", "8", "~", "8", "4"]}}
+{"case": "block lightning_rod[powered=true]", "value": {}}
+{"case": "block lightning_rod[waterlogged=true]", "value": {"lightning_rod": ["minecraft:lightning_rod", "8", "~", "8", "4"]}}
+{"case": "block furnace", "value": {}}
+{"case": "block crafting_table", "value": {}}
+{"case": "block chest", "value": {}}
+{"case": "block end_portal", "value": {}}
+{"case": "block respawn_anchor", "value": {}}
+{"case": "block campfire", "value": {}}
+{"case": "block jukebox", "value": {}}
+{"case": "block enchanting_table", "value": {}}
+{"case": "block anvil", "value": {}}
+{"case": "block target", "value": {}}
+{"case": "block beacon", "value": {}}
+{"case": "block conduit", "value": {}}
+{"case": "block test_block", "value": {}}
+{"case": "block test_instance_block", "value": {"test_instance": ["minecraft:test_instance", "8", "~", "8", "4"]}}
+{"case": "tags", "value": [["#minecraft:acquirable_job_site (minecraft:shepherd)", "8", "~", "8", "4"], ["#minecraft:village (minecraft:shepherd)", "8", "~", "8", "4"], ["#minecraft:bee_home (minecraft:beehive)", "10", "~", "8", "6"], ["#minecraft:village (minecraft:meeting)", "9", "~", "8", "1"], ["#minecraft:acquirable_job_site (minecraft:shepherd)", "8", "~", "8", "4"], ["#minecraft:village (minecraft:shepherd)", "8", "~", "8", "4"], ["#minecraft:bee_home (minecraft:beehive)", "10", "~", "8", "6"]]}
+{"case": "tie east west", "value": [["minecraft:lodestone", "12", "~", "8", "4"]]}
+{"case": "tie west east", "value": [["minecraft:lodestone", "12", "~", "8", "4"]]}
+{"case": "tie four sides", "value": [["minecraft:lodestone", "8", "~", "12", "4"]]}
+{"case": "tie four sides, placed the other way", "value": [["minecraft:lodestone", "12", "~", "8", "4"]]}
+{"case": "tie north south", "value": [["minecraft:lodestone", "8", "~", "12", "4"]]}
+{"case": "tie south north", "value": [["minecraft:lodestone", "8", "~", "12", "4"]]}
+{"case": "tie across columns, placed the other way", "value": [["minecraft:lodestone", "14", "~", "8", "2"]]}
+{"case": "tie down up", "value": [["minecraft:lodestone", "8", "~", "8", "0"]]}
+{"case": "tie on a diagonal", "value": [["minecraft:lodestone", "11", "~", "12", "5"]]}
+{"case": "tie across columns", "value": [["minecraft:lodestone", "14", "~", "8", "2"]]}
+{"case": "tie up down", "value": [["minecraft:lodestone", "8", "~", "8", "0"]]}
+{"case": "higher or farther", "value": [["minecraft:lodestone", "13", "~", "8", "5"]]}
+{"case": "at the place", "value": [["minecraft:lodestone", "8", "~", "8", "0"]]}
+{"case": "200 blocks away", "value": [["minecraft:lodestone", "208", "~", "8", "200"]]}
+{"case": "255 blocks away", "value": [["minecraft:lodestone", "263", "~", "8", "255"]]}
+{"case": "256 blocks away", "value": [["minecraft:lodestone", "264", "~", "8", "256"]]}
+{"case": "257 blocks away", "value": [null]}
+{"case": "270 blocks away", "value": [null]}
+{"case": "100 blocks away, not loaded", "value": [["minecraft:lodestone", "108", "~", "8", "100"]]}
+{"case": "250 blocks away, not loaded", "value": [["minecraft:lodestone", "258", "~", "8", "250"]]}
+{"case": "across a corner", "value": [["minecraft:lodestone", "181", "~", "181", "244"], ["minecraft:lodestone", "189", "~", "189", "255"], null]}
+{"case": "unknown type", "value": ["Can't find element 'minecraft:nothing' of type 'minecraft:point_of_interest_type'", "...oi nothing<--[HERE]"]}
+{"case": "unknown tag", "value": ["Can't find tag 'minecraft:nothing' of type 'minecraft:point_of_interest_type'", "...i #nothing<--[HERE]"]}

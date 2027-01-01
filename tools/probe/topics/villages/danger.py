@@ -5,8 +5,9 @@ A stationary threat stands in the open or behind bars. Log the game time when a 
 `AngerTime` and `AngryAt` say whom it follows.
 """
 import math
+import time
 
-from probekit import snbt
+from probekit import ProbeError, snbt
 from probekit.stage import FLOOR, Stage
 
 
@@ -123,9 +124,15 @@ def run(context):
     def golem(made_by_player=False):
         reset(wide=40, deep=16)
         one = stage.summon("iron_golem", 5.5, FLOOR, 8.5, f"Silent:1b,PlayerCreated:{int(made_by_player)}b,Health:100f")
-        stage.setup("gamemode survival alice", f"tp alice 8.5 {FLOOR} 8.5 90 0", "effect give alice resistance infinite 4 true", "effect give alice saturation infinite 0 true")
-        server.step(5)
-        return one
+        stage.setup("gamemode survival alice", f"tp alice 8.5 {FLOOR} 8.5 90 0", "?effect clear alice", "effect give alice resistance infinite 4 true", "effect give alice saturation infinite 0 true")
+        # Her client has to take the columns in before it hears of the golem.
+        for _ in range(60):
+            server.step(1)
+            stage.read()
+            if one in stage.ids:
+                return one
+            time.sleep(.1)
+        raise ProbeError("alice never saw the golem")
 
     def anger(one):
         rows = server.answers([f"data get entity {one} {path}" for path in ("AngerTime", "AngryAt", "Pos")])
@@ -170,7 +177,7 @@ def run(context):
         server.step(5)
         server.step(5)
         log.append(anger(one))
-        stage.setup("gamemode survival alice", f"tp alice 16.5 {FLOOR} 8.5", "effect give alice resistance infinite 4 true")
+        stage.setup("gamemode survival alice", f"tp alice 16.5 {FLOOR} 8.5", "?effect give alice resistance infinite 4 true")
         for _ in range(20):
             server.step(20)
             log.append(anger(one))

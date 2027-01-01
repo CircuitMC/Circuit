@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which blocks are points of interest of each type and which one /locate poi names",
+  "families": ["V28", "V31"],
+  "needs": ["console", "ticks"],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "fire_tick": false}
+}

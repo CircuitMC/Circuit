@@ -1051,6 +1051,7 @@ struct SessionRead {
 };
 struct Locate {
     std::string name;
+    bool place{}; // a point of interest, no structure
 };
 struct Step {
     std::vector<Modifier> modifiers;
@@ -1738,14 +1739,24 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         return step;
     }
     if (args.front() == "locate") {
-        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 || args[1] != "structure")
-            return std::unexpected("expected locate structure <structure> in v15");
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 ||
+            (args[1] != "structure" && args[1] != "poi"))
+            return std::unexpected("expected locate structure <structure> or locate poi <poi> in v15");
+        const bool place = args[1] == "poi";
         auto token = args[2];
         const bool tag = token.starts_with('#');
         if (tag) token.remove_prefix(1);
         auto id = token.contains(':') ? std::string(token) : "minecraft:" + std::string(token);
-        if (!valid_storage_id(id)) return std::unexpected("invalid structure name");
-        step.action = Locate{tag ? "#" + id : std::move(id)};
+        if (!valid_storage_id(id)) return std::unexpected(place ? "invalid point of interest" : "invalid structure name");
+        if (place && !place_types(packs, bundle.protocol, id, tag)) {
+            if (error) {
+                *error = {tag ? "argument.resource_tag.not_found" : "argument.resource.not_found",
+                          args[2].data() - text.data() + args[2].size(), id};
+                error->registry = "minecraft:point_of_interest_type";
+            }
+            return std::unexpected("unknown point of interest or tag");
+        }
+        step.action = Locate{tag ? "#" + id : std::move(id), place};
         return step;
     }
     if (args.front() == "data" && args.size() > 1 && args[1] == "get") {
@@ -6338,14 +6349,16 @@ struct Plan {
                 (top && (!source.answer_structure ||
                          source.score_reply_slots < (frame.capturing() ? 2u : 1u))))
                 return std::unexpected("Structure query needs a settled authorized source.");
-            auto result = structures.run(source, frame.level, frame.origin, target->name);
+            auto result = target->place ? find_place(source, frame.level, frame.origin, target->name)
+                                        : structures.run(source, frame.level, frame.origin, target->name);
             if (!result) return std::unexpected(result.error());
             if (!result->answer) {
                 if (auto ok = deliver(frame, false, 0); !ok) return ok;
                 if (top) {
                     report.reply = Reply::failed;
                     if (source.item_error)
-                        *source.item_error = {result->label.empty() ? "commands.locate.structure.invalid"
+                        *source.item_error = {target->place ? "commands.locate.poi.not_found"
+                                              : result->label.empty() ? "commands.locate.structure.invalid"
                                                                    : "commands.locate.structure.not_found",
                                               {}, target->name};
                 }

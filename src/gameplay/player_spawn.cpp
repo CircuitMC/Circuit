@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
+#include "door_keeping.hpp"
 #include "player_spawn.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
@@ -362,6 +363,7 @@ bool villager_bed(RuleContext& ctx, EntityId id, bool entering) {
         if (entering && (!whole || pillow->occupied || other->occupied ||
                          !ctx.chunk_generation(chunk_of(head)) || ctx.vehicle_of(id).value)) return false;
         if (entering) {
+            door_keeping::rest(ctx, *actor);
             destination = {head.x + .5, head.y + .5625, head.z + .5};
             actor->velocity = {};
             v.last_slept = now;

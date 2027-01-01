@@ -283,6 +283,18 @@ class Dry(server.Server):
         return [self.reply(command) for command in commands]
 
     def reply(self, command):
+        single = re.fullmatch(r"(data get entity \S+|execute .* run data get entity @s) ([A-Za-z]+)", command)
+        if self.kind == "circuit" and single:
+            # Circuit is asked for one field at a time.
+            lines = self.whole(single[1])
+            data = snbt.answer(lines)
+            if isinstance(data, dict) and (single[2] in data or single[2] not in ("Inventory", "Pos", "ConversionTime", "UUID")):
+                self.validate(command)
+                return [lines[0].split(": ", 1)[0] + ": " + json.dumps(data[single[2]])] if single[2] in data \
+                    else ["Found no elements matching " + single[2]]
+        return self.whole(command)
+
+    def whole(self, command):
         self.validate(command)
         found = re.search(r"UUID:\[I;7,0,0,(\d+)\]", command)
         if found:

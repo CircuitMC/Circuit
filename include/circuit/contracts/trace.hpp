@@ -947,6 +947,9 @@ enum class TraceKind : std::uint16_t {
     mob_voice = 722,
     // Shears took the armor off a horse; the fields of saddle_shear.
     armor_shear = 725,
+    // The cracks of a door that a creature beats at. pos = the cell of its
+    // upper half, a = creature, b = 1 + stage 0 to 10, or 0 when they go.
+    door_crack = 728,
 };
 
 // How the attacker of a mob_melee_source reached its victim. The root of

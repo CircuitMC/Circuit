@@ -307,7 +307,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         return;
     }
     // A turn that skips walking still spends a tick of the route's life.
-    if (const auto trip = initial.ground_roam(); trip && initial.tick_count - trip->started >= GroundRoam::limit)
+    if (const auto trip = initial.ground_roam(); trip && !trip->at_door() && initial.tick_count - trip->started >= GroundRoam::limit)
         cancel_roam(initial);
     if (kind == EntityKind::creaking) {
         if (!hearts::advance(ctx,initial)) {
