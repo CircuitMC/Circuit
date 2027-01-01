@@ -13,17 +13,19 @@ def corridor(server, z):
                  f"setblock 8 -38 {z} stone")
 
 
-def door(server, z, material="oak", west=False):
+def door(server, z, material="oak", west=False, x=8):
     side = "facing=west,hinge=right" if west else "facing=east,hinge=left"
     for y, half in ((-40, "lower"), (-39, "upper")):
-        server.setup(f"?setblock 8 {y} {z} {material}_door[half={half},{side},open=false]")
+        server.setup(f"?setblock {x} {y} {z} {material}_door[half={half},{side},open=false]")
     for y, half in ((-40, "lower"), (-39, "upper")):
-        if not check(server, f"block 8 {y} {z} {material}_door[half={half},open=false]"):
+        if not check(server, f"block {x} {y} {z} {material}_door[half={half},open=false]"):
             raise ProbeError(f"missing closed {half} half at {z}")
 
 
 class Watch:
-    def __init__(self, context, spectator):
+    def __init__(self, context, spectator, every_x=False):
+        """With every_x a half names its x at the end of its row."""
+        self.every_x = every_x
         self.server, self.viewer = context.server, spectator
         self.states = context.reports.states()
         self.sounds = context.reports.names("sound_event")
@@ -41,8 +43,8 @@ class Watch:
                 continue
             if packet in ("block_change", "multi_block_change"):
                 for (dx, dy, dz), state in changed_cells([(way, packet, p)], self.states):
-                    if dx == 0 and dy in (0, 1):
-                        self.events.append([tick, "half", dz+8, dy, state])
+                    if (dx == 0 or self.every_x) and dy in (0, 1):
+                        self.events.append([tick, "half", dz+8, dy, state] + [dx+8]*self.every_x)
             elif packet in HEARD:
                 where = {key: p[key] for key in ("x", "y", "z", "location", "entityId") if key in p}
                 self.events.append([tick, packet, told(p, packet, self.sounds), where])

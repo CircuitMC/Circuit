@@ -124,7 +124,8 @@
       "creatures/breakers",
       "creatures/natural_breakers",
       "villages/raid_doors",
-      "creatures/door_routes"
+      "creatures/door_routes",
+      "creatures/door_rows"
     ],
     "Raids": [
       "villages/omens",
