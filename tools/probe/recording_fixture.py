@@ -4,18 +4,22 @@
 
     recording_fixture.py <recordings>/official/<version>/<topic>/<name>.jsonl > tests/fixtures/probes/<topic>/<name>-<version>.jsonl
     recording_fixture.py --talk <recordings>/official/<version>/commands/talk_<name>.jsonl > tests/fixtures/commands/<name>-<version>.txt
+    recording_fixture.py --said <recordings>/official/<version>/commands/<name>.jsonl > tests/fixtures/commands/<name>-<version>.txt
     recording_fixture.py --packs topics/commands/talk_<name>.json <version> tests/fixtures/commands/<name>
 
 The first form keeps one JSON object per case, {"case": ..., "value": ...}, after a line that names the probe, its
 revision and the version. The second one is a conversation for tests/view/command_exchange.hpp;
-the third writes the data packs with which it begins, for every version.
+the third is the same for probes that use probekit/exchange.py, with what the first player saw;
+the fourth writes the data packs with which it begins, for every version.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
 from probekit import versions
 from probekit.server import write_pack
+from probekit.talk import UNTOUCHED, snbt
 
 
 def rows(path):
@@ -36,11 +40,30 @@ def packs(probe, version, root):
         write_pack(Path(root) / name, name, versions.load()[version], {**files, "pack.mcmeta": meta})
 
 
+def said(value, player="alice"):
+    """The commands of nested exchanges, in order, as lines of a conversation."""
+    if isinstance(value, list):
+        for item in value:
+            yield from said(item, player)
+    elif isinstance(value, dict) and "command" in value and "messages" in value:
+        scores = [int(re.search(r"has (-?\d+) \[", " ".join(line)).group(1)) for line in value["scores"].values()] if value.get("scores") else None
+        yield ("> " if scores else ": ") + value["command"]
+        if scores:
+            yield "= -" if scores == [UNTOUCHED] * 2 else f"= {scores[1]} {scores[0]}"
+        for packet, data in value["messages"].get(player, ()):
+            if packet == "system_chat" and not data["isActionBar"]:
+                yield "< " + snbt(data["content"])
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from said(item, player)
+
+
 def main():
     if sys.argv[1] == "--packs":
         packs(*sys.argv[2:])
         return
-    talk = sys.argv[1] == "--talk"
+    exchange = sys.argv[1] == "--said"
+    talk = exchange or sys.argv[1] == "--talk"
     header, cases = rows(sys.argv[2 if talk else 1])
     if talk:
         print(f"# {header['probe']}, Java {header['version']}, official server; tools/probe/recording_fixture.py writes this file.")
@@ -50,7 +73,7 @@ def main():
         if talk:
             print(f"# {row['case']}")
             quiet = False   # nobody compares the answers to "~"
-            for line in row["value"]:
+            for line in said(row["value"]) if exchange else row["value"]:
                 quiet = line.startswith("~") or quiet and line.startswith("<")
                 if not (quiet and line.startswith("<")):
                     print(line)
@@ -58,4 +81,5 @@ def main():
             print(json.dumps({"case": row["case"], "value": row["value"]}, ensure_ascii=False))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -49,6 +49,10 @@ class Reports:
         return {entry["protocol_id"]: name.removeprefix("minecraft:")
                 for name, entry in self.tables[f"minecraft:{registry}"]["entries"].items()}
 
+    def commands(self):
+        """The command tree of the report: nodes with type, children, executable, parser, properties and redirect."""
+        return self._report("commands")
+
     def default_states(self):
         """{block: its default state} in the form of states()."""
         states = self.states()

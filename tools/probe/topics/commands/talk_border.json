@@ -1,0 +1,114 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The world border from `execute`, functions and command blocks, with stored results",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "border": {
+        "function:t/shrink.mcfunction": "worldborder set 200\nworldborder center 10 -10.5\nworldborder damage amount 1.5\nworldborder warning distance 7\n",
+        "function:t/read.mcfunction": "worldborder set 300\nexecute store result score size o run worldborder get\nreturn run worldborder add -50\n",
+        "function:t/same.mcfunction": "worldborder set 250\nworldborder set 250\nworldborder center 0 0\nworldborder center ~ ~\n"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "behind execute",
+      "lines": [
+        "~ gamerule sendCommandFeedback true",
+        "~ scoreboard objectives add o dummy",
+        "~ tp @s 0.5 -60 0.5",
+        "> worldborder get",
+        "> worldborder set 1000",
+        "> worldborder set 1000",
+        "> worldborder set 0.5",
+        "> worldborder set 59999969",
+        "> worldborder add 24.25",
+        "> worldborder add -24.5",
+        "> worldborder get",
+        "> worldborder center 5 5",
+        "> worldborder center 5 5",
+        "> worldborder center ~ ~-3",
+        "> worldborder center 30000000 0",
+        "> worldborder damage amount 0.75",
+        "> worldborder damage amount 0.75",
+        "> worldborder damage amount 2",
+        "> worldborder damage buffer 12.5",
+        "> worldborder damage buffer 12.5",
+        "> worldborder warning distance 9",
+        "> worldborder warning distance 9",
+        "> worldborder warning time 33",
+        "> worldborder warning time 33",
+        "> execute positioned 40 0 50 run worldborder center ~ ~",
+        "> execute if entity @s run worldborder set 900",
+        "> execute if entity @e[type=pig] run worldborder set 800",
+        "> execute as @a run worldborder warning time 12",
+        "> execute store result score a o run worldborder get",
+        "> scoreboard players get a o",
+        "> worldborder nope",
+        "> worldborder set",
+        "> execute run worldborder set x",
+        "> worldborder set 950 -1"
+      ]
+    },
+    {
+      "name": "in functions",
+      "lines": [
+        "> function t:shrink",
+        "> worldborder get",
+        "> function t:read",
+        "> scoreboard players get size o",
+        "> worldborder get",
+        "> function t:same",
+        "> worldborder get",
+        "> execute positioned 3 0 4 run function t:same",
+        "> worldborder get"
+      ]
+    },
+    {
+      "name": "in command blocks",
+      "lines": [
+        "~ setblock 2 -60 2 command_block{Command:\"worldborder set 400\",auto:1b}",
+        ". 5",
+        "> worldborder get",
+        "> data get block 2 -60 2 SuccessCount",
+        "> data get block 2 -60 2 LastOutput.translate",
+        "~ setblock 2 -60 4 command_block{Command:\"worldborder set 400\",auto:1b}",
+        ". 5",
+        "> data get block 2 -60 4 SuccessCount",
+        "~ setblock 2 -60 6 command_block{Command:\"function t:shrink\",auto:1b}",
+        ". 5",
+        "> worldborder get",
+        "> data get block 2 -60 6 SuccessCount",
+        "~ schedule function t:read 1t",
+        ". 5",
+        "> worldborder get",
+        "> scoreboard players get size o"
+      ]
+    }
+  ]
+}
