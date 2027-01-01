@@ -190,10 +190,11 @@ class Definitions(Work):
         probe = probes.load()["villages/stock_rebalance"]
         with patch.object(server, "language", return_value={}), patch.object(server.CircuitServer, "launch"):
             instance = settings.server("circuit", version, probe, self.work / "s")
-            with self.assertRaises(Unsupported):
-                instance.pack("extra", {})
+            instance.pack("extra", {})
             instance.start()
-        self.assertIn("builtin-pack=trade_rebalance", (instance.directory / "circuit.properties").read_text().splitlines())
+        lines = (instance.directory / "circuit.properties").read_text().splitlines()
+        self.assertIn("builtin-pack=trade_rebalance", lines)
+        self.assertTrue(any(line.startswith("data-pack=") and line.endswith("/extra") for line in lines))
 
     def test_broken_definitions(self):
         ask = {"ask": ["seed"], "cases": [{"name": "a"}]}

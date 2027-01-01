@@ -17,7 +17,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/probe"))
-from probekit import ProbeError, Unsupported, containers, nbt, probes, runner, scene, server, snbt, versions
+from probekit import ProbeError, containers, nbt, probes, runner, scene, server, snbt, versions
 from probekit.client import Client
 
 COMMANDS = ROOT / "tests/fixtures/commands"
@@ -331,10 +331,9 @@ class Scenes(unittest.TestCase):
         for version in versions.load().values():
             with tempfile.TemporaryDirectory() as work:
                 settings = runner.Settings(work, work, {str(version): "unused"}, circuit="unused", port=25565)
-                with self.assertRaises(Unsupported):
-                    settings.server("circuit", version, known["experiments/trade_dust"], work)
                 for i, (probe, expected) in enumerate((
                     ("experiments/rails", ["builtin-pack=minecart_improvements"]),
+                    ("experiments/trade_dust", ["builtin-pack=trade_rebalance", "builtin-pack=redstone_experiments"]),
                     ("chunks/view", ["view-distance=2", "simulation-distance=4"]),
                     ("travel/closed", ["allow-nether=false"]),
                     ("structloot/maps", ["level-type=minecraft:normal", "generate-structures=true", f"biome-reports={work}"]),

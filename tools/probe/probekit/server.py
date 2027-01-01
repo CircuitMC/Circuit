@@ -333,10 +333,10 @@ class CircuitServer(Server):
     # Refusals that only say 'not in this tick'.
     LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
 
-    def __init__(self, version, work, binary, jar, builtin=None, **options):
+    def __init__(self, version, work, binary, jar, builtin=(), **options):
         super().__init__(version, work, **options)
         self.binary, self.jar = Path(binary).resolve(), jar
-        self.builtin = builtin
+        self.builtin = list(builtin)
         if version.circuit_bundle is None:
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
@@ -358,8 +358,6 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
-        if self.builtin:
-            lines["builtin-pack"] = self.builtin
         if "operators" in self.settings:
             # Local commands give everyone level four and disable spawn protection.
             lines["allow-local-commands"] = "false"
@@ -383,6 +381,7 @@ class CircuitServer(Server):
                           "generate-structures": str(wanted["generate-structures"]).lower()})
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
+                          + "".join(f"builtin-pack={pack}\n" for pack in self.builtin)
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")
         try:
             self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle,
@@ -460,8 +459,6 @@ class CircuitServer(Server):
         sender.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
-        if self.builtin:
-            raise Unsupported("Circuit cannot combine external packs with a built-in experiment")
         root = self.directory / "packs" / name
         if root in self.packs:
             write_pack(root, name, self.version, files)
