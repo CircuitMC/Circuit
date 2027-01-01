@@ -6612,6 +6612,13 @@ struct Plan {
             if (!box || box->volume > max_writes - report.writes ||
                 (placement->fill && std::cmp_greater(box->volume, fill_limit)))
                 return std::unexpected("Invalid position or block limit exceeded.");
+            // The world changes a large box at once. Here it would take one place of the queue for each block.
+            constexpr std::size_t max_listed = 4096;
+            if (placement->fill && source.item_error && box->volume > max_listed &&
+                source.bundle.rules && source.bundle.rules->id == portal_rules) {
+                source.item_error->live = true;
+                return std::unexpected("This command needs the running world.");
+            }
             if (top) report.reply = Reply::placement;
             changes.emplace_back(Region{frame.level, *box});
             report.writes += box->volume;

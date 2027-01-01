@@ -2,6 +2,7 @@
 #include "entity_data.hpp"
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
+#include "anvil_attributes.hpp"
 #include "enderman_data.hpp"
 #include "item_text.hpp"
 #include "snbt.hpp"
@@ -590,7 +591,11 @@ std::optional<Tag> projected(const gameplay::Entity& body, std::string_view fiel
                                const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
     const auto read = [&](const gameplay::Entity& e) -> std::optional<Tag> {
         const auto own = known(e, field);
-        if (own && (field.empty() || own->find(field))) return own;
+        if (own && (field.empty() || own->find(field))) {
+            auto full = own; // the bases and modifiers of commands beside the list of the kind
+            if (full->find("attributes") && !e.saved_attributes().entries().empty()) (void)anvil::own_attributes::write(*full, e);
+            return full;
+        }
         if (e.kind == gameplay::EntityKind::creeper || e.slime_family()) {
             // The save format of these is not written here yet.
             auto rest = Tag::compound();

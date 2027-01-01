@@ -55,7 +55,9 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
 
         // Into another chunk, and back with a value that is no place.
         state = s.step({edit(find(state, stand), "{NoGravity:1b,Pos:[70.5d,66d,8.5d],Tags:[\"a\",\"b\"]}")});
-        require(find(state, stand).position == Vec3{70.5, 66., 8.5} && find(state, stand).tags().values().size() == 2, "moved and tagged");
+        const auto& moved = find(state, stand);
+        require(moved.position == Vec3{70.5, 66., 8.5} && moved.tags().values().size() == 2,
+                std::format("moved and tagged: {} {} {}, {} tags", moved.position.x, moved.position.y, moved.position.z, moved.tags().values().size()));
         s.save(state);
         // Recorded: what is no place is the middle of the world. 1.21.8 takes whole numbers as well.
         state = s.step({edit(find(state, stand), "{Pos:5}")});
