@@ -53,7 +53,8 @@
       "boxes",
       "merge",
       "tables",
-      "levels"
+      "levels",
+      "asked"
     ]
   },
   "player_scenes": {

@@ -124,6 +124,8 @@ class Tree:
             return int(bool(re.fullmatch(r"[\w-]{1,16}|[a-f0-9-]{36}", word)))
         elif parser in (12, 13):
             return int(self.block(word))
+        elif parser == 15 and word == "*":  # only a predicate matches every item
+            return 1
         elif parser in (14, 15):
             return int(word.partition("[")[0].removeprefix("minecraft:") in self.items)
         elif parser == 30 and word == "@s":
@@ -141,6 +143,8 @@ class Tree:
         elif parser in (33, 34):
             if word == "saddle":
                 return int(self.saddle)
+            if parser == 34 and word == "container.*":  # only a range names them all
+                return 1
             return int(bool(re.fullmatch(r"weapon\.mainhand|armor\.chest|(?:container|hotbar)\.\d+", word)))
         elif parser == 38:
             return int(bool(re.fullmatch(r"-?\d+(?:\.\.(?:-?\d+)?)?|\.\.-?\d+", word)))
