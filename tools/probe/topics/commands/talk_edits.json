@@ -145,6 +145,8 @@
     {
       "name": "values",
       "lines": [
+        "~ kill @e[type=!player]",
+        "~ summon cow 4 -60 4 {Tags:[\"c\",\"two\"],NoAI:1b,NoGravity:1b}",
         "~ data merge entity @e[type=cow,limit=1] {Health:10f}",
         "> data modify entity @e[type=cow,limit=1] Health set value 5f",
         "> data get entity @e[type=cow,limit=1] Health",
@@ -155,8 +157,6 @@
         "> data modify entity @e[type=cow,limit=1] Health set value 1000f",
         "> data get entity @e[type=cow,limit=1] Health",
         "~ data merge entity @e[type=cow,limit=1] {Health:10f}",
-        "> data modify entity @e[type=cow,limit=1] Health set value -5f",
-        "> data get entity @e[type=cow,limit=1] Health",
         "~ data merge entity @e[type=cow,limit=1] {Health:10f}",
         "> data modify entity @e[type=cow,limit=1] Health set value \"x\"",
         "> data get entity @e[type=cow,limit=1] Health",
@@ -197,12 +197,17 @@
         "> data modify entity @e[type=cow,limit=1] Tags set value [\"c\",\"d\",\"d\"]",
         "> data get entity @e[type=cow,limit=1] Tags",
         "> data modify entity @e[type=cow,limit=1] Tags set value [\"c\",5]",
-        "> data get entity @e[type=cow,limit=1] Tags"
+        "> data get entity @e[type=cow,limit=1] Tags",
+        "> data modify entity @e[type=cow,limit=1] Health set value -5f",
+        "> data get entity @e[type=cow,limit=1] Health",
+        "> execute if entity @e[type=cow]"
       ]
     },
     {
       "name": "lists",
       "lines": [
+        "~ kill @e[type=!player]",
+        "~ summon cow 4 -60 4 {Tags:[\"c\",\"two\"],NoAI:1b,NoGravity:1b}",
         "> data modify entity @e[type=cow,limit=1] Tags append value \"x\"",
         "> data get entity @e[type=cow,limit=1] Tags",
         "> data modify entity @e[type=cow,limit=1] Tags prepend value \"y\"",
@@ -247,6 +252,8 @@
     {
       "name": "execute store",
       "lines": [
+        "~ kill @e[type=!player]",
+        "~ summon cow 4 -60 4 {Tags:[\"c\",\"two\"],NoAI:1b,NoGravity:1b}",
         "~ scoreboard objectives add n dummy",
         "~ scoreboard players set #a n 7",
         "> execute store result entity @e[type=cow,limit=1] Air short 10 run scoreboard players get #a n",
