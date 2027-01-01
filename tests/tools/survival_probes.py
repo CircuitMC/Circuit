@@ -55,7 +55,7 @@ class Commands:
         word = words[0]
         if parser in ("8", "9", "10", "11") or name in ("rot", "rotation") and parser in ("28", "29"):
             count = 3 if parser in ("8", "10") else 2
-            if len(words) < count or not all(re.fullmatch(r"-?(?:\d+\.?\d*|\.\d+)", w) for w in words[:count]):
+            if len(words) < count or not all(re.fullmatch(r"~?-?(?:\d+\.?\d*|\.\d+)", w) for w in words[:count]):
                 return 0
             if parser in ("8", "9") and any("." in w for w in words[:count]):
                 return 0
@@ -115,7 +115,9 @@ class Player(Client):
 
     def rows(self):
         count, self.at = self.server.now - self.at, self.server.now
-        return [["rx", "system_chat", {"content": "lab.tick"}]] * count if self.server.frames else []
+        if self.server.frames:
+            return [["rx", "system_chat", {"content": "lab.tick"}]] * count
+        return [["rx", "block_change", {"location": dict(x=0, y=0, z=0), "type": 0}]]
 
 
 class DryServer(Server):
@@ -156,7 +158,7 @@ class DryServer(Server):
         self.tree.check(command)
         if command == "tick unfreeze":
             self.start_time, self.frames = self.now, True
-        if command.startswith("execute if ") or " if entity " in command:
+        if command.startswith("execute ") and " if " in command and " run " not in command:
             return ["Test failed" if "type=item" in command else "Test passed"]
         if command.startswith("data get storage lab:dig"):
             index = int(command.split("[")[1][:-1])

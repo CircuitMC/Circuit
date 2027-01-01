@@ -1,0 +1,24 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Eight copies of each random growth yard with a stationary player, and aquatic cover on grass and mycelium",
+  "families": ["V06", "V12", "V13"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "sources": [
+    "scene.py",
+    "../../../../tests/fixtures/skeletons/crops_growth.ctrace",
+    "../../../../tests/fixtures/skeletons/stems_growth.ctrace",
+    "../../../../tests/fixtures/skeletons/bamboo_growth.ctrace",
+    "../../../../tests/fixtures/skeletons/cane_cactus_growth.ctrace",
+    "../../../../tests/fixtures/skeletons/kelp_vines_growth.ctrace",
+    "../../../../tests/fixtures/skeletons/wart_berry_cocoa_growth.ctrace",
+    "../../../../tests/fixtures/skeletons/grass_spread.ctrace",
+    "../../../../tests/fixtures/skeletons/leaves_decay.ctrace",
+    "../../../../tests/fixtures/skeletons/melt_weather.ctrace"
+  ],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-48, -48, 63, 63]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

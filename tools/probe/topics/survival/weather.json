@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Rain and roof edges at three fire ages in two biomes, then freezing and melting beside a player",
+  "families": ["V06", "V12"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "inline_predicates"],
+  "minutes": 6,
+  "sources": ["scene.py"],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-48, -48, 47, 79]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}
