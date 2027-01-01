@@ -887,7 +887,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
                 std::lround(std::min(distance * 100., static_cast<double>(INT32_MAX)))));
         const auto floor = read(ctx, below(to));
         if (distance <= 0) return {};
-        if (current && contracts::within_border(below(to))) detail::tread::land(ctx, below(to), distance, pose.sneaking, inv.player);
+        if (current && contracts::within_border(below(to))) detail::tread::land(ctx, below(to), distance, inv.player);
         // Slime takes the whole fall, also from who sneaks (survival/egg_steps).
         if (harmless || floor.is(BlockType::slime_block)) return {};
         const auto landing = detail::landing_on(name_of(floor), detail::spike(floor), newer(ctx));

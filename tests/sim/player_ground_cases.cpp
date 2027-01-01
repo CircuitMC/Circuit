@@ -118,4 +118,23 @@ CIRCUIT_TEST("the tempt range attribute of a cow decides who it follows") {
     }
 }
 
+CIRCUIT_TEST("cows take the falls that the official servers recorded on other floors") {
+    // survival/animal_falls, five and a half blocks above the floor.
+    struct Row {
+        std::string_view floor;
+        double top;
+        float health;
+    };
+    for (auto game : games) for (const auto& [floor, top, health] : {Row{"stone", 64, 8}, Row{"hay_block", 64, 9}, Row{"slime_block", 64, 10},
+                                                                     Row{"honey_block", 63.9375, 9}}) {
+        Court c(game);
+        for (int x = 3; x <= 5; ++x) for (int z = 7; z <= 9; ++z)
+            c.step({place({x, 63, z}, named(c.bundle, floor))});
+        c.step({SummonEntity{"minecraft:cow", {4.5, top + 5.5, 8.5}, {}}});
+        float left = 10;
+        for (int i = 0; i < 30; ++i) left = c.step().overworld().entities.front().animal_health();
+        require(left == health, floor);
+    }
+}
+
 } // namespace

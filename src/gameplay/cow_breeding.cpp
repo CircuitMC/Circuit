@@ -600,9 +600,9 @@ double land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload
     // sum just below four, but still cost one point after rounding.
     const auto points = detail::creature_fall(
         ctx, body, distance, AnimalMotionEffects::read(body.animal_effects(), body.animal_effect_profile().detached).safe_fall_bonus());
-    if (points <= 0 || body.position.y != std::floor(body.position.y) ||
-        !dry_surface(ctx.block(contracts::block_of(body.position).relative(contracts::Direction::down))))
-        return 0;
+    // survival/animal_falls: the block below only changes the damage, and
+    // water on the floor takes it all.
+    if (points <= 0 || detail::water_at(ctx, detail::entity_box(body)).inside) return 0;
     auto& wound = body.animal().injury;
     wound.hurt_time = 10;
     // Fixed profiles use the saved last-hit field for all direct

@@ -27,12 +27,12 @@ void crack(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 } // namespace
 
-void land(RuleContext& ctx, BlockPos floor, double distance, bool sneaking, PlayerKey who) {
+void land(RuleContext& ctx, BlockPos floor, double distance, PlayerKey who) {
     const auto s = ctx.block(floor);
     if (is_farmland(s)) {
         if (ctx.random_float() >= distance - .5) return;
         to_dirt(ctx, floor, who);
-    } else if (!sneaking && growth::name_of(s) == "turtle_egg" && ctx.random_int(3) == 0) crack(ctx, floor, s);
+    } else if (growth::name_of(s) == "turtle_egg" && ctx.random_int(3) == 0) crack(ctx, floor, s);
 }
 
 void stand(RuleContext& ctx, BlockPos floor, bool sneaking) {

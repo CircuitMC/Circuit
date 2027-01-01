@@ -9,7 +9,8 @@ namespace circuit::gameplay::detail::tread {
 // What a player's feet do to farmland and turtle eggs (survival/landings,
 // survival/egg_steps and survival/ground). `floor` is the cell that carries
 // the player.
-void land(RuleContext&, contracts::BlockPos floor, double distance, bool sneaking, contracts::PlayerKey);
+void land(RuleContext&, contracts::BlockPos floor, double distance, contracts::PlayerKey);
+// Who sneaks spares the eggs as long as they do not fall on them.
 void stand(RuleContext&, contracts::BlockPos floor, bool sneaking);
 
 // The farmland under these feet.
