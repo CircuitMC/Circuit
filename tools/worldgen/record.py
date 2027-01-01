@@ -68,6 +68,7 @@ def main():
     parser.add_argument("--memory", default="2G")
     parser.add_argument("--area", action="append", required=True, help="dimension:x0,z0,x1,z1 in columns, inclusive")
     parser.add_argument("--property", action="append", default=[], help="an extra server.properties line")
+    parser.add_argument("--pack", type=Path, action="append", default=[], help="a data pack directory of the new world")
     parser.add_argument("--command", action="append", default=[], help="a console command after the areas exist")
     parser.add_argument("--collect", action="store_true", help="only copy the files of a run that has saved")
     args = parser.parse_args()
@@ -83,8 +84,10 @@ def main():
         parser.error("the work directory is not empty")
     (args.work / "eula.txt").write_text("eula=true\n")
     properties = [f"level-seed={args.seed}", f"server-port={args.port}", "server-ip=127.0.0.1", "online-mode=false",
-                  "pause-when-empty-seconds=-1", "max-tick-time=-1", *args.property]
+                  "pause-when-empty-seconds=-1", "max-tick-time=-1", "sync-chunk-writes=false", *args.property]
     (args.work / "server.properties").write_text("\n".join(properties) + "\n")
+    for pack in args.pack if not args.collect else ():
+        shutil.copytree(pack, args.work / "world" / "datapacks" / pack.name)
     if not args.collect:
         # The jar unpacks its libraries here; recordings of one version share them.
         bundle = args.work.resolve().parent / f"bundle-{args.version}"
@@ -112,7 +115,7 @@ def main():
                 server.send(command)
                 time.sleep(0.2)
             server.send("save-all flush")
-            server.expect(r"Saved the game", 900)
+            server.expect(r"Saved the game", 3600)
             server.send("stop")
             try:
                 server.process.wait(600)
