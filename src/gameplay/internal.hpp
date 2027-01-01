@@ -526,6 +526,8 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
 // As much of `stack` as the container takes, slot by slot in its order (a
 // crafter's result); returns what is left.
 ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face = std::nullopt);
+bool can_deliver_craft(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& result,
+                       std::span<const ItemStack> remainders);
 // Furnaces (furnace.cpp).
 std::int32_t burn_time(std::uint16_t item);
 // The cooking time of an input; without a recipe 200, or 0 with `recipe_only`.
