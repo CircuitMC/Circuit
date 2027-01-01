@@ -281,7 +281,7 @@ class Encounters(Work):
         known = probes.load()
         for version in versions.load().values():
             tree = Commands(version)
-            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0}], "area_effect_cloud": [{}],
+            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0, "Pos": [0, 70, 0]}], "area_effect_cloud": [{}],
                      "end_crystal": [{"beam_target": [40, 70, 0]}] * 4}
             for topic, cases in (("fight", 4), ("ritual", 6)):
                 self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
@@ -361,12 +361,13 @@ class Encounters(Work):
 
             def rows(self):
                 return [("rx", "damage_event", {"entityId": 5}), ("rx", "system_chat", {"content": encounter.MARK}),
-                        ("rx", "spawn_entity", {"type": 1}), ("rx", "entity_destroy", {"entityIds": [8]})]
+                        ("rx", "spawn_entity", {"type": 1, "entityId": 8}), ("rx", "entity_destroy", {"entityIds": [8]})]
         watch = encounter.Watch.__new__(encounter.Watch)
-        watch.kinds = {1: "witch"}
+        watch.kinds, watch.latest = {1: "witch"}, {}
         events = watch.packets(Client(), 1, False)["events"]
         self.assertEqual([e[0] for e in events], [0, 1, 1])
         self.assertEqual(events[1][2]["type"], "witch")
+        self.assertEqual(watch.latest, {"witch": 8})
         with self.assertRaises(ProbeError):
             watch.packets(Client(), 2, False)
 
