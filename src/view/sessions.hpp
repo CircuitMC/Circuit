@@ -65,8 +65,8 @@ public:
         std::function<contracts::Vec3(const net::Identity&)> spawn;
         std::uint8_t initial_game_mode{}; // 0 survival, 1 creative, v15 also 2 adventure and 3 spectator
         std::size_t soft_limit{std::numeric_limits<std::size_t>::max()};
-        std::chrono::milliseconds keep_alive_interval{10000};
-        std::chrono::milliseconds keep_alive_timeout{30000};
+        std::chrono::milliseconds keep_alive_interval{15000};
+        std::chrono::milliseconds keep_alive_timeout{15000};
         std::shared_ptr<const server::ServerData> data{};
         std::function<bool(protocol::Uuid)> entity_occupied{};
         bool allow_local_commands{};
@@ -272,7 +272,8 @@ private:
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
                         std::optional<std::pair<float, float>>, const runtime::Engine&);
-    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn);
+    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn,
+                         bool own_angles);
     struct MotionReport {
         std::uint64_t admission;
         net::ConnId id;
@@ -579,7 +580,7 @@ private:
         [[nodiscard]] bool camera_changed(const State&) const;
     };
     struct Client {
-        Clock::time_point sent;
+        Clock::time_point sent; // the last question that keeps the connection alive
         Clock::time_point active{};
         contracts::Statistics sent_statistics{};
         // Columns to send again, once a mismatch made this view unreliable.
@@ -1077,6 +1078,7 @@ private:
     // Connection IDs can be reused and do not record admission order.
     std::vector<net::ConnId> listing_order_;
     std::optional<Clock::time_point> listed_at_;
+    Clock::time_point latency_told_{};
     // An old connection can leave before its last commands reach the
     // simulation. Carry the selected slot, mode and need for a position
     // verdict across this boundary, never the proposed coordinates.

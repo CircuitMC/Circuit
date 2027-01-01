@@ -118,7 +118,7 @@ protocol::nbt::Tag structure_reply(const server::StructureAnswer& hit, bool mode
     args.push(wrap(Tag::int_(hit.distance)));
     auto reply = Tag::compound();
     reply.set("with", std::move(args));
-    reply.set("translate", Tag::string("commands.locate.structure.success"));
+    reply.set("translate", Tag::string(hit.place ? "commands.locate.poi.success" : "commands.locate.structure.success"));
     return reply;
 }
 

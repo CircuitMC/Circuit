@@ -343,7 +343,11 @@ namespace detail {
 GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int32_t placed, const MapLookup& maps) {
     if (placed >= 0 && static_cast<std::size_t>(placed) < data.crafting.size())
         if (auto made = recipes::match(std::span(&data.crafting[static_cast<std::size_t>(placed)], 1), grid)) return {std::move(made), std::nullopt};
-    auto made = recipes::match(data.crafting, grid);
+    const auto all = std::span(data.crafting);
+    const auto early = all.size() - data.late_crafting;
+    auto made = recipes::match(all.first(early), grid);
+    if (auto late = recipes::match(all.subspan(early), grid); late && (!made || recipes::id_before(late->recipe->id, made->recipe->id)))
+        made = std::move(late);
     auto special = special_crafting(data, grid.slots, maps);
     if (made && special) {
         // Both lists are in id order; the earlier id makes it.

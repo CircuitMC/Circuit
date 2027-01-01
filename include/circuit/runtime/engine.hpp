@@ -39,6 +39,8 @@
 // the oracle (tests/oracle/oracle_engine.hpp), which is its specification: in
 // strict mode an implementation produces the oracle's traces, dumps and change
 // feeds, tick for tick.
+namespace circuit::gameplay::places { class Search; }
+
 namespace circuit::runtime {
 
 // Historical replays unload immediately and count down through the last
@@ -425,7 +427,7 @@ public:
     [[nodiscard]] virtual std::vector<std::string> sequence_names() const { return {}; }
     [[nodiscard]] virtual std::vector<std::string> scheduled_functions() const { return {}; }
     // The state of a named sequence, or the one it would start with. All
-    // dimensions share them (structloot/levels).
+    // dimensions share them under the current rules (structloot/levels).
     // None for an engine that does not tell it.
     [[nodiscard]] virtual std::optional<gameplay::RandomSequence> random_sequence(
         const std::string&, const gameplay::SequenceIdHash&) const { return std::nullopt; }
@@ -461,6 +463,10 @@ public:
         static const gameplay::StructureOrigins empty;
         return empty;
     }
+
+    // Offers the search every point of interest of the known columns in its
+    // reach, loaded or not.
+    virtual void find_place(contracts::DimensionId, gameplay::places::Search&) const {}
 
     // Final state plus the light sample described above. Missing or saved
     // columns have no snapshot.

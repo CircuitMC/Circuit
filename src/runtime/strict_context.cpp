@@ -724,7 +724,7 @@ std::optional<std::int32_t> StrictWorld::column_top(std::int32_t x, std::int32_t
 }
 
 gameplay::RandomSequence& StrictWorld::random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) {
-    auto& streams = level(DimensionId::overworld).sequences;
+    auto& streams = sequence_level().sequences;
     auto it = streams.find(id);
     if (it == streams.end())
         it = streams.emplace(id, gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings)).first;

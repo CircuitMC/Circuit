@@ -1702,8 +1702,9 @@ CIRCUIT_TEST("ground roaming marker 158 survives warm recovery and clears on act
             require(!at.empty(), "explicit presence, goal, start, heading");
             for (const int offset : {0, 5, 13, 17}) {
                 auto bad = row;
-                bad[(at.begin() - row.begin()) + offset] = offset == 17 ? std::byte{5} : std::byte{55};
-                require(!decode_column(bad, home, 55), "invalid presence, height, age or self step");
+                bad[(at.begin() - row.begin()) + offset] = offset != 17 ? std::byte{55} :
+                    kind == EntityKind::zombie ? std::byte{17} : std::byte{5}; // five beats at a door
+                require(!decode_column(bad, home, 55), "invalid presence, height, age or step");
             }
             if (kind == EntityKind::spider) {
                 circuit::test::MemoryFilesystem fs;
@@ -1731,6 +1732,50 @@ CIRCUIT_TEST("ground roaming marker 158 survives warm recovery and clears on act
     require(!cod.set_ground_roam(GroundRoam{}), "fish do not accept a land route");
 }
 
+
+CIRCUIT_TEST("marker 328 keeps the doors that a creature means to close until its column is unloaded") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        for (auto kind : {EntityKind::villager, EntityKind::piglin, EntityKind::piglin_brute, EntityKind::vindicator}) {
+            auto c = snapshot(game, EntityKind::endermite);
+            auto& level = c.state.level(ow);
+            auto& e = level.entities.front();
+            e.set_kind(kind);
+            e.tick_count = 10;
+            const auto bare = storage::encode_checkpoint(c);
+            const auto old = encode_column(level, 55);
+            const auto hash = digest(c.state);
+            auto& mind = kind == EntityKind::villager ? e.edit_resident().doors : e.mob().edit_equipped().doors;
+            mind = {.ahead = BlockPos{-8, 67, 2}, .wait = 20, .doors = {BlockPos{-9, 67, 2}, BlockPos{-8, 67, 2}}};
+            require(digest(c.state) != hash && saving_format(c)->open_doors, "doors in mind count");
+            const auto image = storage::encode_checkpoint(c);
+            const auto row = encode_column(level, 55);
+            const auto loaded = storage::decode_checkpoint(image);
+            require(row.at(10) == std::byte{1} && row.at(11) == std::byte{72} && decode_column(row, home, 55) == level &&
+                    loaded == c && storage::encode_checkpoint(*loaded) == image, "they are exact");
+            const auto needle = wire::Writer{}.u8(3).u8(20).i32(-8).i32(67).i32(2).i32(-9).i32(67).i32(2).i32(-8).i32(67).i32(2).take();
+            const auto at = std::ranges::search(row, needle);
+            require(!at.empty(), "the number of doors, the turns, the cell ahead and the doors");
+            const auto changed = [&](std::size_t offset, int value) {
+                auto bad = row;
+                bad[(at.begin() - row.begin()) + offset] = static_cast<std::byte>(value);
+                return decode_column(bad, home, 55).has_value();
+            };
+            require(!changed(0, 4) && !changed(1, 0) && !changed(1, 21), "a third door, no turns or too many");
+            require(!changed(2, 127) && !changed(6, 127) && !changed(14, 127) && !changed(18, 127), "a cell outside of the world");
+            require(!changed(17, 248), "the same door twice");
+            auto cold = e;
+            restart_entity_clock(cold, bundle);
+            require((kind == EntityKind::villager ? cold.resident().doors : cold.mob().equipped().doors).empty(), "an unload forgets them");
+            auto incompatible = c;
+            incompatible.rules_id = player_rules;
+            require(!saving_format(incompatible), "the marker cannot enable an earlier rule set");
+            mind = {};
+            require(encode_column(level, 55) == old && storage::encode_checkpoint(c) == bare && digest(c.state) == hash,
+                    "without doors the bytes stay as they were");
+        }
+    }
+}
 
 CIRCUIT_TEST("enderman marker 173 isolates pending gaze from carried block and cold clocks") {
     for (const auto game : {"java-1.21.4", "java-1.21.8"}) for (auto dim : level_order) {
