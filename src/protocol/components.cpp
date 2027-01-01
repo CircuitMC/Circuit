@@ -964,6 +964,20 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
             return std::unexpected(name + ": noncanonical decoration list");
         return result;
     }
+    if (type_name(type) == "provides_trim_material") {
+        // The saved form names a registered material.
+        Reader reader(value);
+        const auto holder = reader.boolean();
+        const auto id = reader.varint();
+        if (!holder || !*holder || !id || *id <= 0 || !ctx.name_of)
+            return std::unexpected(name + ": expected a registered material");
+        const auto key = ctx.name_of("trim_material", static_cast<std::uint32_t>(*id - 1));
+        if (!key) return std::unexpected(name + ": unknown material");
+        Writer canonical;
+        canonical.boolean(true).varint(*id);
+        if (!std::ranges::equal(canonical.bytes(), value)) return std::unexpected(name + ": noncanonical material");
+        return Tag::string(std::string(*key));
+    }
     if (type_name(type) == "jukebox_playable") {
         // The saved form references a registered song by name. Only
         // the older release also stores a tooltip flag on this component.
@@ -1266,6 +1280,13 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
             if (!item || *item <= 0) return bad();
             w.varint(*item);
         }
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    if (type_name(type) == "provides_trim_material") {
+        if (value.type() != TagType::string || !ctx.id_of) return bad();
+        const auto id = ctx.id_of("trim_material", value.text());
+        if (!id || *id >= std::numeric_limits<std::int32_t>::max()) return bad();
+        w.boolean(true).varint(static_cast<std::int32_t>(*id + 1));
         return canonical_value(type, w.bytes(), ctx);
     }
     if (type_name(type) == "jukebox_playable") {

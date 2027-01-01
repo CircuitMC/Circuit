@@ -188,24 +188,8 @@ CartRecord cargo(RuleContext& ctx, const Entity& e, bool commit) {
     LootCharts charts;
     RewardContext env;
     charts.bind(env, ctx, contracts::block_of(e.position));
-    const auto known = [&]() -> const RewardTable* {
-        if (!ctx.data()) return nullptr;
-        const auto it = ctx.data()->reward_tables.find(data.loot.key);
-        return it == ctx.data()->reward_tables.end() ? nullptr : it->second.get();
-    }();
-    if (data.loot.seed) data.slots = bonus_contents(ctx.data(), data.loot, data.slots.size(), &env);
-    else if (known) {
-        const auto& table = *known;
-        const auto& key = table.sequence();
-        RewardRandom draws{ctx.preview_level_random()};
-        if (!key.empty()) draws.named = ctx.preview_random_sequence(key, table.sequence_hash()).value();
-        data.slots = reward_contents(ctx.data(), data.loot, data.slots.size(), draws, &env);
-        if (commit) {
-            if (draws.named) ctx.random_sequence(key, table.sequence_hash()) = *draws.named;
-            else if (draws.level.draws() != ctx.preview_level_random().draws())
-                ctx.random_draws([&](LevelRandom& stream) { stream = draws.level; return true; });
-        }
-    }
+    if (data.loot.seed || (ctx.data() && ctx.data()->reward_tables.contains(data.loot.key)))
+        data.slots = charts.open(ctx, data.loot, data.slots.size(), env);
     if (commit) charts.publish(ctx);
     data.loot = {};
     return CartRecord(std::move(data));

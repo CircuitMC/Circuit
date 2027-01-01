@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "When the functions of #minecraft:load and #minecraft:tick run, from where and with which limits",
+  "families": ["V31"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 31, 31], "properties": {"enable-command-block": true}},
+  "rules": {"mob_spawning": false, "weather_cycle": false, "random_tick_speed": 0}
+}

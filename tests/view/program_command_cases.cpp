@@ -402,8 +402,8 @@ CIRCUIT_TEST("program commands preserve setblock hive occupants and never captur
         m.step({m.run("setblock 11 65 8 beehive" + data)});
         check({11, 65, 8});
         const auto state = m.step({m.run("execute store result score value out run setblock 12 65 8 beehive" + data)});
-        const auto target = m.strict->block_entity(DimensionId::overworld, {12, 65, 8});
-        require(target && !*target && result(state) != 1, "no empty hive or success for an unsupported receipt");
+        check({12, 65, 8});
+        require(result(state) == 1, "a stored result tells that the hive stands");
         m.step({m.run("setblock 13 65 8 beehive{bees:[{ticks_in_hive:1,min_ticks_in_hive:20},"
                       "{ticks_in_hive:2,min_ticks_in_hive:30,entity_data:{Age:-15}},"
                       "{ticks_in_hive:3,min_ticks_in_hive:40,entity_data:{id:bee}}]}")});

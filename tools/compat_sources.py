@@ -159,6 +159,22 @@ def biomes(root):
     return {name.removeprefix("minecraft:") for name in names}
 
 
+# The menu registry of both releases, by number.
+MENUS = ("generic_9x1 generic_9x2 generic_9x3 generic_9x4 generic_9x5 generic_9x6 generic_3x3 crafter_3x3 anvil beacon "
+         "blast_furnace brewing_stand crafting enchantment furnace grindstone hopper lectern loom merchant shulker_box "
+         "smithing smoker cartography_table stonecutter").split()
+
+
+def menus(root, inventory):
+    if sorted(MENUS) != sorted(inventory):
+        raise ValueError("menus: the registry changed")
+    code = (root / "src/view/windows.cpp").read_text()
+    table = section(code, r'std::optional<Menu> menu\((.*?)\n\}', "window types")
+    numbers = re.findall(r'\{(\d+), (?:b\.variant\(\) == 1 \? )?"container\.', table)
+    numbers += re.findall(r'open_screen\(c\.window->id, (\d+), title\)', code)
+    return {MENUS[int(n)] for n in numbers}
+
+
 def components(root, protocol):
     data = (root / "src/protocol/component_schema.cpp").read_text()
     table = strings(section(data, r'const strings\[\] = \{(.*?)\n\};', "component strings"))
@@ -202,7 +218,7 @@ def collect(root, manifests, inventories):
                     raise ValueError(f"{bundle}: {case} {kind} outside inventory: {sorted(missing)}")
         result[bundle] = dict(actors=actors, cases=linked, item=food | gear | eggs | actions,
                               block=block_actions(game, inv["block"]["names"]), biome=climates,
-                              components=components(root, protocol),
+                              components=components(root, protocol), menu=menus(root, inv["menu"]["names"]),
                               enchantment={s.removeprefix("minecraft:") for s in strings(enchants)},
                               effect=set(effects), attribute=set(attributes + ranges),
                               damage_type={s.removeprefix("minecraft:") for s in strings(damage)},

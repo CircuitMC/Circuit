@@ -158,7 +158,7 @@ PlacementStatus check(RuleContext& ctx, const StoredPlacement& body, std::int32_
 
 PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission, const StoredPlacement& body,
                                         Scoreboard& scores, CommandStore& store, PlacementBudget& budget,
-                                        StorageWriter writer) {
+                                        StorageWriter writer, bool early) {
     PlacementResult result;
     result.limit = ctx.game_rule("commandModificationBlockLimit");
     const auto finish = [&](PlacementStatus status) {
@@ -226,7 +226,7 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
     if (body.operation) {
         auto plan = body.read && !detail::still_holds(ctx, *body.read)
             ? operation::Planned{operation::refused(OperationFault::missing)}
-            : operation::plan(ctx, *body.operation, scores, {body.from, static_cast<std::int64_t>(ctx.now())}, budget);
+            : operation::plan(ctx, *body.operation, scores, {body.from, static_cast<std::int64_t>(ctx.now()) - early}, budget);
         if (!plan) return reject(plan.error());
         const auto value = plan->success ? plan->value : 0;
         auto updates = assign(body, writer, ctx.bundle().protocol == 772, store, value, budget.bytes, plan->success);

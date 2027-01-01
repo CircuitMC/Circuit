@@ -104,5 +104,6 @@ struct PlacementBudget {
 };
 
 [[nodiscard]] PlacementResult apply_stored_placement(RuleContext&, std::uint64_t admission,
-    const contracts::StoredPlacement&, Scoreboard&, CommandStore&, PlacementBudget&, StorageWriter);
+    const contracts::StoredPlacement&, Scoreboard&, CommandStore&, PlacementBudget&, StorageWriter,
+    bool early = false); // before the clock steps: a delay counts from the last tick
 } // namespace circuit::gameplay

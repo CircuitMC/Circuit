@@ -7,6 +7,9 @@ namespace circuit::server {
 container_position(std::span<const std::string_view> position, const CommandSource& source,
                    const contracts::CommandQueue& queue);
 
+// Whether the blocks that a command reads are those of a complete tick.
+[[nodiscard]] bool settled_blocks(const CommandSource& source, const contracts::CommandQueue& queue);
+
 struct ContainerSlot {
     contracts::BlockPos position{};
     contracts::ItemStack stack{};

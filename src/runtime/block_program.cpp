@@ -15,13 +15,30 @@ gameplay::command_cell::Reply BlockProgramState::run(BlockPos pos, const Command
     return interpreter(source, memory);
 }
 
-void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSchedule::Entry& entry) {
+void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSchedule::Entry& entry, bool early) {
     if (!interpreter) throw std::logic_error("a scheduled function requires the command interpreter");
     CommandMemory memory;
     memory.command = std::string("function ") + (entry.tag ? "#" : "") + entry.id;
     memory.track = false;
-    BlockSource source{ctx, spawn, rules, board, bars, tickets, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true};
+    BlockSource source{ctx, spawn, rules, board, bars, tickets, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true, {}, early};
+    this->early = early;
     (void)interpreter(source, memory);
+}
+
+std::vector<gameplay::FunctionSchedule::Entry> BlockProgramState::early_functions(
+    gameplay::FunctionSchedule& schedule, const BlockInterpreter& interpreter, std::int64_t now) {
+    std::vector<gameplay::FunctionSchedule::Entry> calls;
+    const auto call = [&](const std::vector<std::string>& names) {
+        for (const auto& name : names) calls.push_back({now - 1, false, name});
+    };
+    // A start and a reload make the tag due at once. /schedule cannot.
+    const auto& waiting = schedule.entries();
+    if (!waiting.empty() && waiting.front().due < now && waiting.front().names("minecraft:load", true)) {
+        (void)schedule.take_due(now);
+        call(interpreter.on_load);
+    }
+    call(interpreter.on_tick);
+    return calls;
 }
 
 void BlockProgramState::run_command(const RunCommand& command) {
@@ -120,7 +137,7 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
         return result && *result ? BlockSource::Result{true, 1} : BlockSource::Result{};
     }
     if (const auto* group = contracts::get_if<StoredPlacement>(&body)) {
-        auto result = gameplay::apply_stored_placement(ctx, sequence, *group, board, store, budget, write);
+        auto result = gameplay::apply_stored_placement(ctx, sequence, *group, board, store, budget, write, early);
         const auto& entry = placements.emplace_back(sequence, *group, std::move(result));
         return {entry.result.value(true) != 0, entry.result.value(false), &entry.result};
     }

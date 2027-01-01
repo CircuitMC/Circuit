@@ -51,14 +51,19 @@
       "vaults",
       "cargo",
       "boxes",
-      "merge"
+      "merge",
+      "tables",
+      "levels",
+      "asked"
     ]
   },
   "player_scenes": {
     "screens": [
       "menus/handwork",
       "menus/interrupted",
-      "menus/workshops"
+      "menus/workshops",
+      "menus/benches",
+      "menus/book"
     ],
     "scores": [
       "progress/pickup",

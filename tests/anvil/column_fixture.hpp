@@ -36,17 +36,18 @@ inline Tag basic(int version) {
     return tag;
 }
 
-// One uncompressed record at [0,0] immediately after the two header sectors.
+// An uncompressed record at [0,0] immediately after the two header sectors.
 inline void write(const fs::path& world, const Tag& column) {
     protocol::Writer data;
     protocol::nbt::write_named(data, "", column);
     const auto length = data.bytes().size();
-    require(length <= 4091, "one uncompressed sector");
-    auto region = protocol::Writer{}.i32(0x201).take();
+    const auto sectors = (length + 5 + 4095) / 4096;
+    require(sectors < 256, "a record of the region itself");
+    auto region = protocol::Writer{}.i32(static_cast<std::int32_t>(0x200 + sectors)).take();
     region.resize(8192);
     const auto bytes = protocol::Writer{}.i32(static_cast<std::int32_t>(length + 1)).u8(3).raw(data.bytes()).take();
     region.insert(region.end(), bytes.begin(), bytes.end());
-    region.resize(12288);
+    region.resize(8192 + 4096 * sectors);
     std::ofstream file(world / "region/r.0.0.mca", std::ios::binary | std::ios::trunc);
     file.write(reinterpret_cast<const char*>(region.data()), static_cast<std::streamsize>(region.size()));
     require(file.good(), "write column record");

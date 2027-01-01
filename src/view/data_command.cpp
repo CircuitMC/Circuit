@@ -378,7 +378,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         root.set("z", Tag::int_(pos.z));
         root.set("id", Tag::string(std::string(id)));
         if (box.kind == gameplay::BlockType::hopper) root.set("TransferCooldown", Tag::int_(box.cooldown));
-        root.set("LootTableSeed", Tag::long_(box.loot.seed));
+        if (box.loot.seed) root.set("LootTableSeed", Tag::long_(box.loot.seed));
         return root;
     }
     auto list = Tag::list(TagType::compound);
@@ -972,6 +972,8 @@ protocol::nbt::Tag player_data_query(std::span<const std::string_view> args, con
 protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, const server::CommandSource& source,
     const CommandQueue& queue, const protocol::ContentTables& tables, const server::Wire& wire) {
     if (args.size() < 6 || args.size() > 8 || args[1] != "get" || args[2] != "block") return unsupported(false);
+    if (!server::settled_blocks(source, queue))
+        return protocol::nbt::colored_text("Block changes may be pending. Retry after a complete tick.", "red");
     const auto& engine = source.engine;
     const auto pos = server::container_position(args.subspan(3, 3), source, queue);
     if (!pos) return unsupported(false);

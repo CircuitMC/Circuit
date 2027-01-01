@@ -6,6 +6,7 @@
 #include "enderman_data.hpp"
 #include "item_text.hpp"
 #include "snbt.hpp"
+#include "../gameplay/entity_travel.hpp"
 #include "../gameplay/mount.hpp"
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt_list.hpp>
@@ -388,6 +389,7 @@ gameplay::Entity alone(gameplay::Entity body) {
     namespace mounts = gameplay::detail::mounts;
     if (body.is_vehicle()) body.vehicle_ride().edit() = {};
     if (body.jockey().value) body.mob().edit_equipped().jockey = {};
+    if (!body.aboard.read().seats.empty()) body.aboard.edit().seats.clear();
     if (body.kind == gameplay::EntityKind::pig && body.animal().pig.read().rider != contracts::PlayerKey{}) mounts::set_driver(body, {});
     if (gameplay::equipped_kind(body.kind) && mounts::rideable(body.kind)) body.mob().edit_equipped().riders = {};
     return body;
@@ -634,8 +636,7 @@ std::optional<Tag> projected(const gameplay::Entity& body, std::string_view fiel
         data->set("id", Tag::string(std::string(gameplay::entity_kind_name(rider->kind))));
         riders.push(std::move(*data));
     };
-    if (body.is_vehicle()) for (const auto& seat : body.vehicle_ride().read().seats) add(seat.creature);
-    else add(body.jockey());
+    for (const auto rider : gameplay::detail::travel::riders(body)) add(rider);
     if (!riders.items().empty()) root->set("Passengers", std::move(riders));
     return root;
 }

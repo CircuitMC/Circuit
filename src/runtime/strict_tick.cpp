@@ -214,6 +214,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             }
         } else if (contracts::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
+            if (!block_interpreter.on_load.empty())
+                (void)header.schedule.add({static_cast<std::int64_t>(header.time) - 1, true, "minecraft:load"}, true);
             gameplay::restart_weather(header.weather);
             for (auto& lv : levels) {
                 for (const auto& [id, e] : lv->by_id)
@@ -311,13 +313,19 @@ std::uint64_t StrictWorld::scheduled_functions() {
     end_units();
     const auto now = static_cast<std::int64_t>(header.time);
     // Without work left they stay due and come first in the next tick.
+    const auto call = [&](const gameplay::FunctionSchedule::Entry& entry, bool early) {
+        enter(DimensionId::overworld);
+        root(Phase::block_ticks, index++);
+        start_unit(unit::ScheduledFunction{entry.id, entry.tag, entry.due});
+        command_program().run_function(shared_spawn(), entry, early);
+    };
+    if (!function_budget.empty())
+        for (const auto& entry : BlockProgramState::early_functions(header.schedule, block_interpreter, now))
+            if (!function_budget.empty()) call(entry, true);
     while (!function_budget.empty()) {
         const auto entry = header.schedule.take_due(now);
         if (!entry) break;
-        enter(DimensionId::overworld);
-        root(Phase::block_ticks, index++);
-        start_unit(unit::ScheduledFunction{entry->id, entry->tag, entry->due});
-        command_program().run_function(shared_spawn(), *entry);
+        call(*entry, false);
     }
     end_units();
     return index;
@@ -543,16 +551,9 @@ void StrictWorld::return_entities() {
         if (e.kind == gameplay::EntityKind::fishing_bobber) lv.lines.at(e.fishing().owner) = e.id;
         // Passengers share a column with the hull. A passenger may
         // receive the new ID either before or after its own boat.
-        if (e.is_vehicle()) {
-            for (const auto& seat : e.vehicle_ride().read().seats)
-                if (seat.creature.value) lv.riders.at(seat.creature) = e.id;
-        } else if (e.jockey().value) {
-            lv.riders.at(e.jockey()) = e.id;
-        } else if (auto ride = lv.riders.extract(prior); ride) {
-            auto& hull = *lv.by_id.at(ride.mapped());
-            if (hull.jockey() == prior) hull.mob().edit_equipped().jockey = e.id;
-            else for (auto& seat : hull.vehicle_ride().edit().seats)
-                if (seat.creature == prior) seat.creature = e.id;
+        for (const auto rider : gameplay::detail::travel::riders(e)) lv.riders.at(rider) = e.id;
+        if (auto ride = lv.riders.extract(prior); ride) {
+            gameplay::detail::travel::rename_rider(*lv.by_id.at(ride.mapped()), prior, e.id);
             ride.key() = e.id;
             lv.riders.insert(std::move(ride));
         }
@@ -578,6 +579,7 @@ void StrictWorld::return_entities() {
         if (e.is_vehicle() && e.vehicle_ride().read().active())
             appearances.at({dimension(), e.id}).vehicle_ride() = e.vehicle_ride();
         if (e.jockey().value) appearances.at({dimension(), e.id}).mob().edit_equipped().jockey = e.jockey();
+        if (!e.aboard.read().seats.empty()) appearances.at({dimension(), e.id}).aboard = e.aboard;
         if (!e.undead_family() || !e.undead().can_pick_up_loot) continue;
         gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
         appearances.at({dimension(), e.id}).undead().set_arrival(e.undead().arrival());
@@ -715,8 +717,8 @@ StrictWorld::Party StrictWorld::take_party(EntityId id, Renamed* renamed) {
         for (std::size_t i = 0; i < members.size(); ++i)
             if (const auto* body = lv.find(members[i]))
                 std::ranges::copy(gameplay::detail::travel::riders(*body), std::back_inserter(members));
-    if (const auto& lead = *lv.find(id); lead.kind != gameplay::EntityKind::item)
-        for (const auto key : gameplay::detail::travel::seated_players(lead)) {
+    for (const auto member : members)
+        for (const auto key : gameplay::detail::travel::seated_players(*lv.find(member))) {
             gameplay::detail::travel::rise(*this, key);
             if (lv.players.erase(key)) lv.random_order.reset();
         }
@@ -763,20 +765,28 @@ StrictWorld::Party StrictWorld::take_party(EntityId id, Renamed* renamed) {
 
 void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>* later) {
     auto& lv = active();
-    const auto lead = party.front()->id;
+    // What each of them rides, in the order of the party.
+    std::map<EntityId, EntityId> carriers;
+    std::vector<EntityId> members;
+    for (const auto& member : party) {
+        members.push_back(member->id);
+        for (const auto rider : gameplay::detail::travel::riders(*member)) carriers.emplace(rider, member->id);
+    }
     for (auto& member : party) {
         auto& e = *member;
-        const bool rider = e.id != lead;
-        if (rider) gameplay::detail::travel::ride_along(*lv.find(lead), e, turned);
+        const auto carrier = carriers.find(e.id);
+        const bool rider = carrier != carriers.end();
+        if (rider) gameplay::detail::travel::ride_along(*lv.find(carrier->second), e, turned);
         if (e.kind != gameplay::EntityKind::item) {
             gameplay::detail::travel::enter_level(e, dimension());
             gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
         }
         const auto id = e.id;
         publish_traveller(std::move(member));
-        if (rider) bind_vehicle(id, lead);
+        if (rider) bind_vehicle(id, carrier->second);
     }
-    if (const auto& hull = *lv.find(lead); hull.kind != gameplay::EntityKind::item)
+    for (const auto member : members) {
+        const auto& hull = *lv.find(member);
         for (const auto key : gameplay::detail::travel::seated_players(hull)) {
             const auto p = gameplay::detail::travel::settle(*this, hull, key, turned);
             if (later) {
@@ -787,6 +797,7 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
                 throw std::logic_error("strict: duplicate seated player");
             lv.random_order.reset();
         }
+    }
 }
 
 gameplay::RuleContext::Renamed StrictWorld::transfer_entity(EntityId id, DimensionId to, contracts::Vec3 at) {
@@ -1046,10 +1057,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             if (host != id) continue;
             active().last_active = header.time;
             gameplay::detail::boats::seat_returned(*this, e);
-            if (e.is_vehicle()) {
-                for (const auto& seat : e.vehicle_ride().read().seats)
-                    if (seat.creature.value) bind_vehicle(seat.creature, e.id);
-            } else if (e.kind != gameplay::EntityKind::ender_pearl) {
+            for (const auto rider : gameplay::detail::travel::riders(e)) bind_vehicle(rider, e.id);
+            if (!e.is_vehicle() && e.kind != gameplay::EntityKind::ender_pearl) {
                 auto& host_level = active();
                 gameplay::detail::order_mob(host_level.players, host_level.section_occupants(), e, e.position, true);
             }

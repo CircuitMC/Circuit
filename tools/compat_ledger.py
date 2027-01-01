@@ -32,6 +32,8 @@ Commands:
   inventory --mcdata <dir>   regenerate the inventories; <dir> holds
                              <release>/tables/*.json and dataPaths.json from
                              minecraft-data at the commit in the manifests
+  inventory --official       add the kinds that only the official jars name:
+                             menus, loot tables, structures and features
   generate                   write compatibility/ledger.json, docs/VANILLA_LEDGER.md
                              and compatibility/PACKAGES.md
   check                      validate the inputs and fail if the generated
@@ -83,8 +85,13 @@ HOLDING = "UNASSIGNED"
 # What the compatibility directory itself may hold.
 TOP_LEVEL = {"README.md", "PACKAGES.md", "ledger.json", "packages.json", "differences.json", "cases", "families", "inventory", "resources", "versions"}
 # Resource kinds with one feature per name, and kinds counted only.
-NAMED_KINDS = ["block", "item", "entity", "effect", "enchantment", "attribute", "damage_type", "biome", "particle", "command", "packet"]
-COUNTED_KINDS = ["block_state", "sound_event", "recipe", "instrument"]
+NAMED_KINDS = ["block", "item", "entity", "effect", "enchantment", "attribute", "damage_type", "biome", "particle", "command", "packet",
+               "menu", "loot_table", "structure", "placed_feature"]
+COUNTED_KINDS = ["block_state", "sound_event", "recipe", "instrument", "configured_feature", "template_pool"]
+# Kinds named by the official registry report and the built-in data pack. `inventory --official` writes them.
+OFFICIAL_KINDS = {"menu": "registry/menu", "loot_table": "loot_table/", "structure": "worldgen/structure/",
+                  "placed_feature": "worldgen/placed_feature/", "configured_feature": "worldgen/configured_feature/",
+                  "template_pool": "worldgen/template_pool/"}
 
 
 def load(path):
@@ -140,7 +147,39 @@ def damage_types():
     return sorted(n.split(":", 1)[1] for n in re.findall(r"\"(minecraft:[a-z_]+)\"", m.group(1)))
 
 
+def official_kinds(names, packs):
+    """The names of OFFICIAL_KINDS from official_inventory.collect, without the experiments' files."""
+    out = {}
+    for kind, origin in OFFICIAL_KINDS.items():
+        if origin.startswith("registry/"):
+            found, source = names[origin], "official registries.json"
+        else:
+            prefix = "data/minecraft/" + origin
+            found = sorted(name.removeprefix(prefix).removesuffix(".json") for name in packs["vanilla"]
+                           if name.startswith(prefix) and name.endswith(".json"))
+            source = "official built-in data pack"
+        if not found:
+            raise Failure(f"no official names for {kind}")
+        out[kind] = {"source": source, "exact": True, **({"names": found} if kind in NAMED_KINDS else {"count": len(found)})}
+    return out
+
+
+def cmd_official_inventory():
+    import official_inventory
+    for bundle in versions():
+        path = os.path.join(COMPAT, "inventory", f"{bundle}.json")
+        inventory = load(path)
+        found = official_kinds(*official_inventory.collect(load(os.path.join(COMPAT, "versions", f"{bundle}.json"))))
+        inventory["kinds"].update(found)
+        dump(path, inventory)
+        print(f"{bundle}: " + ", ".join(f"{k} {len(v['names']) if 'names' in v else v['count']}" for k, v in found.items()))
+
+
 def cmd_inventory(args):
+    if args.official:
+        return cmd_official_inventory()
+    if not args.mcdata:
+        raise Failure("inventory needs --mcdata <dir> or --official")
     paths = load(os.path.join(args.mcdata, "dataPaths.json"))["pc"]
     for bundle in versions():
         manifest = load(os.path.join(COMPAT, "versions", f"{bundle}.json"))
@@ -177,6 +216,8 @@ def cmd_inventory(args):
             "packet": {"source": f"src/protocol/packets_{manifest['protocol']}.cpp (minecraft.wiki protocol tables)", "exact": True,
                        "names": packet_names(manifest["protocol"])},
         }
+        kept = load(os.path.join(COMPAT, "inventory", f"{bundle}.json"))["kinds"]
+        kinds.update({kind: kept[kind] for kind in OFFICIAL_KINDS})
         dump(os.path.join(COMPAT, "inventory", f"{bundle}.json"),
              {"schema": "circuit-compatibility-inventory-1", "bundle": bundle, "release": release,
               "public_data_commit": commit, "kinds": kinds})
@@ -1407,7 +1448,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     inv = sub.add_parser("inventory")
-    inv.add_argument("--mcdata", required=True)
+    inv.add_argument("--mcdata")
+    inv.add_argument("--official", action="store_true")
     sub.add_parser("generate")
     check = sub.add_parser("check")
     check.add_argument("--sources-only", action="store_true")

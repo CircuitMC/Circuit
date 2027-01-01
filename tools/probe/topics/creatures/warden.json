@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A warden that is called, hunts, strikes, shouts through a wall and digs itself in",
+  "families": ["V29", "V12"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 45,
+  "samples": 1,
+  "players": ["alice", "bob"],
+  "world": {"load": [-32, -32, 63, 47], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

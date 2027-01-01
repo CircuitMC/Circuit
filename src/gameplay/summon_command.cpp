@@ -2,6 +2,7 @@
 #include "boat.hpp"
 #include "mount.hpp"
 #include "raid.hpp"
+#include "rider_stack.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/population_traits.hpp>
@@ -101,8 +102,11 @@ Planned summon(RuleContext& ctx, const SummonData& op) {
             ids.push_back(id);
             if (ids.size() == 1) continue;
             const auto hull = ids[vehicle];
-            if (ctx.entity(hull)->is_vehicle()) {
-                if (const auto seat = detail::boats::seat_creature(ctx, hull, id)) (*seat)();
+            const auto& carrier = *ctx.entity(hull);
+            if (const auto seat = detail::boats::seat_creature(ctx, hull, id)) (*seat)();
+            else if (carrier.is_vehicle() || carrier.jockey().value || !carrier.aboard.read().seats.empty() ||
+                     !detail::mounts::valid_jockey(carrier, *ctx.entity(id)) || !detail::mounts::adult(carrier)) {
+                if (const auto place = detail::stacks::mount(ctx, hull, id)) (*place)();
             } else {
                 ctx.entity(hull)->mob().edit_equipped().jockey = id;
                 ctx.bind_vehicle(id, hull);
