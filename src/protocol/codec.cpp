@@ -137,8 +137,8 @@ Decoded<std::int8_t> Reader::i8() {
 Decoded<bool> Reader::boolean() {
     const auto v = u8();
     if (!v) return std::unexpected(v.error());
-    if (*v > 1) return std::unexpected(CodecError::malformed);
-    return *v == 1;
+    if (*v > 1 && !repairs_) return std::unexpected(CodecError::malformed);
+    return *v != 0;
 }
 Decoded<std::uint16_t> Reader::u16() {
     if (remaining() < 2) return std::unexpected(CodecError::incomplete);

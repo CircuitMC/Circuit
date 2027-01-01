@@ -44,6 +44,8 @@ CIRCUIT_TEST("unusual, misplaced and broken play packets end like on official se
         replay_probe("join/inputs", version, [&](const std::string& scene, const auth::Json& value) -> std::string {
             const auto who = scene.substr(0, scene.find(' '));
             const auto* packet = value.string("packet");
+            // Frames that cannot be read are sent by net_tests, and samples
+            // and the lasting connection have tests of their own.
             if (!packet || (who != "alice" && who != "bob")) return "no single packet";
             auto& host = players[who];
             if (!host) host = enter(version, who == "alice");
@@ -53,6 +55,11 @@ CIRCUIT_TEST("unusual, misplaced and broken play packets end like on official se
             // The recorded numbers belong to other entities.
             const auto own = h.sessions.find(h.id)->number;
             if (row == "attack self") sent = Writer().varint(own).varint(1).u8(0).take();
+            if (row == "attack item") {
+                h.tick({SpawnItem{{place.x, place.y, place.z + 2}, {}, {items::stone, 1}, 32767, -32768}});
+                auto shown = protocol::open_packet(h.selected({h.packet("add_entity")}).at(0)).value();
+                sent = Writer().varint(shown.fields.varint().value()).varint(1).u8(0).take();
+            }
             if (row == "interact self") sent = Writer().varint(own).varint(0).varint(0).u8(0).take();
             (void)h.selected({});
             h.input(h.play(*packet).raw(sent).take());

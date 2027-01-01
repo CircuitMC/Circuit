@@ -70,7 +70,8 @@ CIRCUIT_TEST("entity interaction rejects incomplete, ambiguous and out of range 
                 w.varint(1);
             }
             auto wrong = w;
-            malformed(wrong.u8(2));
+            // Any byte but zero is true (join/inputs, "lock byte").
+            require(decode(wire, wrong.u8(2).bytes()).has_value(), "a flag of 2");
             w.boolean(true);
             const std::span<const std::byte> raw(w.bytes());
             for (std::size_t n = 1; n < raw.size(); ++n) {

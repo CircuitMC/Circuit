@@ -13,6 +13,8 @@
 #include "command_feedback.hpp"
 #include "command_help.hpp"
 #include "../server/refusal.hpp"
+#include "../server/signed_chat.hpp"
+#include <circuit/auth/chat_key.hpp>
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
@@ -1501,6 +1503,13 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     if (const auto fault = rare_packet(p, *packet_name, fields, out, engine)) {
         if (!fault->empty()) refused(*fault);
         return;
+    }
+    if (wire_.is_chat_session(packet->id)) {
+        // A key that is none is unreadable whether or not chat is verified.
+        auto rest = fields;
+        const auto profile = server::signed_chat::read_profile(rest);
+        if (!profile || !auth::ChatKey::player(profile->public_key))
+            return refused(refusal::generic(refusal::undecodable("chat_session_update")));
     }
     if (config_.verified_only) {
         if (wire_.is_chat_session(packet->id)) return update_chat_key(p, fields, out);
