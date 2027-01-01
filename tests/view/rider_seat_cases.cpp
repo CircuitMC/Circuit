@@ -112,6 +112,7 @@ CIRCUIT_TEST("a command that moves a ridden body of any kind tells its angles") 
         for (const char* kind : {"zombie", "skeleton", "creeper", "cow", "cod", "endermite", "slime", "armor_stand"}) {
             auto t = Trial::open(version, empty);
             if (!t) continue;
+            t->run("difficulty normal"); // without one it is peaceful, and no monster stays
             t->run(std::format("summon {} 2.5 0 2.5 {{NoAI:1b,Tags:[low]}}", kind));
             t->run("ride @p mount @e[tag=low,limit=1]");
             t->arrive();
