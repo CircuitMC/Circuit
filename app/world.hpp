@@ -190,6 +190,7 @@ private:
     void report_checks();
     void finish_save();
     [[nodiscard]] bool activation_waits();
+    [[nodiscard]] bool saves_first(std::uint64_t next_ticket);
     void saved(storage::LiveWriter::Result result);
     storage::LiveWriter::Snapshot snapshot() const;
     void select_forced(ForcedSaves selection, std::span<const gameplay::Ticket> tickets);
@@ -248,7 +249,7 @@ private:
     contracts::ChunkPos start_column_{};
     std::optional<std::int32_t> scheduled_radius_{};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
-    bool typed_{true}, stopped_{}, changed_columns_{};
+    bool typed_{true}, stopped_{}, changed_columns_{}, saved_first_{};
     // Last selected 1.21.4 ticket lists for a clean shutdown.
     std::array<std::vector<gameplay::Ticket>, contracts::dimension_count> saved_forced_;
     runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};

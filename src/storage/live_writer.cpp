@@ -194,6 +194,11 @@ void LiveWriter::mark_dirty(std::uint64_t tick, std::span<const contracts::Chunk
     r.tracked = tick;
 }
 
+std::size_t LiveWriter::unsaved() const {
+    if (busy()) throw std::logic_error("the running save owns the changed columns");
+    return dir_.tracked_through_ ? dir_.dirty_.size() : SIZE_MAX;
+}
+
 LiveWriter::Result LiveWriter::activate(Snapshot snapshot, const contracts::TickInput& first, std::optional<FlatColumns> flat) {
     Result result;
     if (busy()) return {std::unexpected("save in progress"), {}};

@@ -27,6 +27,9 @@ public:
     Status start(Snapshot snapshot, std::optional<FlatColumns> flat = {});
     [[nodiscard]] bool busy() const { return save_.valid(); }
     [[nodiscard]] bool framed() const { return framed_; }
+    // Columns that no save holds yet, the largest number if the writer
+    // cannot tell. Only between two saves.
+    [[nodiscard]] std::size_t unsaved() const;
     // Every completed tick through this one survives a power loss.
     [[nodiscard]] std::uint64_t durable() const { return durable_; }
     // Wait before using the directory directly. With wait=false, only

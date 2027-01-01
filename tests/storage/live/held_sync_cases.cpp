@@ -115,6 +115,95 @@ CIRCUIT_TEST("the first command group of a world waits in the queue for a runnin
     }
 }
 
+// The files of a world whose process is killed now.
+struct Killed {
+    Directory at;
+    explicit Killed(const app::Config& live) { fs::copy(live.world, at.path / "world", fs::copy_options::recursive); }
+};
+
+CIRCUIT_TEST("a first command group after an exploration leaves the columns to a save beside the ticks") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Directory directory;
+        auto disk = directory.config(version);
+        disk.offline = disk.allow_local_commands = true;
+        auto memory = disk;
+        memory.world.clear();
+        const auto data = server::load_server_data(disk.bundle(), {}).value();
+        constexpr PlayerKey alex{4, 2};
+        World live(disk, data, World::Open::play), reference(memory, data, World::Open::play);
+        const auto both = [&](const CommandBody& body) {
+            for (auto* w : {&live, &reference}) w->commands().admit(body).value();
+        };
+        const auto killed = [&](const World& expected, const char* when) {
+            const Killed image(disk);
+            auto c = disk;
+            c.world = image.at.path / "world";
+            World again(c, data, World::Open::existing);
+            require(again.engine().dump() == expected.engine().dump(), std::string("killed ") + when);
+        };
+        both(ticket(1000, {}, 4));
+        both(PlayerPresence{alex, {5.5, 1., 5.5}});
+        for (auto* w : {&live, &reference}) w->advance();
+        killed(reference, "before the save");
+
+        // The save cannot end, and nobody waits for it.
+        held = 0;
+        hold_generations = true;
+        both(PlayerPresence{alex, {9.5, 1., 9.5}});
+        auto group = std::async(std::launch::async, [&] { return live.apply_teleports(1100).has_value(); });
+        const bool prompt = group.wait_for(10s) == std::future_status::ready;
+        if (!prompt) hold_generations = false;
+        require(!group.get() && prompt && live.pending_commands() == 1 && !live.has_open_tick(), "the group keeps its place");
+        while (!held) std::this_thread::sleep_for(1ms);
+        killed(reference, "while the save runs");
+        for (auto* w : {&live, &reference}) w->advance();
+        require(live.engine().player(alex)->avatar->position == Vec3{9.5, 1., 9.5}, "the next tick runs it");
+        killed(reference, "after a tick beside the save");
+        hold_generations = false;
+        live.finish_check();
+        while (!live.poll_save()) std::this_thread::sleep_for(1ms);
+        killed(reference, "between the save and the switch");
+
+        // The reference closes this tick, as a recovery does.
+        both(PlayerPresence{alex, {5.5, 1., 5.5}});
+        require(live.apply_teleports(1100).has_value() && live.has_open_tick(), "the next group is applied at once");
+        reference.advance();
+        killed(reference, "right after the switch");
+        live.advance();
+        killed(reference, "after the first tick of the new log");
+        require(live.engine().dump() == reference.engine().dump(), "the world of one that never saved");
+    }
+}
+
+CIRCUIT_TEST("a failed save before the first command group ends the server and holds no group back") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Directory directory;
+        auto c = directory.config(version);
+        c.offline = c.allow_local_commands = true;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr PlayerKey alex{4, 2};
+        World w(c, data, World::Open::play);
+        w.commands().admit(ticket(1000, {}, 4)).value();
+        w.commands().admit(PlayerPresence{alex, {5.5, 1., 5.5}}).value();
+        w.advance();
+        const auto before = w.engine().dump();
+        fail_generation = true;
+        w.commands().admit(PlayerPresence{alex, {9.5, 1., 9.5}}).value();
+        require(!w.apply_teleports(1100), "saved first");
+        // The same end as that of a failed autosave.
+        std::string reason;
+        for (const auto end = std::chrono::steady_clock::now() + 60s; reason.empty() && std::chrono::steady_clock::now() < end;
+             std::this_thread::sleep_for(1ms)) try {
+            require(!w.apply_teleports(1100), "no group on a failed save");
+        } catch (const std::runtime_error& e) { reason = e.what(); }
+        require(reason.contains("world save at tick"), "the error reaches the server: " + reason);
+        const Killed image(c);
+        c.world = image.at.path / "world";
+        World again(c, data, World::Open::existing);
+        require(again.engine().dump() == before, "every finished tick is kept");
+    }
+}
+
 CIRCUIT_TEST("a reload of the data packs waits for a save of the old data") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Directory directory;

@@ -1991,11 +1991,24 @@ bool World::activation_waits() {
     return writer_ && !writer_->framed() && !poll_save();
 }
 
+// That checkpoint writes every column that no save holds yet. After an
+// exploration these are many seconds of work, so an ordinary save beside the
+// ticks takes them first. Only once: a world that changes many columns all
+// the time must still get its first group.
+bool World::saves_first(std::uint64_t next_ticket) {
+    constexpr std::size_t few = 16;
+    if (!writer_ || writer_->framed() || saved_first_ || writer_->unsaved() <= few) return false;
+    saved_first_ = true;
+    request_save(next_ticket, {});
+    return true;
+}
+
 std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_ticket) {
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
     if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_) || activation_waits()) return {};
 
     const auto batch = frozen_batch();
+    if (batch == FrozenBatch::apply && saves_first(next_ticket)) return {};
     deferred_ = batch == FrozenBatch::defer;
     auto incoming = commands_.drain();
     if (staged_.empty()) staged_ = std::move(incoming);
@@ -2028,7 +2041,7 @@ std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_
             return !add->lifetime && (add->type == TicketType::player_loading || add->type == TicketType::player_simulation);
         return contracts::holds_alternative<RemoveTicket>(body);
     });
-    if (!supported || !relocation) return {};
+    if (!supported || !relocation || saves_first(next_ticket)) return {};
     staged_ = commands_.drain();
     commands_ = CommandQueue(command_capacity - staged_.size(), commands_.next_admission());
     return apply_staged(next_ticket, false);
