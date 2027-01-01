@@ -1801,6 +1801,81 @@
         "> execute if predicate {\"condition\": \"minecraft:random_chance\", \"chance\": -1}",
         "> execute if predicate {\"condition\": \"minecraft:random_chance\", \"chance\": 2}"
       ]
+    },
+    {
+      "name": "more than the format has",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with stick",
+        "> item modify entity @s weapon.mainhand {\"function\":\"minecraft:set_count\",\"count\":3,\"odd\":1}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_count\",\"count\":{\"min\":4,\"max\":4,\"odd\":2}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_count\",\"count\":\"x\"}",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_count\"}",
+        "> loot give @s loot {pools:[{rolls:1,odd:1,entries:[{type:\"minecraft:item\",name:\"minecraft:dirt\",odd:2}]}],odd:3}",
+        "> loot give @s loot {pools:[{rolls:1,entries:[{type:\"minecraft:dynamic\",name:\"minecraft:contents\"}]}]}",
+        "> loot give @s loot {pools:[]}",
+        "> loot give @s loot {}"
+      ]
+    },
+    {
+      "name": "texts of an item",
+      "lines": [
+        "~ scoreboard players set @s o 7",
+        "~ data merge storage lab:x {a:{b:5}}",
+        "~ item replace entity @s weapon.mainhand with stick",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"@s\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"score\":{\"name\":\"@s\",\"objective\":\"o\"}},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"score\":{\"name\":\"@s\",\"objective\":\"o\"}}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"score\":{\"name\":\"@s\",\"objective\":\"o\"}},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"a.b\",\"storage\":\"lab:x\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"a.b\",\"storage\":\"lab:x\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"nbt\":\"a.b\",\"storage\":\"lab:x\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"Pos\",\"entity\":\"@s\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"Pos\",\"entity\":\"@s\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"nbt\":\"Pos\",\"entity\":\"@s\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":[{\"text\":\"a\"},{\"selector\":\"@s\"}],\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":[{\"text\":\"a\"},{\"selector\":\"@s\"}]}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[[{\"text\":\"a\"},{\"selector\":\"@s\"}],\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"translate\":\"x\",\"with\":[{\"selector\":\"@s\"}]},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"translate\":\"x\",\"with\":[{\"selector\":\"@s\"}]}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"translate\":\"x\",\"with\":[{\"selector\":\"@s\"}]},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"keybind\":\"key.jump\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"keybind\":\"key.jump\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"keybind\":\"key.jump\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        [
+          "!tooltip_display_component",
+          "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"text\":\"x\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":\"y\"}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"text\":\"x\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"y\"}}}"
+        ],
+        "> data get entity @s SelectedItem"
+      ]
     }
   ]
 }
