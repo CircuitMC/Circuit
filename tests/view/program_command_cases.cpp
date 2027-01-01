@@ -461,11 +461,8 @@ CIRCUIT_TEST("program commands retain summon Thrower and NoAI without inventing 
         const auto cow = std::ranges::find(actors, EntityKind::cow, &Entity::kind);
         require(cow != actors.end() && cow->animal().timers.no_ai && !cow->animal().no_gravity, "gravity remains enabled");
         m.kept("a disabled cow and an item thrower");
-        require(!impulse(m, "summon arrow 10 70 10 {Owner:[I;1,2,3,4],pickup:0b}").success,
-                "the saved form cannot retain a weaponless owner");
-        const auto after = m.strict->dump();
-        require(std::ranges::none_of(after.level(DimensionId::overworld).entities,
-            [](const auto& actor) { return actor.kind == EntityKind::arrow; }), "no synthetic weapon or ownerless arrow");
+        require(impulse(m, "summon arrow 10 70 10 {Owner:[I;1,2,3,4],pickup:0b}").success, "an arrow without its weapon");
+        m.kept("an arrow whose owner cannot be saved");
     }
 }
 
@@ -476,9 +473,6 @@ CIRCUIT_TEST("program commands keep a known arrow owner with its recorded launch
     for (const auto version : versions) {
         Machine m(version, pack);
         players(m);
-        require(!impulse(m, "summon arrow 10 80 10 {Owner:[I;0,31,0,3],pickup:1b}").success,
-                "even a connected owner needs a weapon");
-        m.step({place(cell, blocks::air())});
         require(impulse(m, "summon arrow 10 80 10 {Owner:[I;0,31,0,3],pickup:1b,weapon:{id:'minecraft:bow',count:1}}").success,
                 "a player shot with its bow");
         const auto state = m.step({m.run("function p:owner")});

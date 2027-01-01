@@ -1993,7 +1993,8 @@ bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, 
     const auto op = parse_placement(args, bundle);
     if (!op) return false;
     const auto box = op->resolve(origin, bundle.shape(level));
-    return box && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), level);
+    constexpr std::size_t max_listed = 32768; // one place of the queue for each block
+    return box && box->volume <= max_listed && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), level);
 }
 
 struct Functions::Index {
@@ -5986,7 +5987,9 @@ struct Plan {
 
     // A failure whose reason is at hand as text.
     std::expected<void, std::string> refuse_text(Tag reason, const Frame& frame, bool top) {
-        if (top) {
+        // Behind a modifier that can fork the failure stays silent.
+        if (top && report.quiet) report.reply = Reply::failed;
+        else if (top) {
             if (!feedback_budget.spend(reason)) return std::unexpected("World border output too large.");
             report.feedback.push_back(view::command_feedback::red_line(std::move(reason)));
             report.reply = Reply::group;

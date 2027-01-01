@@ -204,7 +204,8 @@ private:
             if (item) return in.skip(item->consumed);
             if (item.error().kind == server::ItemArgumentError::unknown_item) {
                 auto name = in.identifier();
-                if (name) in.fail("argument.item.id.invalid", {std::move(*name)}, start);
+                const bool nothing = name == "minecraft:air" && (in.cursor() >= text_.size() || text_[in.cursor()] == ' ');
+                if (name && !nothing) in.fail("argument.item.id.invalid", {std::move(*name)}, start);
                 return;
             }
             return components(in, false);

@@ -378,7 +378,7 @@
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["t:value","minecraft:predicate"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate t:value"},color:"gray",extra:[{"":"..."},{"":"te t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- loot give @s loot t:value
+> loot give @s loot t:value
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["t:value","minecraft:loot_table"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run loot give @s loot t:value"},color:"gray",extra:[{"":"..."},{"":"ot t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

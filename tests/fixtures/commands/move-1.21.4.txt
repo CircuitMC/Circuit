@@ -373,7 +373,7 @@
 < {translate:"commands.teleport.success.entity.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 > tp @e[tag=p] 1
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-- tp @e[tag=p] 1 2
+> tp @e[tag=p] 1 2
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tp @e[tag=p] 1 2"},color:"gray",extra:[{"":"..."},{"":"[tag=p] 1 "},{color:"red",text:"2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tp @e[tag=p] 1 2 3 4

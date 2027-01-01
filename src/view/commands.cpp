@@ -1319,7 +1319,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return;
         case Reply::group:
             if (component) {
-                if (root == "tellraw") return;
+                if (root == "tellraw" || !result->feedback.empty()) return;
                 std::vector<PlayerKey> audience;
                 if (args[1].starts_with('@'))
                     audience = this->audience(sender, args[1]);

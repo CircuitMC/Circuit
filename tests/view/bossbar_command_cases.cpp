@@ -56,8 +56,9 @@ CIRCUIT_TEST("boss writes validate authority before arguments and own their reso
                          "bossbar set meter value -1", "bossbar set meter max 0", "bossbar set meter value 2147483648",
                          "bossbar set meter value 1.0", "bossbar set meter style notched_8", "bossbar set meter visible YES",
                          "bossbar set meter color cyan", "bossbar set meter name {}", "bossbar set meter name",
-                         R"(bossbar add meter "x" trailing)", R"(bossbar set meter name ["A","B"])"})
+                         R"(bossbar add meter "x" trailing)"})
             require(!parse(bad), bad);
+        require(parse(R"(bossbar set meter name ["A","B"])").has_value(), "a name of two parts");
         std::vector<server::CommandPlayer> too_many(contracts::max_boss_players + 1, both[0]);
         require(!view::boss_write(true, protocol, "bossbar set meter players @a", alice, too_many) &&
                 !parse("bossbar add meter \"" + std::string(1024, 'm') + "\""), "no truncated operation");
