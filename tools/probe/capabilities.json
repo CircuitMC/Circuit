@@ -106,9 +106,9 @@
       "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
     },
     "configuration_input": {
-      "question": "Which packet acknowledges the end of configuration?",
+      "question": "Which configuration packets select known data, answer a resource pack and finish?",
       "manual": "Read the serverbound configuration table in src/protocol.",
-      "keys": ["finish_configuration"]
+      "keys": ["finish_configuration", "select_known_packs", "resource_pack"]
     },
     "play_input": {
       "question": "Which serverbound play packet carries this input?",

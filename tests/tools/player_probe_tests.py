@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 from probekit import ProbeError, listing, rcon, probes, runner, scene, server, versions
 
 SCENES = (
+    "join/registries", "join/required",
     "admin/protection", "admin/listing", "admin/console", "admin/remote",
     "cmdblocks/placement", "cmdblocks/joints", "cmdblocks/chain", "cmdblocks/carts",
     "admin/admission",
@@ -135,7 +136,8 @@ class Client:
         return 0
 
     def timeline(self, packets):
-        return [[10, "rx", "keep_alive", {}]]
+        return [[10, "rx", "keep_alive", {}], [20, "tx", "select_known_packs", self.selection],
+                [30, "rx", "configuration:add_resource_pack", {}]]
 
     def rows(self):
         return [["rx", "spawn_entity", {"entityId": i + 1, "type": i}] for i in range(4)] + [
@@ -182,6 +184,7 @@ class Console:
     def join(self, name="ProbeOp", **options):
         client = Client(self, name)
         client.held = options.get("hold", False)
+        client.selection = options.get("selection", b"").hex()
         self.clients.append(client)
         return client
 

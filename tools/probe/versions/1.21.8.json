@@ -50,7 +50,7 @@
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
     },
-    "configuration_input": {"finish_configuration": 3},
+    "configuration_input": {"finish_configuration": 3, "select_known_packs": 7, "resource_pack": 6},
     "play_input": {
       "place_recipe": 38,
       "rename_item": 47,

@@ -37,7 +37,8 @@ def simple(value):
 
 
 class Client:
-    def __init__(self, server, name, modules, want=(), timeout=120, timed=False, heartbeat=None, refusal=False, hold=False):
+    def __init__(self, server, name, modules, want=(), timeout=120, timed=False, heartbeat=None, refusal=False,
+                 hold=False, selection=None, pack=None):
         if not modules:
             raise ProbeError("a protocol client needs --modules or CIRCUIT_PROBE_NODE_MODULES")
         self.server, self.name, self.at, self.sequence = server, name, 0, 0
@@ -47,11 +48,19 @@ class Client:
                  "quiet": [packet for packet in QUIET if packet not in want], "timed": timed, "heartbeat": heartbeat}
         if hold:
             start.update(hold=True, finish=server.version.name("configuration_input", "finish_configuration"))
+        if selection is not None:
+            start["selection"] = selection.hex()
+        if pack is not None:
+            start["pack"] = pack
         self.process = subprocess.Popen(["node", str(SCRIPT), json.dumps(start)], stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, text=True, bufsize=1, cwd=server.directory,
                                         env={**os.environ, "NODE_PATH": str(modules)})
         self.replies = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
+        if pack is not None:
+            # This client may wait in configuration until timeout. Observe it passively.
+            self.entity, self.held = None, False
+            return
         try:
             joined = self._reply(timeout)
         except ProbeError:

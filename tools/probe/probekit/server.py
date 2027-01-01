@@ -351,9 +351,12 @@ class CircuitServer(Server):
         }
         for key in ("difficulty", "view-distance", "simulation-distance", "hardcore", "enable-command-block", "max-players",
                     "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level",
-                    "enable-query", "query.port", "hide-online-players"):
+                    "enable-query", "query.port", "hide-online-players", "require-resource-pack"):
             if key in wanted:
                 lines[key] = str(wanted[key]).lower()
+        for key in ("resource-pack", "resource-pack-id", "bug-report-link"):
+            if key in wanted:
+                lines[key] = wanted[key]
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")

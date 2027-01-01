@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Empty, mismatched and matching core pack replies under an external overlay",
+  "families": ["V04", "V33", "V10"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

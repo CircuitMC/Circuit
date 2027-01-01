@@ -38,10 +38,15 @@ const client = mc.createClient({
 // policy. The protocol client switches to play after writing, so release the empty
 // packet by its configuration id, independent of the current encoder.
 let held = false
-if (start.hold) {
+if (start.hold || start.selection || start.pack) {
   const send = client.write.bind(client)
   client.write = (packet, params) => {
-    if (packet !== 'finish_configuration') return send(packet, params)
+    if (start.selection && ['select_known_packs', 'known_packs'].includes(packet)) {
+      write('tx', 'select_known_packs', start.selection)
+      return client.writeRaw(Buffer.from(start.selection, 'hex'))
+    }
+    if (start.pack && packet.includes('resource_pack')) return
+    if (!start.hold || packet !== 'finish_configuration') return send(packet, params)
     held = true
     write('status', 'held', packet)
     reply({ ok: 'held' })
@@ -64,6 +69,12 @@ client.on('packet', (params, meta) => {
     return
   }
   if (!quiet.has(meta.name)) write('rx', (play ? '' : meta.state + ':') + meta.name, params)
+  if (start.pack && meta.name.includes('resource_pack') && !/remove|pop/.test(meta.name)) {
+    for (const packet of start.pack) {
+      write('tx', 'resource_pack', packet)
+      client.writeRaw(Buffer.from(packet, 'hex'))
+    }
+  }
   if (start.heartbeat && meta.name === 'keep_alive') {
     const { delay, mode } = start.heartbeat
     if (mode === 'missing') return
