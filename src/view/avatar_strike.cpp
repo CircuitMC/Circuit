@@ -2,6 +2,7 @@
 #include "avatar.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -96,9 +97,10 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
         }
     }
     if (!blocked && has(strike::hit)) combat_damage(victim, out, true);
+    const auto harm = thorns ? gameplay::Harm::thorns :
+                      has(strike::player_smash) ? gameplay::Harm::mace_smash : gameplay::Harm::player_attack;
     if (fresh || (disabled && bundle_.protocol >= 772)) {
-        const auto type = thorns ? "minecraft:thorns" :
-                          has(strike::player_smash) ? "minecraft:mace_smash" : "minecraft:player_attack";
+        const auto type = gameplay::player::damage_type(harm);
         const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
         const auto key = config_.data || bundle_.rules->id == portal_rules ?
             server::registry_index(registry, "minecraft:damage_type", type).value_or(0) : 0;
@@ -117,8 +119,7 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
         sound(victim, has(strike::killed) ? Sound::death : thorns && !later ? Sound::thorns_hit : Sound::hurt, false);
         if (later) sound(victim, Sound::thorns_hit, true);
     }
-    if (has(strike::killed))
-        avatar_death(victim, thorns ? gameplay::Harm::thorns : gameplay::Harm::player_attack, false, actor, out);
+    if (has(strike::killed)) avatar_death(victim, harm, false, actor, out);
     sweep();
     if (impulse) {
         const Vec3 velocity{bits_double(impulse->a), bits_double(impulse->b), bits_double(impulse->c)};

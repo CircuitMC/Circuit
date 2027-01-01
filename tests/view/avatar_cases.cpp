@@ -355,6 +355,32 @@ CIRCUIT_TEST("player damage uses the synchronized registry without loaded packs 
     }
 }
 
+CIRCUIT_TEST("a fatal mace smash keeps its damage type on the death screen and in chat") {
+    // The damage type recordings in commands/dtypes give the same key on both releases.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick({SetPlayerSlot{player, 36, {items::mace, 1}}});
+        const auto bob = join_peer(h, other, "Bob", 2.5, .5);
+        h.tick({PlayerMove{player, {.5, 5.5, .5}, 0, 0, false}});
+        const auto alice_id = h.sessions.find(h.id)->number, bob_id = h.sessions.find(bob)->number;
+        const auto chat = h.packet("system_chat");
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob, offset, {});
+        h.tick({PlayerMove{player, {.5, .5, .5}, 0, 0, false}, PlayerAttack{player, other, 40}});
+        const auto death = h.selected(bob, offset, {h.packet("damage_event"), h.packet("player_combat_kill"), chat});
+        const auto smash = [](const Bytes& packet) {
+            for (std::string_view text : {"death.attack.mace_smash", "/tell Bob ", "/tell Alice "})
+                if (std::ranges::search(packet, std::as_bytes(std::span{text})).empty()) return false;
+            return true;
+        };
+        require(death.size() == 3 && death[0] == h.wire.damage_event(bob_id, 26, alice_id, alice_id) &&
+                smash(death[1]) && smash(death[2]) && h.selected({chat}) == std::vector<Bytes>{death[2]},
+                "victim and attacker see the smash with both names");
+    }
+}
+
 CIRCUIT_TEST("avatar presentation associates swings with hits within and across input batches") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);
