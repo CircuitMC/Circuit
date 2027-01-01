@@ -103,7 +103,8 @@ auto shapes(RuleContext& ctx, std::optional<double> strider_feet = {}, const reg
         if (!ctx.world().contains_y(p.y))
             return ctx.chunk_generation(contracts::chunk_of(p)) ? std::span<const registry::Box>{} : std::span{&full_cube, 1};
         const auto s = ctx.block(p);
-        if (s.is_unloaded()) return {&full_cube, 1};
+        if (s.is_air()) return {};
+        if (s.is_unloaded() || s == blocks::stone()) return {&full_cube, 1};
         // Only an exposed lava source can catch a strider descending
         // from above. Bodies submerged below the lip rise through it.
         if (strider_feet && *strider_feet >= p.y + .5 - 1.e-7 && is_lava_source(s) &&
@@ -639,12 +640,10 @@ static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 mov
     if (movement.x != 0.0 || movement.y != 0.0 || movement.z != 0.0) {
         const auto lip = self && self->kind == EntityKind::strider ? std::optional{box.min_y} : std::nullopt;
         const auto obstacles = [&](physics::Aabb area) {
-            auto solids = physics::colliders(area, shapes(ctx, lip, snow_floor(ctx, self), mover,
-                                                          reach > 0 ? std::optional{box.min_y} : std::nullopt));
             // On an incline the raised rail rests on this block. The
             // cart's extremity can overlap it while its centre climbs.
-            if (support) std::erase_if(solids, [&](const auto& cell) { return cell.pos == *support; });
-            auto result = physics::flatten(solids);
+            auto at = shapes(ctx, lip, snow_floor(ctx, self), mover, reach > 0 ? std::optional{box.min_y} : std::nullopt);
+            auto result = physics::movement_boxes(area, at, support);
             add_border(ctx, box, area, result);
             if (self) {
                 std::vector<physics::Aabb> entities;

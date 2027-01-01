@@ -20,4 +20,24 @@ void for_each_cell(const Aabb& area, F&& f) {
 inline Aabb world_box(contracts::BlockPos p, const registry::Box& b) {
     return {p.x + b.min_x, p.y + b.min_y, p.z + b.min_z, p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
 }
+
+// Movement clips against one flat list. Avoid a list per cell, especially
+// for the ring of floor blocks that miss the sweep. On a hit keep the
+// entire shape in its original order, even the parts outside the sweep.
+template <class Shapes>
+std::vector<Aabb> movement_boxes(const Aabb& area, Shapes&& shapes, std::optional<contracts::BlockPos> support) {
+    std::vector<Aabb> out;
+    for_each_cell(area, [&](contracts::BlockPos p) {
+        const auto boxes = shapes(p);
+        if (boxes.empty() || support == p) return;
+        for (const auto& b : boxes) {
+            const auto box = world_box(p, b);
+            if (!box.intersects(area)) continue;
+            if (boxes.size() == 1) out.push_back(box);
+            else for (const auto& part : boxes) out.push_back(world_box(p, part));
+            break;
+        }
+    });
+    return out;
+}
 } // namespace circuit::gameplay::physics
