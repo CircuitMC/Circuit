@@ -1,0 +1,1331 @@
+# commands/talk_edits, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# place
+~ gamerule sendCommandFeedback true
+~ difficulty normal
+~ kill @e[type=!player]
+~ tp @s 0.5 -60 0.5
+~ gamemode creative
+~ summon cow 4 -60 4 {Tags:["c"],NoAI:1b,NoGravity:1b,Silent:1b,CustomName:'"Bess"'}
+~ tag @e[type=cow] add two
+> data modify entity @e[tag=c,limit=1] Pos set value [5d,-60d,5d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos set value [5,-60,5]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos set value [6.5f,-60f,5.5f]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"6.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos set value [5d,-60d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos set value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos set value ["a","b","c"]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos set value [5d,-60d,5d,7d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+> data modify entity @e[tag=c,limit=1] Pos[1] set value -59d
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data remove entity @e[tag=c,limit=1] Pos
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Pos
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+~ tp @e[tag=c] 4 -60 4
+# motion and rotation
+> data modify entity @e[tag=c,limit=1] Motion set value [0d,0.5d,0d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Motion set value [11d,0d,-11d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Motion set value [10d,0d,-10d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"10.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-10.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Motion set value [1,2,3]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"1.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"3.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Motion set value "fast"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Motion set value [1d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Rotation set value [400f,10f]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Rotation set value [-190f,100f]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"-190.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Rotation set value [90d,-95d]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Rotation set value [1]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Rotation set value 5f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=c,limit=1] Rotation set value [30,20]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"30.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"20.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data remove entity @e[tag=c,limit=1] Rotation
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Rotation
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data remove entity @e[tag=c,limit=1] Motion
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Motion
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+# identity
+> data merge entity @e[tag=c,limit=1] {UUID:[I;1,2,3,4]}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] UUID
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1501725571"},{"":","},{"":" "},{color:"gold",text:"1393313834"},{"":","},{"":" "},{color:"gold",text:"-1591920107"},{"":","},{"":" "},{color:"gold",text:"280660323"},{"":"]"}],text:""}]}
+> data remove entity @e[tag=c,limit=1] UUID
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] UUID
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1501725571"},{"":","},{"":" "},{color:"gold",text:"1393313834"},{"":","},{"":" "},{color:"gold",text:"-1591920107"},{"":","},{"":" "},{color:"gold",text:"280660323"},{"":"]"}],text:""}]}
+> data merge entity @e[tag=c,limit=1] {id:"minecraft:pig"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Health
+= 1 10
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+> data merge entity @e[tag=c,limit=1] {Passengers:[{id:"minecraft:pig"}]}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"\"Bess\"",uuid:U},insertion:U,text:"\"Bess\""}]}
+> data get entity @e[tag=c,limit=1] Passengers
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Passengers"]}],text:""}
+> execute if entity @e[type=pig]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# removal
+> data remove entity @e[type=cow,limit=1] CustomName
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] CustomName
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["CustomName"]}],text:""}
+> data remove entity @e[type=cow,limit=1] Silent
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Silent
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Silent"]}],text:""}
+> data remove entity @e[type=cow,limit=1] NoGravity
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] NoGravity
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["NoGravity"]}],text:""}
+> data remove entity @e[type=cow,limit=1] NoAI
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] NoAI
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["NoAI"]}],text:""}
+> data remove entity @e[type=cow,limit=1] Health
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Health
+= 1 10
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+> data remove entity @e[type=cow,limit=1] Tags[0]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove entity @e[type=cow,limit=1] Tags
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Tags"]}],text:""}
+> data remove entity @e[type=cow,limit=1] Air
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Air
+= 1 300
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"300"},{color:"red",text:"s"}],text:""}]}
+> data remove entity @e[type=cow,limit=1] Nonsense
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data get entity @e[type=cow,limit=1] Nonsense
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Nonsense"]}],text:""}
+> data remove entity @e[type=cow,limit=1] Age
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Age
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data remove entity @e[type=cow,limit=1] PortalCooldown
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] PortalCooldown
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"0"}],text:""}]}
+~ kill @e[type=cow]
+~ summon cow 4 -60 4 {Tags:["c"],NoAI:1b,NoGravity:1b}
+# values
+~ kill @e[type=!player]
+~ summon cow 4 -60 4 {Tags:["c","two"],NoAI:1b,NoGravity:1b}
+~ data merge entity @e[type=cow,limit=1] {Health:10f}
+> data modify entity @e[type=cow,limit=1] Health set value 5f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Health
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"5.0"},{color:"red",text:"f"}],text:""}]}
+~ data merge entity @e[type=cow,limit=1] {Health:10f}
+> data modify entity @e[type=cow,limit=1] Health set value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Health
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"5.0"},{color:"red",text:"f"}],text:""}]}
+~ data merge entity @e[type=cow,limit=1] {Health:10f}
+> data modify entity @e[type=cow,limit=1] Health set value 1000f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Health
+= 1 10
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+~ data merge entity @e[type=cow,limit=1] {Health:10f}
+~ data merge entity @e[type=cow,limit=1] {Health:10f}
+> data modify entity @e[type=cow,limit=1] Health set value "x"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Health
+= 1 10
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Air set value -5s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Air
+= 1 27
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"27"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Air set value 70000
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Air
+= 1 4464
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"4464"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Fire set value -20s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Fire
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"0"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Silent set value 1
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Silent
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Silent set value "x"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Silent
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Silent"]}],text:""}
+> data modify entity @e[type=cow,limit=1] Silent set value true
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Silent
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Invulnerable set value 2b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Invulnerable
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Age set value -100
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Age
+= 1 -92
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"-92"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Age set value 100
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Age
+= 1 93
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"93"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] InLove set value 600
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] InLove
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"0"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] PersistenceRequired set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] PersistenceRequired
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] CustomName set value '{"text":"Red","color":"red"}'
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"{\"text\":\"Red\",\"color\":\"red\"}",uuid:U},insertion:U,text:"{\"text\":\"Red\",\"color\":\"red\"}"}]}
+> data get entity @e[type=cow,limit=1] CustomName
+= 1 28
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"{\"text\":\"Red\",\"color\":\"red\"}",uuid:U},insertion:U,text:"{\"text\":\"Red\",\"color\":\"red\"}"},{extra:[{"":"'"},{color:"green",text:"{\"text\":\"Red\",\"color\":\"red\"}"},{"":"'"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] CustomName set value 'not json'
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"not json",uuid:U},insertion:U,text:"not json"}]}
+> data get entity @e[type=cow,limit=1] CustomName
+= 1 8
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:"not json",uuid:U},insertion:U,text:"not json"},{extra:[{"":"\""},{color:"green",text:"not json"},{"":"\""}],text:""}]}
+> data modify entity @e[type=cow,limit=1] CustomName set value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] CustomName
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["CustomName"]}],text:""}
+> data modify entity @e[type=cow,limit=1] CustomName set value {text:"Blue",color:"blue"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"}]}
+> data get entity @e[type=cow,limit=1] CustomName
+= 1 2
+< {translate:"commands.data.entity.query",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"},{extra:[{"":"{"},{color:"aqua",text:"color"},{"":": "},{"":"\""},{color:"green",text:"blue"},{"":"\""},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"Blue"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] CustomNameVisible set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"}]}
+> data get entity @e[type=cow,limit=1] CustomNameVisible
+= 1 1
+< {translate:"commands.data.entity.query",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] TicksFrozen set value 50
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"}]}
+> data get entity @e[type=cow,limit=1] TicksFrozen
+= 1 36
+< {translate:"commands.data.entity.query",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"},{extra:[{color:"gold",text:"36"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags set value ["c","d","d"]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 2
+< {translate:"commands.data.entity.query",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags set value ["c",5]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 1
+< {translate:"commands.data.entity.query",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Health set value -5f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{color:"blue",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"blue",text:"Blue"},uuid:U},insertion:U,text:"Blue"}]}
+> data get entity @e[type=cow,limit=1] Health
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> execute if entity @e[type=cow]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# lists
+~ kill @e[type=!player]
+~ summon cow 4 -60 4 {Tags:["c","two"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[type=cow,limit=1] Tags append value "x"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags prepend value "y"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags insert 1 value "z"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags insert 9 value "z"
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.modify.invalid_index",with:[9]}],text:""}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags append value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags set from entity @s SelectedItem
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["SelectedItem"]}],text:""}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags append string entity @s playerGameType
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Tags merge value {a:1}
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.modify.expected_object",with:["[\"1\",\"c\",\"x\",\"y\",\"z\",\"two\"]"]}],text:""}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Health append value 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.modify.expected_list",with:["10.0f"]}],text:""}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Nope.a.b set value 1
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Nope[0] set value 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data modify entity @e[type=cow,limit=1] Attributes append value {}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove entity @e[type=cow,limit=1] Tags[-1]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data remove entity @e[type=cow,limit=1] Tags[7]
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data get entity @e[type=cow,limit=1] Tags
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"\""},{color:"green",text:"1"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"z"},{"":"\""},{"":"]"}],text:""}]}
+# targets
+> data merge entity @s {Silent:1b}
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.entity.invalid"}],text:""}
+> data modify entity @s Health set value 5f
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.entity.invalid"}],text:""}
+> data remove entity @s Tags
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data merge entity @e[tag=none,limit=1] {Silent:1b}
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> data merge entity @e {Silent:1b}
+= -
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run data merge entity @e {Silent:1b}"},color:"gray",extra:[{color:"red",text:"execute store result score r zR store success score s zS run data merge entity @e {Silent:1b}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> data merge entity alice {Silent:1b}
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.entity.invalid"}],text:""}
+> data remove entity @e[tag=none,limit=1] Tags
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+# execute store
+~ kill @e[type=!player]
+~ summon cow 4 -60 4 {Tags:["c","two"],NoAI:1b,NoGravity:1b}
+~ scoreboard objectives add n dummy
+~ scoreboard players set #a n 7
+> execute store result entity @e[type=cow,limit=1] Air short 10 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Air
+= 1 102
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"102"},{color:"red",text:"s"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Rotation[0] float 10 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Rotation[0]
+= 1 70
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"70.0"},{color:"red",text:"f"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Motion[1] double 0.01 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Motion[1]
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"0.07"},{color:"red",text:"d"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Pos[0] double 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Pos[0]
+= 1 7
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"d"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Silent byte 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Silent
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Health float 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Health
+= 1 7
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"7.0"},{color:"red",text:"f"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Nope int 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Nope
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Nope"]}],text:""}
+> execute store result entity @e[type=cow,limit=1] CustomName int 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] CustomName
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["CustomName"]}],text:""}
+> execute store result entity @e[type=cow,limit=1] Tags[0] int 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Tags[0]
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"\""},{color:"green",text:"two"},{"":"\""}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Tags[9] int 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Tags[9]
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Tags[9]"]}],text:""}
+> execute store result entity @e[type=cow,limit=1] Rotation[1] float 0.5 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Rotation[1]
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"3.5"},{color:"red",text:"f"}],text:""}]}
+> execute store success entity @e[type=cow,limit=1] Glowing byte 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> data get entity @e[type=cow,limit=1] Glowing
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> execute store result entity @s Health float 1 run scoreboard players get #a n
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#a"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> execute store result entity @e[tag=none,limit=1] Health float 1 run scoreboard players get #a n
+= -
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> execute store result entity @e[type=cow,limit=1] Air short 1 run setblock 3 -60 9 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[3,-60,9]}
+> data get entity @e[type=cow,limit=1] Air
+= 1 33
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"33"},{color:"red",text:"s"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Air short 1 run fill 3 -60 9 4 -60 9 air
+= 1 1
+< {translate:"commands.fill.success",with:[1]}
+> data get entity @e[type=cow,limit=1] Air
+= 1 25
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"25"},{color:"red",text:"s"}],text:""}]}
+> execute store result entity @e[type=cow,limit=1] Air short 1 run data get storage t:none x
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["x"]}],text:""}
+> data get entity @e[type=cow,limit=1] Air
+= 1 36
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"36"},{color:"red",text:"s"}],text:""}]}
+# items
+~ kill @e[tag=b]
+~ summon item 6 -60 6 {Tags:["b"],Item:{id:"minecraft:stone",count:3},NoGravity:1b,PickupDelay:100s}
+> data modify entity @e[tag=b,limit=1] Item.count set value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> data get entity @e[tag=b,limit=1] Item.count
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"},{extra:[{color:"gold",text:"5"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Item.id set value "minecraft:dirt"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Item.id
+= 1 14
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{"":"\""},{color:"green",text:"minecraft:dirt"},{"":"\""}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Item.components set value {"minecraft:damage":3}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Item.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:damage"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"3"},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Age set value -32768s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Age
+= 1 -32768
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{color:"gold",text:"-32768"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] PickupDelay set value 32767s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] PickupDelay
+= 1 32767
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{color:"gold",text:"32767"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Health set value 2s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Health
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{color:"gold",text:"2"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Owner set value [I;1,2,3,4]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Owner
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1"},{"":","},{"":" "},{color:"gold",text:"2"},{"":","},{"":" "},{color:"gold",text:"3"},{"":","},{"":" "},{color:"gold",text:"4"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Thrower set value [I;1,2,3,4]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Thrower
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1"},{"":","},{"":" "},{color:"gold",text:"2"},{"":","},{"":" "},{color:"gold",text:"3"},{"":","},{"":" "},{color:"gold",text:"4"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Item.count set value 200
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"}]}
+> data get entity @e[tag=b,limit=1] Item.count
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.dirt"},uuid:U},insertion:U,translate:"block.minecraft.dirt"},{extra:[{color:"gold",text:"1"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Item.id set value "minecraft:nope"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.air"},uuid:U},insertion:U,translate:"block.minecraft.air"}]}
+> data get entity @e[tag=b,limit=1] Item.id
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> execute if entity @e[tag=b]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# armor stand
+~ kill @e[tag=b]
+~ summon armor_stand 6 -60 6 {Tags:["b"]}
+> data modify entity @e[tag=b,limit=1] Marker set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] Marker
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Small set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] Small
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] ShowArms set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] ShowArms
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] NoBasePlate set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] NoBasePlate
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Invisible set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] Invisible
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] DisabledSlots set value 4144959
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] DisabledSlots
+= 1 4144959
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"4144959"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Pose set value {Head:[10f,20f,30f]}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] Pose
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"{"},{color:"aqua",text:"Head"},{"":": "},{"":"["},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"20.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"30.0"},{color:"red",text:"f"},{"":"]"},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Pose.LeftArm set value [1f,2f,3f]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] Pose.LeftArm
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"2.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"3.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data remove entity @e[tag=b,limit=1] Pose
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] Pose
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"{"},{color:"aqua",text:"Head"},{"":": "},{"":"["},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"20.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"30.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"LeftArm"},{"":": "},{"":"["},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"2.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"3.0"},{color:"red",text:"f"},{"":"]"},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] NoGravity set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=b,limit=1] NoGravity
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+# displays
+~ kill @e[tag=b]
+~ summon text_display 6 -60 6 {Tags:["b"],text:'"a"'}
+> data modify entity @e[tag=b,limit=1] text set value '"b"'
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] text
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{"":"'"},{color:"green",text:"\"b\""},{"":"'"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] background set value 255
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] background
+= 1 255
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{color:"gold",text:"255"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] line_width set value 50
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] line_width
+= 1 50
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{color:"gold",text:"50"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] alignment set value "left"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] alignment
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{"":"\""},{color:"green",text:"left"},{"":"\""}],text:""}]}
+> data modify entity @e[tag=b,limit=1] billboard set value "center"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] billboard
+= 1 6
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{"":"\""},{color:"green",text:"center"},{"":"\""}],text:""}]}
+> data modify entity @e[tag=b,limit=1] transformation set value [1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] transformation
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{"":"{"},{color:"aqua",text:"left_rotation"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"translation"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"right_rotation"},{"":": "},{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":"]"},{"":", "},{color:"aqua",text:"scale"},{"":": "},{"":"["},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"1.0"},{color:"red",text:"f"},{"":"]"},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] transformation.scale set value [2f,2f,2f]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] transformation.scale
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{"":"["},{color:"gold",text:"2.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"2.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"2.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] interpolation_duration set value 10
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] interpolation_duration
+= 1 10
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{color:"gold",text:"10"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] brightness set value {sky:15,block:3}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] brightness
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{"":"{"},{color:"aqua",text:"sky"},{"":": "},{color:"gold",text:"15"},{"":", "},{color:"aqua",text:"block"},{"":": "},{color:"gold",text:"3"},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] see_through set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"}]}
+> data get entity @e[tag=b,limit=1] see_through
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:text_display",name:{translate:"entity.minecraft.text_display"},uuid:U},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon block_display 6 -60 6 {Tags:["b"],block_state:{Name:"minecraft:stone"}}
+> data modify entity @e[tag=b,limit=1] block_state set value {Name:"minecraft:oak_log",Properties:{axis:"x"}}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"}]}
+> data get entity @e[tag=b,limit=1] block_state
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{"":"{"},{color:"aqua",text:"Properties"},{"":": "},{"":"{"},{color:"aqua",text:"axis"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":"}"},{"":", "},{color:"aqua",text:"Name"},{"":": "},{"":"\""},{color:"green",text:"minecraft:oak_log"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] view_range set value 2f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"}]}
+> data get entity @e[tag=b,limit=1] view_range
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{color:"gold",text:"2.0"},{color:"red",text:"f"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] width set value 3f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"}]}
+> data get entity @e[tag=b,limit=1] width
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{color:"gold",text:"3.0"},{color:"red",text:"f"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Glowing set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"}]}
+> data get entity @e[tag=b,limit=1] Glowing
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] glow_color_override set value 255
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"}]}
+> data get entity @e[tag=b,limit=1] glow_color_override
+= 1 255
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:block_display",name:{translate:"entity.minecraft.block_display"},uuid:U},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{color:"gold",text:"255"}],text:""}]}
+~ kill @e[tag=b]
+~ summon item_display 6 -60 6 {Tags:["b"]}
+> data modify entity @e[tag=b,limit=1] item set value {id:"minecraft:stick",count:1}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_display",name:{translate:"entity.minecraft.item_display"},uuid:U},insertion:U,translate:"entity.minecraft.item_display"}]}
+> data get entity @e[tag=b,limit=1] item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_display",name:{translate:"entity.minecraft.item_display"},uuid:U},insertion:U,translate:"entity.minecraft.item_display"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] item_display set value "gui"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_display",name:{translate:"entity.minecraft.item_display"},uuid:U},insertion:U,translate:"entity.minecraft.item_display"}]}
+> data get entity @e[tag=b,limit=1] item_display
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_display",name:{translate:"entity.minecraft.item_display"},uuid:U},insertion:U,translate:"entity.minecraft.item_display"},{extra:[{"":"\""},{color:"green",text:"gui"},{"":"\""}],text:""}]}
+> data modify entity @e[tag=b,limit=1] item.id set value "minecraft:apple"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_display",name:{translate:"entity.minecraft.item_display"},uuid:U},insertion:U,translate:"entity.minecraft.item_display"}]}
+> data get entity @e[tag=b,limit=1] item.id
+= 1 15
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_display",name:{translate:"entity.minecraft.item_display"},uuid:U},insertion:U,translate:"entity.minecraft.item_display"},{extra:[{"":"\""},{color:"green",text:"minecraft:apple"},{"":"\""}],text:""}]}
+# frames
+~ kill @e[tag=b]
+~ summon item_frame 6 -60 6 {Tags:["b"],Facing:1b}
+> data modify entity @e[tag=b,limit=1] Item set value {id:"minecraft:stick",count:1}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=b,limit=1] Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] ItemRotation set value 3b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=b,limit=1] ItemRotation
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{color:"gold",text:"3"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Fixed set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=b,limit=1] Fixed
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Invisible set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=b,limit=1] Invisible
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] ItemDropChance set value 0f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=b,limit=1] ItemDropChance
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"},{extra:[{color:"gold",text:"0.0"},{color:"red",text:"f"}],text:""}]}
+> data remove entity @e[tag=b,limit=1] Item
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}
+> data get entity @e[tag=b,limit=1] Item
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Item"]}],text:""}
+# vehicles
+~ kill @e[tag=b]
+~ summon minecart 6 -60 6 {Tags:["b"]}
+> data modify entity @e[tag=b,limit=1] CustomDisplayTile set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> data get entity @e[tag=b,limit=1] CustomDisplayTile
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["CustomDisplayTile"]}],text:""}
+> data modify entity @e[tag=b,limit=1] DisplayState set value {Name:"minecraft:stone"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> data get entity @e[tag=b,limit=1] DisplayState
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"{"},{color:"aqua",text:"Name"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] DisplayOffset set value 6
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
+> data get entity @e[tag=b,limit=1] DisplayOffset
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["DisplayOffset"]}],text:""}
+~ kill @e[tag=b]
+~ summon chest_minecart 6 -60 6 {Tags:["b"]}
+> data modify entity @e[tag=b,limit=1] Items set value [{Slot:3b,id:"minecraft:stick",count:2}]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"}]}
+> data get entity @e[tag=b,limit=1] Items
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"3"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] LootTable set value "minecraft:chests/simple_dungeon"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"}]}
+> data get entity @e[tag=b,limit=1] LootTable
+= 1 31
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:chests/simple_dungeon"},{"":"\""}],text:""}]}
+~ kill @e[tag=b]
+~ summon furnace_minecart 6 -60 6 {Tags:["b"]}
+> data modify entity @e[tag=b,limit=1] Fuel set value 200s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:furnace_minecart",name:{translate:"entity.minecraft.furnace_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.furnace_minecart"}]}
+> data get entity @e[tag=b,limit=1] Fuel
+= 1 192
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:furnace_minecart",name:{translate:"entity.minecraft.furnace_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.furnace_minecart"},{extra:[{color:"gold",text:"192"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] PushX set value 1d
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:furnace_minecart",name:{translate:"entity.minecraft.furnace_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.furnace_minecart"}]}
+> data get entity @e[tag=b,limit=1] PushX
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:furnace_minecart",name:{translate:"entity.minecraft.furnace_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.furnace_minecart"},{extra:[{color:"gold",text:"1.0"},{color:"red",text:"d"}],text:""}]}
+~ kill @e[tag=b]
+~ summon oak_boat 6 -60 6 {Tags:["b"]}
+> data modify entity @e[tag=b,limit=1] NoGravity set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> data get entity @e[tag=b,limit=1] NoGravity
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:oak_boat",name:{translate:"entity.minecraft.oak_boat"},uuid:U},insertion:U,translate:"entity.minecraft.oak_boat"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+# creatures
+~ kill @e[tag=b]
+~ summon creeper 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Fuse set value 60s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> data get entity @e[tag=b,limit=1] Fuse
+= 1 60
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"},{extra:[{color:"gold",text:"60"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] ExplosionRadius set value 5b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> data get entity @e[tag=b,limit=1] ExplosionRadius
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"},{extra:[{color:"gold",text:"5"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] powered set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> data get entity @e[tag=b,limit=1] powered
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Health set value 4f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"}]}
+> data get entity @e[tag=b,limit=1] Health
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:creeper",name:{translate:"entity.minecraft.creeper"},uuid:U},insertion:U,translate:"entity.minecraft.creeper"},{extra:[{color:"gold",text:"4.0"},{color:"red",text:"f"}],text:""}]}
+~ kill @e[tag=b]
+~ summon slime 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Size set value 3
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
+> data get entity @e[tag=b,limit=1] Size
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"},{extra:[{color:"gold",text:"3"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Health set value 2f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"}]}
+> data get entity @e[tag=b,limit=1] Health
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:slime",name:{translate:"entity.minecraft.slime"},uuid:U},insertion:U,translate:"entity.minecraft.slime"},{extra:[{color:"gold",text:"1.0"},{color:"red",text:"f"}],text:""}]}
+~ kill @e[tag=b]
+~ summon zombie 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] IsBaby set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] IsBaby
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] CanBreakDoors set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] CanBreakDoors
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] HandItems set value [{id:"minecraft:stick",count:1},{}]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] HandItems
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["HandItems"]}],text:""}
+> data modify entity @e[tag=b,limit=1] equipment set value {mainhand:{id:"minecraft:stick",count:1}}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] equipment
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"{"},{color:"aqua",text:"mainhand"},{"":": "},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] LeftHanded set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] LeftHanded
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon sheep 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Color set value 5b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:sheep",name:{translate:"entity.minecraft.sheep"},uuid:U},insertion:U,translate:"entity.minecraft.sheep"}]}
+> data get entity @e[tag=b,limit=1] Color
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:sheep",name:{translate:"entity.minecraft.sheep"},uuid:U},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{color:"gold",text:"5"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Sheared set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:sheep",name:{translate:"entity.minecraft.sheep"},uuid:U},insertion:U,translate:"entity.minecraft.sheep"}]}
+> data get entity @e[tag=b,limit=1] Sheared
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:sheep",name:{translate:"entity.minecraft.sheep"},uuid:U},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon horse 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Tame set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:horse",name:{translate:"entity.minecraft.horse"},uuid:U},insertion:U,translate:"entity.minecraft.horse"}]}
+> data get entity @e[tag=b,limit=1] Tame
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:horse",name:{translate:"entity.minecraft.horse"},uuid:U},insertion:U,translate:"entity.minecraft.horse"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Variant set value 3
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:horse",name:{translate:"entity.minecraft.horse"},uuid:U},insertion:U,translate:"entity.minecraft.horse"}]}
+> data get entity @e[tag=b,limit=1] Variant
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:horse",name:{translate:"entity.minecraft.horse"},uuid:U},insertion:U,translate:"entity.minecraft.horse"},{extra:[{color:"gold",text:"3"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Temper set value 50
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:horse",name:{translate:"entity.minecraft.horse"},uuid:U},insertion:U,translate:"entity.minecraft.horse"}]}
+> data get entity @e[tag=b,limit=1] Temper
+= 1 50
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:horse",name:{translate:"entity.minecraft.horse"},uuid:U},insertion:U,translate:"entity.minecraft.horse"},{extra:[{color:"gold",text:"50"}],text:""}]}
+~ kill @e[tag=b]
+~ summon villager 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] VillagerData set value {profession:"minecraft:farmer",level:3,type:"minecraft:desert"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"}]}
+> data get entity @e[tag=b,limit=1] VillagerData
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"},{extra:[{"":"{"},{color:"aqua",text:"profession"},{"":": "},{"":"\""},{color:"green",text:"minecraft:farmer"},{"":"\""},{"":", "},{color:"aqua",text:"level"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"type"},{"":": "},{"":"\""},{color:"green",text:"minecraft:desert"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] VillagerData.level set value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"}]}
+> data get entity @e[tag=b,limit=1] VillagerData.level
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"},{extra:[{color:"gold",text:"5"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Xp set value 30
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"}]}
+> data get entity @e[tag=b,limit=1] Xp
+= 1 30
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"},{extra:[{color:"gold",text:"30"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Offers set value {Recipes:[]}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:villager",name:{translate:"entity.minecraft.villager.farmer"},uuid:U},insertion:U,translate:"entity.minecraft.villager.farmer"}]}
+> data get entity @e[tag=b,limit=1] Offers
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Offers"]}],text:""}
+~ kill @e[tag=b]
+~ summon wolf 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] CollarColor set value 3b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:wolf",name:{translate:"entity.minecraft.wolf"},uuid:U},insertion:U,translate:"entity.minecraft.wolf"}]}
+> data get entity @e[tag=b,limit=1] CollarColor
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:wolf",name:{translate:"entity.minecraft.wolf"},uuid:U},insertion:U,translate:"entity.minecraft.wolf"},{extra:[{color:"gold",text:"3"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] variant set value "minecraft:ashen"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:wolf",name:{translate:"entity.minecraft.wolf"},uuid:U},insertion:U,translate:"entity.minecraft.wolf"}]}
+> data get entity @e[tag=b,limit=1] variant
+= 1 15
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:wolf",name:{translate:"entity.minecraft.wolf"},uuid:U},insertion:U,translate:"entity.minecraft.wolf"},{extra:[{"":"\""},{color:"green",text:"minecraft:ashen"},{"":"\""}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Sitting set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:wolf",name:{translate:"entity.minecraft.wolf"},uuid:U},insertion:U,translate:"entity.minecraft.wolf"}]}
+> data get entity @e[tag=b,limit=1] Sitting
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:wolf",name:{translate:"entity.minecraft.wolf"},uuid:U},insertion:U,translate:"entity.minecraft.wolf"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon cat 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] variant set value "minecraft:black"
+= 0 0
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data get entity @e[tag=b,limit=1] variant
+= 1 15
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cat",name:{translate:"entity.minecraft.cat"},uuid:U},insertion:U,translate:"entity.minecraft.cat"},{extra:[{"":"\""},{color:"green",text:"minecraft:black"},{"":"\""}],text:""}]}
+~ kill @e[tag=b]
+~ summon bee 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] HasNectar set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:bee",name:{translate:"entity.minecraft.bee"},uuid:U},insertion:U,translate:"entity.minecraft.bee"}]}
+> data get entity @e[tag=b,limit=1] HasNectar
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:bee",name:{translate:"entity.minecraft.bee"},uuid:U},insertion:U,translate:"entity.minecraft.bee"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] AngerTime set value 100
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:bee",name:{translate:"entity.minecraft.bee"},uuid:U},insertion:U,translate:"entity.minecraft.bee"}]}
+> data get entity @e[tag=b,limit=1] AngerTime
+= 1 100
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:bee",name:{translate:"entity.minecraft.bee"},uuid:U},insertion:U,translate:"entity.minecraft.bee"},{extra:[{color:"gold",text:"100"}],text:""}]}
+~ kill @e[tag=b]
+~ summon fox 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Type set value "snow"
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:fox",name:{translate:"entity.minecraft.fox"},uuid:U},insertion:U,translate:"entity.minecraft.fox"}]}
+> data get entity @e[tag=b,limit=1] Type
+= 1 4
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:fox",name:{translate:"entity.minecraft.fox"},uuid:U},insertion:U,translate:"entity.minecraft.fox"},{extra:[{"":"\""},{color:"green",text:"snow"},{"":"\""}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Sleeping set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:fox",name:{translate:"entity.minecraft.fox"},uuid:U},insertion:U,translate:"entity.minecraft.fox"}]}
+> data get entity @e[tag=b,limit=1] Sleeping
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:fox",name:{translate:"entity.minecraft.fox"},uuid:U},insertion:U,translate:"entity.minecraft.fox"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon parrot 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Variant set value 2
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:parrot",name:{translate:"entity.minecraft.parrot"},uuid:U},insertion:U,translate:"entity.minecraft.parrot"}]}
+> data get entity @e[tag=b,limit=1] Variant
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:parrot",name:{translate:"entity.minecraft.parrot"},uuid:U},insertion:U,translate:"entity.minecraft.parrot"},{extra:[{color:"gold",text:"2"}],text:""}]}
+~ kill @e[tag=b]
+~ summon axolotl 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Variant set value 3
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:axolotl",name:{translate:"entity.minecraft.axolotl"},uuid:U},insertion:U,translate:"entity.minecraft.axolotl"}]}
+> data get entity @e[tag=b,limit=1] Variant
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:axolotl",name:{translate:"entity.minecraft.axolotl"},uuid:U},insertion:U,translate:"entity.minecraft.axolotl"},{extra:[{color:"gold",text:"3"}],text:""}]}
+~ kill @e[tag=b]
+~ summon iron_golem 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] PlayerCreated set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:iron_golem",name:{translate:"entity.minecraft.iron_golem"},uuid:U},insertion:U,translate:"entity.minecraft.iron_golem"}]}
+> data get entity @e[tag=b,limit=1] PlayerCreated
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:iron_golem",name:{translate:"entity.minecraft.iron_golem"},uuid:U},insertion:U,translate:"entity.minecraft.iron_golem"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon snow_golem 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Pumpkin set value 0b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"}]}
+> data get entity @e[tag=b,limit=1] Pumpkin
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snow_golem",name:{translate:"entity.minecraft.snow_golem"},uuid:U},insertion:U,translate:"entity.minecraft.snow_golem"},{extra:[{color:"gold",text:"0"},{color:"red",text:"b"}],text:""}]}
+# attributes and effects
+~ kill @e[tag=b]
+~ summon zombie 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] attributes set value [{id:"minecraft:max_health",base:40d}]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.23000000417232513"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"40.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] attributes[0].base set value 30d
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"30.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"40.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] attributes[{id:"minecraft:max_health"}].base set value 25d
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"30.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"25.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Health set value 40f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] Health
+= 1 24
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{color:"gold",text:"24.0"},{color:"red",text:"f"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] active_effects set value [{id:"minecraft:speed",duration:900,amplifier:1b}]
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] active_effects
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"891"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:speed"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> data remove entity @e[tag=b,limit=1] active_effects
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] active_effects
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["active_effects"]}],text:""}
+> data remove entity @e[tag=b,limit=1] attributes
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=b,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"30.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"25.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+# projectiles
+~ kill @e[tag=b]
+~ summon arrow 6 -60 6 {Tags:["b"],NoGravity:1b,pickup:0b}
+> data modify entity @e[tag=b,limit=1] pickup set value 2b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
+> data get entity @e[tag=b,limit=1] pickup
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"2"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] damage set value 5d
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
+> data get entity @e[tag=b,limit=1] damage
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"5.0"},{color:"red",text:"d"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] PierceLevel set value 3b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
+> data get entity @e[tag=b,limit=1] PierceLevel
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"3"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] crit set value 1b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
+> data get entity @e[tag=b,limit=1] crit
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+~ kill @e[tag=b]
+~ summon tnt 6 -60 6 {Tags:["b"],NoGravity:1b,fuse:2000s}
+> data modify entity @e[tag=b,limit=1] fuse set value 1000s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"}]}
+> data get entity @e[tag=b,limit=1] fuse
+= 1 993
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{color:"gold",text:"993"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] block_state set value {Name:"minecraft:stone"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"}]}
+> data get entity @e[tag=b,limit=1] block_state
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{"":"{"},{color:"aqua",text:"Name"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[tag=b]
+~ summon falling_block 6 -60 6 {Tags:["b"],NoGravity:1b,Time:1,BlockState:{Name:"minecraft:sand"}}
+> data modify entity @e[tag=b,limit=1] BlockState set value {Name:"minecraft:stone"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]}]}
+> data get entity @e[tag=b,limit=1] BlockState
+= 1 1
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},{extra:[{"":"{"},{color:"aqua",text:"Name"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] DropItem set value 0b
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]}]}
+> data get entity @e[tag=b,limit=1] DropItem
+= 1 0
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},{extra:[{color:"gold",text:"0"},{color:"red",text:"b"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Time set value 5
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]}]}
+> data get entity @e[tag=b,limit=1] Time
+= 1 10
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},{extra:[{color:"gold",text:"10"}],text:""}]}
+~ kill @e[tag=b]
+~ summon experience_orb 6 -60 6 {Tags:["b"],NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Value set value 30s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
+> data get entity @e[tag=b,limit=1] Value
+= 1 30
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{extra:[{color:"gold",text:"30"},{color:"red",text:"s"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Age set value 100s
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
+> data get entity @e[tag=b,limit=1] Age
+= 1 109
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{extra:[{color:"gold",text:"109"},{color:"red",text:"s"}],text:""}]}
+~ kill @e[tag=b]
+~ summon area_effect_cloud 6 -60 6 {Tags:["b"],Duration:2000}
+> data modify entity @e[tag=b,limit=1] Radius set value 5f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:area_effect_cloud",name:{translate:"entity.minecraft.area_effect_cloud"},uuid:U},insertion:U,translate:"entity.minecraft.area_effect_cloud"}]}
+> data get entity @e[tag=b,limit=1] Radius
+= 1 5
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:area_effect_cloud",name:{translate:"entity.minecraft.area_effect_cloud"},uuid:U},insertion:U,translate:"entity.minecraft.area_effect_cloud"},{extra:[{color:"gold",text:"5.0"},{color:"red",text:"f"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Duration set value 3000
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:area_effect_cloud",name:{translate:"entity.minecraft.area_effect_cloud"},uuid:U},insertion:U,translate:"entity.minecraft.area_effect_cloud"}]}
+> data get entity @e[tag=b,limit=1] Duration
+= 1 3000
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:area_effect_cloud",name:{translate:"entity.minecraft.area_effect_cloud"},uuid:U},insertion:U,translate:"entity.minecraft.area_effect_cloud"},{extra:[{color:"gold",text:"3000"}],text:""}]}
+> data modify entity @e[tag=b,limit=1] Particle set value {type:"minecraft:flame"}
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:area_effect_cloud",name:{translate:"entity.minecraft.area_effect_cloud"},uuid:U},insertion:U,translate:"entity.minecraft.area_effect_cloud"}]}
+> data get entity @e[tag=b,limit=1] Particle
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Particle"]}],text:""}
+# death
+~ kill @e[tag=b]
+~ summon cow 6 -60 6 {Tags:["b"],NoAI:1b,NoGravity:1b}
+> data modify entity @e[tag=b,limit=1] Health set value 0f
+= 1 1
+< {translate:"commands.data.entity.modified",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[tag=b,limit=1] Health
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+. 30
+> execute if entity @e[tag=b]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ kill @e[type=!player]

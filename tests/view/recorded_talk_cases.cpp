@@ -96,6 +96,10 @@ CIRCUIT_TEST("stored results of forced chunks, boss bars, attributes, sounds and
     talk("talk_results", "syntax", [](Server&, const server::ServerData&, bool) {});
 }
 
+CIRCUIT_TEST("edits of entities answer and leave what the official servers leave") {
+    talk("talk_edits", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
 CIRCUIT_TEST("scoreboard players set assigns negative scores to the walkers of the ways probe") {
     for (const bool modern : {false, true}) {
         const auto data = content(modern);
