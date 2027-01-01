@@ -125,7 +125,7 @@ void replay(const std::string& version) {
     const auto names = server::point_of_interest_names(bundle.protocol);
     std::shared_ptr<const data::DataPacks> packs;
     if (const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8"))
-        packs = std::make_shared<const data::DataPacks>(data::DataPacks::load(bundle, {jar, {}}, {}).value());
+        packs = std::make_shared<const data::DataPacks>(*server::load_server_data(bundle, {jar, {}}).value().packs);
     const auto lodestone = cell(bundle, "lodestone");
 
     replay_probe("villages/places", version, [&](const std::string& scene, const Json& value) -> std::string {

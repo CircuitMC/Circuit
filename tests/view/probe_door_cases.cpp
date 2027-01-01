@@ -74,6 +74,7 @@ struct Lane : Host {
         if (!set.pursuit) for (bool upper : {false, true}) cells[{door.x, door.y + upper, door.z}] = leaf(set, upper).raw();
         auto& home = state.level(level);
         home.blocks.assign(cells.begin(), cells.end());
+        home.chunks.push_back({.pos = {0, 0}, .generation = 1});
         const auto add = [&](EntityKind kind, double x) -> gameplay::Entity& {
             auto& e = home.entities.emplace_back(kind);
             e.position = {x, 0., 8.5};
