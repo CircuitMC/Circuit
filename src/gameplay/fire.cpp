@@ -172,9 +172,9 @@ bool near_rain(RuleContext& ctx, BlockPos pos) {
         [&](Direction d) { return climate::rain_at(ctx, pos.relative(d)); });
 }
 
-// What a fire that spreads leaves in a cell: soul fire above soul sand and
-// soul soil, as a player's fire is there.
-BlockState spread_fire(RuleContext& ctx, BlockPos pos, int age) {
+// What a fire becomes where it spreads or where a neighbor changes: soul
+// fire above soul sand and soul soil (fire_soul).
+BlockState fire_here(RuleContext& ctx, BlockPos pos, int age) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         const auto below = name_of(ctx.block(pos.relative(Direction::down)));
         if (below == "soul_sand" || below == "soul_soil")
@@ -187,7 +187,7 @@ void burn(RuleContext& ctx, BlockPos pos, int chance, int age) {
     const auto s = ctx.block(pos);
     if (ctx.random_int(chance) >= odds(s).burn) return;
     if (ctx.random_int(age + 10) < 5 && !climate::rain_at(ctx, pos))
-        set_block(ctx, pos, spread_fire(ctx, pos, std::min(age + ctx.random_int(5) / 4, 15)));
+        set_block(ctx, pos, fire_here(ctx, pos, std::min(age + ctx.random_int(5) / 4, 15)));
     else set_block(ctx, pos, blocks::air());
     if (is_tnt(s)) prime_burned(ctx, pos);
 }
@@ -458,7 +458,7 @@ void fire_shape_update(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (!stays(ctx, pos, s)) {
         set_block(ctx, pos, blocks::air());
         vibration::block(ctx, vibration::Event::block_destroy, pos); // sensor_breaks
-    } else if (is_fire(s)) set_block_quiet(ctx, pos, fire_of_age(ctx, pos, age_of(s)));
+    } else if (is_fire(s)) set_block_quiet(ctx, pos, fire_here(ctx, pos, age_of(s)));
 }
 
 // The biomes of the official tag worldgen/biome/increased_fire_burnout, the
@@ -514,7 +514,7 @@ void tick_fire(RuleContext& ctx, BlockPos pos, BlockState s) {
                 const int chance = (ignite + 40 + difficulty * 7) / (age + 30) / (humid ? 2 : 1);
                 const int bound = dy > 1 ? 100 + (dy - 1) * 100 : 100;
                 if (chance > 0 && ctx.random_int(bound) <= chance && !near_rain(ctx, q))
-                    set_block(ctx, q, spread_fire(ctx, q, std::min(15, age + ctx.random_int(5) / 4)));
+                    set_block(ctx, q, fire_here(ctx, q, std::min(15, age + ctx.random_int(5) / 4)));
             }
 }
 
