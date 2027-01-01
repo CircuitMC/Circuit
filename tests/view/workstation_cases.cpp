@@ -226,6 +226,70 @@ void enchant_offer(Menus& h) {
     h.sounds(Cue::enchant, 1, true, applied.front().pitch);
 }
 
+void use(Menus& h) {
+    h.network.receive(h.id, h.play("use_item_on").varint(0).position({station.x, station.y, station.z}).varint(2)
+                                .f32(.5f).f32(.5f).f32(.5f).boolean(false).boolean(false).varint(1).take());
+    h.tick();
+    h.tick();
+}
+
+// As recorded by menus/workshops.
+void spectated_benches(Menus& h) {
+    h.command("gamemode spectator Alice");
+    h.tick();
+    for (const auto name : {"crafting_table", "loom", "grindstone", "stonecutter", "smithing_table", "cartography_table"}) {
+        h.tick({place(station, registry_block(name))});
+        h.clear();
+        use(h);
+        require(h.selected({h.packet("open_screen")}).size() == 1, std::string("a spectator looks into the ") + name);
+        for (const auto& frame : h.selected({h.packet("container_set_data")}))
+            require(frame.back() == std::byte{} && frame[frame.size() - 2] == std::byte{}, std::string("a spectator sees no choice in the ") + name);
+    }
+    // A refused click brings the contents and then every property again.
+    h.tick({place(station, registry_block("smithing_table"))});
+    h.clear();
+    use(h);
+    const auto opened = h.selected({h.packet("open_screen")});
+    const auto window = protocol::open_packet(opened.at(0)).value().fields.varint().value();
+    h.network.receive(h.id, h.play("container_click").varint(window).varint(0).i16(0).u8(0).varint(0).varint(0).varint(0).take());
+    h.tick();
+    h.tick();
+    const auto frames = h.selected({h.packet("container_set_content"), h.packet("container_set_data")});
+    require(frames.size() == 2 && protocol::open_packet(frames[0])->id == h.packet("container_set_content") &&
+                protocol::open_packet(frames[1])->id == h.packet("container_set_data"),
+            "contents and property after a refused click");
+}
+
+// Property 0 of the smithing table crosses out the arrow: three inputs that make nothing.
+void crossed_out(Menus& h) {
+    h.tick({place(station, registry_block("smithing_table"))});
+    h.clear();
+    use(h);
+    const auto marks = [&] {
+        std::vector<int> values;
+        for (const auto& frame : h.selected({h.packet("container_set_data")})) values.push_back(std::to_integer<int>(frame.back()));
+        return values;
+    };
+    require(marks() == std::vector{0}, "the mark comes with the window");
+    const auto trim = items::by_name("minecraft:coast_armor_trim_smithing_template").value();
+    const auto chest = items::by_name("minecraft:iron_chestplate").value();
+    const auto fill = [&](const ItemStack& base) {
+        h.tick({SetPlayerSlot{player, 9, {trim, 1}}, SetPlayerSlot{player, 10, base}, SetPlayerSlot{player, 11, {items::iron_ingot, 1}},
+                shift(4), shift(5), shift(6)});
+        h.tick();
+    };
+    fill({chest, 1});
+    const auto made = h.engine->player(player)->smith[3];
+    require(!made.components.empty() && marks().empty(), "a trim is no mistake");
+    h.tick({shift(0), shift(1), shift(2)});
+    h.tick();
+    fill(made);
+    require(h.engine->player(player)->smith[3].empty() && marks() == std::vector{1}, "the same trim makes nothing");
+    h.tick({shift(2)});
+    h.tick();
+    require(marks() == std::vector{0}, "two inputs are no mistake yet");
+}
+
 template<class Run>
 void releases(Run run) {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -242,6 +306,8 @@ CIRCUIT_TEST("a disenchanted book keeps empty stored enchantments only in 1.21.4
 CIRCUIT_TEST("workstation users and reopened windows each keep their own cutter sound") { releases(shared_table); }
 CIRCUIT_TEST("workstation sound and local event audiences use different distance origins") { releases(audience); }
 CIRCUIT_TEST("workstation output takes share table feedback with nearby players") { releases(other_results); }
+CIRCUIT_TEST("a spectator looks into every work bench") { releases(spectated_benches); }
+CIRCUIT_TEST("a smithing table says when three inputs make nothing") { releases(crossed_out); }
 CIRCUIT_TEST("workstation enchanting feedback follows payment without advancing offer randomness") { releases(enchant_offer); }
 
 } // namespace
