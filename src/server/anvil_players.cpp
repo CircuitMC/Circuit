@@ -60,61 +60,6 @@ std::string name(contracts::PlayerKey player) {
     return contracts::uuid_text(player.hi, player.lo);
 }
 
-// Retry only with the standard player health base and without custom
-// speed modifiers. The effect reader still checks every vanilla modifier.
-bool ordinary_attributes(protocol::nbt::Tag& body, std::vector<std::string>& losses) {
-    using namespace protocol::nbt;
-    namespace attributes = gameplay::attributes;
-    const auto* list = body.find("attributes");
-    const auto* health = body.find("Health");
-    if (!list || list->type() != TagType::list || list->element() != TagType::compound ||
-        list->items().size() > attributes::count + 1 || !health || health->type() != TagType::float_ ||
-        !std::isfinite(health->real())) return false;
-    auto kept = Tag::list(TagType::compound);
-    const auto limit = attributes::base(attributes::Attribute::max_health);
-    bool maximum{};
-    for (auto field : list->items()) {
-        const auto* name = field.find("id");
-        if (!name || name->type() != TagType::string) return false;
-        if (name->text() == "minecraft:max_health") {
-            const auto* base = field.find("base");
-            if (!base || base->type() != TagType::double_ || !std::isfinite(base->real())) return false;
-            if (base->real() != limit) {
-                losses.push_back(std::format("minecraft:max_health ({} read as {})", base->real(), limit));
-                field.set("base", Tag::double_(limit));
-                maximum = true;
-            }
-        } else if (name->text() == "minecraft:movement_speed") {
-            const auto* changes = field.find("modifiers");
-            if (changes && changes->type() == TagType::list && changes->element() == TagType::compound) {
-                auto vanilla = Tag::list(TagType::compound);
-                for (const auto& change : changes->items()) {
-                    const auto* id = change.find("id");
-                    if (id && id->type() == TagType::string && !id->text().starts_with("minecraft:"))
-                        losses.push_back("minecraft:movement_speed modifier " + id->text());
-                    else vanilla.push(change);
-                }
-                if (vanilla.items().empty() && !changes->items().empty()) {
-                    // An attribute without modifiers omits the list. Keep
-                    // every other field for the normal attribute checks.
-                    auto plain = Tag::compound();
-                    for (std::size_t i = 0; i < field.keys().size(); ++i)
-                        if (field.keys()[i] != "modifiers") plain.set(field.keys()[i], field.items()[i]);
-                    field = std::move(plain);
-                } else field.set("modifiers", std::move(vanilla));
-            }
-        }
-        kept.push(std::move(field));
-    }
-    if (losses.empty()) return false;
-    if (maximum && health->real() > limit) {
-        losses.push_back(std::format("Health ({} limited to {})", health->real(), limit));
-        body.set("Health", Tag::float_(static_cast<float>(limit)));
-    }
-    body.set("attributes", std::move(kept));
-    return true;
-}
-
 std::expected<Inventory, std::string> one(std::string_view id, std::span<const std::byte> bytes,
                                          std::optional<std::string_view> progress, const contracts::VersionBundle& bundle,
                                          const PlayerFiles& options, const Items& items, bool embedded, const ReadRoot& read_root, gameplay::RaidState* raids,
@@ -143,11 +88,6 @@ std::expected<Inventory, std::string> one(std::string_view id, std::span<const s
     }
     const auto local = embedded ? options.local_player : std::nullopt;
     auto player = read_body(separate ? body : *tag, bundle, local);
-    std::vector<std::string> fields;
-    if (!player && lost) {
-        if (!separate) body = *tag;
-        if (ordinary_attributes(body, fields)) player = read_body(body, bundle, local);
-    }
     if (!player) return player;
     if (name(player->player) != id) return std::unexpected("UUID does not match file name");
     if (mark) {
@@ -180,7 +120,6 @@ std::expected<Inventory, std::string> one(std::string_view id, std::span<const s
         }
     }
     if (pearls) lost(place, "player.ender_pearls", "saved projectiles omitted");
-    for (const auto& field : fields) lost(place, "player " + field, {});
     return player;
 }
 } // namespace
