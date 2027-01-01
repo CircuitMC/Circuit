@@ -11,17 +11,19 @@ from random import Random
 from probekit.gates import NETHER, bare, frame, through
 from probekit.scene import load
 
+START = (0, 64, 0, "x")
+
 
 def run(context):
     s = context.server
     s.setup("tick rate 100")
     load(s, "the_nether", -48, -48, 47, 47)
-    frame(s, 0, 64, 0)
+    frame(s, *START)
 
     def lone(dx, y, dz, axis="x", size=(2, 3)):
         bare(s, 24)
         frame(s, dx, y, dz, axis, "the_nether", *size)
-        return {"exits": [[dx, y, dz, axis, *size]], **through(s, 1.0, 64.25, .5)}
+        return {"exits": [[dx, y, dz, axis, *size]], **through(s, START, span=max(4, *size))}
     for d in (14, 15, 16, 17, 18, -14, -15, -16, -17, -18):
         context.case(f"exit at x {d}", lambda: lone(d, 64, 0))
         context.case(f"exit at z {d}", lambda: lone(0, 64, d, "z"))
@@ -44,7 +46,7 @@ def run(context):
                 taken.append((x, y, z))
                 exits.append([x, y, z, axis, 2, 3])
                 frame(s, x, y, z, axis, "the_nether")
-        return {"exits": exits, **through(s, 1.0, 64.25, .5)}
+        return {"exits": exits, **through(s, START)}
     for i in range(30):
         context.case(f"mixed {i}", lambda: mixed(i))
 
@@ -52,7 +54,7 @@ def run(context):
         bare(s, 24)
         for x, y, z, axis in places:
             frame(s, x, y, z, axis, "the_nether")
-        return {"exits": [[*place, 2, 3] for place in places], **through(s, 1.0, 64.25, .5)}
+        return {"exits": [[*place, 2, 3] for place in places], **through(s, START)}
     for name, places in {"east and west": ((6, 64, 0, "z"), (-6, 64, 0, "z")), "north and south": ((0, 64, -6, "x"), (0, 64, 6, "x")),
                          "above and below": ((0, 58, 0, "x"), (0, 70, 0, "x")), "beside and above": ((6, 64, 0, "z"), (0, 70, 0, "x")),
                          "beside and below": ((6, 64, 0, "z"), (0, 58, 0, "x"))}.items():
@@ -63,7 +65,7 @@ def run(context):
         def scaled():
             frame(s, x, 80, z)
             bare(s, 24)
-            return {"exits": [], **through(s, x + 1.0, 80.25, z + .5)}
+            return {"exits": [], **through(s, (x, 80, z, "x"))}
         context.case(f"from {x} {z}", scaled)
 
     # The way back scales up. The column of the target is far from every other frame.
@@ -76,7 +78,7 @@ def run(context):
         load(s, "the_nether", x - 16, z - 16, x + 16, z + 16)
         frame(s, x, 64, z, level="the_nether")
         return {"exits": [[px, 90, pz, "x", 2, 3] for px, pz in exits],
-                **through(s, x + 1.0, 64.25, z + .5, turns=4, level="the_nether", to="overworld")}
+                **through(s, (x, 64, z, "x"), turns=4, level="the_nether", to="overworld")}
     for i, d in enumerate((127, 128, 129)):
         context.case(f"back to an exit {d} east", lambda: back((100 + 50 * i, 100), ((800 + 400 * i + 8 + d, 804),)))
         context.case(f"back to an exit {d} north", lambda: back((100 + 50 * i, -100), ((800 + 400 * i + 8, -796 - d),)))

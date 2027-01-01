@@ -28,10 +28,11 @@ def bare(s, reach=19):
                                          for y in range(0, 128, tall)))
 
 
-def opening(s, level, position):
+def opening(s, level, position, span=4):
     """Every portal cell of the plane in which the body stands, as its corner, size and axis."""
     x, y, z = map(math.floor, position)
-    cells = [(a, b, c, axis) for axis in "xz" for b in range(max(y - 4, 0 if level == "the_nether" else -64), y + 5) for d in range(-4, 5)
+    floor = 0 if level == "the_nether" else -64
+    cells = [(a, b, c, axis) for axis in "xz" for b in range(max(y - span, floor), y + span + 1) for d in range(-span, span + 1)
              for a, c in [(x + d, z) if axis == "x" else (x, z + d)]]
     rows = s.answers([f"execute in minecraft:{level} if block {a} {b} {c} nether_portal[axis={axis}]"
                       for a, b, c, axis in cells], asking=True)
@@ -42,11 +43,14 @@ def opening(s, level, position):
     return {"corner": low, "size": [b - a + 1 for a, b in zip(low, high)], "axis": found[0][3], "cells": len(found)}
 
 
-def through(s, x, y, z, turns=3, level="overworld", to="the_nether"):
-    """A body without a mind of its own touches the portal in one turn and has left in the next."""
-    s.setup(f"execute in minecraft:{level} run summon cow {x} {y} {z} {{NoAI:1b,NoGravity:1b,Tags:[traveller],Rotation:[33f,0f]}}")
+def through(s, entry, turns=3, level="overworld", to="the_nether", span=4):
+    """A body without a mind of its own touches the portal of a frame in one turn and has left in the next."""
+    x, y, z, axis = entry
+    at = (x + 1, y + .25, z + .5) if axis == "x" else (x + .5, y + .25, z + 1)
+    s.setup(f"execute in minecraft:{level} run summon cow {at[0]} {at[1]} {at[2]} {{NoAI:1b,NoGravity:1b,Tags:[traveller],Rotation:[33f,0f]}}")
     s.step(turns)
+    entry = [*entry, level]
     seen = crossing(s, "traveller").get(to)
     if not seen:
-        return {"stayed": crossing(s, "traveller")}
-    return {"body": seen, "gate": opening(s, to, seen["Pos"])}
+        return {"entry": entry, "stayed": crossing(s, "traveller")}
+    return {"entry": entry, "body": seen, "gate": opening(s, to, seen["Pos"], span)}

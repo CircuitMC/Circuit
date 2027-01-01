@@ -23,27 +23,28 @@ FLOORS = ("stone", "glass", "stone_slab[type=bottom]", "stone_slab[type=top]", "
           "azalea", "big_dripleaf", "sweet_berry_bush", "oak_trapdoor[half=top]", "oak_pressure_plate", "oak_sign", "white_banner", "lectern",
           "cake", "composter", "hopper", "anvil", "chorus_plant", "chorus_flower", "sculk_sensor", "turtle_egg", "sea_pickle", "lily_pad", "moss_carpet",
           "piston[extended=true,facing=up]", "end_portal_frame", "respawn_anchor", "dragon_egg", "sculk_shrieker", "decorated_pot", "flower_pot")
+START = {"x": (0, 64, 0, "x"), "z": (4, 64, 0, "z")}
 
 
 def run(context):
     s = context.server
     s.setup("tick rate 100")
     load(s, "the_nether", -32, -32, 31, 31)
-    frame(s, 0, 64, 0)
-    frame(s, 4, 64, 0, "z")
+    for entry in START.values():
+        frame(s, *entry)
     known = set(context.reports.names("block").values())
 
-    def trial(layout, axis="x", y=64.25):
+    def trial(layout, axis="x"):
         bare(s)
         s.setup(*("?" + NETHER + line for line in layout))
-        return {"built": layout, **through(s, *((1.0, y, 0.5) if axis == "x" else (4.5, y, 1.0)))}
+        return {"built": layout, **through(s, START[axis])}
 
     def layer(y, block, layout):
         bare(s)
         top = f"fill -19 {y} -19 19 {y} 19 {block}"
         s.setup(*(NETHER + line for line in layout), f"?{NETHER}{top}")
         there = passed(s.ask(f"execute in minecraft:the_nether if block 0 {y} 0 {block}"))
-        return {"there": there, "built": [*layout, top], **through(s, 1.0, 64.25, .5)}
+        return {"there": there, "built": [*layout, top], **through(s, START["x"])}
     for cover in COVERS:
         if cover.partition("[")[0] in known:
             context.case(f"cover {cover}", lambda: layer(41, cover, ["fill -19 40 -19 19 40 19 grass_block"]))
@@ -75,7 +76,7 @@ def run(context):
         def high():
             frame(s, 8, y, 8)
             bare(s)
-            return {"built": [], **through(s, 9.0, y + .25, 8.5)}
+            return {"built": [], **through(s, (8, y, 8, "x"))}
         context.case(f"height {y}", high)
     for axis in "xz":
         context.case(f"nothing along {axis}", lambda: trial([], axis))
