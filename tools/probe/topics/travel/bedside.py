@@ -93,3 +93,17 @@ def run(context):
         s.setup("fill 10 -62 2 22 -61 14 air", "setblock 15 -61 8 stone", "setblock 16 -61 8 stone")
         return back("overworld", -60)
     context.case("bed without ground", hanging)
+
+    def forced(block, dy, floor="stone"):
+        """A point that the command chose has no bed. Only the cells of the body matter there."""
+        bedroom()
+        s.setup("?fill 15 -60 8 16 -60 8 air", f"?setblock 16 -61 8 {floor}", f"setblock 16 {-60 + dy} 8 {block}")
+        return back("overworld", -60)
+    for block in ("water", "lava", "fire", "stone", "glass", "stone_slab[type=bottom]", "white_carpet", "oak_trapdoor[open=true]", "ladder[facing=north]",
+                  "oak_fence_gate[open=true]", "stone_pressure_plate", "torch", "short_grass", "cobweb", "powder_snow", "sweet_berry_bush", "wither_rose",
+                  "snow[layers=1]", "snow[layers=5]", "oak_sign", "white_banner", "nether_portal", "end_portal", "seagrass", "lily_pad", "light", "oak_door",
+                  "bamboo_sapling", "scaffolding[distance=0]", "tripwire", "vine[south=true]", "lever[face=floor]", "redstone_wire", "rail", "flower_pot"):
+        for dy in (0, 1):
+            context.case(f"forced {block} at {dy}", lambda: forced(block, dy))
+    for floor in ("air", "lava", "water", "magma_block"):
+        context.case(f"forced over {floor}", lambda: forced("light", 0, floor))
