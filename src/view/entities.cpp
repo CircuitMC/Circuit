@@ -597,8 +597,11 @@ EntityView::Track* EntityView::follow(Target target, const Entity& e, bool born)
         it = tracks_.emplace(target, Track{Trail(pose), pose, e.uuid, e.velocity, publication_ - born, publication_, interval}).first;
     auto& track = it->second;
     // Viewers hear of it in the tick in which an item meets the ground, as
-    // one at rest does in every fourth (seen/walkers, seen/cadence).
-    if (e.kind == EntityKind::item && pose.grounded && (!track.pose.grounded || (track.pose.speed.y < 0 && pose.speed.y == 0)))
+    // one at rest does in every fourth (seen/walkers). It had then fallen
+    // with 0.12. One that commands move in every tick only reaches 0.04
+    // and waits for its turn (seen/cadence).
+    constexpr double knock = -0.1;
+    if (e.kind == EntityKind::item && pose.grounded && (!track.pose.grounded || (track.pose.speed.y < knock && pose.speed.y == 0)))
         track.urgent = true;
     track.pose = pose;
     if (!track.stirred) stirred_.push_back(target);

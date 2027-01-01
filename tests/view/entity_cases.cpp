@@ -80,7 +80,7 @@ struct Scene final : runtime::Engine {
     const std::vector<TraceRecord>& events() const override { throw std::logic_error("events"); }
     WorldDump dump() const override { throw std::logic_error("dump"); }
     const runtime::PersistenceChanges& persistence() const override { throw std::logic_error("persistence"); }
-    Result<BlockState> block(DimensionId, BlockPos) const override { throw std::logic_error("block"); }
+    Result<BlockState> block(DimensionId, BlockPos) const override { return BlockState{}; } // air, no items swim here
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return std::nullopt; }
     Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override { throw std::logic_error("block entity"); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
@@ -1996,6 +1996,25 @@ CIRCUIT_TEST("very short ways are told when they add up") {
         require(way(.0028) == 11, "0.0028 blocks are told");
         require(way(.004) == 0 && way(.005) == 0, "the next 0.0022 blocks are kept");
         require(way(.006) == 14, "the sum of the steps is told");
+    }
+}
+
+// Recorded on both releases: seen/cadence "still item" and "carried item".
+CIRCUIT_TEST("an item at rest tells at once that it met the ground, a carried one waits for its turn") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) for (const bool carried : {false, true}) {
+        Pen pen(v);
+        auto& e = pen.add(EntityKind::item, .5);
+        e.item().stack = {items::stone, 1};
+        pen.watch();
+        for (int i = 0; i < 2; ++i) pen.tick();
+        int moves{};
+        for (int i = 0; i < 40; ++i) {
+            // It falls for three ticks and meets the ground in the fourth. A command stops its fall.
+            e.velocity.y = i % 4 == 3 ? 0 : carried ? -.04 : -.04 * (i % 4 + 1);
+            if (carried) e.position.x += .01;
+            moves += static_cast<int>(pen.tick().size());
+        }
+        require(carried ? moves <= 6 : moves >= 2, "packets of an item that is carried or at rest");
     }
 }
 
