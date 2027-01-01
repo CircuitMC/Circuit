@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "One-slot reconnect, simultaneous configuration and changes to the access list",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"max-players": 1, "view-distance": 2}},
+  "rules": {}
+}

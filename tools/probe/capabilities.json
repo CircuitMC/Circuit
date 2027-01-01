@@ -105,10 +105,15 @@
       "detect_each": "gamerule {}",
       "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
     },
+    "configuration_input": {
+      "question": "Which packet acknowledges the end of configuration?",
+      "manual": "Read the serverbound configuration table in src/protocol.",
+      "keys": ["finish_configuration"]
+    },
     "play_input": {
       "question": "Which serverbound play packet carries this input?",
       "manual": "Read the packet table in src/protocol and the corresponding layout in src/view/input_codec.cpp.",
-      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities", "client_information"]
+      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities", "client_information", "custom_click_action"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

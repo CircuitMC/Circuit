@@ -349,7 +349,7 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
-        for key in ("difficulty", "view-distance", "simulation-distance", "hardcore", "enable-command-block",
+        for key in ("difficulty", "view-distance", "simulation-distance", "hardcore", "enable-command-block", "max-players",
                     "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level"):
             if key in wanted:
                 lines[key] = str(wanted[key]).lower()

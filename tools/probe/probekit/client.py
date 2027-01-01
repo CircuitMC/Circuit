@@ -37,25 +37,53 @@ def simple(value):
 
 
 class Client:
-    def __init__(self, server, name, modules, want=(), timeout=120):
+    def __init__(self, server, name, modules, want=(), timeout=120, timed=False, heartbeat=None, refusal=False, hold=False):
         if not modules:
             raise ProbeError("a protocol client needs --modules or CIRCUIT_PROBE_NODE_MODULES")
         self.server, self.name, self.at, self.sequence = server, name, 0, 0
         self.record = server.directory / f"{name}-{len(list(server.directory.glob('*.packets')))}.packets"
         start = {"host": "127.0.0.1", "port": server.port, "name": name, "record": str(self.record),
                  "version": server.version.client_version, "loaded": server.version.can("player_loaded_packet"),
-                 "quiet": [packet for packet in QUIET if packet not in want]}
+                 "quiet": [packet for packet in QUIET if packet not in want], "timed": timed, "heartbeat": heartbeat}
+        if hold:
+            start.update(hold=True, finish=server.version.name("configuration_input", "finish_configuration"))
         self.process = subprocess.Popen(["node", str(SCRIPT), json.dumps(start)], stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, text=True, bufsize=1, cwd=server.directory,
                                         env={**os.environ, "NODE_PATH": str(modules)})
         self.replies = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
-        joined = self._reply(timeout)
+        try:
+            joined = self._reply(timeout)
+        except ProbeError:
+            self.quit()
+            raise
+        self.held = hold and joined.get("ok") == "held"
+        if self.held or (refusal and joined.get("ok") == "end"):
+            self.entity = None
+            return
         if joined.get("ok") != "joined":
             self.process.kill()
             self.process.wait()
             raise ProbeError(f"client {name} did not join: {joined}")
         self.entity = joined["entity"]
+
+    def release(self):
+        """Release several pending joins before waiting for any of them."""
+        if self.held:
+            try:
+                self.process.stdin.write('{"op":"release"}\n')
+                self.process.stdin.flush()
+            except BrokenPipeError:
+                pass  # a refusal may have arrived before the acknowledgement
+
+    def admitted(self, timeout=40):
+        if self.held:
+            reply = self._reply(timeout)
+            if reply.get("ok") not in ("joined", "end"):
+                raise ProbeError(f"unexpected admission reply: {reply}")
+            self.entity = reply.get("entity")
+            self.held = False
+        return self.entity is not None
 
     def _read(self):
         for line in self.process.stdout:
@@ -114,6 +142,14 @@ class Client:
     def skip(self):
         """Forgets what has arrived so far."""
         self.at = self.record.stat().st_size
+
+    def timeline(self, packets):
+        """Read complete lines without sending a marker or resetting an idle player.
+        With timed=True the first field measures milliseconds since the client started."""
+        data = self.record.read_bytes()
+        rows = (json.loads(data[start:end]) for start, end in _lines(data))
+        return [row for row in rows if (row[1] == "status" or row[2].split(":")[-1] in packets)
+                and "probe-mark-" not in json.dumps(row)]
 
     # Actions. Where versions differ, a form or capability of the description decides.
     def click(self, window, slot, button=0, mode=0, state=0):

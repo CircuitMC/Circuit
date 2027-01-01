@@ -12,6 +12,7 @@ const start = JSON.parse(process.argv[2])
 const out = fs.openSync(start.record, 'w')
 const quiet = new Set(start.quiet)
 let n = 0
+const epoch = process.hrtime.bigint()
 let entity = null
 let place = null
 let respawn = false
@@ -23,13 +24,29 @@ const plain = (key, value) => {
   if (value && value.type === 'Buffer' && Array.isArray(value.data)) return 'hex:' + Buffer.from(value.data).toString('hex')
   return value
 }
-const write = (kind, packet, params) => fs.writeSync(out, JSON.stringify([++n, kind, packet, params], plain) + '\n')
+const stamp = () => start.timed ? Number((process.hrtime.bigint() - epoch) / 1000000n) : ++n
+const write = (kind, packet, params) => fs.writeSync(out, JSON.stringify([stamp(), kind, packet, params], plain) + '\n')
 const reply = (record) => process.stdout.write(JSON.stringify(record, plain) + '\n')
 
 const client = mc.createClient({
   host: start.host, port: start.port, username: start.name, version: start.version,
-  auth: 'offline', hideErrors: true, checkTimeoutInterval: 900000
+  auth: 'offline', hideErrors: true, checkTimeoutInterval: 900000,
+  ...(start.heartbeat ? { keepAlive: false } : {})
 })
+
+// Hold the final configuration acknowledgement while the console changes admission
+// policy. The protocol client switches to play after writing, so release the empty
+// packet by its configuration id, independent of the current encoder.
+let held = false
+if (start.hold) {
+  const send = client.write.bind(client)
+  client.write = (packet, params) => {
+    if (packet !== 'finish_configuration') return send(packet, params)
+    held = true
+    write('status', 'held', packet)
+    reply({ ok: 'held' })
+  }
+}
 
 client.on('packet', (params, meta) => {
   const play = meta.state === 'play'
@@ -47,6 +64,19 @@ client.on('packet', (params, meta) => {
     return
   }
   if (!quiet.has(meta.name)) write('rx', (play ? '' : meta.state + ':') + meta.name, params)
+  if (start.heartbeat && meta.name === 'keep_alive') {
+    const { delay, mode } = start.heartbeat
+    if (mode === 'missing') return
+    const answer = () => {
+      const fields = mode === 'wrong' ? { [Object.keys(params)[0]]: 0n } : params
+      write('tx', 'keep_alive', fields)
+      client.write('keep_alive', fields)
+    }
+    setTimeout(() => {
+      answer()
+      if (mode === 'duplicate') answer()
+    }, delay)
+  }
 })
 client.on('login', () => {
   if (joined) return
@@ -78,6 +108,11 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
         write('tx', packet, params)
         client.write(packet, params)
       }
+    } else if (request.op === 'release' && held) {
+      held = false
+      write('tx', 'finish_configuration', {})
+      client.writeRaw(Buffer.from([start.finish]))
+      return // the reply is joined or end
     } else if (request.op === 'raw') {
       client.writeRaw(Buffer.from(request.hex, 'hex'))
     } else if (request.op === 'settle') { // a question that the game thread answers after everything sent before it

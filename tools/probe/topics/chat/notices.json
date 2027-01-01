@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Styled inline dialog, input, custom response, clear and reconnect",
+  "families": ["V33", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "dialogs"],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 from probekit import ProbeError, probes, runner, scene, server, versions
 
 SCENES = (
+    "admin/admission",
+    "join/returns", "join/latency", "admin/idle",
+    "chat/teams", "chat/locator", "chat/notices",
     "seen/events", "seen/updates", "seen/targets", "seen/timers",
     "seen/tracking", "seen/voices",
     "commands/traces", "commands/create", "commands/tests",
@@ -116,6 +119,20 @@ class Client:
     def __init__(self, host, name):
         self.server, self.name = host, name
         self.entity, self.sequence = 7, 0
+        self.process = self
+        self.held = False
+
+    def release(self):
+        self.held = False
+
+    def admitted(self):
+        return True
+
+    def wait(self, timeout):
+        return 0
+
+    def timeline(self, packets):
+        return [[10, "rx", "keep_alive", {}]]
 
     def rows(self):
         return [["rx", "spawn_entity", {"entityId": i + 1, "type": i}] for i in range(4)] + [
@@ -159,6 +176,7 @@ class Console:
 
     def join(self, name="ProbeOp", **options):
         client = Client(self, name)
+        client.held = options.get("hold", False)
         self.clients.append(client)
         return client
 
@@ -216,10 +234,27 @@ class Console:
 
 
 class Dry(unittest.TestCase):
+    def test_passive_log_does_not_send_or_consume_a_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = server.Client.__new__(server.Client)
+            client.record = Path(tmp) / "log"
+            client.at = 0
+            rows = [[55, "rx", "configuration:disconnect", {"reason": "full"}],
+                    [56, "rx", "system_chat", {"text": "probe-mark-1-end"}],
+                    [57, "status", "end", "closed"]]
+            client.record.write_text("".join(json.dumps(row) + "\n" for row in rows) + "[58,")
+            self.assertEqual(client.timeline({"disconnect", "system_chat"}), [rows[0], rows[2]])
+            self.assertEqual(client.at, 0)
+
     def test_inputs_match_packet_tables(self):
         for v in versions.load().values():
             packets = (ROOT / f"src/protocol/packets_{v.protocol}.cpp").read_text()
+            for name, number in v.names["configuration_input"].items():
+                self.assertIn(f'configuration, Bound::serverbound, {number:#04x}, "{name}"', packets)
             for name, number in v.names["play_input"].items():
+                if number is None:
+                    self.assertFalse(v.can("dialogs"))
+                    continue
                 self.assertIn(f'play, Bound::serverbound, {number:#04x}, "{name}"', packets)
         self.assertEqual(scene.varint(200), b"\xc8\x01")
 

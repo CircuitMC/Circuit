@@ -50,10 +50,12 @@
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
     },
+    "configuration_input": {"finish_configuration": 3},
     "play_input": {
       "place_recipe": 37,
       "rename_item": 46,
       "jigsaw_generate": 25,
+      "custom_click_action": null,
       "client_information": 12,
       "player_abilities": 38
     },

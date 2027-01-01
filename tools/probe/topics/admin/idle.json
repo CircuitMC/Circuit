@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Idle disconnects with and without player activity under a running and frozen clock",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {"mob_spawning": false}
+}
