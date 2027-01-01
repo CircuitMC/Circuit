@@ -82,6 +82,57 @@ CIRCUIT_TEST("a function that schedules itself again is never lost to the budget
     }
 }
 
+CIRCUIT_TEST("functions that call themselves without end stop at the limit, and the world goes on") {
+    const std::string more = "scoreboard players add a o 1\n";
+    Pack pack;
+    pack.add("loop", more + "function p:loop");
+    pack.add("ping", more + "function p:pong");
+    pack.add("pong", more + "execute if score a o matches 1.. run function p:ping");
+    pack.add("twice", more + "function p:twice\nfunction p:twice");
+    pack.add("store", more + "execute store result score b o run function p:store\nreturn 1");
+    pack.add("return", more + "return run function p:return");
+    pack.add("macro", "$scoreboard players add $(x) o 1\nfunction p:macro {x:\"a\"}");
+    pack.add("crowd", more + "execute as @e run function p:crowd\nexecute as @e run function p:crowd");
+    pack.add("again", more + "function p:again\nschedule function p:again 1t");
+    pack.add("one", "scoreboard players add c o 1");
+    for (const auto version : versions)
+        for (const auto name : {"loop", "ping", "twice", "store", "return", "macro", "crowd"}) {
+            Machine m(version, pack);
+            auto state = m.step({ScoreMutation{ScoreMutation::Create{"o", {}}}});
+            state = m.step({m.run(std::format("function p:{} {}", name, std::string_view(name) == "macro" ? "{x:a}" : ""))});
+            const auto typed = score(state, "a");
+            require(typed > 10000 && typed <= 65536, std::format("{} {}: {} lines of one call", version, name, typed));
+            state = m.step({m.run("function p:one"), Machine::order(ScheduleFunction{std::format("p:{}", name), false, 1, false})});
+            require(score(state, "c") == 1, "the next tick runs commands again");
+            m.kept(name, 2);
+            require(m.spent < 20000, "a tick ends in time");
+        }
+}
+
+CIRCUIT_TEST("a function calls itself thousands of times and its results arrive") {
+    Pack pack;
+    pack.add("down", "scoreboard players remove a o 1\nexecute if score a o matches 1.. run function p:down\nscoreboard players add b o 1");
+    pack.add("sum", "scoreboard players remove a o 1\nexecute if score a o matches ..0 run return 5\n"
+                    "execute store result score c o run function p:sum\nscoreboard players add c o 1\nreturn 7");
+    pack.add("deep", "scoreboard players remove a o 1\nexecute if score a o matches 1.. run return run function p:deep\nreturn 9");
+    pack.write("data/p/tags/function/both.json", R"({"values":["p:deep","p:deep"]})");
+    pack.add("call", "execute store result score d o run function #p:both");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        m.step({ScoreMutation{ScoreMutation::Create{"o", {}}}});
+        const auto with = [&](int n, std::string_view call) { return m.step({m.run(std::format("scoreboard players set a o {}", n)), m.run(call)}); };
+        auto state = with(9000, "function p:down");
+        require(score(state, "a") == 0 && score(state, "b") == 9000, "every call goes on behind the inner one");
+        state = with(6000, "function p:sum");
+        require(score(state, "a") == 0 && score(state, "c") == 8, "the stored result is that of the inner call");
+        state = with(6000, "execute store result score d o run function p:deep");
+        require(score(state, "a") == 0 && score(state, "d") == 9, "a returned call passes its result on");
+        state = with(50, "function p:call");
+        require(score(state, "a") == -1 && score(state, "d") == 18, "a tag adds the results up");
+        m.kept("recursion");
+    }
+}
+
 CIRCUIT_TEST("reading large storage in a function counts against the budget of the tick") {
     Pack pack;
     pack.add("read", repeat(1000, "scoreboard players add a o 1\nexecute if data storage p:big v\n"
