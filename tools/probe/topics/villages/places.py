@@ -14,13 +14,13 @@ STATES = ("red_bed[part=head,facing=north]", "red_bed[part=foot,facing=north]", 
           "fletching_table", "cauldron", "water_cauldron[level=1]", "water_cauldron[level=3]", "lava_cauldron",
           "powder_snow_cauldron[level=2]", "lectern", "lectern[has_book=true]", "stonecutter", "loom", "smithing_table",
           "grindstone", "grindstone[face=ceiling]", "beehive", "beehive[honey_level=5]", "bee_nest", "nether_portal[axis=x]",
-          "nether_portal[axis=z]", "lodestone", "lightning_rod", "lightning_rod[powered=true,facing=down]", "furnace", "crafting_table",
+          "nether_portal[axis=z]", "lodestone", "lightning_rod", "lightning_rod[facing=down]", "lightning_rod[powered=true]", "lightning_rod[waterlogged=true]", "furnace", "crafting_table",
           "chest", "end_portal", "respawn_anchor", "campfire", "jukebox", "enchanting_table", "anvil", "target", "beacon", "conduit")
 
 
 def found(lines):
     for line in lines:
-        m = re.search(r"The nearest (\S+) is at \[(-?\d+), (-?\d+|~), (-?\d+)\] \((\d+) blocks? away\)", line)
+        m = re.search(r"The nearest (\S+(?: \(\S+\))?) is at \[(-?\d+), (-?\d+|~), (-?\d+)\] \((\d+) blocks? away\)", line)
         if m:
             return [m[1], m[2], m[3], m[4], m[5]]
         if "Could not find a point of interest" in line:
@@ -34,7 +34,6 @@ def run(context):
     states = list(STATES)
     if context.version.can("test_blocks"):
         states += ["test_block", "test_instance_block"]
-    near = "execute positioned 4 -60 8 run locate poi "
 
     def ask(names, origin="4 -60 8"):
         return [found(a) for a in server.answers([f"execute positioned {origin} run locate poi {n}" for n in names], asking=True)]
@@ -77,6 +76,12 @@ def run(context):
     context.case("tie east west", lambda: layout([(12, -60, 8), (4, -60, 8)], "8 -60 8"))
     context.case("tie west east", lambda: layout([(4, -60, 8), (12, -60, 8)], "8 -60 8"))
     context.case("tie four sides", lambda: layout([(8, -60, 12), (12, -60, 8), (8, -60, 4), (4, -60, 8)], "8 -60 8"))
+    context.case("tie four sides, placed the other way", lambda: layout([(4, -60, 8), (8, -60, 4), (12, -60, 8), (8, -60, 12)], "8 -60 8"))
+    context.case("tie north south", lambda: layout([(8, -60, 4), (8, -60, 12)], "8 -60 8"))
+    context.case("tie south north", lambda: layout([(8, -60, 12), (8, -60, 4)], "8 -60 8"))
+    context.case("tie across columns, placed the other way", lambda: layout([(14, -60, 8), (18, -60, 8)], "16 -60 8"))
+    context.case("tie down up", lambda: layout([(8, -60, 8), (8, -50, 8)], "8 -55 8"))
+    context.case("tie on a diagonal", lambda: layout([(5, -60, 4), (11, -60, 4), (11, -60, 12), (5, -60, 12)], "8 -60 8"))
     context.case("tie across columns", lambda: layout([(18, -60, 8), (14, -60, 8)], "16 -60 8"))
     context.case("tie up down", lambda: layout([(8, -50, 8), (8, -60, 8)], "8 -55 8"))
     context.case("higher or farther", lambda: layout([(8, -52, 8), (13, -60, 8)], "8 -60 8"))
@@ -113,5 +118,5 @@ def run(context):
         return rows
 
     context.case("across a corner", corner)
-    context.case("unknown type", lambda: server.ask(near + "nothing"))
-    context.case("unknown tag", lambda: server.ask(near + "#nothing"))
+    context.case("unknown type", lambda: server.ask("locate poi nothing"))
+    context.case("unknown tag", lambda: server.ask("locate poi #nothing"))

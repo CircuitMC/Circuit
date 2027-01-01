@@ -415,6 +415,11 @@ public:
         return world_.level(dimension).store.structure_origins();
     }
 
+    void find_place(DimensionId dimension, gameplay::places::Search& search) const override {
+        require_complete();
+        if (dimension <= DimensionId::the_end) world_.level(dimension).store.find_place(search);
+    }
+
     std::optional<gameplay::ColumnStructures> structure_index(ChunkKey key) const override {
         require_complete();
         if (key.dimension > DimensionId::the_end) return std::nullopt;

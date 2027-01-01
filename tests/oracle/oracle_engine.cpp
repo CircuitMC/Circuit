@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "oracle_engine.hpp"
 #include "../support/light_reference.hpp"
+#include "../../src/gameplay/places.hpp"
 #include <stdexcept>
 #include <algorithm>
 #include <map>
@@ -189,6 +190,12 @@ public:
     const gameplay::StructureProgram* structure_program(DimensionId id) const override {
         require_complete();
         return oracle_->structure_program(id);
+    }
+
+    void find_place(DimensionId id, gameplay::places::Search& search) const override {
+        require_complete();
+        if (const auto* level = find_level(after_, id))
+            for (const auto& [pos, state] : level->blocks) search.consider(pos, *gameplay::BlockState::decode(state));
     }
 
     const gameplay::StructureOrigins& structure_origins(DimensionId id) const override {

@@ -38,6 +38,8 @@
 // the oracle (tests/oracle/oracle_engine.hpp), which is its specification: in
 // strict mode an implementation produces the oracle's traces, dumps and change
 // feeds, tick for tick.
+namespace circuit::gameplay::places { class Search; }
+
 namespace circuit::runtime {
 
 // Historical replays unload immediately and count down through the last
@@ -454,6 +456,10 @@ public:
         static const gameplay::StructureOrigins empty;
         return empty;
     }
+
+    // Offers the search every point of interest of the known columns in its
+    // reach, loaded or not.
+    virtual void find_place(contracts::DimensionId, gameplay::places::Search&) const {}
 
     // Final state plus the light sample described above. Missing or saved
     // columns have no snapshot.
