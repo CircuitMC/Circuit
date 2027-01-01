@@ -290,7 +290,7 @@ Result Projection::project(const Json& node, Kind kind) const {
                        {"whine_sound", identifier}, {"pant_sound", identifier}, {"growl_sound", identifier}});
     case model: return fields({optional("model", text), {"asset_id", identifier}, optional("spawn_conditions", omitted)});
     case variant: return fields({{"asset_id", identifier}, optional("spawn_conditions", omitted)});
-    case painting: return fields({optional("author", colored), {"width", integer}, {"asset_id", identifier}, {"title", colored}, {"height", integer}});
+    case painting: return fields({optional("author", colored), {"width", integer}, {"asset_id", identifier}, optional("title", colored), {"height", integer}});
     case dimension:
         return fields({{"piglin_safe", boolean}, {"natural", boolean}, {"ambient_light", real}, {"monster_spawn_block_light_limit", integer},
                        {"infiniburn", reference}, {"respawn_anchor_works", boolean}, {"has_skylight", boolean}, {"bed_works", boolean},
@@ -387,7 +387,7 @@ Result Projection::project(const Json& node, Kind kind) const {
             {list("predicates", predicate), {"type", identifier}}, {list("tags", tag)}, {{"type", reference}},
             {{"type", identifier}, {"fluids", reference}}, {{"vehicle", empty}},
         });
-    case position_provider: return fields({{"offset", real}, {"type", identifier}});
+    case position_provider: return fields({optional("offset", real), {"type", identifier}});
     case velocity: return fields({{"base", real}});
     case horizontal_velocity: return fields({{"movement_scale", real}});
     case flag: return fields({optional("is_flying", boolean), optional("is_on_ground", boolean)});
