@@ -3,7 +3,7 @@
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "capabilities": {
     "tick_command": {
-      "probes": ["survival/books", "survival/delivery", "survival/edges", "survival/falls", "survival/growth", "survival/harvest", "survival/mining", "survival/restart", "survival/signals", "survival/water", "survival/weather"],
+      "probes": ["survival/books", "survival/copper", "survival/delivery", "survival/edges", "survival/falls", "survival/growth", "survival/harvest", "survival/mining", "survival/restart", "survival/signals", "survival/water", "survival/weather"],
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
     },

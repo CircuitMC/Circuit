@@ -122,7 +122,8 @@ class Player(Client):
             return [["rx", "open_window", {"windowId": 7}]]
         if self.server.frames:
             return [["rx", "system_chat", {"content": "lab.tick"}]] * count
-        return [["rx", "block_change", {"location": dict(x=0, y=0, z=0), "type": 0}]]
+        return [["rx", "block_change", {"location": dict(x=x, y=y, z=z), "type": 0}]
+                for x, y, z in ((0, 0, 0), (8, -40, 8))]
 
 
 class DryServer(Server):
@@ -138,10 +139,11 @@ class DryServer(Server):
         self.now += 2
 
     def names(self, registry):
-        return {0: "item"}
+        return dict(enumerate(("wooden_axe", "diamond_axe", "honeycomb")))
 
     def states(self):
-        return {0: "stone"}
+        data = json.loads((ROOT / "tools/probe/topics/blocks/clicking_items.json").read_text())
+        return dict(enumerate(["stone"] + [name for row in data["cases"] for name in row["blocks"] if "copper" in name]))
 
     def join(self, name, **options):
         return Player(self, name)
@@ -225,6 +227,9 @@ class SurvivalProbes(unittest.TestCase):
                         module.prepare(context)
                     runner.execute(module, context)
                     self.assertTrue(rows)
+                    if probe.id == "survival/copper":
+                        self.assertIn(("wooden_axe on copper_door: carried", 0), rows)
+                        self.assertTrue(all("copper" in name for name, _ in rows))
 
     def test_answers(self):
         for version in versions.load():
