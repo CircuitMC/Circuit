@@ -888,8 +888,9 @@ using LiveBlockEntity = std::pair<BlockPos, const gameplay::BlockEntity*>;
 
 std::vector<LiveBlockEntity> sorted_block_entities(const ColumnStore::Payload* data) {
     std::vector<LiveBlockEntity> out;
-    if (data)
-        for (const auto& [pos, be] : data->block_entities) out.emplace_back(pos, be.get());
+    if (!data) return out;
+    out.reserve(data->block_entities.size());
+    for (const auto& [pos, be] : data->block_entities) out.emplace_back(pos, be.get());
     std::ranges::sort(out, {}, by_pos);
     return out;
 }
@@ -1058,7 +1059,8 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
         if (const auto at = awaiting_.find(pos); at != awaiting_.end()) waiting = &at->second;
     bool dirty = false, visible = false; // visible to the readers of the start
 
-    Start start{image.record, image.blocks, image.generated, {}};
+    Start start{image.record, {}, image.generated, {}};
+    bool replace_sections = false;
     for (const auto& [at, be] : image.block_entities)
         if (be.kind == gameplay::BlockType::moving_piston) start.pistons.emplace_back(at, be.motion);
 
@@ -1097,8 +1099,7 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
                 visible = dirty = true;
                 edits_.push_back(std::move(edit));
             }
-            image.blocks = column->blocks;
-            image.generated = column->generated;
+            replace_sections = true;
         }
     }
 
@@ -1107,12 +1108,14 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
     using Placed = std::pair<BlockPos, gameplay::BlockEntity>;
     reconcile(image.block_entities, std::span(live_blocks), by_pos, by_pos,
         [](const Placed& a, const LiveBlockEntity& b) { return a.second == *b.second; },
-        [](const LiveBlockEntity& b) { return Placed{b.first, *b.second}; },
-        [&](const Placed* old, const Placed* next) {
-            out.feed.block_entities.emplace_back(dimension_, (next ? next : old)->first);
+        // Borrow until reconcile assigns into the image. A hopper clock
+        // change can reuse the existing slot vector on every tick.
+        [](const LiveBlockEntity& b) -> std::pair<BlockPos, const gameplay::BlockEntity&> { return {b.first, *b.second}; },
+        [&](const Placed* old, const auto* next) {
+            out.feed.block_entities.emplace_back(dimension_, next ? next->first : old->first);
             dirty = true;
-            for (const auto* side : {old, next})
-                if (side && side->second.kind == gameplay::BlockType::moving_piston) visible = true;
+            if ((old && old->second.kind == gameplay::BlockType::moving_piston) ||
+                (next && next->second.kind == gameplay::BlockType::moving_piston)) visible = true;
             if (old) out.gone.add(old->second);
             if (next) out.found.add(next->second);
         });
@@ -1145,7 +1148,16 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
     }
 
     if (dirty) out.dirty.columns.push_back({dimension_, pos});
-    if (visible) starts_.emplace(pos, std::move(start));
+    // Most timer and inventory changes need no separate start-of-tick
+    // sections. Keep the previous ones only after checking the pistons too.
+    if (visible) {
+        start.blocks = image.blocks;
+        starts_.emplace(pos, std::move(start));
+    }
+    if (replace_sections) {
+        image.blocks = column->blocks;
+        image.generated = column->generated;
+    }
     if (column ? !audit_ && column->record.level == ChunkLevel::unloaded : image.entities.empty()) images_.erase(pos);
 }
 

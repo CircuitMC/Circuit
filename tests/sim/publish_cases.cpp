@@ -83,6 +83,52 @@ CIRCUIT_TEST("a column changed without its dirty mark is caught by the audit and
     }
 }
 
+CIRCUIT_TEST("publishing a hopper clock retains independent slots and the start of a piston move") {
+    ColumnStore store({-64, 384});
+    const BlockPos hopper{5, 0, 1}, piston{3, 0, 1};
+    const auto drop = [] {};
+    store.set_levels({}, {31, 31}, 1, drop);
+    store.write(hopper, blocks::hopper(), drop);
+    auto& entries = store.ensure_payload({}).block_entities;
+    auto& clock = *entries.emplace_back(hopper, std::make_unique<BlockEntity>()).second;
+    clock.kind = BlockType::hopper;
+    clock.slots.resize(5);
+    clock.slots[0] = {1, 2};
+    store.track(1, true);
+    const auto publish = [&](Tick tick, std::size_t changes, BlockState before) {
+        Published out;
+        store.publish(tick, out);
+        require(out.feed.block_entities.size() == changes && out.dirty.columns.size() == (changes ? 1u : 0u),
+                "the feed and persistence follow the live changes");
+        ColumnStore start({-64, 384});
+        start.share_start({}, store);
+        require(start.section(piston)->at(section_local_index(piston)) == before, "blocks before the tick");
+    };
+    store.touch({});
+    clock.ticked = 2;
+    publish(2, 1, blocks::air());
+    store.touch({});
+    --clock.slots[0].count;
+    publish(3, 1, blocks::air());
+    const auto moving = blocks::moving_piston(Direction::east, false);
+    store.write(piston, moving, drop);
+    auto& motion = *entries.emplace_back(piston, std::make_unique<BlockEntity>()).second;
+    motion.kind = BlockType::moving_piston;
+    motion.motion = 4;
+    ++clock.ticked;
+    publish(4, 2, blocks::air());
+    require(!store.start_piston(piston), "new piston has no earlier motion");
+    store.touch({});
+    motion.motion = 5;
+    publish(5, 1, moving);
+    require(store.start_piston(piston) == 4, "motion changed without a section edit");
+    store.write(piston, blocks::air(), drop);
+    entries.pop_back();
+    publish(6, 1, moving);
+    require(store.start_piston(piston) == 5, "removed piston remains visible at the start");
+    publish(7, 0, blocks::air()); // audit the retained image
+}
+
 CIRCUIT_TEST("an unloaded column changed before its dirty mark is refused by the audit") {
     const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
     const auto before = furnished(bundle, false);
