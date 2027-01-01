@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What undead and spiders are born with, and the help that wounded zombies call.
+#include "species_scene.hpp"
+#include <circuit/contracts/world_operation.hpp>
+#include <circuit/gameplay/creature_attributes.hpp>
+#include <functional>
+
+namespace {
+using namespace circuit::test;
+using namespace circuit::test::species;
+using circuit::contracts::AttributeKey;
+
+// Within four standard deviations of a share.
+void share(int count, int total, double expected, std::string_view what) {
+    const double spread = std::sqrt(total * expected * (1. - expected));
+    require(std::abs(count - total * expected) <= 4. * spread + .5,
+            std::format("{}: {} of {}, {} expected", what, count, total, total * expected));
+}
+
+CommandBody born(EntityKind kind, Vec3 at) {
+    if (kind == EntityKind::spider) return circuit::contracts::SpawnSpider{.position = at, .natural = true};
+    if (kind == EntityKind::skeleton || kind == EntityKind::wither_skeleton)
+        return circuit::contracts::SpawnSkeleton{.species = skeleton_species(kind), .position = at, .natural = true};
+    return circuit::contracts::SpawnZombie{.position = at, .natural = true, .drowned = kind == EntityKind::drowned,
+                                           .zombified_piglin = kind == EntityKind::zombified_piglin};
+}
+
+std::vector<Entity> births(std::string_view game, EntityKind kind, std::uint8_t difficulty, int total) {
+    Scene scene(game);
+    scene.step({SetDifficulty{difficulty}, SetDayTime{64 * 24000 + 18000}, SetGameRule{"maxEntityCramming", 0}});
+    std::vector<Entity> out;
+    while (static_cast<int>(out.size()) < total) {
+        auto state = scene.step(std::vector<CommandBody>(200, born(kind, feet)));
+        auto& bodies = state.level(level).entities;
+        out.insert(out.end(), bodies.begin(), bodies.end());
+        bodies.clear();
+        scene.open(state);
+    }
+    return out;
+}
+
+const circuit::contracts::AttributeModifier* bonus(const Entity& e, AttributeKey key, std::string_view id) {
+    if (const auto* entry = e.saved_attributes().find(key))
+        for (const auto& m : entry->modifiers) if (m.id == id) return &m;
+    return nullptr;
+}
+
+// Counted in creatures/births on both official servers: with a full moon on
+// day 64 the local difficulty gives .875 on Hard and .25 on Normal.
+CIRCUIT_TEST("the local difficulty decides the gear, the keen eyes and the leaders of undead births") {
+    for (const auto game : games) for (const int difficulty : {1, 3}) {
+        const double special = difficulty == 3 ? .875 : 0.;
+        for (const auto kind : {EntityKind::zombie, EntityKind::drowned, EntityKind::skeleton, EntityKind::wither_skeleton}) {
+            const int total = difficulty == 3 ? 3000 : 400;
+            const auto all = births(game, kind, static_cast<std::uint8_t>(difficulty), total);
+            int armored{}, full{}, picks{}, doors{}, keen{}, leaders{};
+            for (const auto& e : all) {
+                const auto& u = e.undead();
+                const auto& gear = u.loadout.get().equipment;
+                const auto pieces = std::ranges::count_if(std::span(gear).subspan(2, 4), [](const auto& s) { return !s.empty(); });
+                armored += pieces > 0;
+                full += pieces == 4;
+                picks += u.can_pick_up_loot;
+                if (!e.zombie_family()) continue;
+                doors += e.zombie().can_break_doors;
+                if (const auto* m = bonus(e, AttributeKey::follow_range, "minecraft:zombie_random_spawn_bonus")) {
+                    ++keen;
+                    require(m->amount > 1. && m->amount <= 1.5 * special, "keen eyes");
+                }
+                const auto* calls = bonus(e, AttributeKey::spawn_reinforcements, "minecraft:leader_zombie_bonus");
+                const auto* health = bonus(e, AttributeKey::max_health, "minecraft:leader_zombie_bonus");
+                require(!calls == !health, "a leader has both");
+                if (!calls) continue;
+                ++leaders;
+                require(calls->amount >= .5 && calls->amount <= .75 && health->amount >= 1. && health->amount <= 4. &&
+                        u.health == 20.f && e.maximum_health() >= 40.f && e.maximum_health() <= 100.f && e.zombie().can_break_doors,
+                        "a leader can have up to five times the health but starts with the usual one");
+            }
+            const int n = static_cast<int>(all.size());
+            const bool dressed = kind == EntityKind::zombie || kind == EntityKind::skeleton;
+            share(armored, n, dressed ? .15 * special : 0., "armored");
+            if (dressed && special > 0.) share(full, armored, .729, "complete sets");
+            share(picks, n, .55 * special, "pick up gear");
+            if (kind == EntityKind::skeleton || kind == EntityKind::wither_skeleton) continue;
+            share(leaders, n, .05 * special, "leaders");
+            share(doors, n, 1. - (1. - .1 * special) * (1. - .05 * special), "break doors");
+            share(keen, n, special > 0. ? 1. - 1. / (1.5 * special) : 0., "keen eyes");
+        }
+    }
+}
+
+CIRCUIT_TEST("some spiders of Hard difficulty are born with an endless effect") {
+    for (const auto game : games) for (const int difficulty : {2, 3}) {
+        const int total = difficulty == 3 ? 4000 : 400;
+        std::array<int, 32> found{};
+        int blessed{};
+        for (const auto& e : births(game, EntityKind::spider, static_cast<std::uint8_t>(difficulty), total))
+            for (const auto& effect : e.animal_effects()) {
+                require(effect.levels.size() == 1 && effect.levels[0].amplifier == 0 &&
+                        effect.levels[0].duration == circuit::gameplay::effects::infinite, "level I without an end");
+                ++found[effect.id];
+                ++blessed;
+            }
+        share(blessed, total, difficulty == 3 ? .0875 : 0., "blessed");
+        if (!blessed) continue;
+        share(found[0], blessed, .4, "speed");
+        for (const int id : {4, 9, 13}) share(found[static_cast<std::size_t>(id)], blessed, .2, "strength, regeneration, invisibility");
+    }
+}
+
+struct Call {
+    EntityKind kind{EntityKind::zombie};
+    std::uint8_t difficulty{3};
+    bool spawning{true}, attacked{true}, dark{true};
+};
+
+// How many of 40 wounds brought another creature of the kind.
+int calls(std::string_view game, const Call& c) {
+    Scene scene(game);
+    scene.with_player();
+    auto state = scene.step({SetDifficulty{c.difficulty}, SetDayTime{c.dark ? 18000 : 6000}, born(c.kind, {58.5, 64, 8.5})});
+    auto& caller = state.level(level).entities.back();
+    const auto id = caller.id;
+    caller.undead().persistent = caller.undead().no_ai = true;
+    caller.undead().can_pick_up_loot = false;
+    require(circuit::gameplay::import_attributes(caller, {{AttributeKey::spawn_reinforcements, 1., {}}, {AttributeKey::max_health, 1000., {}},
+                                                          {AttributeKey::knockback_resistance, 1., {}}}, scene.bundle.protocol), "always calls");
+    caller.undead().health = 1000.f;
+    const auto base = state;
+    int came{};
+    for (int i = 0; i < 40; ++i) {
+        auto next = base;
+        auto& body = *std::ranges::find(next.level(level).entities, id, &Entity::id);
+        body.own_random = circuit::gameplay::LevelRandom(900 + i).state();
+        scene.open(next);
+        StoredPlacement action{{1, 64, 1}, {1, 64, 1}, 0, false, {}, {}};
+        action.return_only = true;
+        circuit::contracts::DamageAction what{{id, body.uuid.high, body.uuid.low, level}, 1.f, c.attacked ? "minecraft:player_attack" : "minecraft:generic"};
+        if (c.attacked) what.direct = what.cause = circuit::contracts::BoundActor{{}, visitor.hi, visitor.lo, level};
+        action.operation = std::move(what);
+        const auto after = scene.step({SetGameRule{"doMobSpawning", c.spawning}, std::move(action)});
+        for (const auto& e : after.level(level).entities) {
+            const auto* cost = bonus(e, AttributeKey::spawn_reinforcements, "minecraft:reinforcement_callee_charge");
+            if (!cost) continue;
+            ++came;
+            const auto far = [](double offset) { return offset == 0. || (std::abs(offset) >= 7. && std::abs(offset) <= 40.); };
+            require(e.kind == body.kind && cost->amount == -.05f && far(e.position.x - 58.) && far(e.position.z - 8.) && e.position.y == 64. &&
+                    std::hypot(e.position.x - feet.x, e.position.z - feet.z) >= 7. && e.undead().activity.target == visitor &&
+                    !e.undead().persistent, "another of its kind, 7 to 40 blocks away along each axis or level with it");
+            const auto* paid = bonus(*std::ranges::find(after.level(level).entities, id, &Entity::id),
+                                     AttributeKey::spawn_reinforcements, "minecraft:reinforcement_caller_charge");
+            require(paid && paid->amount == -.05f, "the caller pays");
+        }
+    }
+    return came;
+}
+
+// creatures/reinforcements and creatures/reinforcement_places.
+CIRCUIT_TEST("a wounded zombie calls help on Hard where its kind could be born") {
+    for (const auto game : games) {
+        require(calls(game, {}) >= 30 && calls(game, {.kind = EntityKind::zombified_piglin, .dark = false}) >= 36, "nearly every wound");
+        require(!calls(game, {.difficulty = 2}) && !calls(game, {.spawning = false}) && !calls(game, {.attacked = false}) &&
+                !calls(game, {.dark = false}) && !calls(game, {.kind = EntityKind::drowned}), "Normal, no natural spawning, no attacker, daylight, drowned");
+    }
+}
+} // namespace

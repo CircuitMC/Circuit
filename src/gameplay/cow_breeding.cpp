@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "criteria.hpp"
+#include "reinforcements.hpp"
 #include "woodland.hpp"
 #include "bees.hpp"
 #include "marine.hpp"
@@ -1346,6 +1347,7 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
     const auto player = attacker.player;
     for (const auto& v : victims) {
         if (!(v.event.flags & hit::hit)) continue;
+        if (v.event.after && v.body.zombie_family()) detail::call_reinforcements(ctx, v.body.id, true);
         if (detail::guardians::aquatic(v.body.kind)) detail::guardians::retaliate(ctx, v.body, player);
         detail::armor_reply::on_melee(ctx, v.body, player, v.event.flags & hit::mob_smash);
     }

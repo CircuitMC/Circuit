@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "natural_gear.hpp"
 #include "pale_heart.hpp"
 #include "creaking.hpp"
 #include "woodland.hpp"
@@ -120,6 +121,7 @@ void prepare_hostile_mob(RuleContext& ctx, Entity& actor) {
                    actor.kind == EntityKind::cat && ctx.black_cat_site(contracts::block_of(actor.position)),
                    actor.kind == EntityKind::cat ? ctx.sky().day_time : 0);
     if (equipped_kind(actor.kind)) equipped::prepare(ctx, actor);
+    bless_spider(ctx, actor);
     if (actor.kind == EntityKind::villager) {
         actor.edit_resident().can_pick_up = true;
         prepare_resident(ctx, actor, true, false);

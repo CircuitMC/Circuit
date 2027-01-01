@@ -3,6 +3,8 @@
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/ruin_resident.hpp>
 #include "zombie.hpp"
+#include "natural_gear.hpp"
+#include "reinforcements.hpp"
 #include "village_command.hpp"
 #include "village_life.hpp"
 #include "creature_targets.hpp"
@@ -231,6 +233,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
     }
     ctx.record(type, contracts::block_of(body.position), id.value, after, prior);
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
+    else call_reinforcements(ctx, id, false);
 }
 
 namespace {
@@ -286,6 +289,7 @@ void prepare_undead(RuleContext& ctx, Entity& body) {
     // seed and exact choices are local to Circuit.
     LevelRandom random(ctx.random_draws([](auto& r) { return r.next_long(); }));
     prepare_loadout(body, random, ctx.bundle(), !body.skeleton_family() && ctx.difficulty() == 3);
+    dress_undead(ctx, body);
     if (body.kind == EntityKind::zombie_villager) prepare_resident(ctx, body, true, true);
 }
 

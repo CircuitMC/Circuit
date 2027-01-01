@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "reinforcements.hpp"
 #include "animal_attacker.hpp"
 #include "zombie.hpp"
 #include "animal_environment.hpp"
@@ -87,6 +88,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
                contracts::block_of(body.position), body.id.value,
                contracts::encode_hostile_health(z.health), contracts::encode_hostile_health(hp));
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
+    else call_reinforcements(ctx, body.id, live.has_value());
     return true;
 }
 
