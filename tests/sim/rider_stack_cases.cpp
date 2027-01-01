@@ -46,7 +46,9 @@ struct Herd {
         std::vector<CommandBody> all;
         float x = 4.5f;
         for (const auto species : {AnimalSpecies::pig, AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies::chicken}) {
-            all.push_back(SpawnAnimal{.species = species, .position = {x, 64., 8.5}});
+            SpawnAnimal body{.species = species, .position = {x, 64., 8.5}};
+            if (species == AnimalSpecies::chicken) body.egg_lay_time = 6000;
+            all.push_back(body);
             x += 2.f;
         }
         state = f.step(std::move(all));

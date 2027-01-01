@@ -759,17 +759,21 @@ std::vector<Entity> parking(RuleContext& ctx, const CommandBody& body) {
 }
 
 namespace {
-// Gives the bodies of a stack the numbers of `fresh`, in the seats too.
-void renumber(std::vector<Entity>& group, const std::function<EntityId(std::size_t)>& fresh, bool bodies) {
-    std::map<EntityId, EntityId> names;
-    for (std::size_t i = 0; i != group.size(); ++i) names.emplace(group[i].id, fresh(i));
+// Puts other ids on the seats of a stack.
+void rename_seats(std::vector<Entity>& group, const std::function<EntityId(EntityId)>& fresh) {
     for (auto& body : group) {
-        if (bodies) body.id = names.at(body.id);
-        const auto rename = [&](EntityId& id) { if (id.value) id = names.at(id); };
+        const auto rename = [&](EntityId& id) { if (id.value) id = fresh(id); };
         if (body.is_vehicle()) for (auto& seat : body.vehicle_ride().edit().seats) rename(seat.creature);
         else if (body.jockey().value) rename(body.mob().edit_equipped().jockey);
         if (!body.aboard.read().seats.empty()) for (auto& seat : body.aboard.edit().seats) rename(seat.creature);
     }
+}
+
+// From the ids of the bodies to their places, counted from 1.
+void seat_by_place(std::vector<Entity>& group) {
+    std::map<EntityId, EntityId> places;
+    for (std::size_t i = 0; i != group.size(); ++i) places.emplace(group[i].id, EntityId{i + 1});
+    rename_seats(group, [&](EntityId id) { return places.at(id); });
 }
 
 std::vector<const Entity*> pointers(const std::vector<Entity>& group) {
@@ -780,7 +784,8 @@ std::vector<const Entity*> pointers(const std::vector<Entity>& group) {
 } // namespace
 
 void number_stack(std::vector<Entity>& group) {
-    renumber(group, [](std::size_t i) { return EntityId{i + 1}; }, true);
+    seat_by_place(group);
+    for (std::size_t i = 0; i != group.size(); ++i) group[i].id = {i + 1};
 }
 
 void park(RuleContext& ctx, PlayerKey key, std::vector<Entity> group, const std::function<void(EntityId)>& take) {
@@ -800,7 +805,7 @@ void park(RuleContext& ctx, PlayerKey key, std::vector<Entity> group, const std:
     }
     // Move the records to private IDs, without retiring their UUIDs or scores.
     std::uint64_t next = 1;
-    renumber(group, [&](std::size_t i) { return EntityId{i + 1}; }, false);
+    seat_by_place(group);
     for (auto& body : group) {
         take(body.id);
         ctx.record(TraceKind::entity_removed, block_of(body.position), body.id.value,
@@ -884,7 +889,7 @@ std::optional<Stray> left_behind(RuleContext& ctx, const CommandBody& body, cons
 
 std::vector<Entity> resume_root(std::vector<Entity> group, std::uint64_t& next, const VersionBundle& bundle) {
     if (group.size() > UINT64_MAX - next) throw std::overflow_error("boat return exhausted");
-    renumber(group, [&](std::size_t i) { return EntityId{next + i}; }, false);
+    rename_seats(group, [&](EntityId place) { return EntityId{next + place.value - 1}; });
     for (auto& e : group) renew_parked(e, bundle, next);
     for (auto& hull : group) if (hull.is_vehicle()) {
         auto& seats = hull.vehicle_ride().edit().seats;
