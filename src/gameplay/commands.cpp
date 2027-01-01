@@ -1981,7 +1981,12 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
     if (fire_item) {
         if ((c.reach & 3) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c, spend_fire_item, charge = *fire_item] {
-            if (detail::light_with(ctx, c.pos, c.face, charge, c.player)) spend_fire_item(charge);
+            if (!detail::light_with(ctx, c.pos, c.face, charge, c.player)) return;
+            spend_fire_item(charge);
+            if (charge || !c.survival) return;
+            auto& inv = ctx.player(c.player);
+            statistics::item(ctx, inv, statistics::used, items::flint_and_steel);
+            if (inv.slots[c.slot].empty()) statistics::item(ctx, inv, statistics::broken, items::flint_and_steel);
         };
     }
     if (ctx.bundle().rules->id == contracts::portal_rules &&
