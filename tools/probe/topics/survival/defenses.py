@@ -10,7 +10,8 @@ For Thorns the sword hits Bob directly, Alice by sweep. Compare retaliation, wea
 deaths and equipment drops in packet order within each viewer. A dead victim that
 retaliates needs a post-hit path even after lethal damage. For totems, compare equal
 and stronger second hits. A second pop only on an increase points to hurt cooldown.
-Compare effects before, between and after pops and at a regeneration pulse.
+Compare effects before, between and after pops. The three adjacent delays bracket
+the regeneration pulse. Locate it in the health and duration history of the control.
 """
 from probekit.survival import Trial, dig, enchant, move, respawn, value
 
@@ -29,6 +30,7 @@ def prepare(context):
             "execute store result storage fight:log hits[-1].turn int 1 run scoreboard players get alice turns"]) + "\n",
         "function_tag:minecraft/tick.json": {"values": ["fight:gate"]},
         "function:fight/gate.mcfunction": "\n".join([
+            "execute if score #pulse delay matches 1.. run function fight:read",
             "execute if score #pulse delay matches 1.. run scoreboard players remove #pulse delay 1",
             "execute if score #pulse delay matches 0 run function fight:again",
             "execute if score #pulse delay matches -2 run function fight:pulse"]) + "\n",
@@ -38,10 +40,14 @@ def prepare(context):
     def snapshot(key):
         return [f"data modify storage fight:log {key}.{field} set from entity alice {field}" for field in fields]
 
+    files["function:fight/read.mcfunction"] = "\n".join([
+        "data modify storage fight:log turns append value {}",
+        "data modify storage fight:log turns[-1].health set from entity alice Health",
+        "data modify storage fight:log turns[-1].effects set from entity alice active_effects"]) + "\n"
     files["function:fight/again.mcfunction"] = "\n".join([
         "scoreboard players set #pulse delay -1", *snapshot("pulse"), "damage alice 100 generic", *snapshot("last")]) + "\n"
     for key, after in (("equal", "damage alice 50 generic"), ("greater", "damage alice 100 generic"),
-                       ("pulse", "scoreboard players set #pulse delay 25")):
+                       ("pulse", "scoreboard players operation #pulse delay = #wait delay")):
         files[f"function:fight/{key}.mcfunction"] = "\n".join([
             "damage alice 50 generic", *snapshot("first"), after, *snapshot("second")]) + "\n"
     context.server.pack("fight", files)
@@ -127,19 +133,20 @@ def run(context):
     for keep in (True, False):
         context.case(f"Thorns keep inventory {keep}", lambda: [sweep(keep) for _ in range(settings["sweeps"])])
 
-    def totems(key):
+    def totems(key, delay=0):
         ready()
         server.setup("item replace entity alice weapon.mainhand with totem_of_undying",
                      "item replace entity alice weapon.offhand with totem_of_undying",
                      "effect give alice absorption 60 1", "effect give alice poison 60",
-                     *(f"?data remove storage fight:log {part}" for part in ("first", "second", "pulse", "last")))
+                     *(f"?data remove storage fight:log {part}" for part in ("first", "second", "pulse", "last", "turns")))
         server.step(3)
         trial.events()
         before = body("alice")
-        server.setup("scoreboard players set #pulse delay -2" if key == "pulse" else f"function fight:{key}",
+        server.setup(f"scoreboard players set #wait delay {delay}",
+                     "scoreboard players set #pulse delay -2" if key == "pulse" else f"function fight:{key}",
                      "tick unfreeze")
         try:
-            trial.turns(30)
+            trial.turns(34)
         finally:
             server.freeze()
         result = {"before": before, "log": value(server.ask("data get storage fight:log")),
@@ -148,5 +155,7 @@ def run(context):
             respawn(trial.players["alice"])
         return result
 
-    for key in ("equal", "greater", "pulse"):
+    for key in ("equal", "greater"):
         context.case(f"two lethal hits {key}", lambda: totems(key))
+    for delay in (24, 25, 26, 30):
+        context.case(f"second hit after {delay} turns", lambda: totems("pulse", delay))

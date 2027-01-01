@@ -4,6 +4,7 @@
 Check observer pose and flags at the action before interpreting a refusal. Compare
 the last usable distance, hand and target for each pose. Low-only hits or missed
 high bolts change the victim box. Lower launch origins change the eye offset.
+Pickup distances measure height above the feet or horizontal offset from the center.
 Only count an embedded arrow disappearing with an inventory gain as pickup.
 A pose ending before the action or a collision on the way is a control, not a miss.
 Compare spin onset, lift, impacts, equipment and the turn the glide or spin ends
@@ -59,6 +60,8 @@ def run(context):
         animal = task in ("attack", "feed")
         stack = {"feed": "wheat 3", "attack": "iron_sword", "shoot": BOLT}.get(task, "air")
         build = [f"setblock 0 -49 {distance} stone", f"setblock 0 -48 {distance} stone_button[face=floor]"] if task == "use" else []
+        if task.startswith("pickup"):
+            build = ["fill 0 -48 1 0 -46 2 stone"]
         if task == "incoming":
             build = [f"tp bob 0.5 {-49.52 + distance} 5.5 180 0", f"item replace entity bob weapon.mainhand with {BOLT}"]
         release = prepare_pose(pose, stack, build)
@@ -77,8 +80,9 @@ def run(context):
             alice.send("use_entity", target=target, mouse=int(task == "attack"), hand=0, sneaking=False)
         elif task == "use":
             alice.use_on(0, -48, distance)
-        elif task == "pickup":
-            server.setup(f"summon arrow 0.5 {-48 + distance} 1.25 {{inGround:1b,shake:0b,pickup:1b,NoGravity:1b}}")
+        elif task.startswith("pickup"):
+            y, z = (-47.7, .5 + distance) if task == "pickup horizontal" else (-48 + distance, 1.25)
+            server.setup(f"summon arrow 0.5 {y} {z} {{inGround:1b,shake:0b,pickup:1b,NoGravity:1b}}")
         elif task == "shoot":
             alice.use(0, 0)
         else:
@@ -97,7 +101,8 @@ def run(context):
 
     for pose in ("stand", "crawl", "glide", "spin"):
         for task, distances in (("attack", (3.3, 3.6, 4.4, 4.6)), ("feed", (3.3, 3.6, 4.4, 4.6)),
-                                ("use", (4, 5, 6)), ("pickup", (.3, 1.2, 1.4, 2.4, 2.6)),
+                                ("use", (4, 5, 6)), ("pickup horizontal", (1.549, 1.55, 1.551)),
+                                ("pickup vertical", (.3, 1.099, 1.1, 1.101, 2.299, 2.3, 2.301)),
                                 ("shoot", (0,)), ("incoming", (.35, 1.35))):
             copies = context.data["defaults"]["copies"] if task in ("incoming", "shoot") else 1
             for d in distances:

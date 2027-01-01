@@ -9,5 +9,5 @@
   "samples": 1,
   "world": {"load": [-16, -16, 31, 31]},
   "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false},
-  "defaults": {"hits": 12}
+  "defaults": {"hits": 32}
 }

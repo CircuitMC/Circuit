@@ -11,7 +11,7 @@ from probekit import ProbeError
 from probekit.survival import Trial, move, passed, restart
 
 HOOK = {"fishing_bobber": ("UUID", "Pos", "Motion", "Rotation", "Owner", "OnGround")}
-EXTRA = ("world_particles", "particle", "rel_entity_move", "entity_move_look", "sync_entity_position")
+EXTRA = ("world_particles", "particle")
 
 
 def run(context):
@@ -39,7 +39,7 @@ def run(context):
         for t in range(ticks):
             server.step()
             rows.append(trial.snapshot(HOOK, mark=t))
-        return trial.timeline(rows, "watch", extra=EXTRA)
+        return trial.timeline(rows, "watch", "alice", extra=EXTRA)
 
     def bite():
         cast()

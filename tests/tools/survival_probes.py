@@ -219,6 +219,8 @@ class Dry(server.Server):
                 player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1 if "sheep" in command else 2}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
+        if command == "data get storage draw:log turns":
+            return ["Found no elements matching turns"]
         if command == "data get storage stage:log e":
             return ["Storage stage:log has the following contents: [{n:killed,p:alice,t:1}]"]
         if command == "data get storage fight:log hits":
@@ -256,11 +258,14 @@ class Survival(unittest.TestCase):
                 with self.subTest(version=str(version), topic=probe.id):
                     host, rows = Dry(version, tree), {}
                     host.topic = probe.id
+
                     class Writer:
                         def row(self, name, status, value=None, reason=None, sample=0):
                             if status not in ("observed", "not-applicable") or (name, sample) in rows:
                                 raise AssertionError((name, status, reason))
-                            rows[name, sample] = json.dumps(value, allow_nan=False)
+                            json.dumps(value, allow_nan=False)
+                            rows[name, sample] = status, value
+
                     context = probes.Context(probe, version, host, Writer(), host)
                     module = probe.module()
                     if hasattr(module, "prepare"):
@@ -269,6 +274,20 @@ class Survival(unittest.TestCase):
                     self.assertTrue(rows)
                     self.assertLessEqual(probe.data["minutes"], 10)
                     self.assertTrue(module.__doc__)
+                    if probe.id == "survival/shooting":
+                        for hand in (0, 1):
+                            for draw in (24, 25, 26, 40):
+                                _, row = rows[f"hand {hand} release after {draw}", 0]
+                                inputs = [turn["sent"][0] for turn in row["turns"] if turn["sent"]]
+                                self.assertEqual([p[0] for p in inputs], ["use_item", "block_dig"] * 2)
+                                self.assertEqual(inputs[0][1]["hand"], hand)
+                                self.assertEqual(row["turns"][draw + 1]["sent"], [survival.dig()])
+                    if probe.id == "survival/bolts":
+                        status, _ = rows["bow tipped_arrow scale 2 target True", 0]
+                        self.assertEqual(status == "observed", version.can("potion_duration_scale"))
+                    if probe.id == "survival/recovery":
+                        for _, row in rows.values():
+                            self.assertEqual([t["turn"] for t in row["landing and next turns"]], list(range(101)))
 
     def test_slots_and_packets(self):
         for version in versions.load().values():
@@ -283,6 +302,21 @@ class Survival(unittest.TestCase):
                 self.assertIn("Inventory", sample)
                 self.assertEqual("equipment" in sample, version.can("equipment_field"))
                 self.assertIsNone(sample.get("equipment"))
+
+    def test_boundaries(self):
+        version = next(iter(versions.load().values()))
+        host = Dry(version, Declaration(version))
+        trial = survival.Trial(probes.Context(probes.load()["survival/movement"], version, host, None, host), "watch")
+        watch = trial.players["watch"]
+        watch.pending = [["rx", "spawn_entity", {"type": 2}], ["rx", "system_chat", {"content": "[Server] trial-0-end"}],
+                         ["rx", "entity_velocity", {"x": 2}], ["rx", "system_chat", {"content": "[Server] trial-1-end"}],
+                         ["rx", "entity_destroy", {}]]
+        result = trial.timeline([{}, {}])
+        self.assertEqual(result["turns"][0]["watch"], [["spawn_entity", {"type": "cow"}]])
+        self.assertEqual(result["turns"][1]["watch"], [["entity_velocity", {"x": 2}]])
+        self.assertEqual(result["later"]["watch"], [["entity_destroy", {}]])
+        with self.assertRaises(ProbeError):
+            trial.timeline([{}])
 
     def test_invalid(self):
         for version in versions.load().values():

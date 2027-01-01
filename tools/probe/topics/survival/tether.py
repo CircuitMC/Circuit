@@ -11,7 +11,7 @@ distinguish a reset timer from preserved separation time.
 from probekit import ProbeError
 from probekit.survival import Trial, restart
 
-COWS = {"cow": ("UUID", "Tags", "Pos", "CustomName", "leash", "PersistenceRequired"),
+COWS = {"cow": ("UUID", "Tags", "Pos", "CustomName", "leash", "Leash", "PersistenceRequired"),
         "item": ("UUID", "Item", "Pos", "Age")}
 
 

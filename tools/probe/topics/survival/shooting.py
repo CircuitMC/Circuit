@@ -7,12 +7,13 @@ between the moving and settled origins changes the launch position or the sample
 Compare Rotation at launch and after the first flight tick.
 
 One load per hand and release time. Index by measured turns since the last pre-use
-sample and the using_item callback count (pull). The first nested charged_projectiles and missing loose arrow date the transfer.
+sample and the using_item callback count (pull). The first nested charged_projectiles
+and missing loose arrow date the transfer.
 If they appear only at release, keep manual loading. A bolt, wear and used score on
 the second use distinguish firing from a new draw. Inventory retains the outer slots.
 """
 from probekit import ProbeError
-from probekit.survival import Trial, action, dig, move, use
+from probekit.survival import Trial, action, dig, move, use, value
 
 BOLT = ("Pos", "Motion", "Rotation", "crit", "weapon", "item")
 LOADED = 'crossbow[charged_projectiles=[{id:"minecraft:arrow",count:1}]]'
@@ -21,12 +22,24 @@ LOADED = 'crossbow[charged_projectiles=[{id:"minecraft:arrow",count:1}]]'
 def prepare(context):
     # A slow console or a late packet can change the draw length. Keep a second
     # clock that only runs while the server actually sees a crossbow in use.
+    fields = ["Inventory"]
+    if context.version.can("equipment_field"):
+        fields.append("equipment")
+    log = "data modify storage draw:log turns"
+    store = "execute store result storage draw:log turns[-1]"
     context.server.pack("draw", {
         "advancement:draw/pull.json": {
             "criteria": {"use": {"trigger": "minecraft:using_item",
                                  "conditions": {"item": {"items": "minecraft:crossbow"}}}},
             "rewards": {"function": "draw:pull"}},
-        "function:draw/pull.mcfunction": "advancement revoke @s only draw:pull\nscoreboard players add @s pull 1\n"})
+        "function:draw/pull.mcfunction": "\n".join([
+            "advancement revoke @s only draw:pull", "scoreboard players add @s pull 1",
+            "execute if score @s pull matches 24..26 run function draw:save",
+            "execute if score @s pull matches 40 run function draw:save"]) + "\n",
+        "function:draw/save.mcfunction": "\n".join([
+            f"{log} append value {{}}",
+            *(f"{log}[-1].{field} set from entity @s {field}" for field in fields),
+            *(f"{store}.{key} int 1 run scoreboard players get @s {key}" for key in ("pull", "fired", "broken"))]) + "\n"})
 
 
 def run(context):
@@ -73,9 +86,11 @@ def run(context):
         server.setup("?kill @e[type=arrow]", "?clear alice", "tp alice 0.5 -60 0.5 0 0",
                      f"item replace entity alice weapon.mainhand with {main}",
                      f"item replace entity alice weapon.offhand with {off}",
+                     "?data remove storage draw:log turns",
                      "scoreboard players set alice pull 0", "scoreboard players set alice fired 0", "scoreboard players set alice broken 0")
         presses = [[], [use(alice, hand)], *([[]] * (length - 1)), [dig()], [], [use(alice, hand)], [], [dig()]]
         path = trial.course(presses, ("Inventory",), scores=("fired", "broken", "pull"))
+        path["callbacks"] = value(server.ask("data get storage draw:log turns"), optional=True) or []
         path["arrows"] = trial.entities("arrow", BOLT)
         return path
 

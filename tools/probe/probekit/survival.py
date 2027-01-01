@@ -14,6 +14,7 @@ EVENTS = {
     "hurt_animation", "death_combat_event", "entity_effect", "remove_entity_effect", "animation",
     "update_health", "experience", "collect", "set_cooldown", "position", "respawn", "abilities",
     "game_state_change", "system_chat", "action_bar", "world_event", "entity_destroy", "spawn_entity",
+    "explosion", "entity_teleport", "sync_entity_position", "rel_entity_move", "entity_move_look",
     "spawn_entity_experience_orb", "sound_effect", "entity_sound_effect", "attach_entity",
 }
 
@@ -105,6 +106,8 @@ class Trial:
         self.server, self.version = context.server, context.version
         self.kinds = context.reports.names("entity_type")
         self.sounds = context.reports.names("sound_event")
+        self.items = context.reports.names("item")
+        self.effects = context.reports.names("mob_effect")
         self.server.setup(f"tick rate {rate}", "scoreboard objectives add turns minecraft.custom:minecraft.play_time")
         self.players = {name: self.server.join(name) for name in names}
         if "watch" in names:
@@ -150,17 +153,35 @@ class Trial:
     def events(self, *names, extra=()):
         return {name: self.packets(self.players[name].rows(), extra) for name in names or self.players}
 
+    def slots(self, data):
+        """Resolve nested stacks as well as the one in the outer slot."""
+        if isinstance(data, list):
+            return [self.slots(v) for v in data]
+        if not isinstance(data, dict):
+            return data
+        named = {k: self.slots(v) for k, v in data.items()}
+        if "itemId" in named and "itemCount" in named:
+            named["itemId"] = self.items[named["itemId"]]
+        return named
+
     def packets(self, rows, extra=()):
         result = []
         for way, packet, params in rows:
             if way != "rx" or packet not in EVENTS and packet not in extra:
                 continue
             if packet in ("sound_effect", "entity_sound_effect"):
-                result.append([packet, told(params, packet, self.sounds)])
+                where = {k: params[k] for k in ("entityId", "x", "y", "z") if k in params}
+                result.append([packet, {"sound": told(params, packet, self.sounds), **where}])
                 continue
             if packet == "spawn_entity":
                 params = {**params, "type": self.kinds[params["type"]]}
-            result.append([packet, simple(params)])
+            if packet in ("entity_effect", "remove_entity_effect") and "effectId" in params:
+                params = {**params, "effectId": self.effects[params["effectId"]]}
+            params = simple(params)
+            if packet in ("window_items", "set_slot", "entity_equipment", "set_cursor_item",
+                          "set_player_inventory", "entity_metadata"):
+                params = self.slots(params)
+            result.append([packet, params])
         return result
 
     def clock(self, player="alice"):
