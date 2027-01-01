@@ -267,6 +267,31 @@ CIRCUIT_TEST("creative names retain the recorded dialog references and plain not
     }
 }
 
+CIRCUIT_TEST("creative dialog clicks survive the input log and a checkpoint without losing the event") {
+    for (auto version : releases) {
+        const auto* jar = jar_of(version);
+        if (!jar) continue;
+        Live s(version, jar);
+        int slot = hotbar_first;
+        for (const auto& o : observations(s.config.bundle().protocol)) {
+            if (!o.name.starts_with("click dialog")) continue;
+            s.take(slot, items::stone, o.component, o.value);
+            s.turn();
+            const auto stack = s.slot(slot++);
+            require(s.here() && stack.empty() != o.kept, o.name);
+            if (!o.kept) continue;
+            const auto added = stack.components.added();
+            require(added.size() == 1, o.name);
+            protocol::Reader actual(added.front().value), expected(o.value);
+            const auto name = protocol::nbt::canonical(protocol::nbt::read_network(expected).value());
+            require(protocol::nbt::read_network(actual).value() == name, o.name);
+        }
+        require(slot == hotbar_first + 4, "all recorded dialog clicks");
+        s.restart(false);
+        s.restart(true);
+    }
+}
+
 CIRCUIT_TEST("a creative slot takes the text and data that the official servers take") {
     // Refused here only: NBT text in place of a compound, which no client
     // sends, and a lock whose item filter has predicates.
