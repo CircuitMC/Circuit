@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which blocks beside a bed or an anchor give a returning player a place to stand",
+  "families": ["V10", "V22"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [0, 0, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0, "fire_tick": false}
+}
