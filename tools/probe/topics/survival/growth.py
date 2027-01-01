@@ -23,6 +23,7 @@ def prepare(context):
             continue
         path = Path(__file__).parent / source
         build = defaultdict(list)
+        speed = ticks = None
         for line in path.read_text().splitlines():
             words = line.split()
             if words[:2] == ["gamerule", "randomTickSpeed"]:
@@ -34,6 +35,8 @@ def prepare(context):
                 if action != "set":
                     raise ProbeError(f"unhandled action in {source}")
                 build[int(tick)].append(f"setblock ~{x} ~{y} ~{z} {block}")
+        if not speed or not ticks or 0 not in build:
+            raise ProbeError(f"missing initial layer or clock in {source}")
         context.yards[path.stem] = (speed, ticks, build.keys())
         for tick, commands in build.items():
             files[f"function:lab/{path.stem}_{tick}.mcfunction"] = "\n".join(commands) + "\n"
@@ -75,6 +78,8 @@ def run(context):
         def build(tick):
             if tick in steps:
                 s.setup(*(f"execute positioned {x} 0 {z} run function lab:{name}_{tick}" for x, z in ORIGINS))
+                if tick == 0 and not all(s.blocks(*(f"{x} 0 {z} stone" for x, z in ORIGINS))):
+                    raise ProbeError(f"missing base of {name}")
         out = follow(ticks, speed, build)
         if not out["updates"] or out["updates"][0][0] != 0:
             raise ProbeError("no first layer seen")

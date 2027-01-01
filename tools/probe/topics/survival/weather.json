@@ -4,7 +4,7 @@
   "families": ["V06", "V12"],
   "needs": ["client", "ticks"],
   "requires": ["tick_command", "inline_predicates"],
-  "minutes": 6,
+  "minutes": 8,
   "sources": ["scene.py"],
   "seed": 173,
   "samples": 1,

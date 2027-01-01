@@ -5,8 +5,12 @@ the flame. Compare jungle and plains at equal ages and fuels. In the snow yard,
 compare centres with edges and melt with accumulation on each side of the light
 threshold. A change only with a player nearby points to random tick range.
 Seed 173, sixteen trials per fire combination, eight pools per light level. Each
-uses the continuing world stream. The fire and pool keys are absolute coordinates.
+uses the continuing world stream. Pool keys give the centre and nominal block light.
+The centre and east edge have equal sources, with no lamp at all for level zero.
+Use first changes, since new ice can expose a formerly interior cell. Snow is four
+blocks west and ice four east. A quiet pool alone cannot establish a freezing rule.
 """
+from probekit import ProbeError
 from topics.survival.scene import Scene
 
 FIRES = [(x, z, fuel, age, cover) for x, (fuel, cover) in
@@ -30,12 +34,13 @@ def prepare(context):
                  f"setblock {x} -60 {z} fire[age={age}]"]
     for x, z, level in POOLS:
         # Source pool flush with the surface. Adjacent light is one brighter than the test cell.
-        snow += [f"fill {x - 1} -61 {z - 1} {x + 1} -61 {z + 1} water",
-                 f"setblock {x} -60 {z} light[level={level + 1}]",
-                 f"setblock {x + 4} -61 {z} ice", f"setblock {x + 4} -60 {z} light[level={level + 1}]"]
+        snow += [f"fill {x - 2} -61 {z - 2} {x + 2} -61 {z + 2} water", f"setblock {x + 4} -61 {z} ice"]
+        if level:
+            snow.extend(f"setblock {x + dx} -60 {z} light[level={level + 1}]" for dx in (0, 2, 4))
         for dz, layers in ((-3, 1), (0, 4), (3, 8)):
-            snow += [f"setblock {x - 4} -60 {z + dz} snow[layers={layers}]",
-                     f"setblock {x - 5} -60 {z + dz} light[level={level + 1}]"]
+            snow.append(f"setblock {x - 4} -60 {z + dz} snow[layers={layers}]")
+            if level:
+                snow.append(f"setblock {x - 5} -60 {z + dz} light[level={level + 1}]")
     context.server.pack("lab", {f"function:lab/{key}.mcfunction": "\n".join(commands) + "\n"
                                 for key, commands in (("clear", clear), ("fires", fire), ("snow", snow))})
 
@@ -58,6 +63,15 @@ def run(context):
         s.step(55)
         s.flush()
         s.setup(f"function lab:{kind}")
+        if kind == "fires":
+            checks = [f"{x} -60 {z} fire[age={age}]" for x, z, _, age, _ in FIRES]
+        else:
+            checks = [cell for x, z, _ in POOLS for cell in (
+                f"{x} -61 {z} water[level=0]", f"{x + 2} -61 {z} water[level=0]", f"{x + 4} -61 {z} ice",
+                *(f"{x - 4} -60 {z + dz} snow[layers={n}]" for dz, n in ((-3, 1), (0, 4), (3, 8))))]
+        for cell, present in zip(checks, s.blocks(*checks)):
+            if not present:
+                raise ProbeError(f"yard missing {cell}")
         s.server.rules(random_tick_speed=300 if kind == "snow" else 3)
         log = []
         for tick in range(ticks + 1):
@@ -66,6 +80,9 @@ def run(context):
             cells = [event[1:] for event in s.packets(s.alice.rows()) if event[0] == "block"]
             if cells:
                 log.append([tick, cells])
+        if not log or log[0][0] != 0:
+            raise ProbeError(f"no initial {kind} packets")
+        s.require('predicate {condition:"minecraft:weather_check",raining:1b}')
         return log
 
     for name in ("plains", "jungle"):
@@ -77,5 +94,5 @@ def run(context):
     def cold():
         biome("snowy_plains")
         s.server.rules(snow_height=8)
-        return {"pools": POOLS, "ticks": run_yard("snow", 400)}
+        return {"pools": POOLS, "ticks": run_yard("snow", 1600)}
     context.case("cold and light", cold)
