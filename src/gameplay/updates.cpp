@@ -124,6 +124,9 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev, builder != contracts::PlayerKey{});
+    // A block that took another state as it was placed has told its neighbors
+    // what there is to tell (support: a rail over a lightning rod set powered).
+    if (ctx.bundle().rules->id == contracts::portal_rules && ctx.block(pos) != next) return true;
     notify_neighbors(ctx, pos, std::nullopt, prev);
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
         (replaced || !vibration::sensor(next))) {
@@ -364,7 +367,9 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         if (growth::live(ctx) && waterlogged(ctx.block(from))) schedule(ctx, TickList::fluid, target, BlockType::water, 5, 0);
         break;
     case BlockType::observer:
-        if (s.facing() == *d) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
+        // One that still shines misses the change, even in the tick that ends
+        // its pulse (piston_arrivals).
+        if (s.facing() == *d && !(s.flag() && growth::live(ctx))) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
         break;
     case BlockType::chest: check_chest(ctx, target); break;
     case BlockType::redstone_wire: wire_shape_update(ctx, target, *d); break;
@@ -467,7 +472,17 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
     case BlockType::observer:
         // A piston move starts a pulse here. Explicit operator placements
         // schedule their check before the write in the command handler.
-        if (moved_in) schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
+        if (moved_in) {
+            // One moved in the middle of its pulse ends it on arrival, seen
+            // only by the block behind it (piston_arrivals).
+            if (state.flag() && growth::live(ctx)) {
+                const auto dark = state.with_flag(false);
+                ctx.write_block(pos, dark);
+                ctx.record(TraceKind::block_changed, pos, state.raw(), dark.raw());
+                update_front(ctx, pos, contracts::opposite(state.facing()), state);
+            }
+            schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
+        }
         break;
     case BlockType::coral_fan: case BlockType::coral_wall_fan:
         if (!same_block(previous, state)) coral_placed(ctx, pos, state);

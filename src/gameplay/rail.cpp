@@ -62,6 +62,8 @@ std::vector<BlockPos> ends_of(BlockPos p, RailShape r) {
     return {};
 }
 
+bool unsupported(RuleContext& ctx, BlockPos pos, RailShape r);
+
 class Track {
 public:
     Track(RuleContext& ctx, BlockPos pos) : ctx_(ctx), pos_(pos), state_(ctx.block(pos)), ends_(ends_of(pos, shape_of(state_))) {}
@@ -140,6 +142,7 @@ public:
         if (!always && ctx_.block(pos_) == next) return;
         state_ = next;
         set_block(ctx_, pos_, next);
+        settle();
         for (std::size_t i = 0; i < ends_.size(); ++i)
             if (auto r = find(ctx_, ends_[i])) {
                 r->prune();
@@ -185,6 +188,13 @@ private:
         if (!shape) shape = north_south;
         state_ = state_.with_level(static_cast<std::uint8_t>(*shape));
         set_block(ctx_, pos_, state_);
+        settle();
+    }
+    // A powered, activator or detector rail breaks as soon as it takes a shape
+    // that nothing bears, before the rails at its ends join it (rail_ends).
+    void settle() {
+        if (ctx_.bundle().rules->id == contracts::portal_rules && !curves(state_) && ctx_.block(pos_) == state_ &&
+            unsupported(ctx_, pos_, shape_of(state_))) destroy_block(ctx_, pos_);
     }
 
     RuleContext& ctx_;
@@ -243,7 +253,8 @@ bool line_power(RuleContext& ctx, BlockPos pos, BlockState s, bool forward, int 
 
 // A block at the end of its move bears a rail already (carried_machines).
 bool rigid_top(RuleContext& ctx, BlockPos p) {
-    return supports_dust(ctx, ctx.bundle().rules->id == contracts::portal_rules ? as_settled(ctx, p) : ctx.block(p));
+    if (ctx.bundle().rules->id == contracts::portal_rules) return supports_diode(ctx, as_settled(ctx, p));
+    return supports_dust(ctx, ctx.block(p));
 }
 
 bool unsupported(RuleContext& ctx, BlockPos pos, RailShape r) {

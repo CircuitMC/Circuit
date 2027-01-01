@@ -1988,9 +1988,9 @@ int main(int argc, char** argv) {
             require(count > 20, std::format("{} columns change at tick {}", count, from));
             return f;
         };
-        require(outcome(moved(40, 7), 8).outcome == Outcome::passed, "loaded seven ticks later");
-        require(outcome(moved(40, 7), 0).outcome == Outcome::failed, "not allowed by default");
-        require(outcome(moved(40, 8), 8).outcome == Outcome::failed, "too late");
+        require(outcome(moved(40, 8), 8).outcome == Outcome::passed, "loaded eight ticks later");
+        require(outcome(moved(40, 1), 0).outcome == Outcome::failed, "not allowed by default");
+        require(outcome(moved(40, 9), 8).outcome == Outcome::failed, "too late");
         require(outcome(moved(80, 1), 8).outcome == Outcome::failed, "falling levels keep their tick");
         auto never = own;
         std::erase_if(never.chunk_events, [](const auto& c) { return c.tick == 120 && c.status == "border"; });

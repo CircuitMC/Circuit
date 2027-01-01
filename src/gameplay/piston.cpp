@@ -654,7 +654,10 @@ bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
         const auto side = s.is(BlockType::coral_fan) ? Direction::down : contracts::opposite(s.facing());
         return face_sturdy(ctx, as_settled(ctx, pos.relative(side)), contracts::opposite(side));
     }
-    case BlockType::rail: return supports_dust(ctx, as_settled(ctx, pos.relative(Direction::down)));
+    case BlockType::rail: {
+        const auto below = as_settled(ctx, pos.relative(Direction::down));
+        return live(ctx) ? supports_diode(ctx, below) : supports_dust(ctx, below);
+    }
     case BlockType::other:
         // Sugar cane and cacti stay until their tick (updates.cpp).
         return !needs_support(s) || checks_later(s)

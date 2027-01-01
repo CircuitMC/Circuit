@@ -40,7 +40,10 @@ bool drain(RuleContext& ctx, BlockPos pos) {
     if (!dry || !set_block(ctx, pos, *dry)) return false;
     // A block that could not stand any more breaks once its water is gone
     // (drained_blocks).
-    if (growth::live(ctx) && needs_support(*dry) && ctx.block(pos) == *dry && !supported_at(ctx, pos, *dry)) destroy_block(ctx, pos);
+    if (growth::live(ctx) && ctx.block(pos) == *dry) {
+        const bool stands = dry->is(BlockType::other) ? !needs_support(*dry) || supported_at(ctx, pos, *dry) : can_survive(ctx, pos, *dry);
+        if (!stands) destroy_block(ctx, pos);
+    }
     return true;
 }
 
