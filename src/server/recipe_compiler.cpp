@@ -227,7 +227,7 @@ private:
     }
 
     // A stack template: {"id": ..., "count": 1-99, "components": {...}}.
-    contracts::ItemStack result(const Json* j) const {
+    contracts::ItemStack result(const Json* j) {
         if (!j || j->kind() != Json::Kind::object) invalid("no result");
         const auto* id = j->string("id");
         if (!id) invalid("result without an id");
@@ -249,6 +249,7 @@ private:
             }
         }
         if (out.count > gameplay::items::max_stack(out)) invalid("result count above the item's stack size");
+        if (!out.components.empty() || out.damage) made_ = out;
         return out;
     }
 
@@ -297,6 +298,7 @@ private:
     }
 
 public:
+    contracts::ItemStack made_{}; // the last result with components
     std::vector<gameplay::recipes::Cooking>* cooking_ = nullptr;
     std::vector<gameplay::recipes::Stonecutting>* stonecutting_ = nullptr;
     std::vector<gameplay::recipes::Smithing>* smithing_ = nullptr;
@@ -390,7 +392,9 @@ RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts:
             continue;
         }
         try {
+            compiler.made_ = {};
             auto r = compiler.recipe(id, *json, type);
+            if (!compiler.made_.empty()) out.made.emplace(id, compiler.made_);
             ++out.valid[type];
             if (r) out.crafting.push_back(std::move(*r));
         } catch (const Invalid& e) {

@@ -1263,7 +1263,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         out.recipes = compile_recipes(*packs, bundle, out.registries);
         for (const auto& [id, reason] : out.recipes.refused)
             if (packs->external_files("recipe").contains(id)) packs->skip_resource("recipe", id, reason);
-        out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries, &out.recipes.refused));
+        out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries, &out.recipes));
         game->crafting = std::move(out.recipes.crafting);
         out.recipes.crafting.clear();
         game->cooking = std::move(out.recipes.cooking);

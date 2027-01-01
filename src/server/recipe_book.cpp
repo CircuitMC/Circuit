@@ -68,6 +68,7 @@ public:
           context_(component_context(bundle, entries)) {}
 
     [[nodiscard]] std::int32_t protocol() const noexcept { return protocol_; }
+    const contracts::ItemStack* made{}; // the result of the current recipe when it has components
 
     std::uint16_t item(std::string_view name) const {
         const auto full = with_namespace(name);
@@ -287,7 +288,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
                 d.slots.push_back(r.ingredient(ingredient));
                 require(ingredient);
             }
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:crafting_shapeless") {
         crafting();
         d.kind = RecipeDisplay::Kind::shapeless;
@@ -297,7 +298,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
             d.slots.push_back(r.ingredient(&i));
             require(&i);
         }
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:crafting_transmute") {
         crafting();
         d.kind = RecipeDisplay::Kind::shapeless;
@@ -305,7 +306,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
             d.slots.push_back(r.ingredient(part));
             require(part);
         }
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:smelting" || type == "minecraft:blasting" || type == "minecraft:smoking" || type == "minecraft:campfire_cooking") {
         const auto c = category_of(j);
         d.kind = RecipeDisplay::Kind::furnace;
@@ -331,7 +332,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
         const auto* ingredient = j.find("ingredient");
         d.slots.push_back(r.ingredient(ingredient));
         require(ingredient);
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:stonecutting") {
         out.category = stonecutter;
         d.kind = RecipeDisplay::Kind::stonecutter;
@@ -339,7 +340,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
         const auto* ingredient = j.find("ingredient");
         d.slots.push_back(r.ingredient(ingredient));
         require(ingredient);
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:smithing_transform" || type == "minecraft:smithing_trim") {
         out.category = smithing;
         d.kind = RecipeDisplay::Kind::smithing;
@@ -349,7 +350,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
             if (part) require(part);
         }
         if (type == "minecraft:smithing_transform") {
-            d.result = r.result(j.find("result"));
+            d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
         } else {
             // The trimmed armor: its pattern by registry entry (1.21.5 on),
             // else the template's display.
@@ -529,15 +530,15 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
 } // namespace
 
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries,
-                               const std::map<std::string, std::string>* refused) {
-    RecipeCompilation checked;
-    if (!refused) {
-        checked = compile_recipes(packs, bundle, registries);
-        refused = &checked.refused;
+                               const RecipeCompilation* checked) {
+    RecipeCompilation own;
+    if (!checked) {
+        own = compile_recipes(packs, bundle, registries);
+        checked = &own;
     }
     RecipeBook book;
     book.journal = bundle.rules && bundle.rules->id == contracts::portal_rules;
-    const Reader reader(packs, bundle, registries);
+    Reader reader(packs, bundle, registries);
     if (const auto* all = packs.resources("recipe")) {
         // In the official order of ids (display ids and groups follow it).
         std::vector<const std::pair<const std::string, std::string>*> ordered;
@@ -546,9 +547,11 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
         std::map<std::string, std::int32_t> groups;
         for (const auto* entry : ordered) {
             const auto& [id, text] = *entry;
-            if (refused->contains(id)) continue;
+            if (checked->refused.contains(id)) continue;
             const auto j = Json::parse(text);
             if (!j) continue;
+            const auto made = checked->made.find(id);
+            reader.made = made == checked->made.end() ? nullptr : &made->second;
             try {
                 auto recipe = read_recipe(reader, id, *j, registries);
                 ++book.all;
