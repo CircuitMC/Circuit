@@ -58,6 +58,7 @@ if [[ -z $gate ]]; then
     python3 tests/tools/engine_matrix_tests.py
     python3 tests/tools/probe_tests.py
     python3 tests/tools/bench_table_tests.py
+    python3 tests/tools/compare_worlds_tests.py
     exit 0
 fi
 

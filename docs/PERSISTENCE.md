@@ -569,7 +569,7 @@ Markers 193 and 194 identify witches (kind 51, cage 28) and cats (kind 52, cage 
 
 Marker 195 allows bit 5 in the splash projectile flags. A set bit introduces the witch UUID in the owner field, alongside the ordinary flight history. It excludes player and ownerless origins. A projectile can outlive its caster in a native world. Anvil requires a matching witch in the same dimension because its owner tag has no species discriminator. Import resolves that reference after collecting all entities in the dimension. An unresolved source is reported as unsupported.
 
-Anvil preserves ordinary cats, witches, their optional follow bonus and movement attribute, and the standard cat ownership, collar and growth fields. Unknown equipment, custom attributes, raid membership and active drinking are rejected. Cold exports disclose discarded navigation, combat and courtship clocks.
+Anvil preserves ordinary cats, witches, their optional follow bonus and movement attribute, and the standard cat ownership, collar and growth fields. Unknown equipment, raid membership and active drinking are rejected. Cold exports disclose discarded navigation, combat and courtship clocks.
 
 Marker 192 extends the player profile with a command name of up to 16 characters. Replay input 178 binds a name to a profile. Selectors use this binding while a player is present. A binding grants no permissions. Worlds with no names retain the older encoding.
 
@@ -1145,7 +1145,19 @@ xmake run circuit-server --export-anvil /path/to/new-java-world --world "$PWD/wo
 
 Import reads the source world and never writes to it. It creates a new world directory and refuses one that already holds a world. Export reads the latest durable state of a world directory and writes no world file to it. It takes ownership of the directory, so it refuses a world while a server runs on it. It writes a new world to a temporary sibling directory and renames it at the end, and it refuses a target that exists.
 
-The selected game version determines the block palette, item table, component codec and DataVersion throughout the conversion. Java Edition 1.21.4 uses 4189 and 1.21.8 uses 4440. Both read and write the overworld. The level must match the selected version. With the default policy, chunks and saved data from a different release fail import too.
+The selected game version determines the block palette, item table, component codec and DataVersion throughout the conversion. Java Edition 1.21.4 uses 4189 and 1.21.8 uses 4440. Both read and write the overworld. The level must match the selected version, or be one that the version converts (see below). With the default policy, chunks and saved data from any other release fail import too.
+
+**Worlds of 1.21.4 opened as 1.21.8.** An import for 1.21.8 accepts a world of 1.21.4, and a 1.21.8 world in which some files or chunks still come from 1.21.4. Each such record is rewritten before it is read, as the official 1.21.8 server rewrites it, and the notes give the number. The rules come from worlds of the official 1.21.4 server that the official 1.21.8 server opened:
+
+| Record | What changes |
+|---|---|
+| Text | Names, lore, pages, signs, titles and team texts change from JSON to compounds. `clickEvent` becomes `click_event` with a `url`, `command` or `page`, and `hoverEvent` becomes `hover_event` without its `contents` |
+| Items | Enchantments, attribute modifiers, dyed color, songs and block predicates lose their wrapper. Hidden tooltips become `tooltip_display`. The look of a fish or an axolotl in a bucket and the variant of a painting item become components |
+| Creatures | `ArmorItems`, `HandItems`, `body_armor_item`, `SaddleItem` and `Saddle` become `equipment`, and drop chances other than 0.085 become `drop_chances`. `FallDistance` becomes `fall_distance`. Three numbers of a position become one array (beds, hanging entities, turtles, vexes, phantoms) |
+| Potions in flight | `potion` becomes `splash_potion` or `lingering_potion` after its item |
+| Saved data | Forced areas become tickets. Raids get their new field names |
+
+The text of a sign item stays as it was when the item names its block entity after the block, and so do the creatures in the two configurations of a trial spawner. The official server leaves both, too. Worlds of other releases are refused, and a world of 1.21.8 cannot be opened as 1.21.4. Statistics and advancements of 1.21.4 are not converted yet.
 
 **What an import cannot keep.** With `--substitute-unsupported` a record that cannot be read costs itself and nothing beside it. The report names each one with its dimension and position, its custom name and its owner where the record has them, and the reason. `ImportReport::losses` holds the list, and the server writes it to `import-losses.txt` in the new world directory. The default policy imports nothing. Its message counts every kind and shows the first three places of each. The written list holds up to 200,000 places besides those; a kind with more ends with a line that counts the rest. Where the official servers read past such damage, Circuit does the same:
 
@@ -1157,7 +1169,7 @@ The selected game version determines the block palette, item table, component co
 | The advancement or statistics file of a player cannot be read | The player is kept without it |
 | A chunk record is cut off, compressed in an unknown way or not valid NBT | The chunk is left out, and is generated again |
 | A chunk stored in the place of another | It is read at that place |
-| A chunk of another release, or one finished in the lower world before 1.18 and not yet completed (`below_zero_retrogen`) | The chunk is left out, and is generated again |
+| A chunk of another release that the import does not convert, or one finished in the lower world before 1.18 and not yet completed (`below_zero_retrogen`) | The chunk is left out, and is generated again |
 | An unknown biome | Plains in its cells; the other biomes of the section are kept |
 | An unknown property or property value of a known block | The default value; the other properties are kept |
 | An unknown item component, or an item count outside 1 to 99 | The item without the component, or one item |
@@ -1248,6 +1260,8 @@ A supported `CustomName` uses the release's text component format. Version 1.21.
 
 An imported mobile animal can be written back while it has no active pursuit, waypoint, feeding target or grazing clock. Anvil does not preserve Circuit's decision phase. The activity starts afresh on import. A `minecraft:follow_range` attribute with base 16 may supply a single `minecraft:random_spawn_bonus` modifier with operation `add_multiplied_base`. The converter preserves its signed double value.
 
+Every living creature keeps attributes of its own through an import and an export: a changed base, modifiers of commands or data packs, and health above the ordinary limit of its kind. The importer first reads the record as the kind itself would save it. Entries that do not fit, such as a `max_health` base of 40 on a cow or a `scale`, go to the saved attributes of the creature (marker 323) with their exact numbers and the order of their modifiers. An export merges them back into the list. The modifiers that an active effect gives must be there as the effect gives them. An unknown attribute, one that the release does not have, a repeated name or a field of another type leaves the creature out and is named in the losses. The ender dragon and players do not use this path yet.
+
 The conversion retains the UUID, position, ground flag, motion, health including fractions, fire and death clocks, `Age`, `ForcedAge`, `InLove`, optional `LoveCause`, wool color and shearing, and the chicken's egg timer. A live animal's saved `HurtTime` counts down as a display clock. As on a fresh official load, it does not block an immediate hit. Native checkpoints independently preserve any actual protection window. Anvil does not store the Circuit random stream or the previous damage amount. Import initializes a new stream from each accepted entity's local ID and uses the remaining health deficit as an inactive prior loss.
 
 In 1.21.8 a saved pair of `last_hurt_by_player` and `last_hurt_by_player_memory_time` keeps the attacker's UUID and up to 100 turns of experience credit, including while the player is absent. A remaining time of zero grants no credit. The record may also retain `last_hurt_by_mob` and its independent signed `ticks_since_last_hurt_by_mob`. The two UUIDs must agree when both are present. At a fresh load, a saved elapsed value of 9 becomes timestamp 9 against a local clock starting at zero. The first elapsed value is therefore −9. An untouched conversion retains the original timestamps until the first turn. The older release stores `HurtByTimestamp` without those references. A live 1.21.4 attacker survives native recovery, while an Anvil export retains only the timestamp. An anonymous active credit cannot be exported.
@@ -1283,7 +1297,7 @@ Anvil export rejects a separate head angle, a live damage protection window and 
 | Random ticks | The official servers do not save the state used to select random-tick positions. Imports with terrain start it at zero |
 | Random sequences | `data/random_sequences.dat`: the loot tables' random sequences (id and 128-bit state) and the settings new ones start with (salt and two flags, always written in 1.21.4 and omitted when true in 1.21.8). The official 1.21.8 server continued the sequences of an exported world and started new ones with its settings |
 | Forced chunks | Permanent level 31 overworld tickets in `data/chunks.dat` |
-| Command storage | Under v15 the global file `data/command_storage_<namespace>.dat` holds a `data.contents` compound keyed by resource path. The importer checks the selected release's `DataVersion` and retains each path's typed compound, including its field order. An empty namespace contributes no entries. The exporter writes only nonempty namespaces and uses gzip. Unknown fields, repeated keys and unsupported values fail import even with block substitution. |
+| Command storage | Under v15 the global file `data/command_storage_<namespace>.dat` holds a `data.contents` compound keyed by resource path. The importer checks for the `DataVersion` of the selected release, or of one that it converts, and retains each path's typed compound, including its field order. An empty namespace contributes no entries. The exporter writes only nonempty namespaces and uses gzip. Unknown fields, repeated keys and unsupported values fail import even with block substitution. |
 | Maps | `data/map_<id>.dat` (center, scale, dimension, lock, tracking flags and colors; fields at their defaults absent, as the official servers save them) and `data/idcounts.dat` (the last map id given); the players who held a map, with their steps, are not saved, as on the official servers |
 
 <a id="saved-projectiles"></a>
@@ -1336,7 +1350,7 @@ A `fireworks` compound keeps `flight_duration` as a Byte with all eight bits pre
 
 Import accepts one gzip or zlib stream containing one NBT compound. Integer tags may use any width if the salt fits a signed 32-bit integer and each flag is 0 or 1. An absent salt defaults to zero, missing flags default to true and an absent sequence map is empty. Each source must contain exactly two LongArray words, at least one nonzero. A malformed field or repeated compound key requires explicit substitution, which leaves out the whole file.
 
-Unqualified sequence names use the `minecraft` namespace. Two spellings of the same ID can share one state. If their states differ, import reports each conflicting ID and requires `--substitute-unsupported` to keep the last value in file order. A file from another DataVersion also requires explicit substitution, which skips the file.
+Unqualified sequence names use the `minecraft` namespace. Two spellings of the same ID can share one state. If their states differ, import reports each conflicting ID and requires `--substitute-unsupported` to keep the last value in file order. A file from another DataVersion that the import does not convert also requires explicit substitution, which skips the file.
 
 Dropped items keep the exact bits of both `Rotation` floats, yaw first and pitch second, including negative zero. This also applies to items waiting for their first terrain load. A missing tag defaults both angles to positive zero. Import rejects a present tag unless it is a list of exactly two finite floats. Export rejects nonfinite angles before creating any files.
 
@@ -1347,7 +1361,7 @@ Every block property round-trips unchanged, including dust shapes, lever mountin
 - containers with a loot table or a lock;
 - block entities with custom names, loot tables or locks;
 - the Nether and the End;
-- chunks that still have an older DataVersion because the game has not re-saved them.
+- chunks with the DataVersion of a release that the import does not convert.
 
 By default, an import that meets unsupported content imports nothing and lists every kind with its count. With `--substitute-unsupported`, the import goes ahead:
 - **Blocks** with invalid properties are replaced by a stand-in of the same coarse shape: air for blocks without collision, obsidian for unbreakable blocks, stone for full light-blocking solids and glass for other solids. Unknown blocks become air.

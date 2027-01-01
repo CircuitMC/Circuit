@@ -12,10 +12,8 @@ minecraft:overworld at 7.5 -60.0 33.5, minecraft:area_effect_cloud: entity minec
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field HasVisualFire
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field DeathLootTable
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field DeathLootTableSeed
-minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie attribute minecraft:max_health
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect modifiers applied to minecraft:movement_speed
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect modifiers applied to minecraft:attack_damage
-minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field Health (44 limited to 20)
 minecraft:overworld at 1.5 -60.0 58.5, minecraft:chicken: minecraft:chicken field IsChickenJockey
 minecraft:overworld at 19.5 -60.0 36.5, minecraft:end_crystal: minecraft:end_crystal field Fire (0 read as -1)
 minecraft:overworld at 25.5 -60.0 52.5, minecraft:tnt: primed TNT shown as minecraft:stone

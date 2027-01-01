@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_command_storage.hpp"
+#include "anvil_upgrade.hpp"
 #include <set>
 #include <utility>
 
@@ -43,7 +44,9 @@ bool record(std::span<const std::byte> raw, std::int32_t version, const std::str
         if (!*type) return seen_data && seen_version && !in.remaining();
         const auto key = name(in);
         if (*type == 3 && key == "DataVersion" && !seen_version) {
-            if (in.i32() != version) return false;
+            const auto saved = in.i32();
+            // The values themselves keep their form between releases.
+            if (!saved || (*saved != version && !upgrade::known(*saved, version))) return false;
             seen_version = true;
         } else if (*type == 10 && key == "data" && !seen_data) {
             if (!contents(in, space, store)) return false;
