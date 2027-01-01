@@ -653,6 +653,27 @@ int main() {
                         d->recipes.invalid.empty() && d->game->crafting.size() == e.crafted,
                     std::format("{}: {} tables, {} used; {} recipes, {} invalid, {} crafted", e.bundle, d->loot.blocks,
                                 d->game->block_loot.size(), valid, d->recipes.invalid.size(), d->game->crafting.size()));
+            // Saved positions are older than the sixteen stews of the flowers.
+            const auto crafting = std::span(d->game->crafting);
+            const auto early = crafting.first(crafting.size() - d->game->late_crafting);
+            const auto sorted = [](auto list) {
+                return std::ranges::is_sorted(list, [](const auto& a, const auto& b) { return gameplay::recipes::id_before(a.id, b.id); });
+            };
+            require(d->game->late_crafting == 16 && sorted(early) && sorted(crafting.last(16)) &&
+                        std::ranges::all_of(early, [](const auto& r) { return r.result.components.empty(); }),
+                    "recipes with components follow the others");
+            // The order of the ids still decides between two that match.
+            auto both = *d->game;
+            both.crafting = {both.crafting.front(), crafting.back()};
+            both.late_crafting = 1;
+            const contracts::ItemStack one{gameplay::items::stone, 1};
+            for (auto& r : both.crafting) {
+                r.kind = gameplay::recipes::Recipe::Kind::shapeless;
+                r.ingredients = {gameplay::recipes::Ingredient{{one.item}}};
+            }
+            both.crafting.front().id = "t:b";
+            both.crafting.back().id = "t:a";
+            require(gameplay::crafted(both, {1, 1, std::span(&one, 1)}) == both.crafting.back().result, "the earlier id makes it");
             // Block drops (tests/fixtures/loot): what the rules drop (drops.cpp)
             // for each block and tool the official servers were shown.
             const auto& mapping = *evidence::ContentMapping::for_game_version(e.release);
