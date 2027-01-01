@@ -472,7 +472,9 @@ bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
         }
         e->minecart().yaw = std::fmod(e->minecart().yaw, 360.0f);
     }
-    const auto reach = entity_box(*e).inflate(0.2, 0.0, 0.2);
+    // The single precision number: two carts 1.18 apart still meet (chains).
+    constexpr double wide = 0.2f;
+    const auto reach = entity_box(*e).inflate(wide, 0.0, wide);
     const bool open = ctx.bundle().rules->id == contracts::portal_rules && e->minecart().load.type() == CartType::passenger &&
                       e->velocity.x * e->velocity.x + e->velocity.z * e->velocity.z > 0.01;
     bool taken = open && (e->minecart().ride.read().seats[0].occupied() || !e->aboard.read().seats.empty());
