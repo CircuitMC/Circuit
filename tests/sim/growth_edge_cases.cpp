@@ -143,6 +143,40 @@ CIRCUIT_TEST("plants losing support after a restart drop their fixed stacks with
     }
 }
 
+CIRCUIT_TEST("bone meal on mushrooms, fungi and azaleas takes its first roll without a generator") {
+    constexpr PlayerKey gardener{12, 18};
+    constexpr BlockPos plant{8, 65, 8};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(game);
+        const auto release = s.bundle.schema.content_release;
+        s.step({ticket(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0},
+                place({8, 64, 10}, blocks::stone()), PlayerPresence{gardener, {8.5, 65, 10.5}}, PlayerMode{gardener, 0}});
+        const auto try_meal = [&](std::string_view name, std::string_view ground, bool accepts) {
+            const auto before = named(release, name);
+            s.step({place(plant, blocks::air()), place(plant.relative(Direction::down), named(release, ground)),
+                    place(plant, before), SetPlayerSlot{gardener, hotbar_first, {items::bone_meal, 5}}});
+            s.step({PlayerUse{gardener, hotbar_first, plant, Direction::up, Direction::north, Direction::north, false, true, 3, 3}});
+            const auto effects = of_kind(s.strict->events(), TraceKind::level_event);
+            require(effects.size() == unsigned(accepts) && (!accepts || (effects.front().pos == plant &&
+                    effects.front().a == 1505 && effects.front().b == 15)), "particles on accepted uses");
+            require(s.strict->player(gardener)->slots[hotbar_first].count == (accepts ? 4 : 5), "survival cost");
+            std::uint64_t draws = 0;
+            for (const auto& event : s.strict->trace())
+                if (event.key.phase == Phase::commands && event.kind == TraceKind::level_random_draw) draws += event.a;
+            require(draws == unsigned(accepts), "one growth roll when eligible");
+            require(s.at(plant) == before && of_kind(s.strict->trace(), TraceKind::block_changed).empty(),
+                    "no temporary removal without a feature");
+        };
+        try_meal("brown_mushroom", "mycelium", true);
+        try_meal("red_mushroom", "mycelium", true);
+        try_meal("crimson_fungus", "warped_nylium", false);
+        try_meal("crimson_fungus", "crimson_nylium", true);
+        try_meal("warped_fungus", "warped_nylium", true);
+        try_meal("azalea", "grass_block", true);
+        try_meal("flowering_azalea", "grass_block", true);
+    }
+}
+
 CIRCUIT_TEST("arrows stick in bamboo where it stands") {
     for (const std::string_view game : {"java-1.21.4", "java-1.21.8"}) {
         std::size_t moved = 0;
