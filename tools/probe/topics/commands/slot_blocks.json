@@ -24,180 +24,48 @@
   },
   "cases": [
     {
-      "name": "hopper",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 hopper"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "hopper"
     },
     {
-      "name": "dispenser",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 dispenser"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "dispenser"
     },
     {
-      "name": "dropper",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 dropper"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "dropper"
     },
     {
-      "name": "shulker_box",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 shulker_box"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "shulker_box"
     },
     {
-      "name": "red_shulker_box",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 red_shulker_box"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "red_shulker_box"
     },
     {
-      "name": "crafter",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 crafter"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "crafter"
     },
     {
-      "name": "trapped_chest",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 trapped_chest"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "trapped_chest"
     },
     {
-      "name": "ender_chest",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 ender_chest"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "ender_chest"
     },
     {
-      "name": "campfire",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 campfire"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "campfire"
     },
     {
-      "name": "furnace",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 furnace"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "furnace"
     },
     {
-      "name": "smoker",
-      "setup": [
-        "?setblock 3 -60 3 air",
-        "setblock 3 -60 3 smoker"
-      ],
-      "ask": [
-        "item replace block 3 -60 3 container.0 with sugar_cane 5",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.4 with iron_ingot",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.0 with air",
-        "data get block 3 -60 3 Items",
-        "item replace block 3 -60 3 container.9 with stone"
-      ]
+      "name": "smoker"
     }
+  ],
+  "ask": [
+    "setblock 3 -60 3 air",
+    "setblock 3 -60 3 ${name}",
+    "item replace block 3 -60 3 container.0 with sugar_cane 5",
+    "data get block 3 -60 3 Items",
+    "item replace block 3 -60 3 container.4 with iron_ingot",
+    "data get block 3 -60 3 Items",
+    "item replace block 3 -60 3 container.0 with air",
+    "data get block 3 -60 3 Items",
+    "item replace block 3 -60 3 container.9 with stone"
   ]
 }
