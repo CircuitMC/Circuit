@@ -43,7 +43,7 @@ std::optional<TeamLine> parse_team(std::span<const std::string_view> args, const
     const auto label = [&](std::size_t index) {
         const auto* first = args[index].data();
         const auto* last = args.back().data() + args.back().size();
-        const auto value = view::command_component({first, last}, 0, bundle.protocol == 772);
+        const auto value = view::written_component({first, last}, 0, bundle.protocol == 772);
         if (!value) return false;
         const auto title = anvil::score_data::title(*value, true);
         if (!title) return false;

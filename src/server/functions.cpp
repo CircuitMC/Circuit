@@ -912,6 +912,7 @@ struct AttributeLine { std::string text; };
 struct BarLine {
     std::variant<view::BossRead, BossMutation> command;
     std::string target{};
+    std::string dynamic{}; // the whole command if its name depends on the frame
 };
 
 struct ForceLine { std::string text; };
@@ -1717,7 +1718,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 line.target = args[4];
                 tail = tail.substr(0, args[3].data() + args[3].size() - tail.data());
             }
-            auto write = view::boss_write(true, bundle.protocol, tail, {}, {});
+            const view::ResolveText later = [&](const protocol::nbt::Tag& words) -> std::expected<protocol::nbt::Tag, view::command_feedback::CommandError> {
+                line.dynamic = tail;
+                return words;
+            };
+            auto write = view::boss_write(true, bundle.protocol, tail, {}, {}, nullptr, nullptr, &later);
             if (!write) return std::unexpected("invalid boss bar change");
             line.command = std::move(*write);
         }
@@ -6034,6 +6039,20 @@ struct Plan {
             return deliver(frame, success, success ? value : 0);
         }
         auto change = std::get<BossMutation>(line.command);
+        if (!line.dynamic.empty()) {
+            CommandFailure failure;
+            const auto words = text_source(frame);
+            const view::ResolveText shown = [&](const Tag& text) -> std::expected<Tag, view::command_feedback::CommandError> {
+                auto resolved = text::resolve(text, words, *protocol::ContentTables::for_protocol(source.bundle.protocol));
+                if (resolved) return std::move(*resolved);
+                failure.key = resolved.error();
+                return std::unexpected(view::command_feedback::CommandError{});
+            };
+            auto read = view::boss_write(true, source.bundle.protocol, line.dynamic, {}, {}, nullptr, nullptr, &shown);
+            if (!failure.key.empty()) return refuse(std::move(failure), frame, top, fork);
+            if (!read) return std::unexpected("A boss bar name cannot be read now.");
+            change = std::move(*read);
+        }
         if (!line.target.empty()) {
             if (source.sender.online.size() > max_source_modifiers - inventory_work)
                 return std::unexpected("Too many boss bar selections.");
