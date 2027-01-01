@@ -8,6 +8,10 @@
 #include <algorithm>
 #include <array>
 #include <circuit/gameplay/player.hpp>
+#include <functional>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace circuit::gameplay::detail {
 using namespace contracts;
@@ -33,9 +37,6 @@ bool carries(const Entity& e) {
     return std::ranges::any_of(riders, [](PlayerKey p) { return p != PlayerKey{}; });
 }
 
-// On a ladder a body pushes the others and stays where it is.
-bool moved(RuleContext& ctx, const Entity& e) { return !carries(e) && !player::on_ladder(ctx, e.position); }
-
 void add(Entity& e, double x, double z) {
     const Vec3 v{e.velocity.x + x, e.velocity.y, e.velocity.z + z};
     if (valid_velocity(v)) e.velocity = v;
@@ -43,15 +44,12 @@ void add(Entity& e, double x, double z) {
 
 // Each takes 0.05 (in single precision) along the line between them, less
 // when they are closer than one block: by the root of the longer axis.
-void part(RuleContext& ctx, EntityId id, const Contact& other) {
+std::optional<std::pair<double, double>> shove(const Contact& other) {
     double d = std::max(std::abs(other.x), std::abs(other.z));
-    if (d < static_cast<double>(0.01f)) return;
+    if (d < static_cast<double>(0.01f)) return {};
     d = std::sqrt(d);
     const double scale = std::min(1.0, 1.0 / d);
-    const double x = other.x / d * scale * static_cast<double>(0.05f), z = other.z / d * scale * static_cast<double>(0.05f);
-    const auto& self = *ctx.peek_entity(id);
-    if (boats::pushable(self) && moved(ctx, self)) add(*ctx.entity(id), -x, -z);
-    if (!carries(*ctx.peek_entity(other.id))) add(*ctx.entity(other.id), x, z);
+    return std::pair{other.x / d * scale * static_cast<double>(0.05f), other.z / d * scale * static_cast<double>(0.05f)};
 }
 
 void push_others(RuleContext& ctx, EntityId id) {
@@ -83,10 +81,18 @@ void push_others(RuleContext& ctx, EntityId id) {
     if (count > 1) std::ranges::sort(met, {}, [&](const Contact& c) { return section_order(*ctx.peek_entity(c.id)); });
     const auto uuid = self->uuid;
     const auto group = lowest(ctx, id);
+    const auto* board = ctx.active_scores();
+    const bool teams = board && !board->teams().empty();
+    // On a ladder a body pushes the others and stays where it is.
+    auto* pushed = boats::pushable(*self) && !carries(*self) && !player::on_ladder(ctx, at) ? ctx.entity(id) : nullptr;
     for (const auto& c : met) {
         const auto& other = *ctx.peek_entity(c.id);
-        if (player::on_ladder(ctx, other.position) || !team_rules::collides(ctx, uuid, other.uuid) || lowest(ctx, c.id) == group) continue;
-        part(ctx, id, c);
+        if (player::on_ladder(ctx, other.position) || (teams && !team_rules::collides(ctx, uuid, other.uuid)) || lowest(ctx, c.id) == group) continue;
+        const auto push = shove(c);
+        if (!push) continue;
+        const auto [x, z] = *push;
+        if (pushed) add(*pushed, -x, -z);
+        if (!carries(other)) add(*ctx.entity(c.id), x, z);
     }
 }
 } // namespace

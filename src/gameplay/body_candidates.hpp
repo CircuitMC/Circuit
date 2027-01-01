@@ -3,12 +3,15 @@
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
+#include <functional>
 #include <vector>
 
 namespace circuit::gameplay::detail {
 
 // Only for searches restricted to kinds with ordinary feet-cell bounds.
 std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area);
+// Only those the filter accepts. It is asked before the box and must change nothing.
+std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area, const std::function<bool(const Entity&)>& wanted);
 
 inline bool needs_wide_search(const Entity& e, bool dragon_parts) {
     return e.kind == EntityKind::giant || e.hanging() || e.slime_family() || e.kind == EntityKind::shulker ||

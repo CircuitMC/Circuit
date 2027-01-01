@@ -281,8 +281,10 @@ CIRCUIT_TEST("a summoned walking cow needs neither ground nor room") {
                    place({17, 65, 5}, blocks::glass())});
         const auto state = herd.step({walking_cow(15.9), walking_cow(17.5), walking_cow(15.5)});
         const auto& accepted = state.level(primary).entities;
+        // The first one's turn pushes the third, which then has its own turn.
+        const double pushed = 15.5 - accepted.at(2).position.x;
         require(accepted.size() == 3 && accepted[0].position.x == 15.9 && accepted[1].position.x == 17.5 &&
-                accepted[2].position.x == 15.5 && state.next_entity_id == 4,
+                pushed > 0 && pushed < .05 && state.next_entity_id == 4,
                 "the edge of the ground and a block at the head refuse nobody");
     }
 }

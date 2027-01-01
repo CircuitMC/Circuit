@@ -1244,6 +1244,18 @@ std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics:
     return touching(ctx, ctx.entities_in_cells(low, high), area);
 }
 
+std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area, const std::function<bool(const Entity&)>& wanted) {
+    const auto [low, high] = body_cells(area);
+    std::vector<EntityId> ids;
+    const auto collect = [&](const Entity& e) {
+        if (wanted(e) && entity_box(e).intersects(area)) ids.push_back(e.id);
+        return false;
+    };
+    (void)ctx.count_in_cells(low, high, 1, std::cref(collect));
+    std::ranges::sort(ids);
+    return ids;
+}
+
 std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aabb& area) {
     const auto [low, high] = body_cells(area);
     return touching(ctx, ctx.villagers_in_cells(low, high), area);
