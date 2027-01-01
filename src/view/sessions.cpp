@@ -1222,6 +1222,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
+            // Both releases remove and show nearby entities again, including
+            // the player's own experience drops. A level change cleared them.
+            if (fallen && !changed_level) view_.refresh(id, out);
             if (ghost && p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
             c.avatar->retiring |= fallen && config_.host_rules.hardcore;
         }

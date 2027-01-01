@@ -17,5 +17,5 @@
     "client/ench_curses_table",
     "observation/player_deaths"
   ],
-  "note": "Both versions matched the fall and void death message keys. The fatal fall dropped one iron pickaxe and ten redstone. Respawn restored health and food to 20 at Y -60. The client sorts the drops and masks the horizontal respawn coordinates. Other loot, inventory rules and dimensions remain outside this comparison."
+  "note": "Both versions matched the fall and void death message keys. The fatal fall dropped one iron pickaxe and ten redstone. Respawn restored health and food to 20 at Y -60. The client sorts the drops and masks the horizontal respawn coordinates. Separate observations cover drop order, spectator inventory and experience, and six kinds of creatures forgiving a dead player. The off hand drops after armor on 1.21.4 and before it on 1.21.8."
 }

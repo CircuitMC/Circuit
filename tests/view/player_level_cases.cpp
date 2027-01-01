@@ -254,6 +254,42 @@ CIRCUIT_TEST("cross-level respawn restores stable Overworld rain and thunder") {
     }
 }
 
+CIRCUIT_TEST("respawning in the same chunk removes and shows the orbs of the player's death again") {
+    // Both official servers (orb-data). Stay in range but out of pickup reach.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        h.tick({SetPlayerSpawn{player, {7, 0, 0}, 0}, ChangeExperience{player, 3, true}});
+        h.selected({});
+        h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+        const auto add = h.packet(h.bundle.protocol == 769 ? "add_experience_orb" : "add_entity");
+        const auto remove = h.packet("remove_entities");
+        std::vector<int> orbs;
+        for (const auto& frame : h.selected({add})) {
+            auto packet = protocol::open_packet(frame).value();
+            orbs.push_back(packet.fields.varint().value());
+        }
+        require(orbs.size() == 3, "three orbs from three levels");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        h.confirm(2);
+        h.tick();
+        std::vector<int> removed;
+        unsigned shown{};
+        for (const auto& frame : h.selected({remove, add})) {
+            auto packet = protocol::open_packet(frame).value();
+            if (packet.id == remove) {
+                for (auto n = packet.fields.varint().value(); n > 0; --n)
+                    removed.push_back(packet.fields.varint().value());
+            } else ++shown;
+        }
+        require(std::ranges::is_permutation(removed, orbs) && shown == orbs.size(),
+                "remove each old orb and introduce the survivors once");
+        require(h.engine->dump().overworld().entities.size() == orbs.size(), "no new drops");
+    }
+}
+
 CIRCUIT_TEST("an obstructed forced point is cleared and reports its disappearance before the fallback") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Host h(id, portal_rules);
