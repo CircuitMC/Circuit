@@ -113,7 +113,7 @@ def run(context):
 
     still = "NoAI:1b"
     context.case("a fall of eight blocks", lambda: tower(40, f"pig{{{still}", f"chicken{{{still}", f"zombie{{{still}", at="8.5 -52 8.5", then=["time set noon"]))
-    context.case("a push", lambda: tower(20, "pig{Attributes:[{id:\"minecraft:movement_speed\",base:0d}]", f"cow{{{still}", then=["data merge entity @e[tag=level0,limit=1] {Motion:[0.6d,0.4d,0.2d]}"]))
+    context.case("a push", lambda: tower(20, "armor_stand", f"cow{{{still}", then=["data merge entity @e[tag=level0,limit=1] {Motion:[0.6d,0.4d,0.2d]}"]))
     context.case("the carrier dies", lambda: tower(24, f"pig{{{still}", f"cow{{{still}", f"sheep{{{still}", then=["kill @e[tag=level0]"]))
     context.case("the middle dies", lambda: tower(24, f"pig{{{still}", f"cow{{{still}", f"sheep{{{still}", then=["kill @e[tag=level1]"]))
     context.case("the rider dies", lambda: tower(24, f"pig{{{still}", f"cow{{{still}", then=["kill @e[tag=level1]"]))
