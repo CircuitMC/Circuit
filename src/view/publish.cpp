@@ -979,7 +979,8 @@ std::map<net::ConnId, Trail::Update> Sessions::trail_updates() {
         const auto& p = players_.at(id);
         const bool grounded = client.avatar && client.avatar->previous && client.avatar->previous->on_ground;
         const float head = std::exchange(client.head, p.yaw);
-        const Trail::Pose pose{p.position, p.yaw, p.pitch, head, grounded};
+        const bool riding = client.avatar && client.avatar->previous && client.avatar->previous->vehicle.value;
+        const Trail::Pose pose{p.position, p.yaw, p.pitch, head, grounded, {}, riding};
         if (!client.trail) client.trail.emplace(pose);
         // Without viewers the next one starts at the present place.
         else if (const auto seen = followers_.find(id); seen == followers_.end() || seen->second.empty())

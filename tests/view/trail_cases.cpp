@@ -85,5 +85,24 @@ CIRCUIT_TEST("turns, landings and the head are told apart") {
     require(seen.is(trail.advance(wire, 7, pose, 1).move, "entity_position_sync"), "a jump is told in full");
     require(trail.advance(wire, 7, pose, 1).empty(), "nothing new");
 }
+
+CIRCUIT_TEST("viewers of a rider are told the turns only, and the place again after the ride") {
+    server::Wire wire(772, {});
+    Watched seen(772);
+    Trail::Pose pose{{0, -60, 0}, 0, 0, 0, true};
+    Trail trail(pose);
+    (void)trail.advance(wire, 7, pose, 2);
+    pose.riding = true;
+    for (int tick = 1; tick < 130; ++tick) {
+        pose.at.x += .01;
+        require(trail.advance(wire, 7, pose, 2).empty(), "the vehicle tells the way");
+    }
+    pose.yaw = 90;
+    auto turned = trail.advance(wire, 7, pose, 2);
+    require(seen.is(turned.move, "move_entity_rot"), "a turn on the seat");
+    pose.riding = false;
+    (void)trail.advance(wire, 7, pose, 2);
+    require(seen.is(trail.advance(wire, 7, pose, 2).move, "entity_position_sync"), "the place after getting off");
+}
 } // namespace
 } // namespace circuit::test

@@ -14,6 +14,7 @@ public:
         float yaw{}, pitch{}, head{};
         bool grounded{};
         contracts::Vec3 speed{}; // told with a full position
+        bool riding{}; // the vehicle tells the place, only turns are sent
     };
     // Empty parts are not sent.
     struct Update {
@@ -36,7 +37,7 @@ private:
     static float angle(std::uint8_t packed) noexcept { return static_cast<float>(packed) * 360.f / 256.f; }
     contracts::Vec3 base_;
     std::uint8_t yaw_{}, pitch_{}, head_{};
-    bool grounded_{};
+    bool grounded_{}, rode_{};
     std::uint32_t age_{}, updates_{};
 };
 } // namespace circuit::view

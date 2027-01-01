@@ -3,6 +3,7 @@
 #include <circuit/protocol/codec.hpp>
 #include <cmath>
 #include <string_view>
+#include <utility>
 
 namespace circuit::view {
 using contracts::Vec3;
@@ -42,7 +43,14 @@ Trail::Update Trail::advance(const server::Wire& wire, std::int32_t number, cons
     const double dx = unit(pose.at.x) - unit(base_.x), dy = unit(pose.at.y) - unit(base_.y), dz = unit(pose.at.z) - unit(base_.z);
     const auto fits = [](double d) { return d >= INT16_MIN && d <= INT16_MAX; };
     const auto yaw = packed(pose.yaw), pitch = packed(pose.pitch), head = packed(pose.head);
-    if (!fits(dx) || !fits(dy) || !fits(dz) || updates_ > full_after || grounded_ != pose.grounded) {
+    const bool alighted = std::exchange(rode_, pose.riding) && !pose.riding;
+    if (pose.riding) {
+        if (yaw != yaw_ || pitch != pitch_)
+            update.move = begin(wire, "move_entity_rot", number).angle(pose.yaw).angle(pose.pitch).boolean(pose.grounded).take();
+        base_ = pose.at;
+        yaw_ = yaw;
+        pitch_ = pitch;
+    } else if (!fits(dx) || !fits(dy) || !fits(dz) || updates_ > full_after || grounded_ != pose.grounded || alighted) {
         update.move = begin(wire, "entity_position_sync", number)
             .f64(pose.at.x).f64(pose.at.y).f64(pose.at.z).f64(pose.speed.x).f64(pose.speed.y).f64(pose.speed.z)
             .f32(pose.yaw).f32(pose.pitch).boolean(pose.grounded).take();
