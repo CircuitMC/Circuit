@@ -576,7 +576,7 @@ int main() {
         write(file, part);
         write(root / other, tail);
         require(joined != load().value().fingerprint(), "NUL in a disabled function cannot imitate a second file");
-        const std::string large((1u << 20) + 1, '#');
+        const std::string large((16u << 20) + 1, '#');
         write(file, large);
         require(!load(), "refuse oversized directory source");
         const auto archive = dir.path / "too-large.zip";

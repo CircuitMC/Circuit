@@ -388,8 +388,8 @@ Result Projection::project(const Json& node, Kind kind) const {
             {{"type", identifier}, {"fluids", reference}}, {{"vehicle", empty}},
         });
     case position_provider: return fields({optional("offset", real), {"type", identifier}});
-    case velocity: return fields({{"base", real}});
-    case horizontal_velocity: return fields({{"movement_scale", real}});
+    case velocity: return fields({optional("base", real)});
+    case horizontal_velocity: return fields({optional("movement_scale", real)});
     case flag: return fields({optional("is_flying", boolean), optional("is_on_ground", boolean)});
     case motion: return choice({{{"horizontal_speed", minimum}}, {{"fall_distance", minimum}}});
     case minimum: return fields({{"min", precise}});

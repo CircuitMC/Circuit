@@ -2130,6 +2130,8 @@ std::expected<ServerData, std::string> load_server_data(const contracts::Version
     if (!loaded || options.vanilla_jar.empty() || !options.packs.empty()) return loaded;
     if (!loaded->packs) return std::unexpected("missing operator pack");
     auto packets = project_registries(bundle.protocol, *loaded->packs, loaded->registries);
+    // A world that knew the entries of a pack keeps their numbers without it.
+    if (!packets && loaded->pack_registries) return loaded;
     if (!packets) return std::unexpected(packets.error());
     loaded->complete_.emplace(loaded->packs->packs().front().sha256, loaded->registries, std::move(*packets), std::nullopt);
     return loaded;

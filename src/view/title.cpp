@@ -333,9 +333,10 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
                         if (!resolve) return syntax("argument.component.invalid", cursor);
                         return (*resolve)(*whole);
                     }
+                    // A fault of a style counts where the plain form skips the field.
                     if (!component || protocol::nbt::canonical(*component) != protocol::nbt::canonical(*whole))
                         component = std::move(whole);
-                }
+                } else if (!fault.style.empty()) component.reset();
             }
             if (!component) return std::unexpected(invalid_literal(*parsed, args, cursor, modern, fault));
             return std::move(*component);
@@ -352,5 +353,30 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
         return syntax("command.unknown.argument", cursor + (args.size() > 1));
     }
     return syntax("argument.component.invalid", cursor);
+}
+
+std::optional<command_feedback::CommandError>
+message_fault(const server::Wire& wire, std::string_view command, std::size_t start) {
+    const auto word = [&](std::size_t at) { // the start of the next argument
+        at = command.find(' ', at);
+        return at == command.npos ? command.size() : at + 1;
+    };
+    const ResolveText shown = [](const Tag&) { return Tag::string(""); };
+    const auto root = command.substr(start, command.find(' ', start) - start);
+    auto at = word(start);
+    if (root == "title") {
+        at = word(at);
+        if (const auto packet = title_update(wire, command.substr(at), at, &shown); !packet) return packet.error();
+        return {};
+    }
+    if (root == "tellraw") at = word(at);
+    else if (root == "bossbar") {
+        const auto verb = command.substr(at, command.find(' ', at) - at);
+        at = word(word(at));
+        if (verb == "set" && command.substr(at).starts_with("name ")) at = word(at);
+        else if (verb != "add") return {};
+    } else return {};
+    if (const auto text = command_component(command.substr(at), at, wire.protocol() == 772, &shown); !text) return text.error();
+    return {};
 }
 } // namespace circuit::view

@@ -183,6 +183,14 @@ struct CommandSource {
     // runs the called functions itself, one line after the other.
     const CallFrame* start{};
     bool split_calls{};
+    // What is left of the rule maxCommandChainLength for a chain of commands.
+    // Every modifier of execute takes one, and the command another one for
+    // each source; `free` tells that a line took nothing, like a return.
+    struct Chain {
+        std::size_t left{};
+        bool free{};
+    };
+    Chain* chain{}; // none: this command is a chain of its own
     bool scripted{}; // the line of a function, whose calls may name no function
     // Available only on an authorized v15 command path.
     bool settings{};

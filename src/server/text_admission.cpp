@@ -410,7 +410,7 @@ private:
             if (context_.synced && context_.synced("dialog")) return context_.id_of && context_.id_of("dialog", dialog->text()).has_value();
         } else {
             const auto* entries = synced_registries(codec_.protocol());
-            if (!entries || !dialog::definition({*entries}, *dialog)) return false;
+            return entries && dialog::definition({*entries}, *dialog).has_value();
         }
         kept.reset();
         return true;

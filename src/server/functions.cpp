@@ -2339,6 +2339,14 @@ struct Plan {
     std::int32_t fill_limit;
     std::int64_t day_time;
     std::size_t step_limit, visits{};
+    CommandSource::Chain* chain{}; // see CommandSource
+    bool cut{};                    // at the end of the chain
+    bool pay() {
+        if (!chain) return true;
+        if (!chain->left) return !(cut = true);
+        --chain->left;
+        return true;
+    }
     std::optional<std::size_t> fork_limit{};
     CommandReport report{};
     const Invocation* root_invocation{};
@@ -3016,8 +3024,10 @@ struct Plan {
             if (call->id >= programs.size() || !programs[call->id].error.empty()) return false;
             const auto& program = programs[call->id];
             if (program.tag && program.steps.empty()) return false;
+            if (!pay()) return false;
             auto value = invoke(program, frame, true, false);
             if (!value) return std::unexpected(value.error());
+            if (cut) return false;
             if (*value && (**value).pending) {
                 const auto receipt = (**value).pending;
                 if (report.placements.at(receipt - 1).function.conditional)
@@ -4287,6 +4297,15 @@ struct Plan {
         return {};
     }
 
+    // Returns, missing functions and empty tags take nothing from the chain.
+    bool costs_nothing(const Step& step) const {
+        if (std::holds_alternative<LiteralReturn>(step.action)) return true;
+        if (const auto* failure = std::get_if<CommandFailure>(&step.action)) return failure->key == "arguments.function.unknown";
+        const auto* call = std::get_if<std::size_t>(&step.action);
+        if (!call) return false;
+        return *call >= programs.size() || !programs[*call].error.empty() || (programs[*call].tag && programs[*call].steps.empty());
+    }
+
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
         return collect(step, std::span(&frame, 1), 0, top);
     }
@@ -4321,6 +4340,11 @@ struct Plan {
                 }
                 return ok;
             }
+            // A function condition counts once for each source, where it runs.
+            if (!function_test(modifier) && !pay()) {
+                if (top) report.reply = Reply::skipped;
+                return {};
+            }
             const auto* player = std::get_if<ExecutionPlayer>(&modifier);
             const auto* relation = std::get_if<Relation>(&modifier);
             if ((player && player->group) || (relation && *relation == Relation::passengers)) {
@@ -4351,6 +4375,10 @@ struct Plan {
                 std::size_t size{};
                 for (auto& current : frames) {
                     const auto match = modify(modifier, current);
+                    if (cut) {
+                        if (top) report.reply = Reply::skipped;
+                        return {};
+                    }
                     if (pending_guard) {
                         const auto gate = *std::exchange(pending_guard, std::nullopt);
                         if (!match || !guard || current.forwarding || frames.size() != 1 ||
@@ -4421,7 +4449,10 @@ struct Plan {
             frames = frames.first(1);
         const bool group = frames.size() > 1;
         if (top && group) report.reply = Reply::group;
+        const bool free = costs_nothing(step);
+        if (free && top && chain) chain->free = true;
         for (const auto& branch : frames) {
+            if (cut || (!free && !pay())) break;
             const bool record = source.block_source && top;
             if (record) block_result.reset();
             if (auto ok = action(step, branch, top && !group, top && group); !ok) return ok;
@@ -4818,7 +4849,7 @@ struct Plan {
                         if (*returned) scope.answer = FunctionExit{false, 0, scope.branch->receipt};
                     }
                 } else if (auto ok = collect(child, frame, false); !ok) return ok;
-                if (scope.answer) break;
+                if (scope.answer || cut) break;
             }
             if (scope.branch) scope.answer = FunctionExit{false, 0, scope.branch->receipt};
             if (!scope.answer || scope.answer->failed_call) return {};
@@ -4845,7 +4876,7 @@ struct Plan {
                 if (++report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
                 const auto id = std::get<std::size_t>(step.action);
                 if (auto ok = member(programs[id]); !ok) return std::unexpected(ok.error());
-                if (failed || (first && result)) break;
+                if (failed || cut || (first && result)) break;
             }
         }
         return result;
@@ -6634,10 +6665,10 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     const auto& index = index_ ? *index_ : empty;
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
-    // The interpreter counts the lines of its calls itself.
     Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
-              std::min({max_steps, source.split_calls ? max_steps : static_cast<std::size_t>(std::max(1, chain)),
-                        source.work ? source.work->left() + 1 : max_steps})};
+              source.work ? std::min(max_steps, source.work->left() + 1) : max_steps};
+    CommandSource::Chain own{static_cast<std::size_t>(std::clamp(chain, 1, 65536))};
+    plan.chain = source.chain ? source.chain : &own;
     plan.root = root;
     plan.called = called;
     Invocation invocation;

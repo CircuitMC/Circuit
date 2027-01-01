@@ -429,7 +429,7 @@ struct Script {
     BlockSource& source;
     Codecs& codecs;
     const Blob& speaker;
-    std::size_t steps;
+    CommandSource::Chain chain;
     bool cut{}; // by the work of all functions of the tick
 
     static std::string_view called(std::span<const std::string_view> words) {
@@ -492,9 +492,8 @@ struct Script {
                 leave({});
                 continue;
             }
-            if (!steps || stack.size() > max_calls || expanded > max_expanded) return {};
+            if (!chain.left || stack.size() > max_calls || expanded > max_expanded) return {};
             if (cut = source.work.spent(); cut) return {};
-            --steps;
             source.work.take(1);
             const auto* line = &(*body.lines)[top.next];
             if (body.expanded && top.macro < body.expanded->size() && (*body.expanded)[top.macro].first == top.next)
@@ -513,6 +512,7 @@ struct Script {
             }
             if (const auto id = called(words); !id.empty())
                 if (auto members = data.functions.members(named(id)); !members.empty()) {
+                    --chain.left;
                     push({.members = std::move(members), .start = top.call.start});
                     continue;
                 }
@@ -521,7 +521,11 @@ struct Script {
             memory.name = speaker;
             memory.track = false;
             LineResult result;
+            const auto before = chain.left;
+            chain.free = false;
             (void)invoke(data, source, memory, codecs, {true, top.call.start ? &*top.call.start : nullptr, this, &result});
+            // A command that the planner did not reach counts as well.
+            if (chain.left == before && !chain.free) --chain.left;
             const bool forwards = !result.calls.empty() && result.calls.front().forwards;
             for (auto& call : result.calls | std::views::reverse) push(std::move(call));
             if (forwards) continue;
@@ -681,7 +685,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         return reply(source, memory, successes, successes ? "Command completed" : "Command failed");
     };
     const auto chain = source.rules.find("maxCommandChainLength");
-    Script fresh{data, source, codecs, memory.name, static_cast<std::size_t>(std::clamp(chain == source.rules.end() ? 65536 : chain->second, 0, 65536))};
+    Script fresh{data, source, codecs, memory.name, {static_cast<std::size_t>(std::clamp(chain == source.rules.end() ? 65536 : chain->second, 1, 65536))}};
     auto& script = from.script ? *from.script : fresh;
     // Functions of this tick have done all they may. Whoever started this one
     // reads it; for the schedule, operators do from time to time.
@@ -730,6 +734,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     if (const auto id = Script::called(words); !id.empty() && !from.receipt && !from.result)
         if (auto members = data.functions.members(Script::named(id)); !members.empty()) {
             std::vector<CommandReport::Call> calls;
+            --script.chain.left;
             calls.push_back({.members = std::move(members), .start = from.start ? std::optional(*from.start) : std::nullopt});
             return run(std::move(calls), 0, false);
         }
@@ -782,6 +787,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     if (metered) caller.work = &source.work;
     caller.start = from.start;
     caller.split_calls = true;
+    caller.chain = &script.chain;
     caller.scripted = from.script != nullptr;
     caller.settings = caller.allow_default_mode = true;
     caller.force_game_mode = world.force_game_mode();

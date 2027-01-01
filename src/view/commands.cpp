@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "pack_answer.hpp"
+#include "title.hpp"
 #include "waypoint_edit.hpp"
 #include "command_point.hpp"
 #include "zombie_summon.hpp"
@@ -1102,6 +1103,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 }
                 if (start && config_.data && config_.data->packs && (statement.starts_with("give ") || statement.starts_with("clear ")))
                     if (const auto fault = inventory_fault(text, start, wire_, &*config_.data->packs)) {
+                        const auto reply = diagnostic(text, *fault, bundle_.protocol == 772);
+                        out.send(sender.id, wire_.system_chat(reply.message));
+                        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+                        return;
+                    }
+                if (start)
+                    if (const auto fault = message_fault(wire_, text, start)) {
                         const auto reply = diagnostic(text, *fault, bundle_.protocol == 772);
                         out.send(sender.id, wire_.system_chat(reply.message));
                         if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
