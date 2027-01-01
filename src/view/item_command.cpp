@@ -6,6 +6,7 @@
 #include "command_point.hpp"
 #include "data_command.hpp"
 #include "command_feedback.hpp"
+#include "operation_feedback.hpp"
 #include "../server/command_target.hpp"
 #include "entity_data.hpp"
 #include "../server/server_data.hpp"
