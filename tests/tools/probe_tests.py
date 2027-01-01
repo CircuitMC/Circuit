@@ -271,6 +271,18 @@ class Encounters(Work):
             self.assertEqual(len(dry(known["end/chorus"], version, tree)), 134)
             self.assertEqual(len(known["end/chorus"].module().layout("dense")[0]), 381)
 
+    def test_end_travel(self):
+        from unittest.mock import patch
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            frame = {"item_frame": [{"Item": {"id": "minecraft:elytra"}, "Pos": [5, 90, 5], "UUID": [1, 2, 3, 4]}]}
+            distances = {"origin": 96, "east": 0, "south": 135}
+            with patch.object(nbt, "read", return_value={"data": {"contents": {"city": {"ranges": distances}}}}):
+                self.assertEqual(len(dry(known["end/ship"], version, tree, frame, spawns=["item_frame"])), 1)
+            gates = {side: {"exit_portal": [x, 80, 0]} for side, x in (("east", 1024), ("west", -1024))}
+            self.assertEqual(len(dry(known["end/portals"], version, tree, gates)), 8)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"

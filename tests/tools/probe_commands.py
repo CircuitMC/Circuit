@@ -158,7 +158,7 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
         def rows(self):
             count, self.marks = self.marks, 0
             return [("rx", "system_chat", {"content": encounter.MARK})] * count + [
-                ("rx", "spawn_entity", {"entityId": i + 1, "type": i}) for i in range(len(spawns))
+                ("rx", "spawn_entity", {"entityId": i + 1, "type": i, "objectUUID": "00000001-0000-0002-0000-000300000004"}) for i in range(len(spawns))
             ] + [("rx", "explosion", {})]
 
         def __getattr__(self, key):
@@ -205,7 +205,7 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
             self.setup(command)
             if answers and (value := answers(command)) is not None:
                 return value
-            if command.startswith("data get block "):
+            if "data get block " in command:
                 return ["Block has the following block data: {Items: []}"]
             if command.endswith(" UUID"):
                 return ["alice has the following entity data: [I; 1, 2, 3, 4]"]
