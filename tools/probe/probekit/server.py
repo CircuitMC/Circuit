@@ -331,7 +331,9 @@ class CircuitServer(Server):
     kind = "circuit"
     CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
     # Refusals that only say 'not in this tick'.
-    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
+    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source|Wait for the current")
+
+    EACH = re.compile(r"execute as (@e(?:\[\S*\])?) ")
 
     def __init__(self, version, work, binary, jar, builtin=None, turns=False, **options):
         super().__init__(version, work, **options)
@@ -423,7 +425,14 @@ class CircuitServer(Server):
                 time.sleep(0.05 * (attempt + 1))
             if self.frozen and attempt:
                 self.raw("tick freeze")
+            if asking and not answer and self.turns and self.frozen:
+                self.step(2)   # some commands answer once the tick has run them
+                answer = self._heard()
             refusal = [line for line, refused in answer if refused]
+            if asking and not answer and (nobody := self.EACH.match(command)) and \
+                    self.ask(f"execute if entity {nobody[1]}") == ["Test failed"]:
+                result.append([])   # the command ran for nobody, and the game says nothing either
+                continue
             if refusal or (asking and not answer):
                 # Silence is no answer: a command that Circuit drops would agree with an official command
                 # that prints nothing. Many setup commands succeed silently, and they prove nothing.
@@ -435,8 +444,11 @@ class CircuitServer(Server):
         client = self._operator()
         client.skip()   # and no marker first: with a frozen clock that would open the next tick
         client.send("chat_command", command=command)
+        return self._heard()
+
+    def _heard(self):
         answer = []
-        for kind, packet, params in client.rows():
+        for kind, packet, params in self._operator().rows():
             if kind == "rx" and packet == "system_chat":
                 content = simple(params["content"])
                 text = render(content, self.language)
@@ -451,10 +463,11 @@ class CircuitServer(Server):
         handled, then two ticks have to pass."""
         early = f"{mark.removesuffix('-end')}-early"
         sender = client
+        if self.frozen and self.turns and client is not self.operator:
+            client.request(op="settle")
+            self.step(3)   # one takes the input, the next ones show what it did
         if "operators" in self.settings and client is not self.operator:
             client.request(op="settle")
-            if self.frozen and self.turns:
-                self.step(3)   # one takes the input, the next ones show what it did
             sender = self._operator()
         sender.send("chat_command", command=f"say {early}")
         client.until(early)
