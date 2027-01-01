@@ -724,6 +724,28 @@ public:
         out = std::move(c);
         return {};
     }
+    // Heads and enchanting tables store their names separately. A head
+    // also has its own profile and sound (loot/kept_data).
+    std::expected<void, std::string> save_placed(const contracts::ComponentPatch& patch, std::string_view type, Tag& saved) const {
+        const bool head = type == "skull", table = type == "enchanting_table";
+        std::optional<Tag> name;
+        Tag fields;
+        if (auto ok = save(patch, std::nullopt, fields, head || table ? &name : nullptr); !ok) return ok;
+        if (name) saved.set(head ? "custom_name" : "CustomName", std::move(*name));
+        if (head) {
+            auto rest = Tag::compound();
+            for (std::size_t i = 0; i < fields.keys().size(); ++i) {
+                const auto& key = fields.keys()[i];
+                if (key == "minecraft:profile" || key == "minecraft:note_block_sound")
+                    saved.set(key.substr(10), fields.items()[i]);
+                else rest.set(key, fields.items()[i]);
+            }
+            fields = std::move(rest);
+        }
+        // Only 1.21.8 includes the empty map in the default record.
+        if ((!head && !table) || !fields.keys().empty()) saved.set("components", std::move(fields));
+        return {};
+    }
     // The stack an item tag ("id", "count", "components") describes; an error
     // names the unsupported content.
     std::expected<contracts::ItemStack, std::string> stack(const Tag& item, nested::Cursor cursor = {}) const {
@@ -3353,6 +3375,32 @@ private:
         return true;
     }
 
+    // A placed head or enchanting table stores its name outside the component
+    // map (clicking_keepsakes). Mining needs the item form again. Keep the
+    // whole record opaque if any field would be lost on the next export.
+    contracts::ComponentPatch placed_components(BlockState block, const Tag& kept) const {
+        if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules) return {};
+        const auto type = gameplay::registry::block_entity_type(block.registry_state());
+        if (type != "skull" && type != "enchanting_table") return {};
+        const auto* components = kept.find("components");
+        if (components && components->type() != TagType::compound) return {};
+        auto fields = components ? *components : Tag::compound();
+        if (const auto* name = kept.find(type == "skull" ? "custom_name" : "CustomName"))
+            fields.set("minecraft:custom_name", *name);
+        if (type == "skull") {
+            for (const auto* key : {"profile", "note_block_sound"})
+                if (const auto* field = kept.find(key)) fields.set("minecraft:" + std::string(key), *field);
+        }
+        auto patch = content_.patch(&fields);
+        if (!patch || patch->damage || patch->rest.empty()) return {};
+        auto saved = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+        if (!content_.save_placed(patch->rest, type, saved)) return {};
+        // Older Circuit exports also wrote the empty map on 1.21.4.
+        if (components && components->keys().empty() && !saved.find("components")) saved.set("components", *components);
+        if (protocol::nbt::canonical(saved) != kept) return {};
+        return std::move(patch->rest);
+    }
+
     std::expected<void, std::string> read_block_entity(ChunkPos chunk, const Tag& be, const std::string& where) {
         const auto id = text(be, "id").value_or("");
         const auto position = saved_position(be);
@@ -3699,14 +3747,16 @@ private:
             auto kept = Tag::compound();
             for (std::size_t i = 0; i < be.keys().size(); ++i)
                 if (be.keys()[i] != "x" && be.keys()[i] != "y" && be.keys()[i] != "z") kept.set(be.keys()[i], be.items()[i]);
+            kept = protocol::nbt::canonical(kept);
             protocol::Writer w;
-            protocol::nbt::write_network(w, protocol::nbt::canonical(kept));
+            protocol::nbt::write_network(w, kept);
             if (w.bytes().size() > BlockEntity::max_saved_bytes) {
                 unsupported("block entity " + id, 1, std::format("{} bytes of data", w.bytes().size()));
                 return {};
             }
             out.kind = BlockType::other;
-            out.saved = contracts::Blob(w.take());
+            out.components = placed_components(*block, kept);
+            if (out.components.empty()) out.saved = contracts::Blob(w.take());
             if (!block_entities_.emplace(pos, std::move(out)).second) return std::unexpected(std::format("{}: duplicate block entity", where));
             ++report().block_entities;
             return {};
@@ -6424,18 +6474,9 @@ private:
             } else if (const auto state = at(pos); state.is(BlockType::other)) {
                 if (!gameplay::registry::block_entity_type(state.registry_state()).empty())
                     t = default_block_entity(state.registry_state(), bundle_.schema.content_release);
-                // What it keeps of its item. An enchanting table and a head
-                // have a name of their own (clicking_keepsakes).
                 if (!be.components.empty()) {
                     const auto type = gameplay::registry::block_entity_type(state.registry_state());
-                    const bool table = type.ends_with("enchanting_table"), head = type.ends_with("skull");
-                    std::optional<Tag> name;
-                    Tag extra;
-                    if (auto ok = content_.save(be.components, std::nullopt, extra, table || head ? &name : nullptr); !ok) ++refused_[ok.error()];
-                    else {
-                        if (name) t.set(table ? "CustomName" : "custom_name", std::move(*name));
-                        t.set("components", std::move(extra));
-                    }
+                    if (auto ok = content_.save_placed(be.components, type, t); !ok) ++refused_[ok.error()];
                 }
             }
             t.set("x", Tag::int_(pos.x));

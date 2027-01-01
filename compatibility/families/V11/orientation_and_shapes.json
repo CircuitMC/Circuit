@@ -12,8 +12,7 @@
     "placement/clicks"
   ],
   "deviations": [
-    "test blocks and test instance blocks are not placed",
-    "operators do not change the level of a light block by clicking it"
+    "test blocks and test instance blocks are not placed"
   ],
-  "note": "Pillars along the clicked face's axis, stairs facing the player and in the clicked half, slabs in the clicked half and doubled, facing blocks toward the player or out of the clicked face, connectors and stairs with their neighbors' shapes, waterlogged in water sources, as both official servers do; every placed state checked against a report of every block item, which are all placed (circuit-reference-rules-v15)"
+  "note": "Pillars follow the clicked face's axis. Stairs face the player's way. Other blocks face the player or point out of the clicked face. Stairs and slabs take the clicked half, and slabs can double. Connectors and stairs take their neighbors' shapes. Waterloggable blocks retain source water. Under circuit-reference-rules-v15 Circuit places every item the official servers place in the placement report. Operators in creative mode can cycle a light block from level 15 back to 0."
 }
