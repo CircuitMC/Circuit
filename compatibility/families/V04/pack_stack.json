@@ -8,9 +8,9 @@
   "evidence": "none",
   "note": "Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags.",
   "deviations": [
-    "Runtime selection and /reload are limited to v15 worlds without a built-in experiment. Only configured external files can be enabled or disabled.",
-    "Filters accept a bounded ASCII subset of Java patterns including simple character classes and ranges. Nested classes, intersections, groups, alternatives, counted repetitions, lookarounds and backreferences are rejected.",
-    "A verified server pack allows one built-in experiment. Other overlays cannot be combined with it. Selection and synchronization do not establish experimental gameplay."
+    "Runtime selection and /reload are limited to v15 worlds. A reload cannot change what the generator keeps.",
+    "Filters accept a bounded ASCII subset of Java patterns with classes, groups, alternatives and counted repetitions. Possessive quantifiers, lookarounds, inline flags and backreferences are rejected.",
+    "Selection and synchronization of built-in experiments do not establish experimental gameplay."
   ],
   "profile_cases": {
     "minecart_improvements": "observation/profiles/minecart_improvements/metadata",
