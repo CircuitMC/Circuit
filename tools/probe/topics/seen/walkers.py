@@ -128,15 +128,6 @@ def run(context):
                               ("arrow", "arrow", ""), ("experience_orb", "experience_orb", "Value:1,"), ("egg", "egg", ""),
                               ("firework_rocket", "firework_rocket", ""), ("ender_pearl", "ender_pearl", ""), ("wind_charge", "wind_charge", "")):
         told(f"falling {name}", 60, f"?summon {kind} 16.5 -45 16.5 {{{extra}UUID:[I;0,0,0,1]}}")
-    body = 'attributes:[{id:"minecraft:movement_speed",base:0.0}],UUID:[I;0,0,0,1],Tags:["it"]'
-    for kind in ("cow", "zombie", "villager", "horse"):
-        spawn = f"?summon {kind} 16.5 -60 16.5 {{{body}}}"
-        for name, event in (("hurt", "?damage @e[tag=it,limit=1] 1"),
-                            ("pushed", "?data modify entity @e[tag=it,limit=1] Motion set value [0.4d,0.0d,0.0d]"),
-                            ("thrown up", "?data modify entity @e[tag=it,limit=1] Motion set value [0.1d,0.5d,0.0d]")):
-            # Three tries meet other ticks of the interval.
-            for n in range(3):
-                told(f"{kind} {name} {n}", 50, spawn, "?say wait", event)
     server.setup("fill 10 -60 16 22 -60 16 powered_rail[shape=east_west]", "fill 10 -61 16 22 -61 16 redstone_block")
     told("rolling minecart", 90, "?summon minecart 11.5 -59.9375 16.5 {UUID:[I;0,0,0,1],Motion:[0.3d,0.0d,0.0d]}")
     server.setup("fill 10 -60 16 22 -60 16 air", "fill 10 -61 16 22 -61 16 stone", "setblock 10 -60 16 water")
@@ -167,3 +158,14 @@ def run(context):
     context.case("cow at rest in a frozen world for 10 seconds", lambda: during(10, "tick freeze"))
     context.case("cow moved in a frozen world", lambda: during(1, "?tp @e[tag=it,limit=1] ~1 ~ ~"))
     context.case("cow after the frozen world", lambda: during(4, "tick unfreeze"))
+    server.ask("kill @e[type=!player]")
+    time.sleep(1.4)
+    body = 'attributes:[{id:"minecraft:movement_speed",base:0.0}],UUID:[I;0,0,0,1],Tags:["it"]'
+    for kind in ("cow", "zombie", "villager", "horse"):
+        spawn = f"?summon {kind} 16.5 -60 16.5 {{{body}}}"
+        for name, event in (("hurt", "?damage @e[tag=it,limit=1] 1"),
+                            ("pushed", "?data modify entity @e[tag=it,limit=1] Motion set value [0.4d,0.0d,0.0d]"),
+                            ("thrown up", "?data modify entity @e[tag=it,limit=1] Motion set value [0.1d,0.5d,0.0d]")):
+            # Three tries meet other ticks of the interval.
+            for n in range(3):
+                told(f"{kind} {name} {n}", 50, spawn, "?say wait", event)
