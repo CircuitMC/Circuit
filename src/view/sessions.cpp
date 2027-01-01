@@ -3,6 +3,7 @@
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
+#include "../gameplay/entity_travel.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <numbers>
@@ -950,7 +951,11 @@ std::pair<float, float> vehicle_angles(const gameplay::Entity& body) {
         const auto pose = body.animal_traits();
         return {pose.yaw, pose.pitch};
     }
-    return {body.mob().yaw, body.mob().pitch};
+    // /ride seats a player on a body of any kind.
+    if (body.kind == gameplay::EntityKind::ender_dragon) return {body.dragon().yaw, body.dragon().pitch};
+    const float pitch = body.has_ground_body() ? body.hostile_mob().pitch : body.undead_family() ? body.undead().pitch :
+                        body.fish_family() ? body.fish().pitch : body.kind == gameplay::EntityKind::endermite ? body.endermite().pitch : 0.f;
+    return {gameplay::detail::travel::yaw(body), pitch};
 }
 } // namespace
 
