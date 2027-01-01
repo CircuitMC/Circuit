@@ -9,6 +9,7 @@
 #include <circuit/gameplay/editor_cell.hpp>
 #include "../view/storage_path.hpp"
 #include "../view/inventory_line.hpp"
+#include "../view/command_node.hpp"
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
@@ -1657,7 +1658,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         return step;
     }
     if (args.front() == "gamerule" || args.front() == "difficulty" || args.front() == "defaultgamemode") {
-        const bool minecarts = packs && packs->builtin_experiment() == "minecart_improvements";
+        const bool minecarts = packs && data::selects_experiment(packs->builtin_experiment(), "minecart_improvements");
         auto setting = parse_setting(args, bundle, minecarts);
         if (!setting) return std::unexpected("invalid rule, difficulty or game mode");
         if (const auto* rule = std::get_if<SetGameRule>(&setting->value); rule && !setting->query) {
@@ -1886,6 +1887,7 @@ struct Program {
     std::size_t work{}, depth{1};
     std::string error;
     bool tag{}, macro{}, forbidden{};
+    bool mistaken{}; // official servers leave the function out as well
 
     void reject(std::size_t line, std::string_view reason) {
         if (error.empty()) error = std::format("{} {} {}", tag ? "member" : "line", line, reason);
@@ -2097,6 +2099,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 // A function file cannot call the level-three tracer. Such
                 // a file is absent even to an operator asking to trace it.
                 program.forbidden = words.size() >= 2 && words[0] == "debug" && words[1] == "function";
+                program.mistaken = view::unknown_command(bundle, text);
                 program.reject(line, step.error());
                 break;
             }
@@ -2144,7 +2147,8 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
         if (dependencies[i].pending && program.error.empty()) program.error = "recursive function chain";
-        if (!program.error.empty()) index->notes.push_back(std::format("function {} disabled ({})", name, program.error));
+        if (!program.error.empty())
+            index->notes.push_back(std::format("{} {} disabled ({})", program.mistaken ? "broken function" : "function", name, program.error));
         else if (program.tag) ++index->tags;
         else ++index->available;
     }

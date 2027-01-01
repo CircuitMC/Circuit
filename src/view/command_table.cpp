@@ -78,6 +78,27 @@ std::vector<Row> parse_table(std::string_view text) {
 }
 } // namespace
 
+bool unknown_command(const contracts::VersionBundle& bundle, std::string_view line) {
+    static const auto legacy = parse_table(legacy_tree), modern = parse_table(modern_tree);
+    if (bundle.protocol != 772 && bundle.protocol != 769) return false;
+    const auto& rows = bundle.protocol == 772 ? modern : legacy;
+    const auto trimmed = line.find_last_not_of(' ');
+    line = line.substr(0, trimmed == line.npos ? 0 : trimmed + 1);
+    for (std::int32_t at = 0;;) {
+        if (rows[at].node.redirect >= 0) at = rows[at].node.redirect;
+        const auto& children = rows[at].node.children;
+        const auto space = line.find(' ');
+        const auto word = line.substr(0, space);
+        const auto next = std::ranges::find(children, word, [&](auto i) { return std::string_view(rows[i].node.name); });
+        // An argument can carry the same name as the word. Its flag is two.
+        if (next == children.end() || (rows[*next].node.flags & 3) != 1)
+            return std::ranges::none_of(children, [&](auto i) { return (rows[i].node.flags & 3) == 2; });
+        at = *next;
+        if (space == line.npos) return !(rows[at].node.flags & 4);
+        line.remove_prefix(space + 1);
+    }
+}
+
 // The smaller menu uses the same loot parsers as the full operator tree.
 // This branch has no redirects and no extra permission levels below its root.
 void append_loot_arguments(const contracts::VersionBundle& bundle, std::vector<Node>& nodes, std::int32_t root) {
