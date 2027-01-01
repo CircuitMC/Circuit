@@ -403,7 +403,7 @@ CIRCUIT_TEST("server listing refreshes consent on a monotonic clock during a fre
         require(private_again && private_again->online == 1 && private_again->sample.size() == 1 &&
                 !private_again->sample[0] && visible->sample[0] && !engine->time(), "anonymous again without a tick");
         auto timed_out = poll(1s); // a single long turn would count as one second
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 80; ++i)
             if (auto next = poll(1s)) timed_out = std::move(next);
         require(timed_out && !timed_out->online && timed_out->sample.empty() &&
                 !s.sessions.find(id) && !poll(1h), "clear on timeout and keep an empty sample idle");

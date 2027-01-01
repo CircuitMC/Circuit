@@ -158,23 +158,24 @@ CIRCUIT_TEST("cracks reach a viewer less than 32 blocks from the corner of the b
 CIRCUIT_TEST("a walking player digs what both ends of the step reach") {
     for (auto version : versions) {
         Dig h(version);
-        const auto moss = BlockState::registered(
-            registry::block(registry::find_block(h.bundle.schema.content_release, "slime_block").value()).default_state);
-        // From x 0.5 the sixth block is in reach, the seventh only after the step.
-        constexpr BlockPos near{5, 0, 0}, far{6, 0, 0};
-        h.tick({place(near, moss), place(far, moss)});
-        require(!h.engine->block(level, near)->is_air() && !h.engine->block(level, far)->is_air(), "two blocks that break at once");
-        require(h.sessions.find(h.id)->position.x == 0.5, std::format("starts at {}", h.sessions.find(h.id)->position.x));
-        h.move(0.7);
+        h.command("gamemode creative");
+        h.tick();
+        // A creative player reaches six blocks: the first one from x 0.5, the second only from x 1.2.
+        constexpr BlockPos near{6, 0, 0}, far{7, 0, 0};
+        h.tick({place(near, h.dirt()), place(far, h.dirt())});
+        h.tick();
+        const auto air = [&](BlockPos at) { return h.engine->block(level, at)->is_air(); };
+        require(!air(near) && !air(far) && h.sessions.find(h.id)->position.x == 0.5, "two blocks in front of the player");
+        h.move(1.2);
         h.dig(0, near);
         h.dig(0, far);
         h.tick();
-        require(h.engine->block(level, near)->is_air(), "the step and the dig share a tick");
-        require(!h.engine->block(level, far)->is_air(), "the step alone does not extend the reach");
-        h.move(0.9);
+        require(air(near), "the step and the dig share a tick");
+        require(!air(far), "the step alone does not extend the reach");
+        h.move(1.4);
         h.dig(0, far);
         h.tick();
-        require(h.engine->block(level, far)->is_air(), "once there, it does");
+        require(air(far), "once there, it does");
     }
 }
 } // namespace
