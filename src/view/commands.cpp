@@ -978,7 +978,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.
-        if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out);
+        if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out, &engine);
         if (result && result->forced) {
             auto& marks = *result->forced;
             forced_ = std::move(marks.columns);
@@ -1296,7 +1296,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             read_hud(sender.id, std::move(data_reply), out);
             return;
         case Reply::score_read:
-            if (!result->last_score) read_hud(sender.id, *result->query, out);
+            if (!result->last_score) read_hud(sender.id, *result->query, out, &engine);
             return;
         case Reply::stored_placement:
         case Reply::score: return; // report success or failure only when committed

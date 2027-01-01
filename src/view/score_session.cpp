@@ -66,10 +66,10 @@ protocol::nbt::Tag Sessions::holder_name(std::string_view holder, const runtime:
     return score_feedback::holder_label(holder, std::move(name), modern);
 }
 
-void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuery& query) const {
+void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuery& query, const runtime::Engine* engine) const {
     const auto reply = server::score_query(scores_->board(), query);
     if (target && official_scores()) {
-        const score_feedback::Names names{scores_->board(), [&](auto holder) { return holder_name(holder, nullptr); },
+        const score_feedback::Names names{scores_->board(), [&](auto holder) { return holder_name(holder, engine); },
                                           bundle_.protocol == 772, &tables_};
         const auto lines = score_feedback::answer(query, reply, names);
         if (!lines.empty()) {
@@ -97,9 +97,9 @@ void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuer
     score_reply(target, out, std::move(text));
 }
 
-void Sessions::read_hud(Peer sender, HudQuery query, net::Outbox& out) {
+void Sessions::read_hud(Peer sender, HudQuery query, net::Outbox& out, const runtime::Engine* engine) {
     if (score_requests_.empty() && bar_requests_.empty() && storage_requests_.empty() && placement_requests_.empty())
-        return reply_hud(sender, query, out);
+        return reply_hud(sender, query, out, engine);
     // Attach each reply to the latest global write. Multiple reads at the
     // same admission boundary retain their original receive order.
     const auto prior = std::max({score_requests_.empty() ? 0 : score_requests_.back().admission,
@@ -109,8 +109,8 @@ void Sessions::read_hud(Peer sender, HudQuery query, net::Outbox& out) {
     score_requests_.push_back({prior, sender, std::move(query)});
 }
 
-void Sessions::reply_hud(Peer sender, const HudQuery& query, net::Outbox& out) {
-    if (const auto* score = std::get_if<server::ScoreQuery>(&query)) return score_read(sender, out, *score);
+void Sessions::reply_hud(Peer sender, const HudQuery& query, net::Outbox& out, const runtime::Engine* engine) {
+    if (const auto* score = std::get_if<server::ScoreQuery>(&query)) return score_read(sender, out, *score, engine);
     if (const auto* read = std::get_if<StorageRead>(&query)) return read_storage(sender, *read, out);
     if (const auto* storage = std::get_if<StorageReply>(&query)) {
         storage_bytes_ -= storage->size();
@@ -373,8 +373,8 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
             // queued one reaches us after that outbox has gone away.
             if (request.query && request.sender && std::holds_alternative<BossRead>(*request.query)) {
                 auto told = echo(*request.sender, out);
-                reply_hud(request.sender, *request.query, told);
-            } else if (request.query) reply_hud(request.sender, *request.query, out);
+                reply_hud(request.sender, *request.query, told, &engine);
+            } else if (request.query) reply_hud(request.sender, *request.query, out, &engine);
             else if constexpr (board) {
                 if (worded(request, update.result.value_or(0), update.result.has_value())) {}
                 else if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);

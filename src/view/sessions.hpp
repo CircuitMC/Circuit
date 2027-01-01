@@ -374,8 +374,8 @@ private:
     void data_storage(Player&, std::string_view, std::span<const std::string_view>,
                       const server::CommandSource&, net::Outbox&);
     void storage_commit(const runtime::StorageUpdate&);
-    void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
-    void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
+    void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&, const runtime::Engine* = nullptr);
+    void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&, const runtime::Engine* = nullptr);
     void complete_command(net::ConnId, const server::Wire::Completion&, const runtime::Engine*, net::Outbox&);
     void suggest_command(const Player&, const CommandHint&, const runtime::Engine*, net::Outbox&);
     struct NamesRead {
@@ -400,7 +400,7 @@ private:
     // command set keep the short English texts.
     [[nodiscard]] bool official_scores() const;
     [[nodiscard]] protocol::nbt::Tag holder_name(std::string_view holder, const runtime::Engine* engine) const;
-    void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
+    void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&, const runtime::Engine*) const;
     bool extra_command(Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     [[nodiscard]] bool experience_settled() const;
     // Leaves a component that reads the world to the command planner.

@@ -82,7 +82,20 @@ std::expected<AttributeQuery, CommandError> parse_attribute(std::string_view tex
     if (number != token)
         return std::unexpected(CommandError{translated("command.expected.separator"), at(i) + number.size()});
     if (++i != args.size()) return unexpected(i);
+    request.scale = scale;
     return request;
+}
+
+std::optional<std::int32_t> attribute_number(const AttributeQuery& query, const attr::Instance& current) {
+    double value{};
+    if (query.modifier.empty()) value = query.base ? attr::base(query.attribute) : attr::value(current);
+    else {
+        const auto found = std::ranges::find_if(current.modifiers, [&](const auto& mod) { return canonical(mod.id) == query.modifier; });
+        if (found == current.modifiers.end()) return {};
+        value = found->amount;
+    }
+    value *= query.scale;
+    return value >= INT32_MAX ? INT32_MAX : value <= INT32_MIN ? INT32_MIN : static_cast<std::int32_t>(value);
 }
 
 namespace {
