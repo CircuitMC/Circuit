@@ -32,6 +32,9 @@ CIRCUIT_TEST("frozen shearing plays each mount equipment sound once before the t
         h.sessions.process(h.network, h.out, *baseline);
         const auto commands = h.queue.drain();
         const auto receipt = h.engine->apply_command_prefix(commands);
+        const auto shear = flying ? TraceKind::ghast_shear :
+                           item == items::saddle ? TraceKind::saddle_shear : TraceKind::armor_shear;
+        require(std::ranges::count(receipt.events, shear, &TraceRecord::kind) == 1, "one matching removal event");
         require(receipt.cart_births.size() == 1 && receipt.cart_births.front().item().stack == ItemStack{item, 1},
                 "one equipment drop");
         h.sessions.commit_prefix(commands, receipt);
