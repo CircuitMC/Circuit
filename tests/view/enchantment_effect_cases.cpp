@@ -243,8 +243,9 @@ struct Range : Lab {
         }
         if (!ours_turned.empty()) differences += std::format("{}no arrow at {} degrees", differences.empty() ? "" : "; ", ours_turned.front());
         differ("left", left(), static_cast<int>(theirs.find("left")->as_number()));
+        server.tick(); // what the counts above stored is settled
         differ("wear", read("alice", "SelectedItem.components.minecraft:damage"), numbers(theirs.find("wear")));
-        server.tick(12);
+        server.tick(11);
         differ("calls", calls(), static_cast<std::size_t>(std::ranges::count(*theirs.string("calls"), '{')));
         differ("stands", count("if entity @e[type=armor_stand]"), static_cast<int>(theirs.find("stands")->items().size()));
         differ("flying", count("if entity @e[type=arrow]"), static_cast<int>(theirs.find("flying")->as_number()));
