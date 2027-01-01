@@ -84,7 +84,9 @@ CIRCUIT_TEST("entity interaction rejects incomplete, ambiguous and out of range 
             for (std::size_t axis = 0; axis < 3; ++axis) {
                 std::array<float, 3> point{};
                 point[axis] = value;
-                malformed(interact(wire, 1, 2).f32(point[0]).f32(point[1]).f32(point[2]).varint(1).boolean(true));
+                // Passed over without an answer (join/inputs, "interact point nan").
+                const auto passed = decode(wire, interact(wire, 1, 2).f32(point[0]).f32(point[1]).f32(point[2]).varint(1).boolean(true).bytes());
+                require(passed.has_value() && !passed->has_value(), "no interaction at a place that is none");
             }
         }
         malformed(interact(wire, 7, 0).i32(-1).u8(16));

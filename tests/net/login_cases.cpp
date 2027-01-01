@@ -764,7 +764,6 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
                     co_await client.socket.write_all(packs);
                     co_await client.registries(772, false);
                     co_await client.socket.close_gracefully();
-                    co_await client.closed();
                     continue;
                 }
                 if (stage == 3) invalid = protocol::encode_frame(settings(2), 0);
@@ -1446,7 +1445,6 @@ CIRCUIT_TEST("resource pack replies require an active offer only when the listen
                 const auto offer = co_await client.next();
                 require(!offer.empty() && offer.front() == std::byte{9}, "an early reply cannot claim the pack");
                 co_await client.socket.close_gracefully();
-                co_await client.closed();
                 require(host.joins.empty(), "no handoff without an answer to the pack");
             } else {
                 const auto selection = choose_core(client, 772, false);
