@@ -373,7 +373,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto duplicate = online_.find(*uuid);
     // The tickets, body, mode and name of this login follow the departure of
     // the session it replaces, and every departure that still waits for room.
-    const bool named = avatars() && config_.command_blocks && bundle_.rules->id == portal_rules;
+    const bool named = bundle_.rules->id == portal_rules && (config_.command_blocks || (config_.data && config_.data->packs));
     const auto arrival = (avatars() ? 4u : 2u) + named;
     const auto departure = duplicate == online_.end() ? 0u : bundle_.rules->id == portal_rules ? 5u : 4u;
     if (!releases_.empty() || !commands_.can_admit(arrival + departure)) {
@@ -502,8 +502,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
         // The rules look up scores by it: for command blocks, and for the
         // loot tables and modifiers of the data packs.
-        if ((config_.command_blocks || (config_.data && config_.data->packs)) && bundle_.rules->id == portal_rules)
-            submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
+        if (named) submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
     }
 
