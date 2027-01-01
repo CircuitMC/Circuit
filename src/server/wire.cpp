@@ -96,6 +96,7 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->set_entity_data = cb(State::play, "set_entity_data");
     ids->remove_entities = cb(State::play, "remove_entities");
     ids->entity_position_sync = cb(State::play, "entity_position_sync");
+    ids->teleport_entity = cb(State::play, "teleport_entity");
     ids->rotate_head = cb(State::play, "rotate_head");
     ids->container_set_content = cb(State::play, "container_set_content");
     ids->take_item_entity = cb(State::play, "take_item_entity");

@@ -1348,8 +1348,10 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
         weather(engine, out);
         dig_stages(engine, out);
         read_wounds(engine);
-        if (avatars()) update_avatars(engine, out);
-        else {
+        if (avatars()) {
+            update_avatars(engine, out);
+            carry_riders(engine, out);
+        } else {
             for (auto& [id, c] : clients_) {
                 if (!c.first_vitals) continue;
                 const auto& p = players_.at(id);

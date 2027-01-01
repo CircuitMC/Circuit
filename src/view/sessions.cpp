@@ -929,6 +929,29 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     return true;
 }
 
+namespace {
+// Where the client puts a rider. The world keeps both riders of a camel in
+// its middle.
+contracts::Vec3 shown_seat(const gameplay::Entity& body, contracts::Vec3 seat, contracts::PlayerKey rider) {
+    if (body.kind != gameplay::EntityKind::camel) return seat;
+    const auto yaw = static_cast<double>(body.mob().yaw) * std::numbers::pi / 180.;
+    const auto distance = body.mob().equipped().riders[0] == rider ? .5f : -.7f;
+    seat.x -= distance * std::sin(yaw);
+    seat.z += distance * std::cos(yaw);
+    return seat;
+}
+
+std::pair<float, float> vehicle_angles(const gameplay::Entity& body) {
+    if (body.kind == gameplay::EntityKind::boat) return {body.boat().yaw, body.boat().fittings.pitch};
+    if (body.kind == gameplay::EntityKind::minecart) return {body.minecart().yaw, body.minecart().pitch};
+    if (gameplay::animal_species(body.kind)) {
+        const auto pose = body.animal_traits();
+        return {pose.yaw, pose.pitch};
+    }
+    return {body.mob().yaw, body.mob().pitch};
+}
+} // namespace
+
 bool Sessions::rider_camera(Player& p, const gameplay::PlayerAvatar& avatar, bool switched, net::Outbox& out,
                             const runtime::Engine& engine) {
     const auto id = p.id;
@@ -948,18 +971,37 @@ bool Sessions::rider_camera(Player& p, const gameplay::PlayerAvatar& avatar, boo
     // A boarding position precedes the seat list. On leaving,
     // detach the local player before correcting the camera.
     if (switched && rider) {
-        auto seat = p.position;
         const auto body = cart_image(engine, {p.dimension, avatar.vehicle});
-        if (body && body->kind == gameplay::EntityKind::camel) {
-            const auto yaw_angle = static_cast<double>(body->mob().yaw) * std::numbers::pi / 180.;
-            const auto distance = body->mob().equipped().riders[0] == p.key() ? .5f : -.7f;
-            seat.x -= distance * std::sin(yaw_angle);
-            seat.z += distance * std::cos(yaw_angle);
-        }
-        send_position(p, out, seat);
+        send_position(p, out, body ? shown_seat(*body, p.position, p.key()) : p.position);
     }
     c.dismount = switched && !rider;
     return true;
+}
+
+void Sessions::carry_riders(const runtime::Engine& engine, net::Outbox& out) {
+    for (const auto& move : std::exchange(carried_, {})) {
+        const auto body = cart_image(engine, move.vehicle);
+        if (!body) continue;
+        for (auto& [id, p] : players_) {
+            const auto inventory = engine.player(p.key());
+            if (!inventory || !inventory->avatar || inventory->avatar->vehicle != body->id ||
+                inventory->avatar->dimension != move.vehicle.first || p.dimension != move.vehicle.first) continue;
+            const auto number = view_.network_id(id, move.vehicle);
+            if (!number) continue;
+            auto& c = clients_.at(id);
+            if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
+            p.awaiting_position = true;
+            // Without an angle in the command the client keeps its own.
+            constexpr std::uint32_t own_angles = 24;
+            const auto& avatar = *inventory->avatar;
+            out.send(id, wire_.player_position(++c.teleport, shown_seat(*body, p.position, p.key()), move.turned ? avatar.yaw : 0.f,
+                                               move.turned ? avatar.pitch : 0.f, move.turned ? 0 : own_angles));
+            const bool steers = body->kind == gameplay::EntityKind::boat && !move.turned;
+            const auto [yaw, pitch] = steers ? std::pair{0.f, 0.f} : vehicle_angles(*body);
+            out.send(id, wire_.teleport_entity(*number, body->position, {body->velocity.x, 0, body->velocity.z}, yaw, pitch,
+                                               steers ? own_angles : 0, body->on_ground));
+        }
+    }
 }
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {

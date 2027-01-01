@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
+#include "mount.hpp"
 #include "entity_travel.hpp"
 #include "world_operation.hpp"
 #include <map>
@@ -35,6 +36,37 @@ bool turn(Entity& e, float yaw, float pitch) {
         return e.set_animal_traits(traits);
     }
     return true;
+}
+
+// Where a vehicle that carries players looks.
+std::optional<MoveActors::Look> heading(const Entity& e) {
+    if (e.kind == EntityKind::minecart) return MoveActors::Look{e.minecart().yaw, e.minecart().pitch};
+    if (e.kind == EntityKind::boat) return MoveActors::Look{e.boat().yaw, e.boat().fittings.pitch};
+    if (!detail::mounts::rideable(e.kind)) return {};
+    if (animal_species(e.kind)) {
+        const auto pose = e.animal_traits();
+        return MoveActors::Look{pose.yaw, pose.pitch};
+    }
+    return MoveActors::Look{e.mob().yaw, e.mob().pitch};
+}
+
+// The players on a vehicle turn with it, by the same angles.
+void turn_with_riders(RuleContext& ctx, EntityId id, MoveActors::Look to) {
+    auto& body = *ctx.entity(id);
+    const auto from = heading(body);
+    (void)turn(body, to.yaw, to.pitch);
+    if (!from) return;
+    const auto carry = [&](PlayerKey key) {
+        const auto* rider = key == PlayerKey{} ? nullptr : ctx.peek_player(key);
+        if (!rider || !rider->avatar || rider->avatar->vehicle != id) return;
+        auto& avatar = *ctx.player(key).avatar;
+        avatar.yaw += to.yaw - from->yaw;
+        avatar.pitch = std::clamp(avatar.pitch + to.pitch - from->pitch, -90.f, 90.f);
+    };
+    if (body.is_vehicle())
+        for (const auto& seat : body.vehicle_ride().read().seats) carry(seat.player);
+    else
+        for (const auto key : detail::mounts::passengers(body)) carry(key);
 }
 
 void place(Entity& body, Vec3 to) {
@@ -91,7 +123,7 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
                 if (auto* rider = ctx.entity(now == renamed.end() ? id : now->second); rider && !op.looks.empty()) (void)turn(*rider, op.looks[i].yaw, op.looks[i].pitch);
                 continue;
             }
-            if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
+            if (!op.looks.empty()) turn_with_riders(ctx, id, op.looks[i]);
             if (!op.to) continue;
             if (op.level) {
                 if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);

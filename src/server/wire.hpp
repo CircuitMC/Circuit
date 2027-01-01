@@ -761,6 +761,7 @@ public:
     Bytes entity_link(std::int32_t body, std::int32_t holder) const;
     Bytes passengers(std::int32_t vehicle, std::span<const std::int32_t>) const;
     Bytes move_vehicle(Vec3 pos, float yaw, float pitch) const;
+    Bytes teleport_entity(std::int32_t entity, Vec3 pos, Vec3 motion, float yaw, float pitch, std::uint32_t relative, bool grounded) const;
     Bytes head_rotation(std::int32_t id, float head_yaw) const;
     Bytes container_content(std::int32_t window, std::int32_t state_id, const std::vector<WireStack>& slots, const WireStack& carried) const;
     Bytes container_slot(std::int32_t window, std::int32_t state_id, std::int16_t slot, const WireStack& stack) const;

@@ -507,6 +507,8 @@ private:
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out, std::optional<contracts::Vec3> seat = {});
+    // Tells the riders of each vehicle that a command moved where both are now.
+    void carry_riders(const runtime::Engine& engine, net::Outbox& out);
     [[nodiscard]] bool teleport_ready(const Player&) const;
     [[nodiscard]] bool teleport_group(std::span<const contracts::Command> admitted) const;
     void default_mode_command(const Player&, std::string_view input, net::Outbox&);
@@ -1046,6 +1048,11 @@ private:
     Config config_;
     std::optional<std::uint8_t> difficulty_{config_.difficulty};
     bool difficulty_locked_{config_.difficulty_locked};
+    struct Carried {
+        EntityView::Target vehicle;
+        bool turned{};
+    };
+    std::vector<Carried> carried_;
     contracts::CommandQueue& commands_;
     server::Wire wire_;
     net::Bytes server_data_{};

@@ -1876,6 +1876,11 @@ Bytes Wire::passengers(std::int32_t vehicle, std::span<const std::int32_t> rider
     for (const auto id : riders) w.varint(id);
     return w.bytes();
 }
+Bytes Wire::teleport_entity(std::int32_t entity, Vec3 pos, Vec3 motion, float yaw, float pitch,
+                            std::uint32_t relative, bool grounded) const {
+    return packet(id_->teleport_entity, Writer().varint(entity).f64(pos.x).f64(pos.y).f64(pos.z)
+        .f64(motion.x).f64(motion.y).f64(motion.z).f32(yaw).f32(pitch).i32(static_cast<std::int32_t>(relative)).boolean(grounded));
+}
 Bytes Wire::move_vehicle(Vec3 pos, float yaw, float pitch) const {
     return packet(id_->move_vehicle, Writer().f64(pos.x).f64(pos.y).f64(pos.z).f32(yaw).f32(pitch));
 }
