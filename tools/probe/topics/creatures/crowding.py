@@ -56,7 +56,7 @@ def run(context):
                 s.setup(built[-1])
             for j, (kind, (dx, dy, dz), extra) in enumerate(group):
                 name = f'{"abcdefghijkl"[j]}{i}'
-                bodies[name] = [kind, extra]
+                bodies[name] = [kind, extra, x + .5 + dx, -60 + dy, z + .5 + dz]
                 s.setup(f'?summon {kind} {x + .5 + dx} {-60 + dy} {z + .5 + dz} {{{extra + "," if extra else ""}Tags:["subject","{name}"]}}')
         return {"bodies": bodies, "built": built, **paths(field.measure(context, ticks))}
 
