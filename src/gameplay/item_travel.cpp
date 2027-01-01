@@ -79,15 +79,20 @@ bool transferring_item(const RuleContext& ctx, const Entity& e) {
     if (ctx.bundle().rules->id != contracts::portal_rules || e.kind != EntityKind::item || e.last_tick == ctx.now())
         return false;
     const auto& visit = e.item().portal;
-    return visit.waiting() && visit.accepts(ctx.dimension());
+    return visit.waiting() && visit.accepts(ctx.dimension()) && !(visit.nether_entry && nether_closed(ctx));
 }
 
 void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
     auto& state = item.item().portal;
     if (state.cooldown) --state.cooldown;
+    // The attempt at a closed Nether costs the cooldown of a trip (travel/shut).
+    if (state.nether_entry && nether_closed(ctx)) {
+        state.nether_entry.reset();
+        state.cooldown = cooldown;
+    }
     const auto path = ctx.bundle().protocol == 769 ? ItemPath::straight : ItemPath::separate_axes;
     const auto contact = portal_contact(ctx, {}, start, item.position, path);
-    if (!contact || (contact->nether && nether_closed(ctx))) return;
+    if (!contact) return;
     if (state.cooldown) state.cooldown = cooldown;
     else if (contact->nether) state.nether_entry = contact->cell;
     else if (ctx.dimension() == DimensionId::the_end) state.returning = true;

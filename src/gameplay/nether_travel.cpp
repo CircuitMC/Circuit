@@ -50,7 +50,7 @@ std::optional<NetherOpening> nether_opening(BlockPos at, const PortalReader& rea
     return best;
 }
 
-bool nether_closed(RuleContext& ctx) {
+bool nether_closed(const RuleContext& ctx) {
     return ctx.dimension() == contracts::DimensionId::overworld && !ctx.host_rules().nether;
 }
 

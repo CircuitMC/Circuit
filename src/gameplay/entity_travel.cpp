@@ -91,12 +91,21 @@ bool departs(RuleContext& ctx, EntityId id, bool after_turn) {
     if (!eligible(*e, ctx.bundle().protocol) || ctx.vehicle_of(id).value) return false;
     for (const auto rider : riders(*e))
         if (const auto* body = ctx.peek_entity(rider); !body || controlled_animal(*body)) return false;
-    return route(ctx, *e) != Route::none;
+    const auto way = route(ctx, *e);
+    return way != Route::none && !(way == Route::nether && nether_closed(ctx));
 }
 
 void open_turn(RuleContext& ctx, EntityId id) {
     const auto* e = ctx.peek_entity(id);
     if (!e || !e->in_transit() || e->returns || e->last_tick == ctx.now()) return;
+    // Nobody leaves for a closed Nether, but the attempt starts the cooldown
+    // (both official servers, travel/shut).
+    if (route(ctx, *e) == Route::nether && nether_closed(ctx)) {
+        auto& live = *ctx.entity(id);
+        live.gateway_cell.reset();
+        live.contact_kind = PortalContactKind::unrecorded;
+        return start_cooldown(live);
+    }
     if (!e->gateway_wait) return gates::visit(ctx, id);
     if (!leaves_at_once(e->kind) || e->kind == EntityKind::shulker_bullet) --ctx.entity(id)->gateway_wait;
 }
@@ -106,10 +115,14 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start) {
     if (!e || e->kind == EntityKind::item || e->returns || e->last_tick != ctx.now()) return;
     const bool at_once = leaves_at_once(e->kind);
     if (eligible(*e, ctx.bundle().protocol) && !e->gateway_cell && !ctx.vehicle_of(id).value)
-        if (const auto contact = touched(ctx, *e, start, e->position, at_once);
-            contact && !(contact->nether && nether_closed(ctx))) {
+        if (const auto contact = touched(ctx, *e, start, e->position, at_once)) {
             auto& live = *ctx.entity(id);
             if (live.gateway_wait) live.gateway_wait = cooldown(live.kind);
+            else if (at_once && contact->nether && nether_closed(ctx)) {
+                live.gateway_wait = cooldown(live.kind);
+                if (live.kind == EntityKind::arrow || live.kind == EntityKind::trident) --live.gateway_wait;
+                return;
+            }
             else {
                 live.gateway_cell = contact->cell;
                 live.contact_kind = contact->gateway ? PortalContactKind::gateway :
@@ -130,7 +143,8 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start) {
 bool leaving(RuleContext& ctx, const Entity& e, contracts::Vec3 start, contracts::Vec3 end) {
     if (ctx.bundle().rules->id != contracts::portal_rules || e.in_transit() ||
         !eligible(e, ctx.bundle().protocol) || ctx.vehicle_of(e.id).value) return false;
-    return touched(ctx, e, start, end).has_value();
+    const auto contact = touched(ctx, e, start, end);
+    return contact && !(contact->nether && nether_closed(ctx));
 }
 
 std::vector<EntityId> riders(const Entity& e) {

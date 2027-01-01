@@ -108,6 +108,10 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
             return PlayerTrip{key, to, NetherTrip{source, PortalSearch(to, a.position, ctx.host_rules().size, arrival_border(ctx, to))}, pose.id(), {}};
         }
         if (portal.charge < delay) ++portal.charge;
+        else { // closed: the attempt costs the cooldown (travel/shut)
+            portal.charge = 0;
+            portal.cooldown = cooldown;
+        }
         portal.nether_entry.reset();
     } else portal.charge = std::max(0, portal.charge - 4);
     contact(ctx, portal, player::body(a.position, pose.id()));

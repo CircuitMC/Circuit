@@ -23,6 +23,7 @@ record_scene() {
 | `record_scene travel/gateways` | Ground that a gateway finds around its exit, the rest between two bodies, and players in a vehicle | 6 |
 | `record_scene travel/contact` | NoAI animals, interaction after arrival, spit, float, frame and interrupted contact | 4 |
 | `record_scene travel/closed` | Arrow, trident and falling sand motion with Nether travel disabled | 3 |
+| `record_scene travel/shut` | Cooldowns of bodies, vehicles and players in a lit frame with Nether travel disabled | 4 |
 | `record_scene travel/end` | Mounted credits, reconnect, forced End spawn, death drops, island and border links | 6 |
 | `record_scene travel/ground` | Floors, plants, room, height and scattered slabs for a new Nether frame | 6 |
 | `record_scene travel/links` | Reach, order and scale of searches among lit exits | 6 |

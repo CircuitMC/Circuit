@@ -151,5 +151,103 @@ CIRCUIT_TEST("a new Overworld frame stands beside a target that nobody had loade
 CIRCUIT_TEST("a new Overworld frame stands beside a target that nobody had loaded (1.21.8)") { replay("back", "1.21.8"); }
 CIRCUIT_TEST("a portal leads to the exit that the official servers choose (1.21.4)") { replay("links", "1.21.4"); }
 CIRCUIT_TEST("a portal leads to the exit that the official servers choose (1.21.8)") { replay("links", "1.21.8"); }
+// A body in a lit frame while the server keeps the Nether closed: the cooldown
+// after every turn there, outside and there again (probe travel/shut).
+void shut(const std::string& version) {
+    const std::map<std::string, EntityKind> kinds{
+        {"item", EntityKind::item}, {"pig", EntityKind::pig}, {"zombie", EntityKind::zombie}, {"boat", EntityKind::boat},
+        {"minecart", EntityKind::minecart}, {"orb", EntityKind::experience_orb}, {"tnt", EntityKind::primed_tnt},
+        {"snowball", EntityKind::snowball}, {"pearl", EntityKind::ender_pearl}, {"arrow", EntityKind::arrow},
+        {"trident", EntityKind::trident}, {"crystal", EntityKind::end_crystal}};
+    std::string wrong;
+    int compared = 0;
+    recorded::each("travel/shut", version, [&](const std::string& name, const Json& value) {
+        const auto kind = kinds.find(name);
+        if (kind == kinds.end()) return;
+        Transit world("java-" + version);
+        world.advance(world.admit({ticket(1, {}, 3), SetGameRule{"doMobSpawning", 0}, SetGameRule{"doTileDrops", 0}}));
+        std::vector<CommandBody> floor;
+        for (int x = 0; x <= 15; ++x)
+            for (int z = 0; z <= 15; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        world.advance(world.admit(std::move(floor)));
+        ignite(world, surface, {{4, 64, 8}, Direction::east, 3, 3}, 8);
+        auto state = world.strict->dump();
+        state.host_rules.nether = false;
+        auto& body = state.level(surface).entities.emplace_back(kind->second);
+        body.position = {5.5, 65.3, 8.5};
+        body.assign_spawn_id({state.next_entity_id++});
+        body.uuid = {21, body.id.value};
+        body.seeded = true;
+        if (body.kind == EntityKind::item) body.item().stack = {items::apple, 1};
+        try {
+            world.open(state);
+        } catch (const std::exception& e) {
+            wrong += std::format("\n  {}: {}", name, e.what());
+            return;
+        }
+        const auto find = [&](WorldDump& all) -> Entity* {
+            for (auto& e : all.level(surface).entities)
+                if (e.uuid.high == 21 && e.kind == kind->second) return &e;
+            return nullptr;
+        };
+        const auto stage = [&](std::string_view part, double z, int turns) {
+            state = world.strict->dump();
+            auto* e = find(state);
+            if (!e) return void(wrong += std::format("\n  {} {}: gone", name, part));
+            e->position = {5.5, 65.3, z};
+            e->velocity = {};
+            world.open(state);
+            const auto& rows = recorded::at(value, part).items();
+            std::size_t row = 0;
+            for (int turn = 1; turn <= turns; ++turn) {
+                state = world.advance({});
+                e = find(state);
+                if (!e) return void(wrong += std::format("\n  {} {} turn {}: gone", name, part, turn));
+                while (row + 1 < rows.size() && rows[row + 1].items().at(0).as_number() <= turn) ++row;
+                const auto expected = static_cast<int>(
+                    recorded::at(recorded::at(rows[row].items().at(1), "lit"), "PortalCooldown").as_number());
+                const int here = e->kind == EntityKind::item ? e->item().portal.cooldown : e->gateway_wait;
+                ++compared;
+                if (here != expected) wrong += std::format("\n  {} {} turn {}: {}, recorded {}", name, part, turn, here, expected);
+            }
+        };
+        stage("stay", 8.5, 5);
+        stage("out", 12.5, 4);
+        if (kind->second != EntityKind::item) stage("again", 8.5, 4); // a resting item looks around only every fourth turn
+    });
+    require(wrong.empty(), wrong);
+    require(compared >= 140, std::format("{} turns", compared));
+}
+CIRCUIT_TEST("a closed Nether costs every body the cooldown of a trip (1.21.4)") { shut("1.21.4"); }
+CIRCUIT_TEST("a closed Nether costs every body the cooldown of a trip (1.21.8)") { shut("1.21.8"); }
+
+// What flies on through such a frame slows down and falls like everywhere.
+CIRCUIT_TEST("a closed Nether does not hold the drag and the gravity of a turn") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"})
+        for (const auto kind : {EntityKind::arrow, EntityKind::trident, EntityKind::falling_block}) {
+            Transit world(version);
+            world.advance(world.admit({ticket(1, {}, 3), SetGameRule{"doTileDrops", 0}}));
+            ignite(world, surface, {{2, 64, 6}, Direction::east, 3, 3}, 8);
+            auto state = world.strict->dump();
+            state.host_rules.nether = false;
+            for (const double x : {3.5, 11.5}) {
+                auto& body = state.level(surface).entities.emplace_back(kind);
+                body.position = {x, 65.5, kind == EntityKind::falling_block ? 5.9 : 4.5};
+                body.velocity = kind == EntityKind::falling_block ? Vec3{0, -.3, .25} : Vec3{0, 0, .55};
+                body.assign_spawn_id({state.next_entity_id++});
+                body.uuid = {21, body.id.value};
+                body.seeded = true;
+                if (kind == EntityKind::falling_block) body.falling().carried = registry_block("sand");
+            }
+            world.open(state);
+            for (int turn = 1; turn <= 4; ++turn) {
+                state = world.advance({});
+                const auto& bodies = state.level(surface).entities;
+                require(bodies.size() == 2 && bodies[0].velocity == bodies[1].velocity && bodies[0].position.y == bodies[1].position.y &&
+                            bodies[0].position.z == bodies[1].position.z, std::format("{} turn {}", version, turn));
+            }
+        }
+}
+
 } // namespace
 } // namespace circuit::test::transit

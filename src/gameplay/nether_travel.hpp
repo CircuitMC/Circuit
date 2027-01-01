@@ -60,7 +60,7 @@ private:
 };
 
 // Without the Nether a portal is still touched, but takes nobody there.
-[[nodiscard]] bool nether_closed(RuleContext& ctx);
+[[nodiscard]] bool nether_closed(const RuleContext& ctx);
 
 // The first column that the search reads in one of the `unread` chunks has no
 // height yet and takes no frame (both official servers, travel/back).
