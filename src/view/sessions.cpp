@@ -1571,6 +1571,11 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
 
 std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
                                 const runtime::Engine* engine) {
+    // A turn that took long, for instance on a slow disk, may have held the
+    // question back as well. Only a second of it counts against the players.
+    if (const auto gap = now - now_; now_ != Clock::time_point{} && gap > std::chrono::seconds(1))
+        for (auto& [id, client] : clients_)
+            if (client.challenge) client.sent += gap - std::chrono::seconds(1);
     now_ = now;
     settle_releases();
     auto batch = inbox.take_batch();
