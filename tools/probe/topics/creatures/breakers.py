@@ -22,7 +22,7 @@ def run(context):
 
     def viewers(mode):
         for name, z in (("alice", 2), ("bob", 14)):
-            stage.setup(f"gamemode {mode} {name}", f"effect give {name} resistance infinite 4 true",
+            stage.setup(f"gamemode {mode} {name}", f"?effect give {name} resistance infinite 4 true",
                         f"tp {name} 14.5 -40 {z+.5} 90 0")
         stage.setup("tp eve 8.5 -39 8.5 0 0")
         server.step(2)
