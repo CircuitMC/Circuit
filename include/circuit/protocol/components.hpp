@@ -156,12 +156,9 @@ public:
         std::vector<ItemEffect> effects;
         std::optional<std::string> custom_name; // Optional translation key suffix.
     };
-    enum class PotionUse { projectile, drink };
-    // Missing contents are empty. Both uses require known IDs and reject
-    // hidden levels in the resulting stack. Only drinking and a potion
-    // cloud accept a signed duration, including zero and -1 (infinite).
-    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch,
-        PotionUse use = PotionUse::projectile) const;
+    // Missing contents are empty. They hold known IDs, no hidden levels and
+    // signed durations, including zero and -1 (infinite).
+    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch) const;
     [[nodiscard]] std::vector<ItemEffect> stew_effects_of(const contracts::ComponentPatch& patch) const;
     // `base` with the potion of its potion contents set to `potion`, their
     // color, effects and name and its other components kept.

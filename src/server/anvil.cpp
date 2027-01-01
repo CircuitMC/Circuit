@@ -757,7 +757,7 @@ public:
         const auto mapped = mapping_->item(id);
         if (!mapped) return std::unexpected("item " + id);
         const auto count = integer(item, "count").value_or(1);
-        auto patch = this->patch(item.find("components"), {}, cursor, potion_form(*mapped, true));
+        auto patch = this->patch(item.find("components"), {}, cursor, PotionForm::saved);
         if (!patch) return std::unexpected(patch.error());
         const auto damage = patch->damage;
         contracts::ItemStack s{*mapped, 0, 0, std::move(patch->rest)};
@@ -778,7 +778,7 @@ public:
         Tag c;
         const auto parts = gameplay::items::split_damage(stack);
         if (!parts) return std::unexpected("item component minecraft:damage with an invalid value");
-        if (auto ok = save(parts->rest, parts->damage, c, nullptr, cursor, potion_form(stack.item, true)); !ok)
+        if (auto ok = save(parts->rest, parts->damage, c, nullptr, cursor, PotionForm::saved); !ok)
             return ok;
         if (!c.keys().empty()) item.set("components", std::move(c));
         return {};
@@ -925,7 +925,7 @@ public:
             lost.push_back(std::format("item count {}", count ? std::to_string(*count) : "of another type"));
             out.set("count", Tag::int_(1));
         }
-        const auto reads = [&](const Tag& map) { return patch(&map, {}, {}, potion_form(*kind, true)).has_value(); };
+        const auto reads = [&](const Tag& map) { return patch(&map, {}, {}, PotionForm::saved).has_value(); };
         if (const auto* parts = item.find("components")) {
             auto kept = Tag::compound();
             if (parts->type() != TagType::compound) lost.push_back("item components of another type");
@@ -1030,7 +1030,7 @@ private:
         item.set("id", Tag::string(item_name(id)));
         item.set("count", Tag::int_(count));
         Tag map;
-        if (auto ok = save(patch, damage, map, nullptr, cursor, potion_form(id, true)); !ok) {
+        if (auto ok = save(patch, damage, map, nullptr, cursor, PotionForm::saved); !ok) {
             why = ok.error();
             return {};
         }

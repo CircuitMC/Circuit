@@ -114,7 +114,6 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
                 continue;
             }
             if (part.type == codec.type_id("potion_contents")) {
-                if (stack.item == items::spectral_arrow) return {};
                 regular_contents = stack.item == items::arrow;
                 continue;
             }
@@ -151,7 +150,12 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
     }
     for (const auto& e : contents->effects) {
         if (e.effect < 0 || e.effect >= static_cast<int>(effects::count)) return {};
-        const auto duration = codec.protocol() == 769 || regular_contents ? e.duration : std::max(1, e.duration / 8);
+        // An effect that is already over is not given. One without an end
+        // keeps it.
+        const bool over = !e.duration || e.duration < effects::infinite;
+        if (over && !effects::instant(static_cast<std::uint8_t>(e.effect))) continue;
+        const auto duration = codec.protocol() == 769 || regular_contents || e.duration == effects::infinite
+            ? (over ? 1 : e.duration) : std::max(1, e.duration / 8);
         result.effects.emplace_back(static_cast<std::uint8_t>(e.effect),
                                     effects::Level{e.amplifier, duration, e.ambient, e.particles, e.icon});
     }

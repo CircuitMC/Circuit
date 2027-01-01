@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_fault.hpp"
 #include "predicate_snbt.hpp"
+#include "storage_order.hpp"
 #include "text_component.hpp"
+#include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/potions.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -9,9 +11,11 @@
 #include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <format>
 #include <functional>
+#include <ranges>
 
 namespace circuit::server {
 namespace {
@@ -49,7 +53,7 @@ struct Look {
                type == TagType::float_ || type == TagType::double_;
     }
     static std::int64_t whole(const Tag& tag) {
-        return tag.type() == TagType::float_ || tag.type() == TagType::double_ ? static_cast<std::int64_t>(std::floor(tag.real())) : tag.integer();
+        return tag.type() == TagType::float_ || tag.type() == TagType::double_ ? static_cast<std::int32_t>(std::clamp(std::floor(tag.real()), -2147483648., 2147483647.)) : static_cast<std::int32_t>(tag.integer());
     }
     static std::string decimal(const Tag& tag) {
         const auto value = tag.type() == TagType::float_ || tag.type() == TagType::double_ ? tag.real() : static_cast<double>(tag.integer());
@@ -100,6 +104,8 @@ struct Look {
     }
     bool known(std::string_view registry, const Tag& name) const {
         const auto text = full(name.text());
+        if (registry == "potion") return gameplay::potions::id(text).has_value();
+        if (registry == "mob_effect") return gameplay::effects::id(text).has_value();
         if (registry == "item") return gameplay::items::by_name(text).has_value() || text == "minecraft:air";
         if (registry == "data_component_type") return codec.type_id(std::string_view(text).substr(text.starts_with("minecraft:") ? 10 : 0)).has_value();
         return context.id_of && context.id_of(registry, text).has_value();
@@ -166,12 +172,28 @@ struct Look {
     Fault enchantments(const Tag& tag) const {
         const auto& levels = tag.type() == TagType::compound && tag.find("levels") && tag.find("levels")->type() == TagType::compound
             ? *tag.find("levels") : tag;
-        return entries(levels, [&](const std::string& name, const Tag& level) -> Fault {
+        std::vector<std::string> seen;
+        return entries(storage_order(levels, !modern), [&](const std::string& name, const Tag& level) -> Fault {
+            if (std::ranges::contains(seen, full(name)))
+                return std::format("Duplicate entry for key: 'Reference{{ResourceKey[minecraft:enchantment / {}]=Enchantment {}}}'", full(name), title(full(name)));
+            seen.push_back(full(name));
             if (auto fault = element(Tag::string(name), "enchantment")) return fault;
             if (auto fault = number(level)) return fault;
             const auto n = whole(level);
             return n >= 1 && n <= 255 ? Fault{} : std::format("Value {} outside of range [1:255]", n);
         });
+    }
+    // The English name of an enchantment of the game.
+    static std::string title(std::string_view id) {
+        if (!id.starts_with("minecraft:")) return std::string(id);
+        if (id.ends_with("_curse")) return "Curse of " + title("minecraft:" + std::string(id.substr(10, id.size() - 16)));
+        std::string out;
+        for (const auto word : std::views::split(id.substr(10), '_')) {
+            std::string part(std::string_view{word});
+            if (part != "of" && !part.empty()) part.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(part.front())));
+            out += (out.empty() ? "" : " ") + part;
+        }
+        return out;
     }
     Fault modifiers(const Tag& tag) const {
         const auto& all = tag.type() == TagType::compound && tag.find("modifiers") ? *tag.find("modifiers") : tag;
@@ -254,6 +276,7 @@ struct Look {
         if (key == "enchantable") return fields(tag, {{"value", [&](const Tag& v) { return positive(v); }, true}});
         if (key == "use_cooldown")
             return fields(tag, {{"seconds", [&](const Tag& v) { return positive_real(v); }, true}, {"cooldown_group", [&](const Tag& v) { return id(v); }}});
+        if (key == "intangible_projectile") return map(tag);
         if (key == "custom_data" && tag.type() != TagType::string) return either("Not a compound tag: " + shown(tag), "Not a string");
         if (is({"item_model", "tooltip_style"})) return id(tag);
         if (key == "use_remainder") return stack(tag);
@@ -282,9 +305,16 @@ struct Look {
                                 {"pattern", part("trim_pattern", "asset_id"), true}});
         }
         if (key == "potion_contents") {
-            const auto* name = tag.type() == TagType::compound ? tag.find("potion") : &tag;
-            if (!name || name->type() != TagType::string || id(*name) || tag.type() != TagType::compound) return {};
-            return unknown_key("potion", name->text());
+            const auto fault = fields(tag, {{"potion", [&](const Tag& v) { return builtin(v, "potion"); }},
+                {"custom_color", [&](const Tag& v) { return number(v); }},
+                {"custom_effects", [&](const Tag& v) {
+                    return list(v, [&](const Tag& effect) {
+                        return fields(effect, {{"id", [&](const Tag& name) { return builtin(name, "mob_effect"); }, true},
+                                               {"amplifier", [&](const Tag& n) { return number(n); }}, {"duration", [&](const Tag& n) { return number(n); }}});
+                    });
+                }},
+                {"custom_name", [&](const Tag& v) { return string(v); }}});
+            return tag.type() == TagType::compound ? fault : either(*fault, builtin(tag, "potion").value_or("?"));
         }
         if (key == "written_book_content") return book(tag);
         if (key == "firework_explosion") return explosion(tag);
@@ -343,6 +373,7 @@ struct Look {
     }
 
     Fault test(std::string_view key, const Tag& tag) const {
+        if (key == "count") return either(tag.type() == TagType::compound ? "Not a number" : "Not a map: " + shown(tag), "Not a number");
         if (key == "enchantments" || key == "stored_enchantments") return list(tag, [&](const Tag& one) { return map(one); });
         if (key == "custom_data") return either("Not a string", "Not a compound tag: " + shown(tag));
         if (key == "potion_contents" && tag.type() == TagType::string) {

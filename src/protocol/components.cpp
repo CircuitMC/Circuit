@@ -2177,8 +2177,7 @@ namespace {
 // Both call sites decode the same potion layout. The historical effects
 // projection skips hidden levels and ignores the display suffix. Arrows
 // need the complete component and cannot represent a hidden chain.
-std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict,
-                                                          ComponentCodec::PotionUse use = ComponentCodec::PotionUse::projectile) {
+std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict) {
     ComponentCodec::PotionContents out;
     const auto has = r.boolean();
     if (!has) return {};
@@ -2207,8 +2206,7 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
             const auto icon = r.boolean();
             const auto hidden = r.boolean();
             if (!amplifier || !duration || !ambient || !particles || !icon || !hidden) return {};
-            if (strict && (*amplifier < 0 || *amplifier > 255 || *hidden ||
-                           (use == ComponentCodec::PotionUse::projectile && *duration <= 0))) return {};
+            if (strict && (*amplifier < 0 || *amplifier > 255 || *hidden)) return {};
             if (first) out.effects.push_back({*id, *amplifier, *duration, *ambient, *particles, *icon});
             if (!*hidden) break;
         }
@@ -2228,7 +2226,7 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
 } // namespace
 
 std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of(
-    const contracts::ComponentPatch& patch, PotionUse use) const {
+    const contracts::ComponentPatch& patch) const {
     if (patch.empty()) return PotionContents{};
     const auto type = type_id("potion_contents");
     if (patch.protocol() != protocol() || !type) return {};
@@ -2237,7 +2235,7 @@ std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of
         const auto checked = canonical_value(*type, a.value, {});
         if (!checked || *checked != a.value) return {};
         Reader r(a.value);
-        return read_potion(r, true, use);
+        return read_potion(r, true);
     }
     return PotionContents{};
 }

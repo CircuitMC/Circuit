@@ -55,10 +55,7 @@ std::optional<gameplay::GameData::SplashEffects> thrown_effects(
         }
     }
 
-    // A cloud keeps a custom duration of zero or -1 for each contact. A
-    // splash only accepts positive ones.
-    using Use = protocol::ComponentCodec::PotionUse;
-    const auto contents = codec.potion_contents_of(patch, lingering ? Use::drink : Use::projectile);
+    const auto contents = codec.potion_contents_of(patch);
     if (!contents) return {};
     GameData::SplashEffects result;
     if (contents->potion) {
@@ -79,7 +76,10 @@ std::optional<gameplay::GameData::SplashEffects> thrown_effects(
             if (!effects::instant(id) && effect.duration > 0) effect.duration = std::max(1, effect.duration / 4);
     }
     for (auto e : contents->effects) {
+        // A cloud keeps a custom duration of zero for each contact. An
+        // effect that is already over is not given.
         const bool contact = lingering && e.duration == 0;
+        if (!contact && (!e.duration || e.duration < effects::infinite) && !effects::instant(static_cast<std::uint8_t>(e.effect))) continue;
         if (contact) e.duration = 1;
         if (!append_item_effect(result.effects, e, true)) return {};
         if (contact && !effects::instant(result.effects.back().first)) result.effects.back().second.duration = 0;
@@ -100,7 +100,7 @@ std::optional<gameplay::GameData::SplashEffects> thrown_effects(
     }
     if (scale != 1) {
         for (auto& [id, effect] : result.effects) {
-            if (effects::instant(id) || (lingering && effect.duration <= 0)) continue;
+            if (effects::instant(id) || effect.duration <= 0) continue;
             const auto duration = static_cast<float>(effect.duration) * scale;
             if (!std::isfinite(duration) || duration >= 0x1p31f) return {};
             effect.duration = lingering ? std::max(1, static_cast<std::int32_t>(duration))

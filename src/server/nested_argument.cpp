@@ -219,7 +219,7 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
                 damage = number(&value);
                 if (!damage || *damage < 0) return {};
             } else {
-                auto bytes = key == "potion_contents" ? potion_from_tag(value, potion_form(*item, false))
+                auto bytes = key == "potion_contents" ? potion_from_tag(value, PotionForm::command)
                                                        : component(*type, value, cursor);
                 if (!bytes) return {};
                 if (matches_default(*item, key, *bytes, codec.protocol()) ||
@@ -316,7 +316,7 @@ std::optional<Tag> Components::fields(const ItemStack& stack, Cursor cursor) {
         std::optional<Tag> value;
         if (const auto form = nested::layout(key)) value = write(*form, part.value, cursor);
         else if (block_predicate_key(key)) value = block_predicate_to_tag(codec, part.type, part.value, context);
-        else if (key == "potion_contents") value = potion_to_tag(codec, stack.components, part, potion_form(stack.item, true));
+        else if (key == "potion_contents") value = potion_to_tag(codec, stack.components, part, PotionForm::saved);
         else if (key == "suspicious_stew_effects") value = stew_to_tag(codec, stack.components, part);
         else if (mirror(key)) {
             if (auto saved = codec.to_save(part.type, part.value, context))

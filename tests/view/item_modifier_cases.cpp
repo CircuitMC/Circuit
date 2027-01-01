@@ -85,7 +85,7 @@ struct Lab {
             }
             std::optional<protocol::Bytes> bytes;
             if (const auto form = server::anvil::nested::layout(key)) bytes = nested.encode(*form, value);
-            else if (key == "potion_contents") bytes = server::potion_from_tag(value, server::potion_form(*id, true));
+            else if (key == "potion_contents") bytes = server::potion_from_tag(value, server::PotionForm::saved);
             else if (key == "suspicious_stew_effects") bytes = server::stew_from_tag(value, server::StewForm::saved);
             else if (server::item_metadata::firework(key)) bytes = server::item_metadata::encode(codec, *type, value, data.components);
             else {

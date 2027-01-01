@@ -36,7 +36,7 @@ std::optional<Tag> saved(const Kit& kit, const ItemStack& stack, std::string_vie
         // Contents nobody wrote are the empty ones of the item.
         if (!std::ranges::contains(stack.components.added(), *kit.codec.type_id(name), &contracts::ComponentPatch::Added::type))
             return Tag::compound();
-        auto tag = potion_to_tag(kit.codec, stack.components, {*kit.codec.type_id(name), *value}, potion_form(stack.item, true));
+        auto tag = potion_to_tag(kit.codec, stack.components, {*kit.codec.type_id(name), *value}, PotionForm::saved);
         require(tag.has_value());
         return std::move(*tag);
     }

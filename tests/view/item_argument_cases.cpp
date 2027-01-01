@@ -122,7 +122,7 @@ CIRCUIT_TEST("item commands keep canonical component order and the last custom d
         const auto& codec = *ComponentCodec::for_protocol(protocol);
         std::string many = "bow[custom_data={x:0";
         for (int i = 0; i < 1024; ++i) many += ",x:1";
-        require(!server::item_argument(many + "}]", tables, codec, registry()), "replaced values count toward the limit");
+        require(server::item_argument(many + "}]", tables, codec, registry()).has_value(), "the last of many values stays");
     }
 }
 
@@ -154,10 +154,13 @@ CIRCUIT_TEST("command item arguments reject malformed nested input before produc
         require(server::item_argument("arrow[custom_data={x:555b}]", tables, codec, registry()).has_value() == (protocol == 769) &&
                 server::item_argument("arrow[custom_data={x:[1,2b]}]", tables, codec, registry()).has_value() == (protocol == 772), "the parsers of both");
         reject("bow[custom_data={x:'" + std::string(32767, 'z') + "'}]");
-        reject("bow[custom_data={x:" + std::string(18, '[') + "1" + std::string(18, ']') + "}]");
+        const auto accept = [&](const std::string& input) {
+            require(server::item_argument(input, tables, codec, registry()).has_value(), input);
+        };
+        accept("bow[custom_data={x:" + std::string(18, '[') + "1" + std::string(18, ']') + "}]");
         std::string list = "bow[custom_data={x:[0";
         for (int i = 0; i != 1024; ++i) list += ",0";
-        reject(list + "]}]");
+        accept(list + "]}]");
     }
 }
 } // namespace
