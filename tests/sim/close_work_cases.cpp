@@ -4,6 +4,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <memory>
@@ -23,7 +24,8 @@ struct Site {
     std::unique_ptr<Engine> engine;
     Admissions admit;
 
-    explicit Site(const VersionBundle& b, const WorldDump* initial = nullptr) : bundle(b) {
+    explicit Site(const VersionBundle& b, const WorldDump* initial = nullptr, std::shared_ptr<const GameData> data = {}) : bundle(b) {
+        options.data = std::move(data);
         options.chunk_lifecycle = circuit::runtime::ChunkLifecycle::live;
         options.flat_layers = {{"minecraft:stone", layers}};
         engine = circuit::runtime::server_engine_factory()(b, 7, options, initial);
@@ -100,6 +102,43 @@ CIRCUIT_TEST("closing a tick skips idle furnaces but follows cooling progress") 
         restored.step();
         require(restored.engine->changes().block_entities.size() == 1 &&
                 restored.engine->dump().overworld().block_entities.front().second.cook_time == 2, "one furnace cools");
+    }
+}
+
+CIRCUIT_TEST("cold blocked furnaces rest and select the first matching recipe for each kind") {
+    using Kind = recipes::Cooking::Kind;
+    using Furnace = blocks::FurnaceKind;
+    constexpr BlockPos oven{2, 0, 2}, smoker{4, 0, 2}, blast{6, 0, 2};
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{4, 17};
+        initial.next_entity_id = 1;
+        auto data = std::make_shared<GameData>();
+        data->cooking = {
+            {Kind::smelting, "zzz:a", {{items::stone, items::dirt}}, {items::apple, 1}, 0, 2},
+            {Kind::blasting, "test:b", {{items::dirt}}, {items::iron_ingot, 1}, 0, 1},
+            {Kind::smelting, "aaa:c", {{items::dirt}}, {items::stone, 1}, 0, 1},
+        };
+        Site site(bundle, &initial, data);
+        site.step({area(1, {}, 0), SetGameRule{"randomTickSpeed", 0}});
+        site.rest(4);
+        site.step({place(oven, blocks::furnace(Furnace::furnace, Direction::north)),
+                   place(smoker, blocks::furnace(Furnace::smoker, Direction::north)),
+                   place(blast, blocks::furnace(Furnace::blast_furnace, Direction::north)),
+                   insert(oven, 0, items::dirt, 1), insert(oven, 1, items::coal, 1), insert(oven, 2, items::apple, 64),
+                   insert(smoker, 0, items::dirt, 1), insert(smoker, 1, items::coal, 1)});
+        site.step();
+        require(site.engine->close_work() == CloseWork{}, "full output and missing recipe leave the column clean");
+        site.step({InsertItem{oven, 2, {}, true}, insert(blast, 0, items::dirt, 1), insert(blast, 1, items::coal, 1)});
+        site.step();
+        const auto state = site.engine->dump();
+        const auto* ordinary = block_entity_at(state, oven);
+        const auto* fast = block_entity_at(state, blast);
+        const auto* cold = block_entity_at(state, smoker);
+        require(ordinary && fast && cold && ordinary->slots[2] == ItemStack{items::apple, 1} &&
+                fast->slots[2] == ItemStack{items::iron_ingot, 1} && cold->slots[1] == ItemStack{items::coal, 1},
+                "recipe order and type");
     }
 }
 
