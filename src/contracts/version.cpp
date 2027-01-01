@@ -342,12 +342,12 @@ constexpr std::array reference_v4_mechanisms{
         "The world's day time advances by one after each tick's commands while doDaylightCycle is on; a "
         "logged command sets it. 59 /time commands gave the official replies and set_time packets on both "
         "versions. Daylight detectors read the sky (daylight_cycle). Under v15 sleep can advance the day. "
-        "The command comparisons do not cover the timing of sleep updates to other players."},
+        "Gap: the command comparisons do not cover the timing of sleep updates to other players."},
     MechanismEntry{"weather", l1_region_equivalent, l2_declared_deviation, controlled_experiment,
         "Rain and thunder flags with their timers and the clear timer, advanced after the commands while "
         "doWeatherCycle is on, and levels following the flags by 0.01 a tick in single precision; /weather as "
         "a logged command. 16 /weather commands gave 1,348 identical replies and events on both versions. "
-        "Durations come from Circuit's own stream. The command comparisons do not cover random draws for "
+        "Gaps: durations come from Circuit's own stream; the command comparisons do not cover random draws for "
         "lightning or precipitation under v15."},
     MechanismEntry{"falling_block", l0_exact, l2_declared_deviation, harness_trace,
         "Sand, red sand, gravel, concrete powders and anvils fall two ticks after they are placed or a neighbor changes, "
