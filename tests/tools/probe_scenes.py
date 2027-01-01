@@ -264,7 +264,7 @@ class Dry(server.Server):
         if ticks == 20 and any('Tags:["one"]' in role for role in list(self.roles.values())[-2:]):
             self.players[-1].pending.append(["rx", "entity_status", {"entityId": 7, "entityStatus": 12}])
         if self.now == getattr(self, "crack", None):
-            self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1}])
+            self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1, "location": {"x": 8, "y": -40, "z": -14}}])
 
     def game_time(self):
         self.validate("time query gametime")
@@ -290,7 +290,7 @@ class Dry(server.Server):
                                        "objectUUID": f"00000007-0000-0000-0000-{int(found[1]):012x}"}])
         if command in ("forceload remove all", "forceload remove 320 0"):
             self.away = True
-        if command == "tp eve 8.5 -39 8.5 0 0":
+        if command == "tp eve 8.5 -39 8.5 0 0" or command.startswith("summon zombie 2.5 -40 -13.5 "):
             self.crack = self.now + 32
         if command.startswith("data get block"):
             return ["Dispenser has the following block data: {Items:[]}"]
@@ -317,7 +317,7 @@ class Dry(server.Server):
         if command == "data get entity @e[type=villager,limit=1]":
             return ["Villager has the following entity data: {UUID:[I;7,0,0,1]}"]
         if command.startswith("data get entity"):
-            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[2d,-40d,8d]", "ConversionTime": "100", "Offers.Recipes": "[]"}.get(command.split()[-1], '{Age:0,Brain:{memories:{"minecraft:job_site":{}}}}')
+            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[6d,-40d,8d]", "ConversionTime": "100", "Offers.Recipes": "[]"}.get(command.split()[-1], '{Age:0,Brain:{memories:{"minecraft:job_site":{}}}}')
             return ["Cow has the following entity data: " + body]
         if command.startswith("execute in") and " if entity " in command:
             return ["Test failed"]

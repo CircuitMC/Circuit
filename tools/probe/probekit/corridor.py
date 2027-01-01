@@ -13,9 +13,10 @@ def corridor(server, z):
                  f"setblock 8 -38 {z} stone")
 
 
-def door(server, z, material="oak"):
+def door(server, z, material="oak", west=False):
+    side = "facing=west,hinge=right" if west else "facing=east,hinge=left"
     for y, half in ((-40, "lower"), (-39, "upper")):
-        server.setup(f"?setblock 8 {y} {z} {material}_door[half={half},facing=east,hinge=left,open=false]")
+        server.setup(f"?setblock 8 {y} {z} {material}_door[half={half},{side},open=false]")
     for y, half in ((-40, "lower"), (-39, "upper")):
         if not check(server, f"block 8 {y} {z} {material}_door[half={half},open=false]"):
             raise ProbeError(f"missing closed {half} half at {z}")

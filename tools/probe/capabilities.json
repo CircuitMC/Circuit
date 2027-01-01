@@ -2,7 +2,7 @@
   "schema": "circuit-probe-capabilities-1",
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "scenes": {
-    "Doors": ["creatures/closing", "creatures/breakers", "creatures/natural_breakers", "villages/raid_doors",
+    "Doors": ["creatures/closing", "creatures/door_controls", "creatures/breakers", "creatures/natural_breakers", "villages/raid_doors",
               "creatures/door_routes"],
     "Raids": ["villages/omens", "villages/waves", "villages/membership", "villages/hero_returns",
               "villages/patrols", "villages/sieges"],
