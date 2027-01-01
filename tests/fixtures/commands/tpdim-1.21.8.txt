@@ -56,18 +56,18 @@
 ~ data get entity @e[tag=m,limit=1] Pos
 > summon pig 7 -60 7 {NoAI:1b,Tags:["r"]}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
-- ride @s mount @e[tag=r,limit=1]
+> ride @s mount @e[tag=r,limit=1]
 < {translate:"commands.ride.mount.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 > execute in the_nether run tp @e[tag=r] 5 64 5
 < {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":"5.500000"},{"":"64.000000"},{"":"5.500000"}]}
-- data get entity @s Pos
+> data get entity @s Pos
 < {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"64.26874997615815"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
 ~ data get entity @e[tag=r,limit=1] Pos
-- data get entity @s Dimension
+> data get entity @s Dimension
 < {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"\""},{color:"green",text:"minecraft:the_nether"},{"":"\""}],text:""}]}
-- ride @s dismount
+> ride @s dismount
 < {translate:"commands.ride.dismount.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
 - execute in minecraft:the_nether run tp @e[tag=p] 5000 64 5000
 < {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"},{"":"5000.500000"},{"":"64.000000"},{"":"5000.500000"}]}
-- execute if entity @e[tag=p]
+> execute if entity @e[tag=p]
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}

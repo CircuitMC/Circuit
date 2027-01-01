@@ -171,6 +171,29 @@ def run(context):
         return rows
     context.case("players on any kind", players)
 
+    def crossing():
+        """What a player earns who is taken to another level by what they ride."""
+        clear()
+        load(s, "the_nether", -16, -16, 15, 15)
+        s.setup("execute in minecraft:the_nether run fill -2 63 -2 12 63 12 stone", "execute in minecraft:the_nether run fill -2 64 -2 12 67 12 air")
+        alice = s.join("alice")
+        s.step(2)
+        rows = []
+        for hull in ("pig", "cow", "oak_boat"):
+            clear()
+            s.setup("execute in minecraft:overworld run tp alice 3.5 -60 3.5", f"summon {hull} 8.5 -60 8.5 {{{still},Tags:[base]}}")
+            s.step(2)
+            s.setup("?advancement revoke alice everything", "ride alice mount @e[tag=base,limit=1]")
+            s.step(2)
+            s.setup("execute in minecraft:the_nether run tp @e[tag=base] 5 64 5")
+            s.step(3)
+            rows.append([hull, s.ask("data get entity alice Dimension"), s.ask("data get entity alice Pos"), *(
+                passed(s.ask(f"execute if entity @a[name=alice,advancements={{minecraft:{name}=true}}]"))
+                for name in ("story/enter_the_nether", "nether/root")), s.ask("ride alice dismount")])
+        alice.quit()
+        return rows
+    context.case("a ridden body is moved to another level", crossing)
+
     def away():
         clear()
         seat = f"summon cow 15.95 -60 8.5 {{{still},Rotation:[0f,0f],Tags:[base]}}"
