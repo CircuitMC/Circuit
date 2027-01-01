@@ -4,7 +4,7 @@ from collections import Counter
 import json
 
 from . import ProbeError
-from .scenes import value
+from .scenes import handle, value
 
 STATIONS = {"armorer": "blast_furnace", "butcher": "smoker", "cartographer": "cartography_table",
             "cleric": "brewing_stand", "farmer": "composter", "fisherman": "barrel", "fletcher": "fletching_table",
@@ -21,11 +21,27 @@ def resident(job="librarian", biome="plains", level=1):
     return f'VillagerData:{{profession:"minecraft:{job}",level:{level},type:"minecraft:{biome}"}}'
 
 
-def seller(stage, kind, extra="", job="librarian"):
-    data = f"Offers:{{Recipes:[{SALE},{OTHER}]}}" + extra
+def seller(stage, kind, extra="", job="librarian", sale=SALE):
+    data = f"Offers:{{Recipes:[{sale},{OTHER}]}}" + extra
     if kind == "villager":
         data += "," + resident(job)
     return stage.summon(kind, .5, -60, 2.5, data)
+
+
+def cure(stage, job, sale=SALE):
+    """Keep the real healer and its gossip. Only shorten the clock after the apple is accepted."""
+    server = stage.server
+    data = f'{resident(job)},Offers:{{Recipes:[{sale},{OTHER}]}},Xp:1,active_effects:[{{id:"minecraft:weakness",duration:900}}]'
+    patient = stage.summon("zombie_villager", .5, -60, 2.5, data)
+    stage.hold("alice", "golden_apple")
+    server.step(2)
+    stage.interact("alice", patient)
+    server.step()
+    if (value(server.ask(f"data get entity {patient} ConversionTime")) or 0) <= 0:
+        raise ProbeError("the apple did not start a cure")
+    stage.setup(f"data modify entity {patient} ConversionTime set value 5")
+    server.step(12)
+    return handle(value(server.ask("data get entity @e[type=villager,limit=1] UUID")))
 
 
 def open_window(stage, who):
