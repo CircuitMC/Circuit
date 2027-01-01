@@ -3302,6 +3302,10 @@ struct EquipmentScene : circuit::test::rules::RuleStub {
         require(name == "minecraft:gameplay/piglin_bartering", "dedicated sequence");
         return barter;
     }
+    std::optional<RandomSequence> preview_random_sequence(const std::string& name, const SequenceIdHash&) const override {
+        require(name == "minecraft:gameplay/piglin_bartering", "preview the same sequence");
+        return barter;
+    }
     std::optional<Presence> presence_of(circuit::contracts::PlayerKey id) override {
         require(id == inv.player, "recipient");
         return Presence{id, {.5, -60., .5}};
@@ -4505,6 +4509,47 @@ CIRCUIT_TEST("piglin barter spends one ingot and advances the release-specific s
         require(!a.admire && p.gear[1].empty() && s.added.size() == 1 &&
                 s.added[0].item().stack.item == expected && s.added[0].item_thrower() == e.uuid &&
                 std::abs(s.added[0].velocity.z + .268328168) < .000001, "release table and throw direction");
+    }
+}
+
+CIRCUIT_TEST("piglins keep both hands and the barter draw until the dropped stack fits") {
+    using namespace circuit::contracts;
+    using namespace circuit::gameplay::detail;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool child : {false, true}) {
+        EquipmentScene s(**BundleRegistry::select_for_replay(game, portal_rules));
+        auto& e = s.actor = of(EntityKind::piglin);
+        e.uuid = {1, 2};
+        s.inv.player = {4, 5};
+        auto& a = e.mob().edit_equipped();
+        auto& p = a.profile;
+        const ItemStack sword{items::golden_sword, 1}, gold{items::gold_ingot, 1};
+        p.pickup = false;
+        p.inventory.assign(8, ItemStack{items::stone, 64});
+        p.gear[1] = sword;
+        auto& hand = s.inv.slots[hotbar_first] = gold;
+        s.capacity = 0;
+        require(!gifts::exchange(s, {s.inv.player, e.id, 0, true}, e, hotbar_first, hand, false) &&
+                hand == gold && p.gear[1] == sword, "the displaced offhand needs a free identity");
+
+        std::get<NetherData>(p.data).baby = child;
+        p.gear[0] = sword;
+        p.gear[1] = gold;
+        a.admire = 1;
+        const auto initial = s.barter;
+        std::optional<Vec3> walk;
+        require(gifts::pay(s, e.id, walk) && a.admire == 1 && p.gear[0] == sword && p.gear[1] == gold &&
+                s.added.empty() && s.barter == initial, "no room for a reward or a child's previous weapon");
+        s.capacity = 1;
+        (void)gifts::pay(s, e.id, walk);
+        auto next = initial;
+        if (!child) {
+            (void)next.next_int(s.bundle().protocol == 769 ? 459 : 469);
+            if (s.bundle().protocol == 769) (void)next.next_int(7);
+        }
+        const auto reward = s.bundle().protocol == 769 ? items::string : items::dried_ghast;
+        require(!a.admire && p.gear[1].empty() && p.gear[0] == (child ? gold : sword) &&
+                s.added.size() == 1 && s.added.front().item().stack.item == (child ? sword.item : reward) &&
+                s.barter == next, "retry once with the original draw");
     }
 }
 
