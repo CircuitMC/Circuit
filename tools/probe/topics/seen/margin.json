@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The columns of a view whose light a viewer is told of, for several view distances",
+  "families": ["V32"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-32, -32, 47, 47], "properties": {"view-distance": 8}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

@@ -226,8 +226,9 @@ CIRCUIT_TEST("a turn that takes long throws out nobody, a silent player still le
     require(s.here(h.id) && s.here(s.bob), "nobody could answer during the long turn");
     int t = 73;
     while (t < 150 && s.here(h.id)) poll(t++);
-    require(t > 95 && t < 110 && h.network.delivered(h.id).kicked == "translate:disconnect.timeout",
-            std::format("the silent player leaves after half a minute of turns, not at {}", t));
+    // The question is asked after the long turn and waits 15 seconds (join/latency).
+    require(t > 85 && t < 92 && h.network.delivered(h.id).kicked == "translate:disconnect.timeout",
+            std::format("the silent player leaves a quarter of a minute after the question, not at {}", t));
 }
 
 CIRCUIT_TEST("enforce-whitelist removes every unlisted player, operators too, on the recorded commands") {

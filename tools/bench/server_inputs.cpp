@@ -278,6 +278,26 @@ ServerInput server_input(std::string_view name, const VersionBundle& bundle, std
             }
             return std::optional(at);
         };
+    } else if (name == "quiet" || name == "herd200") {
+        // Animals that wander by day: eight of them around one client who
+        // stands still, or two hundred in front of twenty.
+        const bool herd = name == "herd200";
+        input = flat();
+        input.game_mode = 1;
+        for (int i = 0; i < (herd ? 20 : 1); ++i) input.clients.push_back({i % 5 * 3 + .5, 0, i / 5 * 3 + .5});
+        input.ticks = 800;
+        input.commands = [count = herd ? 200 : 8](Tick time) {
+            auto out = time == 0 ? quiet() : Commands{};
+            if (time != scene) return out;
+            for (int i = 0; i < count; ++i) {
+                SpawnAnimal body;
+                body.species = i % 2 ? AnimalSpecies::sheep : AnimalSpecies::cow;
+                body.position = {i % 20 * 2 - 15.5, 0, i / 20 * 3 - 12.5};
+                (i % 2 ? body.mobile_livestock : body.mobile_cow) = true;
+                out.push_back(body);
+            }
+            return out;
+        };
     } else {
         throw std::invalid_argument("unknown input: " + std::string(name));
     }
