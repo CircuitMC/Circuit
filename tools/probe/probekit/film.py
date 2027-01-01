@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Whole entities tick by tick, kept by a data pack: with a frozen clock a player's packets make Circuit refuse reads."""
+from . import Unsupported
 from .scene import data
 
 NAME = "film"
@@ -25,8 +26,17 @@ class Film:
         ticks = [t for t in range(1, ticks + 1) if not keep or t in keep]
         server.step(1)   # Circuit applies what was said since the last tick
         result = []
-        for t, lines in zip(ticks, server.answers([f"data get storage {NAME}:log r[{t}].e" for t in ticks], asking=True)):
-            now = read(data(lines))
+        for t in ticks:
+            now = read(self._rows(f"data get storage {NAME}:log r[{t}].e"))
             if not result or now != result[-1][1]:
                 result.append([t, now])
         return result
+
+    def _rows(self, question):
+        try:
+            return data(self.server.ask(question))
+        except Unsupported:   # too long for one answer of Circuit
+            rows = []
+            while (row := data(self.server.ask(f"{question}[{len(rows)}]"), optional=True)) is not None:
+                rows.append(row)
+            return rows
