@@ -98,6 +98,29 @@ CIRCUIT_TEST("sculk charge merge keeps the first cursor on ties and a smaller ov
     }
 }
 
+CIRCUIT_TEST("saved sculk charges outside the build height expire without invalid block effects") {
+    for (auto game : versions) {
+        Site rig(game);
+        const auto shape = rig.bundle.shape(rig.level);
+        const BlockPos top{7,shape.min_y + shape.height - 1,6}, below{7,shape.min_y - 1,6};
+        auto state = rig.step({place(top,blocks::stone())});
+        catalyst::Cursors input{{top.relative(Direction::up),7,1,0,1}, {below,5,1,0,2}, {top,9,1,0,4}};
+        for (auto& [p,b] : state.level(rig.level).block_entities)
+            if (p == listener) b.catalyst = catalyst::Record(input);
+        rig.open(state);
+        auto delayed = rig.step();
+        for (auto& cursor : input) cursor.update_delay = 0;
+        require(*block_entity_at(delayed,listener)->catalyst == input, "all three cursors wait one tick");
+        auto effects = rig.events(TraceKind::sculk_charge);
+        require(effects.size() == 1 && effects.front().pos == top && effects.front().a == 9, "only the top block shows charge");
+        rig.open(delayed);
+        const auto after = rig.step();
+        require(block_entity_at(after,listener)->catalyst->empty(), "all three expire after restart");
+        effects = rig.events(TraceKind::sculk_charge);
+        require(effects.size() == 1 && effects.front().pos == top && !effects.front().a, "only the top block clears");
+    }
+}
+
 CIRCUIT_TEST("hand placed sculk vein can occupy multiple supported faces and restores still water") {
     for (auto version : versions) {
         Site rig(version);

@@ -7,13 +7,13 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Grass blocks and mycelium die under blocks their light cannot pass and under water, and spread to dirt within reach in random ticks, and nylium under such blocks becomes netherrack, as the official 1.21.8 server does draw for draw",
+  "note": "Grass blocks and mycelium die under blocks their light cannot pass and under water, and spread to dirt within reach in random ticks. Nylium under light-blocking blocks becomes netherrack. These random ticks match the 1.21.8 recordings draw for draw. Under circuit-reference-rules-v15 bone meal spreads moss and converts netherrack beside nylium into nylium. Catalysts spread sculk after nearby deaths.",
   "cases": [
     "trace/grass_spread",
     "trace/eggs_blossoms"
   ],
   "deviations": [
-    "nylium, moss and sculk do not spread",
-    "1.21.4's spreading is not compared (its random ticks run only near players, and the harness has none)"
+    "sculk charge paths can differ when several patches compete for the same faces",
+    "1.21.4's random tick spread is not compared (its random ticks run only near players, and the harness has none)"
   ]
 }

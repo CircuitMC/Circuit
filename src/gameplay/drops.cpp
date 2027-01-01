@@ -178,6 +178,25 @@ bool players_head(BlockState s) {
     const auto n = growth::name_of(s);
     return n == "player_head" || n == "player_wall_head";
 }
+
+// Fixed stacks from crops_dark, attached_support and attached_grounds.
+// Leave other ages and random harvests to the block loot tables.
+std::optional<ItemStack> plant_drop(BlockState s, std::string_view name) {
+    if (name == "cocoa") {
+        const auto age = growth::value_of(s, "age");
+        if (age == "1") return ItemStack{items::cocoa_beans, 1};
+        if (age == "2") return ItemStack{items::cocoa_beans, 3};
+    }
+    if (name == "pitcher_crop" && growth::value_of(s, "half") == "lower") {
+        const auto age = growth::value_of(s, "age");
+        if (age == "0" || age == "1") return ItemStack{items::pitcher_pod, 1};
+    }
+    if (name == "pitcher_plant" && growth::value_of(s, "half") == "lower") return ItemStack{items::pitcher_plant, 1};
+    if (name == "potatoes" && growth::value_of(s, "age") == "2") return ItemStack{items::potato, 1};
+    if (name == "beetroots" && growth::value_of(s, "age") == "1") return ItemStack{items::beetroot_seeds, 1};
+    if (name == "torchflower_crop" && growth::value_of(s, "age") == "1") return ItemStack{items::torchflower_seeds, 1};
+    return std::nullopt;
+}
 } // namespace
 
 // Whether what this block drops has the name of the block entity, as most
@@ -254,6 +273,8 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
             if (hooks::hook(destroyed)) return {{items::tripwire_hook, 1}};
             if (const auto id = registry::block_of(destroyed.registry_state())) {
                 const auto name = registry::game_name(*id);
+                if (!exploded)
+                    if (const auto plant = plant_drop(destroyed, name)) return {*plant};
                 if (name.ends_with("_hanging_sign")) {
                     auto item = std::string("minecraft:") + std::string(name);
                     if (const auto at = item.find("wall_"); at != std::string::npos) item.erase(at, 5);

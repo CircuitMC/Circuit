@@ -28,12 +28,10 @@
     "growth/vines",
     "growth/amethyst"
   ],
-  "note": "Carrots, potatoes, beetroots, stems, torchflower crops, nether wart, sweet berry bushes and bamboo grow on their ground only and break when it goes; sugar cane needs water beside its ground and cacti nothing solid beside them, both breaking a tick after an update finds them unsupported; melon and pumpkin stems grow and set their fruit on farmland or dirt, and attached stems stand ripe again when it goes; sugar cane, cacti and their flowers, nether wart, sweet berry bushes, cocoa, kelp, weeping, twisting and cave vines and bamboo grow and mushrooms spread in random ticks, as the official 1.21.8 server does draw for draw; chorus flowers grow, branch and die and vines spread in random ticks, draw for draw (circuit-reference-rules-v15)",
+  "note": "Carrots, potatoes, beetroots, stems, torchflower crops, nether wart, sweet berry bushes and bamboo grow on their ground only and break when it goes. Sugar cane needs water or frosted ice beside its ground and cacti need no solid block or lava beside them. Both break a tick after an update finds them unsupported. Cacti can hurt items, players and animals. Melon and pumpkin stems set fruit on farmland or dirt and return to ripe stems when the fruit goes. The 1.21.8 random tick comparisons cover both halves of pitcher crops, sugar cane, cacti and their flowers, nether wart, sweet berry bushes, cocoa, kelp, weeping, twisting and cave vines, bamboo and mushroom spread draw for draw. Under circuit-reference-rules-v15 they also cover chorus growth, branching and death, and vine spread.",
   "deviations": [
     "1.21.4's growth is not compared (its random ticks run only near players, and the harness has none)",
-    "cacti hurt only items",
     "without data packs, plants whose loot rolls random numbers drop nothing",
-    "pitcher crops are not compared in random ticks",
     "the order in which chunks that loaded at different times take their random ticks is Circuit's model"
   ]
 }
