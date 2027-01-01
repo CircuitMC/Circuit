@@ -37,6 +37,7 @@ struct FirstDay : Live {
         options.host_rules = world->host_rules();
         attach(std::move(options));
         require(here() && !body().game_mode && !body().living.dead, "entered in survival");
+        input(packets.play("player_loaded").take()); // ends the turns of a loading client
     }
 
     PlayerInventory inventory() { return world->engine().player(player).value(); }
