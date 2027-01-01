@@ -274,21 +274,22 @@ bool avatar_input(const CommandBody& b) {
 }
 
 void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool spectator) {
+    const auto* inv = ctx.peek_player(key);
+    const auto scale = inv && inv->avatar ? player::scale(inv->avatar->living) : 1.f;
     const auto pose = spectator ? 0 : player::forced_pose(feet, [&](BlockPos cell) -> std::span<const registry::Box> {
         if (!within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
         return physics::collision_boxes(ctx.block(cell), cell, ctx.bundle());
-    });
-    const auto* inv = ctx.peek_player(key);
+    }, scale);
     const bool shell = inv && player::wears_turtle_shell(*inv);
     const bool spinning = inv && inv->avatar && inv->avatar->spin_ticks && !spectator;
     const bool gliding = inv && inv->avatar && inv->avatar->glide && !spectator;
-    if (pose || shell || spinning || gliding) poses_[key] = {{spinning ? 4 : gliding ? 1 : pose}, shell};
+    if (pose || shell || spinning || gliding || scale != 1.f) poses_[key] = {{spinning ? 4 : gliding ? 1 : pose, false, scale}, shell};
     else forget(key);
 }
 
 void AvatarPoses::reset_pose(PlayerKey key) {
     if (const auto it = poses_.find(key); it != poses_.end()) {
-        it->second.pose = {};
+        it->second.pose = {0, false, it->second.pose.scale};
         it->second.movement.reset();
     }
 }

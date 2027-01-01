@@ -1064,7 +1064,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     // The nearest player within 8 blocks draws it toward the middle of their
     // body, the more the nearer they are (not compared tick by tick).
     if (const auto player = ctx.nearest_player(p, 8.0)) {
-        const Vec3 to{player->position.x - p.x, player->position.y + static_cast<double>(1.62f) / 2.0 - p.y, player->position.z - p.z};
+        const Vec3 to{player->position.x - p.x, player->position.y + static_cast<double>(player::tall(1.62f, ctx.player_pose(player->player))) / 2.0 - p.y, player->position.z - p.z};
         const double length = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
         if (length > 0.0 && length < 8.0) {
             const double pull = (1.0 - length / 8.0) * (1.0 - length / 8.0) * 0.1;

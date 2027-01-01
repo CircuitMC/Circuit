@@ -486,7 +486,7 @@ void direct_fireball_hit(RuleContext& ctx, const Entity& source, PlayerKey targe
     incendiary_hit(ctx, target, source, amount, at, owner, harm);
 }
 
-void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, std::int32_t pose) {
+void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, player::Stance pose) {
     if (!ctx.difficulty() || a.living.dead || !survival_like(a.game_mode) || a.awaiting_credits ||
         ctx.bundle().rules->id != contracts::portal_rules) return;
     // Widen the original float dimensions only after choosing the pose.
@@ -503,7 +503,7 @@ void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, s
             if (!actor->mob().health || actor->mob().no_ai || !slime_damage(*actor) ||
                 !entity_box(*actor).inflate(melee_reach_padding, 0., melee_reach_padding).intersects(body)) continue;
             const Vec3 eyes{origin.x, origin.y + ground_body(*actor).eyes, origin.z};
-            const Vec3 player_eyes{a.position.x, a.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f),
+            const Vec3 player_eyes{a.position.x, a.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose),
                                    a.position.z};
             if (first_block(ctx, eyes, player_eyes, RayPurpose::item)) continue;
         } else if (actor->kind != EntityKind::pufferfish || !actor->fish().health || !actor->fish().puff) continue;

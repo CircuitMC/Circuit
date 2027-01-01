@@ -489,8 +489,8 @@ public:
             if (!m.holders.empty()) ids.push_back(id);
         return ids;
     }
-    std::int32_t player_pose(contracts::PlayerKey key) const override {
-        return o_.batch_ ? o_.batch_->poses.get(key).pose.id() : 0;
+    gameplay::player::Stance player_pose(contracts::PlayerKey key) const override {
+        return o_.batch_ ? o_.batch_->poses.get(key).pose.id() : gameplay::player::Stance{};
     }
     std::optional<std::uint8_t> raised_shield(contracts::PlayerKey key) const override {
         return o_.batch_ ? o_.batch_->poses.get(key).guard : std::nullopt;

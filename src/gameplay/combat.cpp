@@ -37,10 +37,11 @@ double value(const player::Attributes& attrs, Attribute a) {
 }
 
 bool in_reach(const PlayerAvatar& actor, const PlayerAvatar& victim, double range) {
-    const auto box = physics::box_at(victim.position, 0.6, 1.8);
-    const auto eye = actor.position;
+    const auto box = player::body(victim.position, player::stance(victim));
+    auto eye = actor.position;
+    eye.y += player::tall(1.62, player::stance(actor));
     const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
-    const auto dy = eye.y + 1.62 - std::clamp(eye.y + 1.62, box.min_y, box.max_y);
+    const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     return dx * dx + dy * dy + dz * dz < range * range;
 }
@@ -354,7 +355,7 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
 
     Attack action{ctx, admission, ignitions};
     const auto ratio = value(attrs, Attribute::sweeping_damage_ratio);
-    const auto around = physics::box_at(target->position, 0.6, 1.8).inflate(1, 0.25, 1);
+    const auto around = player::body(target->position, ctx.player_pose(target->player)).inflate(1, 0.25, 1);
     animal::SweepCommit mobs;
     if (sweep && ctx.bundle().rules->id == portal_rules) {
         auto pending = animal::sweep_mobs(ctx, from, around, admission, {0, base, flags, {}, bonus, ratio, charge});
@@ -454,7 +455,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     const auto range = value(attrs, Attribute::entity_interaction_range) + 3;
     const auto box = attack.dragon_part ? detail::dragon_parts(*target)[attack.dragon_part-1].box() :
                                          detail::entity_box(*target);
-    const Vec3 eye{p.position.x, p.position.y + (pose == 5 ? 1.27f : 1.62f), p.position.z};
+    const Vec3 eye{p.position.x, p.position.y + player::tall(pose == 5 ? 1.27f : 1.62f, pose), p.position.z};
     const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
     const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);

@@ -72,7 +72,9 @@ using contracts::Result;
 using physics::Aabb;
 constexpr std::uint8_t spectator = 3;
 constexpr std::int32_t gliding = 1, crawling = 3, spinning = 4, crouching = 5;
-double eye_height(std::int32_t pose) { return pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62; }
+double eye_height(Stance pose) {
+    return tall(pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62, pose);
+}
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
 Vec3 between(Vec3 a, Vec3 b) { return {b.x - a.x, b.y - a.y, b.z - a.z}; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
@@ -134,7 +136,7 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, double reach, const ph
 
 // Do not trap a player already inside a block. Reject new collisions in
 // creative too, and a horizontal discrepancy over 1/4 block in survival.
-bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose, const physics::ShapeAt& shapes) {
+bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, Stance pose, const physics::ShapeAt& shapes) {
     if (p.game_mode == spectator) return false;
     const auto from = body(p.position, pose);
     if (survival_like(p.game_mode)) {
@@ -153,14 +155,14 @@ struct Contact {
     int fire{}, campfire{};
 };
 
-bool eyes_in_water(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
+bool eyes_in_water(RuleContext& ctx, Vec3 feet, Stance pose) {
     const auto y = feet.y + eye_height(pose) - 1.0 / 9.0;
     const auto eye = contracts::block_of({feet.x, y, feet.z});
     const auto height = fluid_height(read(ctx, eye), read(ctx, eye.relative(contracts::Direction::up)));
     return height > 0 && eye.y + static_cast<double>(height) > y;
 }
 
-Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
+Contact contact(RuleContext& ctx, Vec3 feet, Stance pose = 0) {
     Contact out;
     const auto inset = body(feet, pose).deflate(1e-5);
     // Preserve the exact rim boundary for the cauldron test. Adding
@@ -203,7 +205,7 @@ Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
     return out;
 }
 
-bool suffocates(RuleContext& ctx, Vec3 pos, std::int32_t pose) {
+bool suffocates(RuleContext& ctx, Vec3 pos, Stance pose) {
     const Vec3 eye{pos.x, pos.y + eye_height(pose), pos.z};
     const auto cell = contracts::block_of(eye);
     const auto state = read(ctx, cell);
@@ -304,21 +306,25 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
 
 } // namespace
 
-physics::Aabb body(Vec3 feet, std::int32_t pose) noexcept {
-    return physics::box_at(feet, 0.6, pose == gliding || pose == crawling || pose == spinning ? 0.6 : pose == crouching ? 1.5 : 1.8);
+physics::Aabb body(Vec3 feet, Stance pose) noexcept {
+    return physics::box_at(feet, tall(0.6, pose),
+                           tall(pose == gliding || pose == crawling || pose == spinning ? 0.6 : pose == crouching ? 1.5 : 1.8, pose));
 }
 
-std::int32_t Pose::id() const {
-    if (forced) return forced;
-    return sneaking ? crouching : 0;
+Stance Pose::id() const { return {forced ? forced : sneaking ? crouching : 0, scale}; }
+
+float scale(const LivingState& s) {
+    return s.keeps_attributes() ? static_cast<float>(living::attribute(s, Attribute::scale)) : 1.f;
 }
 
-std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
+Stance stance(const PlayerAvatar& p, std::int32_t pose) { return {pose, scale(p.living)}; }
+
+std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes, float scale) {
     // All three boxes share a base. Only shapes touching the standing
     // box can obstruct either shorter pose.
-    const auto standing = body(feet).deflate(1e-7);
-    const auto low = body(feet, crouching).deflate(1e-7);
-    const auto crawl = body(feet, crawling).deflate(1e-7);
+    const auto standing = body(feet, {0, scale}).deflate(1e-7);
+    const auto low = body(feet, {crouching, scale}).deflate(1e-7);
+    const auto crawl = body(feet, {crawling, scale}).deflate(1e-7);
     const auto obstacles = physics::colliders(standing, shapes);
     if (obstacles.empty()) return 0;
     auto pose = crouching;
@@ -806,7 +812,7 @@ double furthest_move(const contracts::VersionBundle& bundle, const PlayerAvatar&
     return p.glide ? 300 : 100;
 }
 
-bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes, double furthest) {
+bool refuses(const PlayerAvatar& p, Vec3 to, Stance pose, const physics::ShapeAt& shapes, double furthest) {
     const auto delta = between(p.position, to);
     return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest || blocked(p, to, delta, pose, shapes);
 }

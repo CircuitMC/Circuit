@@ -24,7 +24,7 @@ struct TridentUse {
 // additionally requires contact with water or rain at the player's body.
 [[nodiscard]] std::optional<TridentUse> trident_use(const PlayerInventory&, std::uint8_t slot, const GameData*);
 [[nodiscard]] bool trident_wet(const contracts::VersionBundle&, contracts::DimensionId, contracts::Vec3 feet,
-                               std::int32_t pose, bool raining, std::string_view biome, int sea_level,
+                               player::Stance pose, bool raining, std::string_view biome, int sea_level,
                                const std::function<BlockState(contracts::BlockPos)>& block,
                                const BiomeWeather* weather = nullptr);
 } // namespace circuit::gameplay

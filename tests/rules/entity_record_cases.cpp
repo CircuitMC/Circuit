@@ -3312,7 +3312,7 @@ struct EquipmentScene : circuit::test::rules::RuleStub {
         require(id == inv.player, "recipient");
         return Presence{id, {.5, -60., .5}};
     }
-    std::int32_t player_pose(circuit::contracts::PlayerKey) const override { return 0; }
+    circuit::gameplay::player::Stance player_pose(circuit::contracts::PlayerKey) const override { return 0; }
     std::optional<Presence> nearest_player(Vec3, double) override { return presence_of(inv.player); }
     unsigned capacity{12};
     PlayerInventory inv{};

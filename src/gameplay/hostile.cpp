@@ -481,7 +481,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     bool seen{};
     const auto eye = [&](const Presence& p) {
         const auto pose = ctx.player_pose(p.player);
-        return Vec3{p.position.x, p.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f), p.position.z};
+        return Vec3{p.position.x, p.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), p.position.z};
     };
     const Vec3 start{e.position.x, e.position.y + profile.eyes, e.position.z};
     const bool tall = e.kind == EntityKind::enderman;

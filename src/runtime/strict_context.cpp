@@ -598,8 +598,8 @@ std::int32_t StrictWorld::add_map(MapData data) {
     return header.last_map_id;
 }
 
-std::int32_t StrictWorld::player_pose(PlayerKey key) const {
-    return pending ? pending->poses.get(key).pose.id() : 0;
+gameplay::player::Stance StrictWorld::player_pose(PlayerKey key) const {
+    return pending ? pending->poses.get(key).pose.id() : gameplay::player::Stance{};
 }
 
 std::optional<std::uint8_t> StrictWorld::raised_shield(PlayerKey key) const {

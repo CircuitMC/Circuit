@@ -6,6 +6,7 @@
 #include <optional>
 #include <string_view>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/stance.hpp>
 #include <circuit/gameplay/survival.hpp>
 
 namespace circuit::contracts { struct VersionBundle; }
@@ -19,17 +20,21 @@ namespace player {
 // The cause a damage type has when no attacker or projectile comes with it.
 [[nodiscard]] std::optional<Harm> harm_of(std::string_view damage_type) noexcept;
 // Collision box of the current pose, anchored at the player's feet.
-[[nodiscard]] physics::Aabb body(contracts::Vec3 feet, std::int32_t pose = 0) noexcept;
+[[nodiscard]] physics::Aabb body(contracts::Vec3 feet, Stance pose = 0) noexcept;
 // The tallest pose that fits. Zero means no forced pose, including
 // complete obstruction. Client/drown observes 3 for a one-block opening.
-[[nodiscard]] std::int32_t forced_pose(contracts::Vec3 feet, const physics::ShapeAt& shapes);
+[[nodiscard]] std::int32_t forced_pose(contracts::Vec3 feet, const physics::ShapeAt& shapes, float scale = 1);
+// The `scale` attribute of a player, from commands and worn items.
+[[nodiscard]] float scale(const LivingState&);
+[[nodiscard]] Stance stance(const PlayerAvatar&, std::int32_t pose = 0);
 
 // A low ceiling can force a crouch even with the key up. It changes
 // the collision box but does not protect a player on a magma block.
 struct Pose {
     std::int32_t forced{};
     bool sneaking{};
-    [[nodiscard]] std::int32_t id() const;
+    float scale{1};
+    [[nodiscard]] Stance id() const;
 };
 
 // The shell worn at the end of the last tick can refresh breathing
@@ -71,7 +76,7 @@ using RuleValue = std::function<bool(std::string_view)>;
 // 32 chunks, the widest view.
 inline constexpr double widest_move = 512;
 [[nodiscard]] double furthest_move(const contracts::VersionBundle&, const PlayerAvatar&, const RuleValue&);
-[[nodiscard]] bool refuses(const PlayerAvatar&, contracts::Vec3 destination, std::int32_t pose, const physics::ShapeAt&,
+[[nodiscard]] bool refuses(const PlayerAvatar&, contracts::Vec3 destination, Stance pose, const physics::ShapeAt&,
                            double furthest = 100);
 [[nodiscard]] contracts::Result<void> hurt(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount);
 // Duration in ticks, -1 for indefinite, 0 to clear the given effect.

@@ -21,5 +21,5 @@ struct CrossbowUse {
 [[nodiscard]] std::optional<CrossbowUse> crossbow_use(const PlayerInventory&, std::uint8_t slot, bool creative,
                                                        const GameData*);
 // The view suggests pickups, the simulation checks them again in order.
-[[nodiscard]] bool in_arrow_pickup_range(contracts::Vec3 feet, std::int32_t pose, contracts::Vec3 arrow) noexcept;
+[[nodiscard]] bool in_arrow_pickup_range(contracts::Vec3 feet, player::Stance pose, contracts::Vec3 arrow) noexcept;
 } // namespace circuit::gameplay

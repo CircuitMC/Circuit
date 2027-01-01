@@ -238,7 +238,7 @@ Plan plan_fishing(RuleContext& ctx, const PlayerFishing& action, const AvatarPos
     const auto id = ctx.fishing_line(action.player);
     if (!id.value) {
         const auto pose = poses->get(action.player).pose.id();
-        return cast(ctx, action, a.position, pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, rod);
+        return cast(ctx, action, a.position, player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), rod);
     }
     const auto* body = ctx.peek_entity(id);
     if (!body || body->kind != EntityKind::fishing_bobber || body->fishing().owner != action.player)
