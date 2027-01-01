@@ -5,6 +5,7 @@
 #include "zombie.hpp"
 #include "natural_gear.hpp"
 #include "reinforcements.hpp"
+#include "undead_pickup.hpp"
 #include "village_command.hpp"
 #include "village_life.hpp"
 #include "creature_targets.hpp"
@@ -384,6 +385,7 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     animal::check_floor(ctx, *ctx.peek_entity(id), opening);
     animal::check_cauldron(ctx, id, opening);
     check_animal_plates(ctx, *ctx.peek_entity(id));
+    gather_gear(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail

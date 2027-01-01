@@ -93,7 +93,7 @@ void dress_undead(RuleContext& ctx, Entity& body) {
             if (part < 3 && random.next_float() < stop) break;
             const auto slot = static_cast<std::size_t>(part) + 2;
             profile.equipment[slot] = {materials[static_cast<std::size_t>(material)][static_cast<std::size_t>(part)], 1};
-            profile.drop_chances[slot] = .085f;
+            if (ctx.bundle().protocol == 772) profile.drop_chances[slot] = .085f;
         }
     }
     enchant_born(ctx, random.level, profile.equipment, special);
