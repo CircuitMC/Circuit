@@ -27,7 +27,7 @@ def run(context):
     server.step(165)
     context.case("first level", snapshot)
     b.quit()
-    server.setup("setblock 0 -60 0 white_banner{CustomName:" + context.version.text("Second") + "}",
+    server.setup("data merge block 0 -60 0 {CustomName:" + context.version.text("Second") + "}",   # 1.21.4 refuses setblock with an equal state
                  "fill 2 -62 -2 6 -62 2 iron_block")
 
     def watch():
