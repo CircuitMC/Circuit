@@ -161,11 +161,9 @@ one player kills another, for alice
 
 [progress/told]
 a challenge, unannounced
-a hidden child
 a second join
 an award taken
 an award taken, unannounced
-an award without a look
 an iron helmet put on
 an iron helmet put on, unannounced
 an iron ingot
@@ -198,4 +196,3 @@ farmer 4 plains
 fletcher 5 plains
 mason 4 plains
 shepherd 2 plains
-wandering trader

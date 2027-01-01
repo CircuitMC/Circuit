@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "advancement_trial.hpp"
-#include "command_exchange.hpp"
+#include "pack_exchange.hpp"
 #include "probe.hpp"
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/item_ids.hpp>
@@ -154,7 +154,10 @@ void recorded_messages(const std::string& version) {
         {"met again with full hands", {"advancement grant alice only t:both second"}},
         {"an award without a look", {"advancement grant alice only t:quiet"}},
         {"a hidden child", {"advancement grant alice only t:child"}},
-        {"death", {"clear alice", "effect clear alice", "kill alice"}}};
+        {"death", {"clear alice", "effect clear alice", "kill alice"}},
+        {"the pack leaves", {R"(datapack disable "file/tasks")"}},
+        {"the pack returns", {R"(datapack enable "file/tasks")"}},
+        {"met after the pack returned", {"advancement revoke alice only t:both", "advancement grant alice only t:both"}}};
     const std::map<std::string, std::string> tabs{{"open a tab", "minecraft:story/root"}, {"open that tab again", "minecraft:story/root"},
         {"open another tab", "t:both"}, {"open what is not a root", "minecraft:story/mine_stone"},
         {"open an unknown tab", "minecraft:nope"}, {"close the screen", ""}};
@@ -164,8 +167,15 @@ void recorded_messages(const std::string& version) {
     const auto& bundle = **BundleRegistry::select_for_replay("java-" + version, portal_rules);
     const avatar::Probes pack({});
     tasks(pack, modern);
-    auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {pack.root}}).value());
-    Server s(("java-" + version).c_str(), data);
+    PackExchange files;
+    fs::copy(pack.root, files.root / "tasks", fs::copy_options::recursive);
+    files.options = {jar, {files.root / "tasks"}};
+    files.active = std::make_shared<server::ServerData>(server::load_server_data(bundle, files.options).value());
+    Server s(("java-" + version).c_str(), files.active, {}, false, [&](view::Sessions::Config& config) {
+        files.configure(config);
+    });
+    files.host = &s;
+    s.edit_pack = [&](std::string_view line) { files.edit(line); };
     Observer alice{s,s.id}, bob{s,{}};
     replay_probe("progress/told", version, [&](std::string name, const auth::Json& value) -> std::string {
         if (name == "the first join") return alice.check(value);
@@ -200,7 +210,6 @@ void recorded_messages(const std::string& version) {
             alice.read = 0;
             s.tick(3);
         } else {
-            if (!actions.contains(name)) return "requires pack reload";
             const auto send = [&](const std::string& command) {
                 s.network.receive(s.id, s.play("chat_command").string(command).take());
             };
@@ -208,7 +217,11 @@ void recorded_messages(const std::string& version) {
                 for (int slot = 0; slot < 36; ++slot)
                     send(std::format("item replace entity alice container.{} with dirt 64", slot));
             for (const auto& command : actions.at(name)) send(command);
-            s.tick(name == "death" ? 8 : 2);
+            s.tick(name == "death" ? 8 : name.starts_with("the pack ") ? 5 : 2);
+            if (name.starts_with("the pack ")) {
+                const bool loaded = files.active->recipe_book->advancement_ids.contains("t:both");
+                require(loaded == (name == "the pack returns"), "reward pack selection");
+            }
         }
         auto a = alice.check(*value.find("alice"));
         auto b = bob.check(*value.find("bob"));

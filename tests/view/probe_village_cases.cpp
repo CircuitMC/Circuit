@@ -172,8 +172,9 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
                 if (!offer.second.empty()) key += "; buyB " + id(offer.second);
                 key += "; sell " + id(offer.sell);
                 if (!offer.sell.components.empty() && id(offer.sell).starts_with("leather_")) key += " ['dyed_color']";
-                key += std::format("; uses {}, xp {}, price {}", offer.max_uses, offer.xp == 1 ? "absent" : std::to_string(offer.xp),
-                                   offer.price_multiplier);
+                // Like the saved offer, the probe leaves default fields absent.
+                key += std::format("; uses {}, xp {}, price {}", offer.max_uses == 4 ? "absent" : std::to_string(offer.max_uses),
+                                   offer.xp == 1 ? "absent" : std::to_string(offer.xp), offer.price_multiplier);
                 if (!offer.reward) key += ", no experience";
                 const auto* row = value.find(key);
                 if (!row) { problem = "unexpected " + key; continue; }

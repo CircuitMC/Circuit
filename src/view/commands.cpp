@@ -728,6 +728,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         std::optional<std::vector<std::string>> reload;
         std::string book_command;
+        std::optional<server::PlayerBook> grants;
+        server::Unlocks unlocked;
         bool start_debug{};
         if (source.spoken)
             source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
@@ -765,6 +767,29 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     reload = std::move(answer.selection);
                     std::ranges::move(answer.replies, std::back_inserter(*replies));
                     return answer.result;
+                }
+                if (!replies && verb == "advancement") {
+                    if (!has_book() || !config_.data->recipe_book->journal || !current_roster(sender)) return {};
+                    const auto words = server::command_words(query);
+                    if (words.size() != 6 || words[1] != "grant" || words[2] != "@s" || words[3] != "only") return {};
+                    const auto& book = *config_.data->recipe_book;
+                    auto key = words[4];
+                    if (key.starts_with(':')) key.remove_prefix(1);
+                    const auto id = book.advancement_ids.find((key.contains(':') ? "" : "minecraft:") + std::string(key));
+                    if (id == book.advancement_ids.end()) return 0;
+                    const auto& criteria = book.advancements[id->second].criteria;
+                    const auto part = std::ranges::find(criteria, words[5], &server::BookCriterion::name);
+                    if (part == criteria.end()) return 0;
+                    if (!grants) grants = books_.at(sender.profile.uuid);
+                    if (!server::change_advancement(book, *grants, true, id->second, part - criteria.begin(), unlocked)) return 0;
+                    std::size_t admissions = 1;
+                    for (auto a : grants->earned) {
+                        const auto& award = book.advancements[a];
+                        if (award.experience > 0) ++admissions;
+                        if (!award.loot.empty()) ++admissions;
+                    }
+                    if (!commands_.can_admit(admissions) || !server::save_book(book, *grants)) return {};
+                    return 1;
                 }
                 if (verb == "recipe" || verb == "advancement") {
                     if (!has_book() || !replies || !text.ends_with(query) ||
@@ -934,6 +959,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         if (result && start_debug) debug_ = {true, sender.id, now_, advanced_};
         if (result && reload) request_packs(sender.id, std::move(*reload), out);
+        if (result && grants && grants->dirty) {
+            books_.at(sender.profile.uuid) = std::move(*grants);
+            unlocks(sender, unlocked, out);
+            run_reward_functions(engine, out);
+        }
         if (result && !book_command.empty()) {
             const auto words = server::command_words(book_command);
             if (words.front() == "recipe") recipe_command(sender, book_command, words, out);

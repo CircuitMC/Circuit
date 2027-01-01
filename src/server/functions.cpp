@@ -1018,9 +1018,10 @@ struct InventoryLine {
 struct SummonLine {
     std::string text;
 };
-// `seed` and `list`, which the session answers.
+// Queries and staged commands answered by the session.
 struct SessionRead {
     std::string text;
+    bool grant_criterion{};
 };
 struct Locate {
     std::string name;
@@ -1499,13 +1500,16 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
          (args.front() == "advancement" && (args.size() == 5 || args.size() == 6) &&
           (args[1] == "grant" || args[1] == "revoke") && args[2] == "@s" && args[3] == "only" &&
           protocol::valid_identifier(args[4])));
-    if (session_action || (args.front() == "seed" && args.size() == 1) ||
+    const bool grant = !error && !expanded && step.modifiers.empty() && args.size() == 6 &&
+        args[0] == "advancement" && args[1] == "grant" && args[2] == "@s" && args[3] == "only" &&
+        protocol::valid_identifier(args[4]);
+    if (session_action || grant || (args.front() == "seed" && args.size() == 1) ||
         (bundle.protocol == 772 && args.front() == "version" && args.size() == 1 && permission >= 2 &&
          !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "help" && !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "list" && (args.size() == 1 || (args.size() == 2 && args[1] == "uuids")))) {
         if (!bundle.rules || bundle.rules->id != portal_rules) return std::unexpected("expected a v15 session query");
-        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data()))};
+        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data())), grant};
         return step;
     }
     if (args.front() == "tp" || args.front() == "teleport" || args.front() == "rotate") {
@@ -2207,6 +2211,7 @@ struct Invocation {
     bool needs_value{};
     std::optional<Branch> branch{};
     bool placements_only{};
+    bool grants_only{};
 };
 
 struct Frame {
@@ -4621,6 +4626,15 @@ struct Plan {
                     return op && (*op)->placement && (step.modifiers.empty() ||
                         (step.modifiers.size() == 1 && std::holds_alternative<ReturnRun>(step.modifiers.front())));
                 });
+            // Stage the criteria together only for a direct call by the
+            // player receiving them. No other command can read halfway.
+            scope.grants_only = source.spoken && source.permission >= 2 && caller.invocation == root_invocation &&
+                !condition && !caller.stores && !caller.forwarding && !caller.entity &&
+                (!caller.actor || caller.actor == this->caller()) && !program.tag && !body.macro &&
+                std::ranges::all_of(body.steps, [](const Step& step) {
+                    const auto* read = std::get_if<SessionRead>(&step.action);
+                    return read && read->grant_criterion;
+                });
             Frame frame = caller;
             frame.stores = 0;
             frame.forwarding = false;
@@ -6116,7 +6130,9 @@ struct Plan {
             }
             if (!source.read_session) return std::unexpected("This query has no session to answer it.");
             const auto before = report.feedback.size();
-            const auto value = source.read_session(read->text, top || fork ? &report.feedback : nullptr);
+            if (read->grant_criterion && !frame.invocation->grants_only)
+                return std::unexpected("Expected a direct call granting criteria to the sender.");
+            const auto value = source.read_session(read->text, !read->grant_criterion && (top || fork) ? &report.feedback : nullptr);
             for (std::size_t i = before; i < report.feedback.size(); ++i)
                 if (!feedback_budget.spend(report.feedback[i])) return std::unexpected("Query output too large.");
             if (!value && (read->text == "help" || read->text.starts_with("help ")))
