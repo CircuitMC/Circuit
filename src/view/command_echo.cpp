@@ -53,7 +53,10 @@ bool Sessions::unknown_command(const Player& sender, std::string_view text, net:
     const auto& scoped = config_.permission_help.at(permission(sender));
     const auto& nodes = (scoped ? scoped : config_.command_help)->nodes;
     const auto root = text.substr(0, text.find(' '));
-    if (nodes.empty() || std::ranges::any_of(nodes.front().children, [&](auto child) {
+    // The 1.21.8 tree declares /test for completion. Keep rejecting it
+    // before planning while neither engine runs game tests.
+    if (nodes.empty()) return false;
+    if (root != "test" && std::ranges::any_of(nodes.front().children, [&](auto child) {
             return nodes.at(static_cast<std::size_t>(child)).name == root;
         })) return false;
     const bool modern = bundle_.protocol == 772;
