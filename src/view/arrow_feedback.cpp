@@ -271,7 +271,8 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         wound.kind == animal_arrow_burn ? "minecraft:on_fire" :
         flags & animal_arrow_event::wither ? "minecraft:wither" : "minecraft:magic";
     const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
-    const auto type = server::registry_index(registry, "minecraft:damage_type", name);
+    const auto type = command_wound_ && command_wound_->own ? std::optional<std::int32_t>(command_wound_->own->number)
+        : server::registry_index(registry, "minecraft:damage_type", name);
     if (!type) throw std::logic_error("missing animal damage type");
     view_.animal_hit({location.dimension, {wound.a}}, direct, key.tick, guarded, *type, shooter, out, staged, {}, thrown || snow,
                      command_wound_ ? command_wound_->origin : std::nullopt);
