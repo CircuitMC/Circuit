@@ -19,6 +19,6 @@
     "client/composter"
   ],
   "deviations": [
-    "villagers composting and the sounds are not modeled"
+    "Villagers do not compost items."
   ]
 }
