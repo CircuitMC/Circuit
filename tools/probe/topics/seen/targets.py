@@ -25,7 +25,7 @@ def run(context):
         before = view.read(first, BODY)
         ids = [data["entityId"] for packet, data in before if packet == "spawn_entity" and data["type"] == target]
         server.setup(f'summon {source} 0.5 -60 0.5 {{Tags:["hunter"],PersistenceRequired:1b}}')
-        events, start, hunters = [], None, set()
+        events, start, hunters, moves = [], None, set(), []
         for tick in range(1, 151):
             if start is not None:
                 age = tick - start
@@ -33,7 +33,7 @@ def run(context):
                     server.setup("tp bob 2.5 -59 3.5")
                     late.look(180, 0)
                 elif age in (4, 7):
-                    server.ask(f"tp @e[tag=prey] {160.5 if age == 4 else x} -60 0.5")
+                    moves.append([tick, *server.ask(f"tp @e[tag=prey] {160.5 if age == 4 else x} -60 0.5")])
             server.step()
             rows = view.read(first, BODY)
             other = view.read(late, BODY) if start is not None else []
@@ -47,7 +47,7 @@ def run(context):
                 events.append([tick, rows, other])
             if start is not None and tick >= start + 12:
                 break
-        return {"prey": before, "target tick": start, "events": events,
+        return {"prey": before, "target tick": start, "moves": moves, "events": events,
                 **check(server, "execute if entity @e[tag=prey]", "execute if entity @e[tag=hunter]")}
 
     for source, target, x in (("guardian", "squid", 6.5), ("frog", "slime", 3.5), ("wither", "cow", 6.5)):

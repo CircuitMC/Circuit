@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """A ramp resumed part way through after login or restart needs the previous level. A ramp
 from zero needs only the saved flags. Compare timer deltas with elapsed game time. Eight
-game-chosen storms on world seed zero sample duration ranges, not internal random state.
+game-chosen storms on world seed zero sample duration ranges. The two command draws
+bracketing each storm are observable samples. They cannot identify internal random state.
 The natural trial stops short of the saved transition, then steps across it. A time budget
 or absent timer is a limit on the observation, never evidence that rain cannot start.
 """
@@ -57,9 +58,11 @@ def run(context):
     context.case("clearing", lambda: follow(105))
 
     def duration():
-        server.setup("weather thunder")
+        before = server.ask("random value 1..1000000")
+        command = server.ask("weather thunder")
         server.step()
-        return timers(server)
+        return {"before": before, "command": command, "after": server.ask("random value 1..1000000"),
+                "saved": timers(server)}
     for i in range(8):
         context.case(f"chosen duration {i + 1}", duration)
 

@@ -43,7 +43,7 @@ def query(server):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.settimeout(2)
         peer.connect(("127.0.0.1", server.port))
-        session = b"test"
+        session = b"\x01\x02\x03\x04"
         peer.send(b"\xfe\xfd\x09" + session)
         challenge = peer.recv(1024)
         if not challenge.startswith(b"\x09" + session):

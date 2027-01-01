@@ -21,7 +21,8 @@ def run(context):
         target = "bob"
         if kind != "player":
             target = "@e[tag=tracked,limit=1]"
-            server.setup(f'summon {kind} 4.5 -59 0.5 {{Tags:["tracked"],NoAI:1b,NoGravity:1b}}')
+            fuse = ",fuse:32000" if kind == "tnt" else ""
+            server.setup(f'summon {kind} 4.5 -59 0.5 {{Tags:["tracked"],NoAI:1b,NoGravity:1b{fuse}}}')
         server.step(2)
         result = [view.read(observer, TRACK)]
         for distance in (24, 31.99, 32, 32.01, 33, 32.01, 32, 31.99, 24, 32.01):

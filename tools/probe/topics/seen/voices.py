@@ -4,6 +4,8 @@ seed zero sample variable calls and wool counts. No ambient call in a window is 
 Payment, withdrawal and purchase are separate sound opportunities. A late viewer should
 be compared with the actor's freeze, thaw and reconnect records for both drops and gear.
 The Warden distances bracket strict and inclusive short and long audiences.
+The Giant trial uses a custom cow egg. A Giant spawn with a different call distinguishes
+using the supplied entity type from using the egg item to choose the sound.
 """
 from probekit import ProbeError
 from probekit.scene import BODY, CHAT, WINDOW, View, check, inventory, player_slots, window
@@ -102,7 +104,8 @@ def run(context):
 
     def egg(kind):
         clear()
-        server.setup(f"item replace entity alice weapon.mainhand with {kind}_spawn_egg")
+        item = 'cow_spawn_egg[entity_data={id:"minecraft:giant"}]' if kind == "giant" else kind + "_spawn_egg"
+        server.setup(f"item replace entity alice weapon.mainhand with {item}")
         a.use_on(0, -61, 0)
         result = [read()]
         server.step(2)
@@ -110,7 +113,8 @@ def run(context):
         result.append(server.ask(f"execute if entity @e[type={kind}]"))
         return result
 
-    context.case("creaking egg", lambda: egg("creaking"))
+    for kind in ("creaking", "cow", "giant"):
+        context.case(f"{kind} egg", lambda: egg(kind))
     listeners = [server.join(f"ear{i}") for i in range(4)]
     for client, distance in zip(listeners, (15.99, 16, 63.99, 64)):
         server.setup(f"gamemode creative {client.name}", f"tp {client.name} {distance + .5:.2f} -60 0.5")
@@ -119,6 +123,7 @@ def run(context):
 
     def warden():
         result = {"source": egg("warden"), "egg": view.both(listeners, HEARD)}
+        result["before injury"] = server.ask("data get entity @e[type=warden,limit=1] Pos")
         server.setup("damage @e[type=warden,limit=1] 1 generic")
         server.step()
         result["hurt"] = view.both([a, b, *listeners], HEARD)

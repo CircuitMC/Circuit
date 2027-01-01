@@ -239,6 +239,10 @@ class Console:
 
     def ask(self, command, level=4):
         assert self.tree.accepts(command, level), (self.version.version, level, command)
+        if command == "save-all flush":
+            # Exercise the natural-transition branch including its sprint and rejoin.
+            self.world.mkdir(exist_ok=True)
+            (self.world / "level.dat").write_bytes(nbt.packed({"Data": {"rainTime": 1500, "Time": self.ticks}}))
         if command.startswith("op "):
             self.settings.setdefault("operators", {})[command.split()[1]] = self.settings.get(
                 "properties", {}).get("op-permission-level", 4)
@@ -448,6 +452,8 @@ class Dry(unittest.TestCase):
                             module = probe.module()
                         runner.execute(module, context)
                     self.assertTrue(self.seen)
+                    if name == "worlds/sky":
+                        self.assertIn(("natural onset", 0), self.seen)
 
     def row(self, name, status, value=None, sample=0, reason=None):
         self.assertIn(status, ("observed", "not-applicable"), reason)

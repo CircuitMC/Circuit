@@ -28,6 +28,8 @@ def run(context):
         view.both((a, b), KEEP)
         for i in range(8):
             x, z = 6 * (i % 4) - 9, 10 * (i // 4) - 5
+            if kind == "goat":
+                x = (-10, -2, 2, 10)[i % 4]  # open lanes between the two-wide obstacles
             data = ""
             if kind == "turtle":
                 data = (f",has_egg:1b,home_pos:[I;{x},-60,{z}]" if context.version.form("turtle_nest") == "vector"

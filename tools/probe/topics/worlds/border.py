@@ -52,7 +52,7 @@ def run(context):
     for i in range(8):
         context.case(f"wide spawn {i}", lambda: land(i))
     alice = server.join("alice")
-    server.setup("tp alice 32.5 -60 0.5", "worldborder set 12 5")
+    server.setup("tp alice 32.5 -60 0.5", "worldborder set 12 12")
     context.case("moving edge", watch)
     server.stop()
     server.start()
@@ -60,6 +60,9 @@ def run(context):
     alice = server.join("alice")
     server.setup("tick rate 100")
     context.case("resumed edge", watch)
+    # Finish any remaining wall-clock interpolation so the last eight arrivals share a size.
+    context.case("finish shrink", lambda: [server.ask("worldborder set 12"), server.ask("worldborder get")])
+    context.case("outside", watch)
     context.case("narrow portal", lambda: crossing(1))
     for i in range(8, 16):
         context.case(f"narrow spawn {i}", lambda: land(i))
