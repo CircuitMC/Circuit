@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Fox hunting arcs over blocked paths",
+  "families": ["V26"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 383]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_griefing": false},
+  "defaults": {"copies": 8}
+}

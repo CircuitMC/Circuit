@@ -1,6 +1,11 @@
 {
   "schema": "circuit-probe-capabilities-1",
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
+  "creature_trials": {
+    "creatures/pounces": ["field", "courses"],
+    "creatures/banks": ["field", "courses"],
+    "creatures/strolling": ["field", "courses"]
+  },
   "capabilities": {
     "tick_command": {
       "question": "Can the clock be frozen and stepped with /tick?",

@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from . import LIBRARY_REVISION, ProbeError, Unsupported, recording
+from . import LIBRARY_REVISION, ProbeError, Unsupported, recording, versions
 
 SCHEMA = "circuit-probe-1"
 TOPICS = Path(__file__).resolve().parent.parent / "topics"
@@ -51,6 +51,9 @@ class Probe:
         digest = hashlib.sha256(str(LIBRARY_REVISION).encode())
         for path in (self.path, self.script):
             digest.update(b"\0" + (path.read_bytes() if path else b""))
+        # Shared measurements can evolve without invalidating unrelated recordings.
+        for helper in versions.catalogue()["creature_trials"].get(self.id, ()):
+            digest.update(b"\0" + Path(__file__).with_name(helper + ".py").read_bytes())
         return digest.hexdigest()[:16]
 
     def module(self):

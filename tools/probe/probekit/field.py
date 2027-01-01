@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Measurements for creature trials. Sample before each turn and once more with the clock stopped.
+
+Build one small compound per observation in scratch storage. Only one append touches the growing
+list. A missing optional field is absent, a missing clock or a missing log is a broken experiment.
+"""
+import re
+
+from . import ProbeError, nbt, snbt
+from .clicking import told
+from .client import simple
+
+BODY = ("Pos", "Motion", "OnGround", "Health", "HurtTime")
+GEAR = ("equipment", "drop_chances", "HandItems", "ArmorItems", "HandDropChances", "ArmorDropChances")
+MARK = "field-turn"
+
+
+def data(server, source):
+    answer = server.ask(f"data get {source}")
+    value = snbt.answer(answer)
+    if value is None:
+        raise ProbeError(f"no data for {source}: {answer!r}"[:240])
+    return value
+
+
+def passed(server, condition):
+    answer = server.ask("execute if " + condition)
+    for line in answer:
+        if line == "Test failed":
+            return False
+        if re.fullmatch(r"Test passed(, count: \d+)?", line):
+            return True
+    raise ProbeError(f"no test result for {condition}: {answer!r}"[:240])
+
+
+def clear(server):
+    """Let dying bodies leave, then remove their drops before the next trial."""
+    server.setup("?kill @e[type=!player]")
+    server.step(21)
+    server.setup("?kill @e[type=!player]")
+
+
+def prepare(context, fields, *, selectors=("@e[tag=subject]",), targets=False, events=False,
+            kinds=(), before=(), after=(), extra=(), files=None):
+    """Selectors run in order. 'before' and 'after' run once per turn, 'extra' once per selected entity."""
+    copy = "data modify storage field:tmp r"
+    sample = ["data modify storage field:tmp e set from entity @s",
+              f"{copy} set value {{}}", f"{copy}.t set from storage field:log t",
+              *(f"{copy}.{key} set from storage field:tmp e.{key}" for key in ("Tags", *fields))]
+    if targets:
+        sample += [f"execute on target run {copy}.target set from entity @s Tags",
+                   f"execute on target run {copy}.aim set from entity @s Pos"]
+    sample += [f'execute if entity @s[type={kind}] run {copy}.kind set value "{kind}"' for kind in kinds]
+    sample += [*extra, "data modify storage field:log rows append from storage field:tmp r"]
+    tick = ["execute store result storage field:log t int 1 run time query gametime", *before,
+            *(f"execute as {selector} at @s run function field:sample" for selector in selectors), *after]
+    # The line precedes this turn's packets on the same connection. The terminal sample sends none.
+    gate = (['tellraw @a "field-turn"'] if events else []) + ["function field:frame"]
+    context.server.pack("field", {
+        "function_tag:minecraft/tick.json": {"values": ["field:gate"]},
+        "function:field/gate.mcfunction": "execute if data storage field:log running run function field:turn\n",
+        "function:field/turn.mcfunction": "\n".join(gate) + "\n",
+        "function:field/frame.mcfunction": "\n".join(tick) + "\n",
+        "function:field/sample.mcfunction": "\n".join(sample) + "\n",
+        **(files or {})})
+
+
+def packets(context, rows, ticks=None):
+    """Keep event order within each turn. Discard the console's say messages and random sound seeds."""
+    kinds = context.reports.names("entity_type")
+    sounds = context.reports.names("sound_event")
+    t, result = 0, []
+    for way, name, p in rows:
+        if way != "rx":
+            continue
+        if name == "system_chat":
+            if MARK in str(simple(p.get("content"))):
+                t += 1
+            continue
+        if name in ("sound_effect", "entity_sound_effect"):
+            value = {"sound": told(p, name, sounds), **{k: p[k] for k in ("entityId", "x", "y", "z", "volume", "pitch") if k in p}}
+        elif name == "spawn_entity":
+            value = {k: p[k] for k in ("entityId", "x", "y", "z")}
+            value["kind"] = kinds[p["type"]]
+        elif name in ("entity_status", "entity_metadata", "animation", "hurt_animation", "entity_destroy",
+                      "entity_effect", "remove_entity_effect", "entity_equipment", "collect", "damage_event",
+                      "update_health", "explosion", "world_event", "set_passengers"):
+            value = simple(p)
+        else:
+            continue
+        result.append([t, name, value])
+    if ticks is not None and ticks != t:
+        raise ProbeError(f"client saw {t} turn boundaries, expected {ticks}")
+    return result
+
+
+def read_log(server, saved):
+    if saved and server.kind == "official":
+        server.answers(["save-all flush"])
+        path = server.world / server.version.path("command_storage").format(namespace="field")
+        if not path.is_file():
+            raise ProbeError("missing field storage")
+        return nbt.read(path)["data"]["contents"].get("log", {})
+    return data(server, "storage field:log")
+
+
+def measure(context, ticks, *, viewers=(), actions=None, saved=False, subject=False):
+    """Actions act after the indicated number of ticks. The last sample has t=ticks."""
+    s = context.server
+    for client in viewers:
+        client.rows()
+    start = s.game_time()
+    s.setup("?data modify storage field:log rows set value []", "data modify storage field:log running set value 1b")
+    done = 0
+    try:
+        for when, commands in sorted((actions or {}).items()):
+            if not done <= when < ticks:
+                raise ValueError("action outside observation")
+            if when > done:
+                s.step(when - done)
+            s.setup(*commands)
+            done = when
+        s.step(ticks - done)
+    finally:
+        s.setup("data remove storage field:log running")
+    s.setup("function field:frame")
+    log = read_log(s, saved)
+    if log.get("t") != start + ticks or not isinstance(log.get("rows"), list):
+        raise ProbeError("incomplete field log or unexpected clock advance")
+    rows = log["rows"]
+    for row in rows:
+        row["t"] -= start
+    if subject and not any("subject" in row.get("Tags", ()) for row in rows):
+        raise ProbeError("no subject observed")
+    return {"ticks": ticks, "rows": rows, **{client.name: packets(context, client.rows(), ticks) for client in viewers}}
