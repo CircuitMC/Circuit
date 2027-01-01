@@ -100,7 +100,7 @@ CIRCUIT_TEST("mob armor and damage-tag protection match the two releases for the
         enchantments::LevelValue value;
         value.kind = enchantments::LevelValue::Kind::linear;
         value.a = value.b = 1.f;
-        rule.protection.push_back({value, std::nullopt});
+        rule.protection.push_back({{enchantments::ValueOperation::Kind::add, value, {}}, std::nullopt});
         // Recorded: four pieces with Blast Protection I leave 0.4 of the push
         // of a blast, four with IV nothing.
         enchantments::LevelValue steady;
@@ -112,7 +112,7 @@ CIRCUIT_TEST("mob armor and damage-tag protection match the two releases for the
         footing.amount = steady;
         enchantments::DamageRequirement flame;
         flame.tags.push_back({{"minecraft:in_fire"}, true});
-        rule.protection.push_back({value, flame});
+        rule.protection.push_back({{enchantments::ValueOperation::Kind::add, value, {}}, flame});
         for (auto kind : {EntityKind::skeleton, EntityKind::zombie, EntityKind::piglin}) {
             Entity actor{kind};
             actor.assign_spawn_id({1});
@@ -3056,7 +3056,7 @@ CIRCUIT_TEST("an armed zombie applies its enchantments before difficulty and can
         gear.slots = slot_bit(equipment::Slot::chest) | slot_bit(equipment::Slot::mainhand);
         LevelValue extra;
         extra.a = 2;
-        gear.damage.push_back({extra, {}});
+        gear.damage.push_back({{enchantments::ValueOperation::Kind::add, extra, {}}, {}});
         EntityEffect thorns, wear;
         thorns.kind = EntityEffect::Kind::damage;
         thorns.damage_type = "minecraft:thorns";
@@ -3159,7 +3159,7 @@ CIRCUIT_TEST("mixed sweep damages the player and the creature in either order") 
         rule.slots = enchantments::slot_bit(equipment::Slot::mainhand);
         enchantments::LevelValue extra;
         extra.a = 2.f;
-        rule.damage.push_back({extra, {}});
+        rule.damage.push_back({{enchantments::ValueOperation::Kind::add, extra, {}}, {}});
         auto& ratio = rule.attributes.emplace_back();
         ratio.attribute = attributes::Attribute::sweeping_damage_ratio;
         ratio.ids[0] = "sweeping_edge";
@@ -3354,7 +3354,7 @@ CIRCUIT_TEST("spider Bane applies the selected damage and clocks one slow effect
         enchantments::LevelValue amount;
         amount.kind = enchantments::LevelValue::Kind::linear;
         amount.a = amount.b = 2.5f;
-        rules.damage.push_back({amount, arthropod});
+        rules.damage.push_back({{enchantments::ValueOperation::Kind::add, amount, {}}, arthropod});
         field.options.data = data;
         field.open(field.strict->dump());
         auto ready = field.step({PlayerPresence{player, feet}, PlayerMode{player, 0},
@@ -3416,7 +3416,7 @@ CIRCUIT_TEST("spider Bane applies the selected damage and clocks one slow effect
         other.slots = enchantments::slot_bit(equipment::Slot::mainhand);
         enchantments::LevelValue sharp;
         sharp.a = 2.f;
-        other.damage.push_back({sharp, {}});
+        other.damage.push_back({{enchantments::ValueOperation::Kind::add, sharp, {}}, {}});
         enchantments::EntityEffect ignite;
         ignite.kind = enchantments::EntityEffect::Kind::ignite;
         ignite.a.a = 8.f;
