@@ -1014,7 +1014,7 @@ def summary(ledger, manifests):
          lambda b: f"{observations[b]['suggestions']['compared']} / {observations[b]['suggestions']['skipped']}"),
         ("Block loot tables used / found in the pack",
          lambda b: f"{observations[b]['block_drops']['used']} / {observations[b]['block_drops']['tables']}"),
-        ("Deterministic block drops checked exactly", lambda b: observations[b]["block_drops"]["deterministic"]),
+        ("Block drops checked exactly without a draw", lambda b: observations[b]["block_drops"]["deterministic"]),
         ("Random block drops checked for reachability", lambda b: observations[b]["block_drops"]["reachable"]),
         ("Block loot differences already counted in command exchanges", lambda b: observations[b]["block_loot"]),
         ("Creative slot answers checked / exceptions",
@@ -1033,11 +1033,12 @@ def summary(ledger, manifests):
     w("- **Commands.** The [replay](../tests/view/command_exchange.hpp) normalizes identities and ordering. "
       "It checks some results through scores. The separate operator broadcast table uses a minus sign for private replies. "
       "Declaring a root provides no guarantee about all its arguments or results.")
-    w("- **Loot.** The [drop test](../tests/content/content_tests.cpp) accepts a random outcome if at least one "
-      "controlled sequence produces the recorded stack. Exact draw order remains open. The block loot command differences "
+    w("- **Loot.** The [drop test](../tests/content/content_tests.cpp) checks sheared oak leaves without a random "
+      "stream. For the other random tables at least one controlled sequence must produce the recorded stack. "
+      "The original draw order remains open. The block loot command differences "
       "are a subset of the marked exchanges.")
-    w("- **Creative inventory.** The [admission check](../tests/view/client_data_cases.cpp) permits either result "
-      "for specific text and component inputs. The comparison concerns the stack that remains in the slot.")
+    w("- **Creative inventory.** The [admission check](../tests/view/client_data_cases.cpp) compares whether the "
+      "stack stays in the slot. Circuit keeps the connection open after a refusal. The saved form is outside this check.")
     w("")
     w("### Open observations")
     w("")

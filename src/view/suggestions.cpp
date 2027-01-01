@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "suggestions.hpp"
 #include "suggestion_names.hpp"
+#include "../data/structure_archive.hpp"
 #include "../protocol/sound_tables.hpp"
 #include "../server/item_predicate.hpp"
+#include "../server/snbt_suggestions.hpp"
 #include <circuit/contracts/statistic_names.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
@@ -142,6 +144,7 @@ public:
                 if (option.text != text_.substr(start)) found.emplace_back(start, std::move(option));
         };
         const auto folded = lower(rest);
+        bool suffixes{};
         for (const auto child : tree_[place.node].children) {
             const auto& node = tree_[child];
             if (kind(node) == literal) {
@@ -149,6 +152,7 @@ public:
                 continue;
             }
             auto [offset, options] = list(node, rest, place.path);
+            if (!options.empty() && (kind(node) == component || kind(node) == nbt)) suffixes = true;
             exact(place.start + offset, std::move(options));
         }
         if (found.empty()) return {};
@@ -161,7 +165,12 @@ public:
         }
         Suggestions result;
         result.matches.assign(unique.begin(), unique.end());
-        std::ranges::stable_sort(result.matches, [](const Suggestion& a, const Suggestion& b) { return lower(a.text) < lower(b.text); });
+        std::ranges::stable_sort(result.matches, [suffixes](const Suggestion& a, const Suggestion& b) {
+            // The two spellings of each SNBT suffix come lower case first.
+            if (suffixes && a.text.size() == 1 && b.text.size() == 1 && lower(a.text[0]) == lower(b.text[0]))
+                return a.text > b.text;
+            return lower(a.text) < lower(b.text);
+        });
         if (result.matches.size() > max_suggestions) result.matches.resize(max_suggestions);
         result.start = static_cast<std::int32_t>(units(text_.substr(0, start)));
         result.length = static_cast<std::int32_t>(units(text_.substr(start)));
@@ -916,6 +925,12 @@ private:
         const bool asks = node.flags & 0x10;
         const auto at = [](std::vector<Suggestion> hints) { return Hints{0, std::move(hints)}; };
         switch (kind) {
+        case component: case nbt: {
+            if (!modern_) return {};
+            std::vector<Suggestion> hints;
+            for (const char c : server::snbt::suggestions(s)) hints.push_back({std::string(1, c)});
+            return {s.size(), std::move(hints)};
+        }
         case boolean: return at(filter(of({"true", "false"}), s));
         case string: case decimal:
             return asks ? at(plain(asked(node, command, path), s)) : Hints{};
@@ -971,7 +986,12 @@ private:
             // Neither an attribute modifier nor a game test names a boss bar.
             if (command == "attribute" || command == "test") return {};
             if (command == "bossbar" || node.name == "id") return at(filter_ids(live(NameList::bossbars), s));
-            if (command == "place") return at(filter_ids(registry_names("structure"), s));
+            if (command == "place") {
+                auto hints = filter_ids(registry_names("structure"), s);
+                if (source_.data && source_.data->packs)
+                    add(hints, filter_ids(data::StructureArchive::names(*source_.data->packs, source_.bundle), s));
+                return at(std::move(hints));
+            }
             if (command == "random") return at(filter_ids(live(NameList::sequences), s));
             return at(filter_ids(live(NameList::storages), s));
         }

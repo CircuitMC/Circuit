@@ -6,5 +6,5 @@
   ],
   "location": "tests/fixtures/loot/block-drops.tsv, checked by tests/content/content_tests.cpp with the operator's jars; external: circuit-clienttest/craft-loot.js (place, dig)",
   "status": "passing",
-  "description": "23 block and tool combinations per version. The 19 deterministic drops match the official servers exactly. The other four require a successful harvest, a resolved loot table and the recorded drop in at least one of 128 controlled sequences. Their original random states were not recorded."
+  "description": "23 block and tool combinations per version. The 19 deterministic tables and persistent oak leaves broken with shears give the recorded stacks without a random stream. Glowstone and gravel broken by hand and diamond ore with a Fortune II iron pickaxe require a successful harvest, a resolved table and the recorded drop in at least one of 128 controlled sequences. Their original random states were not recorded."
 }

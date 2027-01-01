@@ -3,7 +3,7 @@
 from pathlib import Path
 import re
 
-from compat_recordings import section, strings
+from compat_recordings import exact_drop, section, strings
 
 
 def entity_descriptors(root):
@@ -106,7 +106,7 @@ def resource_cases(root, release):
     brew = {row[1] for row in rows("collision/brewing.txt") if row[0] == "ingredient"}
     equipment = list(rows(f"items/attributes-{release}.tsv"))
     drops = {row[1].partition("[")[0] for row in rows("loot/block-drops.tsv")
-             if row[0] == release and row[-1] == "deterministic"}
+             if row[0] == release and exact_drop(row[-1], row[2])}
     return {"placement/official_items": placements(root, release),
             "collision/fuel": {"item": {key for key, ticks in fuel.items() if int(ticks) > 0}},
             "collision/brewing": {"item": brew},

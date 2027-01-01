@@ -74,28 +74,31 @@ def villages(root):
 
 
 def command_tree(root, release):
-    """Match the declaration test's exclusions against the actual pruned tree."""
+    """The full tree comparison checks every root, in order, at every level."""
     commands = root / "tests/fixtures/commands"
-    recorded = {line.split()[1] for line in (commands / f"tree-{release}.txt").read_text().splitlines()
-                if line and not line.startswith("#")}
-    table = (root / "src/view/command_table.cpp").read_text()
-    omitted = strings(section(table, r'\bmissing\[\]\s*\{(.*?)\};', "pruned command paths"))
+    recorded = [line.split()[1] for line in (commands / f"tree-{release}.txt").read_text().splitlines()
+                if line.startswith("4 ")]
+    table = (root / f"src/view/command_tree_{release.replace('.', '_')}.inc").read_text()
+    rows = section(table, r'R"tree\(\n(.*?)\)tree"', "command nodes").splitlines()
+    count = int(section(rows[0], r' 1-(\d+)$', "command roots"))
+    declared = [line.split()[1] for line in rows[1:count+1]]
+    if declared != recorded or len(set(declared)) != count:
+        raise ValueError(f"{release}: command table and recorded roots disagree")
     tests = (root / "tests/view/command_level_cases.cpp").read_text()
-    for label in ("absent", "partial"):
-        expected = set(strings(section(tests, label + r'\{(.*?)\}', label + " command roots")))
-        actual = {name.split()[0] for name in omitted if (" " in name) == (label == "partial")}
-        if expected != actual:
-            raise ValueError(f"{release}: command table and tests disagree on {label} roots")
-    return sorted(recorded.difference(omitted)), sorted(p for p in omitted if p.split()[0] in recorded)
+    if "absent.contains" in tests or "partial.contains" in tests:
+        raise ValueError(f"{release}: command comparison excludes recorded paths")
+    return sorted(declared), []
 
 
 def suggestions(root, release):
     text = (root / "tests/view/suggestion_cases.cpp").read_text()
-    prefixes = tuple(strings(section(text, r'\bopen\[\]\s*\{(.*?)\};', "open suggestions")))
+    if "any_of(open" in text or "expected.entries.erase" in text:
+        raise ValueError("suggestion comparison excludes recorded answers")
     requests = [line for line in (root / f"tests/fixtures/commands/suggestions-{release}.txt").read_text().splitlines()
                 if line.startswith(("?", "%"))]
-    skipped = [q for q in requests if q.partition(" ")[2].startswith(prefixes)]
-    return dict(compared=len(requests) - len(skipped), skipped=len(skipped)), skipped
+    if not requests:
+        raise ValueError(f"{release}: no suggestion comparisons")
+    return dict(compared=len(requests), skipped=0), []
 
 
 def exchanges(root, release):
@@ -158,6 +161,12 @@ def exchanges(root, release):
     return dict(counts), {k: dict(v) for k, v in roots.items()}, marked, stores, block_loot
 
 
+def exact_drop(mode, tool):
+    # The fixture labels the whole table. Shears select a branch which
+    # content_tests additionally runs with no source of random numbers.
+    return mode == "deterministic" or (mode == "random" and tool.removeprefix("minecraft:") == "shears")
+
+
 def loot(root, release):
     text = (root / "tests/content/content_tests.cpp").read_text()
     row = section(text, r'Expected\{"\w+", "java-' + re.escape(release) + r'", "[\d.]+", ([\d, ]+)\}', "block loot totals")
@@ -168,32 +177,34 @@ def loot(root, release):
         if not line.startswith(release + "\t"):
             continue
         version, block, tool, enchantment, drops, mode = line.split("\t")
-        if mode == "random":
-            limited.append(f"{block} {tool} {enchantment}")
-        elif mode != "deterministic":
+        if mode not in ("random", "deterministic"):
             raise ValueError(f"{release}: unknown drop comparison {mode}")
+        if not exact_drop(mode, tool):
+            limited.append(f"{block} {tool} {enchantment}")
+        elif mode == "random" and f'if (f[2] == "{tool}") require(roll(nullptr) == f[4]' not in text:
+            raise ValueError(f"{release}: missing comparison without a draw for {block} {tool}")
         counts[mode] += 1
     expected = re.search(r'require\(exact == (\d+) && random == (\d+)', text)
     if not expected or tuple(map(int, expected.groups())) != (counts["deterministic"], counts["random"]):
         raise ValueError(f"{release}: drop recordings and content test disagree")
-    return dict(tables=blocks, used=used, deterministic=counts["deterministic"], reachable=len(limited)), limited
+    return dict(tables=blocks, used=used, deterministic=sum(counts.values()) - len(limited), reachable=len(limited)), limited
 
 
 def admission(root, protocol):
-    """These cases allow two outcomes. They cannot certify the stricter comparison."""
     text = (root / "tests/view/client_data_cases.cpp").read_text()
-    exceptions = {outcome: strings(section(text, name + r'\{(.*?)\};', name))
-                  for outcome, name in (("kept", "stricter"), ("refused", "repaired"))}
-    limited = []
+    if "if (kept != o.kept)" not in text:
+        raise ValueError("creative slot comparison must check every decision")
     count = 0
     for line in (root / f"tests/fixtures/component_admission/{protocol}.tsv").read_text().splitlines():
         if not line or line.startswith("#"):
             continue
         outcome, component, name, value = line.split("\t")
+        if outcome not in ("kept", "refused"):
+            raise ValueError(f"{protocol}: unknown creative slot outcome for {component} {name}")
         count += 1
-        if name in exceptions[outcome]:
-            limited.append(f"{outcome} {component} {name}")
-    return dict(checked=count - len(limited), allowed=len(limited)), limited
+    if not count:
+        raise ValueError(f"{protocol}: no creative slot comparisons")
+    return dict(checked=count, allowed=0), []
 
 
 def collect(root, manifest):
@@ -267,11 +278,11 @@ def comparisons(bundle, manifest, results):
         yield case("villages/" + group, ["V28." + target, "entity/minecraft:villager"], "tests/view/settlement_cases.cpp",
                    title, dict(different=len(names), answers=names), names)
     yield case("admission", ["V03.item_components"], f"tests/fixtures/component_admission/{manifest['protocol']}.tsv",
-               "Creative slot decisions with named exceptions", results["admission"])
+               "Creative slot decisions for recorded component values", results["admission"])
     yield case("exchanges", ["V31.grammar"], commands, "Command replies and stored results",
                results["commands"], gaps["commands"] or gaps["stores"])
     yield case("suggestions", ["V31.grammar"], commands + f"suggestions-{release}.txt",
-               "Suggestions excluding prefixes with known differences", results["suggestions"], gaps["suggestions"])
+               "Command suggestions, replacement ranges and tooltips", results["suggestions"], gaps["suggestions"])
     yield case("tree", ["V31.grammar", "V31.selectors_and_permissions"], commands + f"tree-{release}.txt",
                "Command declarations by permission level", dict(roots=len(results["declared"]),
                omitted=gaps["declarations"]), gaps["declarations"])

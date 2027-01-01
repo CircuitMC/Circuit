@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "text_admission.hpp"
+#include "block_predicate_components.hpp"
+#include "dialog.hpp"
+#include "entity_selector.hpp"
+#include "item_argument.hpp"
 #include <circuit/gameplay/maps.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt_list.hpp>
@@ -187,6 +191,9 @@ public:
                 continue;
             }
             const auto bytes = codec_.from_save(*type, value, context_);
+            // Unlike an unsupported component, a malformed item name
+            // invalidates the enclosing hover event and the stack.
+            if (!bytes && codec_.type_name(*type) == "custom_name") return !(wrong = true);
             if (!bytes || codec_.canonical_value(*type, *bytes, context_) != *bytes) return false;
         }
         return true;
@@ -254,8 +261,9 @@ private:
         if (text.front() == '@') {
             if (text.size() < 2 || !std::string_view("aenprs").contains(text[1])) return false;
             if (text.size() == 2 || text[2] != '[' || text.substr(2).starts_with("[]")) return true;
-            // The options have their own grammar. A client shows the pattern.
-            if (!text.contains(']')) return false;
+            // The text reader consumes one selector, allowing trailing text.
+            std::size_t end{};
+            if (!tables_ || !selector::read(text, *tables_, end)) return false;
             auto shown = Tag::compound();
             for (std::size_t i = 0; i < tag.keys().size(); ++i)
                 if (const auto& key = tag.keys()[i]; key != "selector" && key != "separator" && key != "type") shown.set(key, tag.items()[i]);
@@ -340,7 +348,9 @@ private:
         if (action == "show_item") {
             if (!modern_ && !contents) {
                 // An item in text form. Clients write the other form.
-                if (!text_of(event.find("value"))) return false;
+                const auto* value = text_of(event.find("value"));
+                const auto stack = value ? storage_literal(*value) : std::nullopt;
+                if (!stack || stack->type() != TagType::compound || !item(text_of(stack->find("id")))) return false;
                 kept.reset();
                 return true;
             }
@@ -399,12 +409,8 @@ private:
         if (dialog->type() == TagType::string) {
             if (context_.synced && context_.synced("dialog")) return context_.id_of && context_.id_of("dialog", dialog->text()).has_value();
         } else {
-            const auto* type = text_of(dialog->find("type"));
-            const auto* title = dialog->find("title");
-            if (!type || !title) return false;
-            // A bare notice has no embedded items, actions or other fields to check.
-            if (*type == "minecraft:notice" && title->type() == TagType::string && dialog->keys().size() == 2)
-                return true;
+            const auto* entries = synced_registries(codec_.protocol());
+            if (!entries || !dialog::definition({*entries}, *dialog)) return false;
         }
         kept.reset();
         return true;
@@ -461,10 +467,26 @@ bool data(std::string_view component, const Tag& tag, const Check& check, int pr
         }
         bool wrong{};
         if (const auto* values = tag.find("components"); values && !check.components(*values, wrong)) return false;
-        if (const auto* predicates = tag.find("predicates"))
-            return predicates->type() == TagType::compound && predicates->keys().empty();
+        if (const auto* predicates = tag.find("predicates")) {
+            if (predicates->type() != TagType::compound) return false;
+            if (predicates->keys().empty()) return true;
+            if (predicates->keys().size() != 1) return false;
+            const auto& key = predicates->keys().front();
+            return (key == "damage" || key == "minecraft:damage") &&
+                   valid_damage_match(predicates->items().front(), PredicateForm::saved);
+        }
     }
     return true;
+}
+
+std::optional<Tag> admit(const ComponentCodec& codec, const ComponentContext& context, std::string_view component, const Tag& tag) {
+    if (component.empty()) return admit_text(tag, codec, context);
+    if (component == "custom_data" && tag.type() == TagType::string) {
+        auto parsed = storage_literal(tag.text(), codec.protocol() == 772);
+        if (!parsed || parsed->type() != TagType::compound || !protocol::nbt::encodable(*parsed)) return {};
+        return parsed;
+    }
+    return data(component, tag, Check(codec, context), codec.protocol()) ? std::optional(tag) : std::nullopt;
 }
 } // namespace
 
@@ -478,12 +500,10 @@ ComponentContext admission_context(const ComponentCodec& codec, ComponentContext
     // The events in a text can name items, whose components are checked the same way.
     auto inner = context;
     inner.admit = [&codec, context](std::string_view component, const Tag& tag) -> std::optional<Tag> {
-        if (component.empty()) return admit_text(tag, codec, context);
-        return data(component, tag, Check(codec, context), codec.protocol()) ? std::optional(tag) : std::nullopt;
+        return admit(codec, context, component, tag);
     };
     context.admit = [&codec, inner = std::move(inner)](std::string_view component, const Tag& tag) -> std::optional<Tag> {
-        if (component.empty()) return admit_text(tag, codec, inner);
-        return data(component, tag, Check(codec, inner), codec.protocol()) ? std::optional(tag) : std::nullopt;
+        return admit(codec, inner, component, tag);
     };
     return context;
 }

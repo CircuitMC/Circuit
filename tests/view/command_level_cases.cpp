@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <format>
 #include <fstream>
-#include <set>
 #include <sstream>
 
 namespace {
@@ -83,7 +82,6 @@ CIRCUIT_TEST("loot has the recorded arguments at level two in both operator menu
 }
 
 CIRCUIT_TEST("every permission level sees the official command declarations") {
-    const std::set<std::string, std::less<>> absent{}, partial{};
     for (const auto* version : {"1.21.4", "1.21.8"}) {
         const auto& bundle = **contracts::BundleRegistry::find(std::string("java-") + version);
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/tree-" + version + ".txt");
@@ -95,7 +93,7 @@ CIRCUIT_TEST("every permission level sees the official command declarations") {
             int level{};
             std::string name, hash;
             in >> level >> name >> hash;
-            if (!absent.contains(name)) levels[level].emplace_back(name, hash);
+            levels[level].emplace_back(name, hash);
         }
         require(levels.size() == 4, "levels");
         levels[0] = levels[1];
@@ -107,7 +105,7 @@ CIRCUIT_TEST("every permission level sees the official command declarations") {
             for (const auto& [name, hash] : expected) want += name + " ";
             require(got == want, std::format("{} level {}:\n{}\n{}", version, level, want, got));
             for (std::size_t i = 0; i < roots.size(); ++i)
-                require(partial.contains(expected[i].first) || digest(describe(nodes, roots[i])) == expected[i].second,
+                require(digest(describe(nodes, roots[i])) == expected[i].second,
                         std::format("{} level {}: {}", version, level, expected[i].first));
         }
     }

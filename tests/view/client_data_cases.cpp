@@ -9,7 +9,6 @@
 #include <circuit/storage/checkpoint.hpp>
 #include <chrono>
 #include <fstream>
-#include <set>
 #include <sstream>
 
 // Data that one client puts into the world and that every save, restart and
@@ -293,14 +292,6 @@ CIRCUIT_TEST("creative dialog clicks survive the input log and a checkpoint with
 }
 
 CIRCUIT_TEST("a creative slot takes the text and data that the official servers take") {
-    // Refused here only: NBT text in place of a compound, which no client
-    // sends, and a lock whose item filter has predicates.
-    const std::set<std::string> stricter{"data string", "lock predicates"};
-    // Kept here without the part that the official servers refuse: an event
-    // that names an unreadable item, and the options of a selector.
-    const std::set<std::string> repaired{"hover item bad comps", "hover item bad name", "hover item legacy bad",
-        "selector @e[type=zz]", "selector @e[foo=1]", "selector @e[limit=0]", "selector @a[type=pig]", "selector @s[gamemode=zz]",
-        "click dialog inline bad"};
     for (auto version : releases) {
         const auto* jar = jar_of(version);
         if (!jar) continue;
@@ -324,7 +315,7 @@ CIRCUIT_TEST("a creative slot takes the text and data that the official servers 
             s.turn();
             require(s.here(), "a refused component does not cost the connection: " + o.name);
             const bool kept = !s.slot(36).empty();
-            if (kept != o.kept && !(o.kept ? stricter : repaired).contains(o.name))
+            if (kept != o.kept)
                 wrong += std::format("\n  {} {} is {}", o.component, o.name, kept ? "kept" : "refused");
         }
         require(wrong.empty(), std::format("{}:{}", version, wrong));

@@ -347,6 +347,10 @@ std::optional<Tag> decode(Reader& reader, const ContentTables& tables) {
 }
 } // namespace
 
+bool valid_damage_match(const Tag& value, PredicateForm form) {
+    return damage_match(value, form).has_value();
+}
+
 std::optional<Bytes> block_predicate_from_tag(const ComponentCodec& codec, std::uint16_t type, const Tag& value,
                                               const ComponentContext& ctx, PredicateForm form, ItemFilter* filter) {
     if (!block_predicate_key(codec.type_name(type))) return {};

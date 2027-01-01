@@ -15,6 +15,8 @@ class StructureArchive {
 public:
     [[nodiscard]] static std::expected<std::string, std::string> read(
         const DataPacks&, const contracts::VersionBundle&, std::string_view id);
+    // Names from the same directory, without reading template contents.
+    [[nodiscard]] static std::vector<std::string> names(const DataPacks&, const contracts::VersionBundle&);
     // True if the archive verified for this release has no such template.
     [[nodiscard]] static bool lacks(const DataPacks&, const contracts::VersionBundle&, std::string_view id);
 };

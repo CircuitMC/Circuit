@@ -46,6 +46,21 @@ struct Hall {
     }
 };
 
+// The original village observation checks for a thrown stack only. The
+// hero_gifts probe separately records its contents and the order of draws.
+CIRCUIT_TEST("an unemployed adult gives a survival hero a gift within 6600 ticks") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        Hall h(bundle, data);
+        h.tick({PlayerPresence{alice, {.5,64.,2.5}}, PlayerMode{alice,0}, SpawnResident{.position = {2.5,64.,2.5}}});
+        h.tick({PlayerEffect{alice, effects::id("hero_of_the_village").value(), 0, -1}});
+        require(h.until(6600), version);
+    }
+}
+
 // Random schedules differ. Distinguish an immediate throw, the initial
 // wait, another cooldown, and no gift within the recording's time limit.
 std::string gifts(Hall& h, const std::string& name, const auth::Json& value) {

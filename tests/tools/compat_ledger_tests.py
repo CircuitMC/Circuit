@@ -140,11 +140,19 @@ class Coverage(unittest.TestCase):
             self.assertNotIn("collision/fuel", rows["item/minecraft:stone"]["cases"])
             self.assertIn("data/item_attributes", rows["item/minecraft:chainmail_boots"]["cases"])
             self.assertIn("data/block_drops", rows["block/minecraft:dirt"]["cases"])
-            self.assertNotIn("data/block_drops", rows["block/minecraft:glowstone"]["cases"])
+            self.assertIn("data/block_drops", rows["block/minecraft:oak_leaves"]["cases"])
+            gaps = INPUTS["recordings"][b]["gaps"]["random_drops"]
+            self.assertEqual("data/block_drops" in rows["block/minecraft:glowstone"]["cases"],
+                             "minecraft:glowstone - -" not in gaps)
             for fid in ("biome/minecraft:the_void", "biome/minecraft:plains", "block/minecraft:potted_cactus",
                         "block/minecraft:command_block", "item/minecraft:bow", "packet/login/clientbound/cookie_request"):
                 self.assertEqual(rows[fid]["impl"], "partial", fid)
-            self.assertEqual(rows["entity/minecraft:villager"]["evidence"], "mismatch")
+            for name in ("entity/minecraft:villager", "V28.villagers"):
+                links = rows[name]["cases"]
+                self.assertIn("observation/village_gifts", links)
+                failed = any(c["status"] == "failing" and b in c["versions"] and c["id"] in links
+                             for c in self.ledger["cases"])
+                self.assertEqual(rows[name]["evidence"], "mismatch" if failed else "compared", name)
             walkers = [c["results"] for c in self.ledger["cases"]
                        if c["id"].startswith("recording/navigation/") and c["id"].count("/") == 3 and b in c["versions"]]
             for key in ("matched", "different"):
@@ -169,7 +177,7 @@ class Coverage(unittest.TestCase):
                 self.assertGreater(counts[key], 0)
                 self.assertEqual(sum(r["evidence"] == evidence for r in rows.values()), counts[key])
             self.assertEqual(rows["V28.poi"]["evidence"], "compared")
-            for name in ("V26.navigation", "V28.villagers", "V25.loot",
+            for name in ("V26.navigation", "V25.loot",
                          "V31.grammar", "command/minecraft:loot", "command/minecraft:summon"):
                 self.assertEqual(rows[name]["evidence"], "mismatch", name)
             self.assertFalse(INPUTS["recordings"][b]["gaps"]["acacia"])
@@ -186,7 +194,9 @@ class Coverage(unittest.TestCase):
             for group in ("navigation", "commands"):
                 self.assertEqual(observed[group]["different"], INPUTS["differences"][b][group]["count"])
             self.assertEqual(observed["village_differences"], INPUTS["differences"][b].get("villages", {"count": 0})["count"])
-            self.assertEqual(observed["block_drops"]["reachable"], INPUTS["differences"][b]["random_drops"]["count"])
+            drops = observed["block_drops"]
+            self.assertEqual(drops["reachable"], INPUTS["differences"][b].get("random_drops", {"count": 0})["count"])
+            self.assertEqual(drops["deterministic"] + drops["reachable"], 23)
 
     def test_profile_order_and_status_per_version(self):
         for bundle in self.manifests:
@@ -297,6 +307,13 @@ class LedgerValidation(Mutations):
                         gaps.pop() if gaps else gaps.append("a new difference")
                     self.assert_rejected(close, f"{bundle}/{group}: known differences changed")
 
+    def test_new_case_difference_needs_review(self):
+        for bundle in INPUTS["recordings"]:
+            def introduce(i):
+                i["cases"]["cases"].append(dict(id="test/failure", kind="black_box", status="failing",
+                                                versions=[bundle], location="test", description="test"))
+            self.assert_rejected(introduce, f"{bundle}/cases: known differences changed")
+
     def test_swapping_two_gaps_is_not_invisible(self):
         def replace(i):
             i["recordings"]["java-1.21.8"]["gaps"]["navigation"][0] = "a different observation"
@@ -321,8 +338,13 @@ class LedgerValidation(Mutations):
                 self.assertIn(f"block/minecraft:{name}", ids)
 
     def test_version_only_names_are_not_applicable_elsewhere(self):
-        ledger, _, _ = compat_ledger.produce(copy.deepcopy(INPUTS))
-        # Use a root excluded by the command table as the negative control.
+        inputs = copy.deepcopy(INPUTS)
+        ledger, _, _ = compat_ledger.produce(inputs)
+        command = next(f for f in ledger["features"] if f["id"] == "command/minecraft:test")
+        self.assertEqual(command["versions"]["java-1.21.8"]["impl"], "partial")
+        # Exclude the root in the negative control only.
+        inputs["recordings"]["java-1.21.8"]["declared"].remove("test")
+        ledger, _, _ = compat_ledger.build(inputs)
         command = next(f for f in ledger["features"] if f["id"] == "command/minecraft:test")
         self.assertEqual(command["versions"]["java-1.21.4"]["impl"], "not_applicable")
         self.assertEqual(command["versions"]["java-1.21.8"]["impl"], "missing")
