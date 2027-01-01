@@ -54,6 +54,9 @@ def run(context):
         time.sleep(.2)
         return rows
 
+    known = set(context.reports.names("entity_type").values())
     for kind in CREATURES:
+        if kind not in known:
+            continue
         for name, extra in (("", ""), ("young ", ",Age:-10000,IsBaby:1b")):
             context.case(f"{name}{kind}", lambda: pushed(kind, extra))
