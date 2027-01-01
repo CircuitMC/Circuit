@@ -318,7 +318,9 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
             const auto block = (*blocks)[i];
             if (block == gameplay::blocks::air()) continue;
             states[i] = palette_.wire(block);
-            if (block.is_air()) continue; // cave and void air still have distinct wire IDs
+            // An unavailable state displays as ordinary air. Cave and
+            // void air keep their own IDs but also leave the maps alone.
+            if (!states[i] || block.is_air()) continue;
             ++non_air;
             const auto cell = i & 255;
             const auto height = static_cast<std::uint32_t>(s * 16 + (i >> 8) + 1);

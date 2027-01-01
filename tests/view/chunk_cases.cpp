@@ -153,6 +153,33 @@ CIRCUIT_TEST("view chunks distinguish special air, heightmaps and local and dire
     }
 }
 
+CIRCUIT_TEST("chunk heights and section counts follow the target palette at a column edge") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        auto state = engine->dump();
+        auto& cells = state.level(neighbor.dimension).blocks;
+        // First cell of the neighboring column. A bush exists only on
+        // 1.21.8 and raises WORLD_SURFACE alone there.
+        cells.emplace_back(BlockPos{-16, -64, -16}, registry_block("dirt").raw());
+        cells.emplace_back(BlockPos{-16, -63, -16}, registry_block("bush").raw());
+        canonicalize(state);
+        engine = restore_engine(bundle, 1, state);
+        view::ChunkView view(bundle);
+        const auto packet = view.chunk(*engine, neighbor).value();
+        Reader in(packet.bytes);
+        const auto maps = header(in, bundle, neighbor.pos);
+        const int visible = bundle.protocol == 769 ? 1 : 2;
+        require(maps.surface.front() == visible && maps.motion.front() == 1 &&
+                (bundle.protocol == 769 || maps.no_leaves.front() == 1), "only visible blocks raise the maps");
+        const auto encoded = in.prefixed_bytes(65536).value();
+        Reader data(encoded);
+        require(data.i16() == visible, "section count agrees with the palette");
+    }
+}
+
 CIRCUIT_TEST("view chunks embed existing beacons for persistent player sessions without a duplicate update") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
