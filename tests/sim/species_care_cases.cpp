@@ -124,4 +124,32 @@ CIRCUIT_TEST("wild wolves take beef and a panda takes a second bamboo") {
         }
     }
 }
+
+CIRCUIT_TEST("an allay keeps its dance through a checkpoint and can be saved after a column return") {
+    for (const auto game : games) {
+        Scene s(game);
+        auto state = s.strict->dump();
+        auto& allay = put(state, EntityKind::allay, feet);
+        const auto id = allay.id;
+        const auto uuid = allay.uuid;
+        allay.tick_count = 5;
+        auto& dance = allay.mob().edit_equipped();
+        dance.dancing = true;
+        dance.music = BlockPos{56, 64, 9};
+        s.save(state);
+        const auto playing = s.step();
+        const auto& kept = playing.overworld().entities.front().mob().equipped();
+        require(kept.dancing && kept.music == dance.music, "checkpoint recovery keeps the dance and its source");
+        s.step({RemoveTicket{11}});
+        for (int i = 0; i < 3; ++i) s.step();
+        s.step({ticket(12, {3, 0}, 1)});
+        for (int i = 0; i < 3; ++i) state = s.step();
+        require(state.overworld().entities.size() == 1, "one returning allay");
+        const auto& back = state.overworld().entities.front();
+        require(!back.returns && back.id != id && back.uuid == uuid, "the same allay with a new running id");
+        const auto& stopped = back.mob().equipped();
+        require(!stopped.dancing && !stopped.music, "no jukebox attached to a stopped dance");
+        s.save(state);
+    }
+}
 } // namespace
