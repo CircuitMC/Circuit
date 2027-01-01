@@ -46,6 +46,21 @@
   },
   "capabilities": {
     "tick_command": {
+      "probes": [
+        "survival/books",
+        "survival/copper",
+        "survival/decor",
+        "survival/delivery",
+        "survival/edges",
+        "survival/falls",
+        "survival/growth",
+        "survival/harvest",
+        "survival/mining",
+        "survival/restart",
+        "survival/signals",
+        "survival/water",
+        "survival/weather"
+      ],
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {
         "command": "tick query",
@@ -131,7 +146,11 @@
     },
     "potion_duration_scale": {
       "question": "Can a shot carry an explicit potion duration scale?",
-      "detect": {"command": "give @a arrow[potion_duration_scale=0.5f]", "accepted": true, "refused": false}
+      "detect": {
+        "command": "give @a arrow[potion_duration_scale=0.5f]",
+        "accepted": true,
+        "refused": false
+      }
     },
     "player_saddle": {
       "question": "Can players wear body and saddle gear in slots outside their inventory?",
@@ -156,6 +175,10 @@
     "heart_phases": {
       "question": "Does a creaking heart have creaking_heart_state instead of active?",
       "manual": "Read the properties of creaking_heart in the block state report."
+    },
+    "painting_variant_component": {
+      "question": "Can the painting variant be specified as an item component?",
+      "manual": "The painting/variant give command in the item component fixtures."
     }
   },
   "forms": {
@@ -186,7 +209,10 @@
     "enchantments": {
       "question": "Are levels nested in the enchantments component or given directly?",
       "manual": "Read the components of an enchanted tool in Inventory.",
-      "values": ["levels", "direct"]
+      "values": [
+        "levels",
+        "direct"
+      ]
     },
     "sneaking": {
       "question": "Does the client start to sneak with an action of its entity or with the keys it holds?",
@@ -232,18 +258,24 @@
         "command_blocks_changed",
         "mob_decay",
         "block_decay",
-        "natural_regeneration"
+        "natural_regeneration",
+        "snow_height"
       ]
     },
     "packet_hex": {
       "question": "One-byte serverbound play packet identifiers for bundle selection and flight toggling.",
       "manual": "Check the packet tables and the bundle and flight wire tests before adding a version.",
-      "keys": ["bundle_item_selected", "player_abilities"]
+      "keys": [
+        "bundle_item_selected",
+        "player_abilities"
+      ]
     },
     "player_field": {
       "question": "Name of the fall distance field in player data.",
       "manual": "Read the player's data after a fall.",
-      "keys": ["fall_distance"]
+      "keys": [
+        "fall_distance"
+      ]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",
@@ -270,6 +302,13 @@
         "worldgen/placed_feature",
         "worldgen/structure",
         "worldgen/template_pool"
+      ]
+    },
+    "packet": {
+      "question": "Which play packet carries a menu button press?",
+      "manual": "The serverbound container_button_click entry in the protocol packet table, in hex.",
+      "keys": [
+        "container_button_click"
       ]
     }
   },

@@ -27,6 +27,7 @@ from probe_scenes import SceneTests
 from probekit import encounter, snbt
 from probe_commands import Commands, dry
 from survival_probes import Survival
+from survival_probes import SurvivalProbes
 
 # Answers like the console of an official server. `crash` ends it, `trace` prints a stack trace.
 CONSOLE = r'''#!/usr/bin/env python3
@@ -198,6 +199,17 @@ class Definitions(Work):
                      ask | {"cases": [{"name": "a"}, {"name": "a"}]}, ask | {"colour": 1}, ask | {"seed": "0"}):
             with self.assertRaises(ProbeError, msg=data):
                 self.probe(data)
+
+    def test_sources(self):
+        source = self.work / "topics" / "t" / "shared.py"
+        definition = {"ask": ["seed"], "cases": [{"name": "a"}], "sources": ["shared.py"]}
+        with self.assertRaises(ProbeError):
+            self.probe(definition)
+        source.write_text("first = 1")
+        probe = self.probe(definition)
+        first = probe.revision
+        source.write_text("first = 2")
+        self.assertNotEqual(first, probe.revision)
 
     def test_revision_follows_the_files(self):
         first = self.probe({"ask": ["seed"], "cases": [{"name": "a"}]}).revision

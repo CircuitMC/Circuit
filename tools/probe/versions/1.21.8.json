@@ -57,7 +57,8 @@
       "universal_anger": "universalAnger",
       "mob_decay": "mobExplosionDropDecay",
       "block_decay": "blockExplosionDropDecay",
-      "natural_regeneration": "naturalRegeneration"
+      "natural_regeneration": "naturalRegeneration",
+      "snow_height": "snowAccumulationHeight"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:splash_potion",
@@ -84,6 +85,9 @@
     },
     "player_field": {
       "fall_distance": "fall_distance"
+    },
+    "packet": {
+      "container_button_click": "10"
     }
   },
   "capabilities": {
@@ -104,6 +108,7 @@
     "farm_variants": true,
     "heart_phases": true,
     "potion_duration_scale": true,
-    "player_saddle": true
+    "player_saddle": true,
+    "painting_variant_component": true
   }
 }

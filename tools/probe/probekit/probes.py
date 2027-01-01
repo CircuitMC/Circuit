@@ -13,7 +13,8 @@ TOPICS = Path(__file__).resolve().parent.parent / "topics"
 REQUIRED = {"schema": str, "title": str, "families": list, "needs": list, "requires": list, "minutes": (int, float),
             "seed": int, "samples": int}
 OPTIONAL = {"tolerance": (int, float), "world": dict, "feature_packs": list, "defaults": dict, "setup": list,
-            "ask": list, "cases": list, "rules": dict, "players": list, "pack": dict, "case_files": dict}
+            "ask": list, "cases": list, "rules": dict, "players": list, "pack": dict, "case_files": dict,
+            "sources": list}
 NEEDS = ("console", "ticks", "client")
 
 
@@ -37,6 +38,9 @@ class Probe:
                 problems.append("schema, families, needs or samples is wrong")
             if bool(self.script) == ("ask" in data):
                 problems.append("a probe has either a script or 'ask'")
+            for name in data.get("sources", []):
+                if not isinstance(name, str) or Path(name).is_absolute() or not (self.path.parent / name).is_file():
+                    problems.append(f"expected a relative source file, got {name!r}")
             names = [case["name"] for case in data.get("cases", [])]
             problems += [f"case {name!r} appears twice" for name in sorted({n for n in names if names.count(n) > 1})]
         if problems:
@@ -49,7 +53,7 @@ class Probe:
         """Changes with the probe's own files and with LIBRARY_REVISION. Titles do not matter, but
         a rule that is simple enough to trust is worth more than a few recordings."""
         digest = hashlib.sha256(str(LIBRARY_REVISION).encode())
-        for path in (self.path, self.script):
+        for path in (self.path, self.script, *(self.path.parent / name for name in self.data.get("sources", ()))):
             digest.update(b"\0" + (path.read_bytes() if path else b""))
         return digest.hexdigest()[:16]
 

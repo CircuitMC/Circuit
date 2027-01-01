@@ -187,3 +187,19 @@ These parts do not carry over: the recordings themselves, clients for a protocol
 Circuit's console accepts the clock commands. All others go through a client that may use local commands, and its chat messages are turned back into console text with the language file in the official jar. For that reason, a Circuit run needs the jar, the client modules and a private loopback port. Circuit answers questions about the world only while its clock runs, so a question asked with a frozen clock is recorded as `unsupported`. The binary is copied first, so a build cannot replace it during a run.
 
 A run ends only the servers it started. If the tool itself dies, the kernel ends them. Runs that share a work directory start one official server at a time.
+
+### Survival scenes
+
+Run `python3 tools/probe/probe.py run --topic survival --server official` for both versions,
+or give one id such as `survival/mining` in place of `--topic survival`. The same ids
+work with `--server circuit --circuit <binary>`. A refusal while the clock is frozen
+counts as unsupported. The scripts explain which observations distinguish the rules.
+Rows of changed states repeat until the next entry. Packet order describes what reached a
+client, which can combine multiple writes to the same cell. Compare distributions of
+random trials separately from deterministic transitions.
+
+A script that also reads other files lists them in `sources`, relative to its JSON file,
+so those files count towards its recording revision. To check the scenes without a server
+run `python3 tests/tools/probe_tests.py SurvivalProbes`. This walks the recorded command
+trees, including commands inside functions. It cannot run the official argument codecs,
+simulate the game or prove packet delivery.
