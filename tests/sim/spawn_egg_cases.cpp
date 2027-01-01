@@ -108,6 +108,8 @@ CIRCUIT_TEST("spawn egg adult placement is ordered, uses the current hand and re
             require(result.players.at(0).slots[45].empty() && result.next_entity_id == 3 &&
                     of_kind(w.strict->events(), TraceKind::command_rejected).size() == 1,
                     "both overlapping uses succeed without spending a third egg");
+            require(result.players.at(0).statistics.get(StatisticKind::used, items::info(item)->name) == 2,
+                    "only successful placements count toward the held egg");
             const auto first = w.birth(1, kind, above);
             const auto second = w.birth(2, kind, above);
             if (kind == EntityKind::endermite) {

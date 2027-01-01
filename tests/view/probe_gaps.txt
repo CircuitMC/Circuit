@@ -126,28 +126,18 @@ one player kills another, for bob
 pick up part of ten
 sneak
 sprint
-the last map of a creative player
 use armor_stand 2 on stone
 use bell
 use bone_meal 3 on wheat
-use brush on suspicious_sand
 use bucket on cow
-use cow_spawn_egg 2 on stone
 use crossbow for 40 ticks
-use honeycomb 2 on copper_block
-use iron_axe on oak_log
 use iron_helmet for 5 ticks
-use iron_hoe on dirt
-use iron_shovel on grass_block
 use lead 2 on cow
 use name_tag on cow
 use red_dye 2 on sheep
 use shears nearly broken on sheep
-use shears on pumpkin
 use shears on sheep
-use spyglass for 5 ticks
 use wheat 3 on cow
-use written_book for 5 ticks
 wade
 walk in steps below half a hundredth
 walk in uneven steps

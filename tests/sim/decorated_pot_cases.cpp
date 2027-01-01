@@ -49,10 +49,23 @@ CIRCUIT_TEST("a brush keeps the first face, enforces ten turns and releases exac
         m.step({place(pot.relative(Direction::down), blocks::stone()), set,
                 SetPlayerSlot{user, hotbar_first, {items::brush, 1}}});
         auto stroke = m.use();
+        const auto clicks = [&] {
+            const auto facts = m.strict->criteria();
+            require(std::ranges::equal(facts, m.oracle->criteria()), "same brush criteria");
+            return std::ranges::count_if(facts, [](const auto& fact) {
+                return fact.trigger == "minecraft:item_used_on_block" && fact.stack.item == items::brush;
+            });
+        };
+        m.step({stroke});
+        require(clicks() == 1 && !m.at().treasure->strokes &&
+                m.strict->player(user)->statistics.get(StatisticKind::used, "minecraft:brush") == 1,
+                "the click counts before a stroke exposes the treasure");
         stroke.brush_only = true;
         for (int i = 1; i <= 10; ++i) {
             stroke.face = i == 1 ? Direction::north : Direction::south;
             m.step({stroke});
+            require(!clicks() && m.strict->player(user)->statistics.get(StatisticKind::used, "minecraft:brush") == 1,
+                    "a stroke is not another click");
             require(of_kind(m.strict->events(), TraceKind::brush_stroke).size() == 1, "accepted stroke");
             if (i == 10) break;
             const auto record = m.at().treasure;

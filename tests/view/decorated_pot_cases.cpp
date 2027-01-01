@@ -138,9 +138,12 @@ CIRCUIT_TEST("a brush starts at a block and not by a use in the air") {
         };
         h.input(h.play("use_item").varint(0).varint(++h.sequence).f32(0).f32(34).take());
         require(strokes() == 0, "nothing is brushed");
+        require(!h.engine->player(player)->statistics.get(StatisticKind::used, "minecraft:brush"), "no block use in air");
         require(h.selected({h.packet("block_changed_ack")}).size() == 1, "the use is acknowledged");
         h.click();
         require(strokes() == 1, "the first stroke on the block");
+        require(strokes() == 1 && h.engine->player(player)->statistics.get(StatisticKind::used, "minecraft:brush") == 1,
+                "a second stroke belongs to the same use");
     }
 }
 

@@ -67,6 +67,48 @@ struct Workshop {
     void none() const { require(of_kind(strict->events(), TraceKind::tool_use).empty(), "no tool event"); }
 };
 
+// The two progress/statistics probes distinguish an item used on a
+// block from the same tool interacting with an animal.
+CIRCUIT_TEST("hand tool statistics count successful changes and the final spark") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        Workshop w(release);
+        const auto change = [&](std::string_view block, ItemStack tool) {
+            const auto now = w.step({place(target, w.state(block)), SetPlayerSlot{owner, 36, tool}, w.click(), w.click()});
+            const auto& inv = now.players.at(0);
+            require(inv.statistics.get(StatisticKind::used, items::info(tool.item)->name) == 1, block);
+        };
+        change("oak_log", {items::iron_axe, 1});
+        change("dirt", {items::iron_hoe, 1});
+        change("grass_block", {items::iron_shovel, 1});
+        change("copper_block", {items::honeycomb, 2});
+        change("pumpkin", {items::shears, 1});
+        const auto light = [&](std::uint16_t damage) {
+            return w.step({place(target, blocks::stone()), place(top, blocks::air()),
+                           SetPlayerSlot{owner, 36, {items::flint_and_steel, 1, damage}}, w.click(), w.click()});
+        };
+        auto state = light(0);
+        require(state.players.at(0).statistics.get(StatisticKind::used, "minecraft:flint_and_steel") == 1 &&
+                state.players.at(0).slots[36].damage == 1, "the occupied cell costs nothing");
+        state = light(63);
+        const auto& inv = state.players.at(0);
+        require(inv.slots[36].empty() && inv.statistics.get(StatisticKind::used, "minecraft:flint_and_steel") == 2 &&
+                inv.statistics.get(StatisticKind::broken, "minecraft:flint_and_steel") == 1, "last use and break");
+    }
+}
+
+CIRCUIT_TEST("shearing a sheep counts only the broken shears") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) for (bool last : {false, true}) {
+        Workshop w(release);
+        w.step({SetPlayerSlot{owner, 36, {items::shears, 1, static_cast<std::uint16_t>(last ? 237 : 0)}},
+                SpawnAnimal{AnimalSpecies::sheep, {14.5, 64, 4.5}}});
+        const auto state = w.step({PlayerUseAnimal{owner, {1}, 0, true}});
+        const auto& inv = state.players.at(0);
+        require(of_kind(w.strict->trace(), TraceKind::sheep_sheared).size() == 1 &&
+                inv.slots[36].empty() == last && inv.statistics.get(StatisticKind::used, "minecraft:shears") == 0 &&
+                inv.statistics.get(StatisticKind::broken, "minecraft:shears") == last, "a cut and its wear");
+    }
+}
+
 CIRCUIT_TEST("hand tools strip every axis of logs wood stems hyphae and bamboo and leave adjacent crowns intact") {
     for (auto release : {"java-1.21.4", "java-1.21.8"}) {
         Workshop w(release);

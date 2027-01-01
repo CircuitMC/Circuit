@@ -57,6 +57,10 @@ struct Clicks : Progress {
                     require(fact.player == visitor && fact.type == kind, name);
                     ++kills;
                 }
+                if (fact.trigger == "minecraft:player_sheared_equipment") {
+                    require(fact.player == visitor && fact.type == kind, name);
+                    events.push_back("sheared");
+                }
                 if (fact.trigger != "minecraft:player_interacted_with_entity") continue;
                 require(fact.player == visitor && fact.type == kind, name);
                 events.push_back("interacted");
@@ -280,6 +284,23 @@ CIRCUIT_TEST("recorded interactions with a plain name tag depend on the creature
         clicks.check("plain name tag on villager", "minecraft:villager", villager, tag, use);
         clicks.check("plain name tag on horse", "minecraft:horse", horse, tag, use);
         clicks.check("plain name tag on cow", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target}, tag, use);
+    }
+}
+
+CIRCUIT_TEST("only the newer release reports sheared equipment when a wolf loses its armor") {
+    for (auto game : games) {
+        Clicks clicks(game);
+        SpawnGroundMob wolf{.species = GroundSpecies::wolf, .position = target, .no_ai = true, .no_gravity = true, .silent = true};
+        wolf.equipment = EquipmentProfile::initial(wolf.species);
+        wildlife::as<wildlife::Wolf>(*wolf.equipment).owner = visitor;
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        for (std::uint16_t damage : {0, 4, 12}) {
+            wolf.equipment->at(GearSlot::body) = {items::wolf_armor, 1, damage};
+            clicks.check(std::format("shears on wolf armor with damage {}", damage), "minecraft:wolf", wolf,
+                         {items::shears, 1}, use);
+        }
+        const SpawnAnimal sheep{AnimalSpecies::sheep, target};
+        clicks.check("shears on sheep", "minecraft:sheep", sheep, {items::shears, 1}, use);
     }
 }
 

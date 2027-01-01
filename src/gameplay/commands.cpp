@@ -1483,7 +1483,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
             detail::shear(ctx, cut, actor);
             if (creative) return;
             auto& inventory = ctx.player(actor);
-            detail::criteria::wear_slot(ctx, inventory, slot);
+            // Shearing a sheep counts a broken pair, but no item use.
+            if (detail::criteria::wear_slot(ctx, inventory, slot) && inventory.slots[slot].empty())
+                statistics::item(ctx, inventory, statistics::broken, items::shears);
         };
     }
     const ItemStack milk{items::milk_bucket, 1};
@@ -1644,6 +1646,16 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!live || !item_allowed()) return std::unexpected(ErrorCode::not_usable);
         return detail::archaeology::stroke(ctx, c, *inventory, clicked);
     }
+    if (live && c.survival && !c.restricted() && held.item == items::brush && !clicked.is_air() &&
+        (c.sneaking || !answers_click(clicked))) {
+        if (!(c.reach & 1) || !item_allowed() || !detail::cake::active(ctx, c, *inventory))
+            return std::unexpected(ErrorCode::not_usable);
+        // progress/event_facts records one block use on ordinary sand too.
+        // The use counter was measured on a suspicious block.
+        return [&ctx, player = c.player, clicked] {
+            if (brushable(clicked)) statistics::item(ctx, ctx.player(player), statistics::used, items::brush);
+        };
+    }
     if (live && !c.restricted() && !c.cooling)
         if (auto plan = detail::leads::fence(ctx, c, clicked)) return std::move(*plan);
     if (c.trial_egg_only || c.vault_key_only || (live && !c.restricted() && !c.sneaking && !held.empty() &&
@@ -1771,13 +1783,16 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
     if (!c.sneaking && (!off_hand || contracts::has_player_rules(ctx.bundle().rules->id)) &&
         held.item == items::shears && (detail::shears_carve(clicked) || detail::full_hive(clicked)))
         return [&ctx, c, clicked] {
-            if (detail::shears_carve(clicked)) detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
-            else detail::harvest_hive(ctx, c.pos);
+            if (detail::shears_carve(clicked)) {
+                detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
+                if (c.survival) statistics::item(ctx, ctx.player(c.player), statistics::used, items::shears);
+            } else detail::harvest_hive(ctx, c.pos);
             if (!c.survival || c.spared) return;
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
             if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
-            detail::criteria::wear_slot(ctx, inv, c.slot);
+            if (detail::criteria::wear_slot(ctx, inv, c.slot) && slot.empty())
+                statistics::item(ctx, inv, statistics::broken, items::shears);
         };
     // These are interactions with the block, before the placement check.
     if (live) {
@@ -2916,6 +2931,16 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
         return std::unexpected(ErrorCode::not_usable);
     if (c.fish_bucket && (c.slot >= contracts::player_slots || !fish_bucket_kind(inv->slots[c.slot].item)))
         return std::unexpected(ErrorCode::not_usable);
+    const auto held = c.slot < contracts::player_slots ? inv->slots[c.slot] : ItemStack{};
+    // Opening the book or raising the glass is one use, independent of
+    // the session's hand animation and its eventual release.
+    if (!c.extra && c.survival && ctx.bundle().rules->id == contracts::portal_rules && !held.empty() &&
+        (held.item == items::written_book || held.item == items::spyglass)) {
+        if (a.sleeping_at || a.awaiting_credits) return std::unexpected(ErrorCode::not_usable);
+        return [&ctx, player = c.player, item = held.item] {
+            statistics::item(ctx, ctx.player(player), statistics::used, item);
+        };
+    }
     // Position and forced pose belong to the simulation. The use packet
     // supplies its own rotation, independent of the last movement packet.
     const auto pose = poses->get(c.player).pose.id();
@@ -2932,7 +2957,6 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
         equipment::on_use(inv->slots[c.slot], ctx.data()))
         return equip_player(ctx, live, *inv, admission);
     // Lily pads and frogspawn go on the water in view.
-    const auto held = c.slot < contracts::player_slots ? inv->slots[c.slot] : ItemStack{};
     static const auto pad = items::by_name("minecraft:lily_pad"), spawn = items::by_name("minecraft:frogspawn");
     if (!held.empty() && (held.item == *pad || held.item == *spawn) && detail::growth::live(ctx)) {
         const auto surface = detail::surface_in_view(ctx, live);
@@ -3243,7 +3267,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         if (const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body)) {
             const auto* before = ctx.peek_player(use->player);
-            if (before && before->avatar) {
+            if (before && before->avatar && !(use->brush_only && use->survival)) {
                 block_use = detail::criteria::before_use(ctx, *use, *before);
             }
         }

@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include "criteria.hpp"
 #include "item_wear.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -112,6 +113,10 @@ void use_block_tool(RuleContext& ctx, const contracts::PlayerUse& use, ToolChang
     const bool broken = damage && stack.damage >= items::max_damage(stack) - 1;
     const contracts::ToolUseEvent event{change.action, use.slot, broken};
     ctx.record(TraceKind::tool_use, use.pos, use.player.hi, use.player.lo, event.payload());
+    // progress/statistics covers these changes independently of mining.
+    if (use.survival && (consume || change.action == ToolUse::strip || change.action == ToolUse::till ||
+                         change.action == ToolUse::flatten))
+        statistics::item(ctx, inv, statistics::used, stack.item);
     if (use.survival && (consume || damage)) {
         if (consume) {
             if (--stack.count == 0) stack = {};

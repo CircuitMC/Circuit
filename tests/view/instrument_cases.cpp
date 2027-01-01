@@ -106,6 +106,28 @@ struct Play : Host {
     }
 };
 
+CIRCUIT_TEST("a horn, a spyglass and a written book each count one use and stay in hand") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play h(version);
+        const auto* codec = protocol::ComponentCodec::for_protocol(h.bundle.protocol);
+        const auto content = codec->type_id("written_book_content").value();
+        auto book = protocol::Writer{}.string("t").u8(0).string("a").varint(0).varint(0).u8(0).take();
+        for (auto item : {items::goat_horn, items::spyglass, items::written_book}) {
+            ItemStack stack{item, 1};
+            if (item == items::written_book) stack.components = ComponentPatch::make(h.bundle.protocol, {{content, book}}, {}, {});
+            h.equip(stack);
+            h.use();
+            for (int i = 0; i < 5; ++i) h.tick();
+            if (item == items::goat_horn) h.use(); // Still cooling down.
+            h.release();
+            h.tick();
+            const auto inv = h.engine->player(player);
+            require(inv->slots[hotbar_first] == stack && inv->statistics.get(StatisticKind::used, items::info(item)->name) == 1,
+                    "one use, including after release");
+        }
+    }
+}
+
 CIRCUIT_TEST("instrument use keeps one spyglass arm and sends its two sounds only to listeners") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (int hand : {0, 1}) {
         Play h(version);
