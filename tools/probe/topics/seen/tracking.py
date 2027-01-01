@@ -2,7 +2,8 @@
 """A removal while the destination column is still sent identifies entity culling.
 Compare both directions across 32, including the exact tie, at three server percentages.
 An immediate change on a settings packet is a stationary refresh. A delayed change on
-the next move means the old subscription survived. Keep column traffic as a control.
+the next move means the old subscription survived. The fourth run raises the server
+limit to four so a requested radius of four can take effect. Keep column traffic as a control.
 """
 from probekit.scene import BODY, View, wire
 
@@ -32,12 +33,15 @@ def run(context):
             for tick in range(3):
                 server.step()
                 result.append(["resize", radius, tick, view.read(observer, TRACK)])
+            server.setup(f"tp {target} {32.52 if radius == 4 else 32.51} -59 0.5")
+            server.step(2)
+            result.append(["move", radius, view.read(observer, TRACK)])
         return result
 
-    for percent in (100, 99, 101):
-        if percent != 100:
+    for limit, percent in ((2, 100), (2, 99), (2, 101), (4, 100)):
+        if (limit, percent) != (2, 100):
             server.stop()
-            server.settings["properties"]["entity-broadcast-range-percentage"] = percent
+            server.settings["properties"].update({"entity-broadcast-range-percentage": percent, "view-distance": limit})
             server.start()
             server.freeze()
         observer = server.join("alice", want=COLUMNS)
@@ -45,6 +49,7 @@ def run(context):
         server.setup("tick rate 100", "gamemode creative @a", "tp alice 0.5 -60 0.5")
         wire(observer, "client_information", b"\x05en_us" + bytes([2, 0, 1, 127, 1, 0, 1, 0]))
         server.step(10)
-        context.case(f"{percent}% initial columns", lambda: view.read(observer, TRACK))
+        title = f"server {limit} at {percent}%"
+        context.case(f"{title} initial columns", lambda: view.read(observer, TRACK))
         for kind in ("player", "cow", "oak_boat", "arrow", "tnt"):
-            context.case(f"{percent}% {kind}", lambda: tracking(kind))
+            context.case(f"{title} {kind}", lambda: tracking(kind))

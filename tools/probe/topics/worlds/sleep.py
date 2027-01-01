@@ -14,7 +14,9 @@ KEEP = BODY | CHAT | {"game_state_change", "position", "update_time", "respawn"}
 
 def prepare(context):
     log = "data modify storage night:log rows"
-    lines = [f"{log} append value {{}}", "execute store result storage night:log rows[-1].day int 1 run time query daytime"]
+    lines = [f"{log} append value {{}}", "execute store result storage night:log rows[-1].day int 1 run time query daytime",
+             "execute store result storage night:log rows[-1].tick int 1 run time query gametime",
+             'execute store success storage night:log rows[-1].rain byte 1 run execute if predicate {condition:"minecraft:weather_check",raining:true}']
     for who in RESIDENTS:
         lines.append(f"{log}[-1].{who} set from entity {who} SleepTimer")
     for i, action in enumerate(ACTIONS, 1):
@@ -57,10 +59,12 @@ def run(context):
         server._reach(server.game_time() + 115, 20)
         server.freeze()
         server.setup("scoreboard players set on night 0")
-        if mode // 1000 == 4:
-            players.pop("bob").quit()
+        leaving = players.pop("bob") if mode // 1000 == 4 else None
         answer = {"players": view.both(players.values(), KEEP), **check(server, "data get storage night:log rows",
                   "time query daytime", "list", "execute if predicate {condition:\"minecraft:weather_check\",raining:true}")}
+        if leaving:
+            answer["leaving"] = leaving.timeline(KEEP | {"kick_disconnect", "disconnect"})
+            leaving.quit()
         if mode // 1000 == 1:
             players["bob"].send("client_command", actionId="perform_respawn")
         server.setup(*(f"?setblock 3 -60 {z} air" for z in (0, 4, 8)))

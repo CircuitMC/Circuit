@@ -36,7 +36,7 @@ def run(context):
     context.case("move and close with no room", close)
 
     def creative():
-        server.setup("?clear alice", "gamemode creative alice", "give alice dirt 3")
+        server.setup("?clear alice", "?kill @e[type=item]", "gamemode creative alice", "give alice dirt 3")
         read()
         result = [view.click(a, 0, 36)]
         for button, slot in ((8, -999), (9, 9), (9, 10), (10, -999)):

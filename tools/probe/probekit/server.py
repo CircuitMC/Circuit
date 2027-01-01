@@ -73,6 +73,9 @@ class Server:
     def __init__(self, version, work, world=None, seed=0, port=None, modules=None):
         self.version, self.seed, self.modules = version, seed, modules
         self.settings = dict(world or {})
+        # Several probes restart with different properties. Keep the definition reusable.
+        if "properties" in self.settings:
+            self.settings["properties"] = dict(self.settings["properties"])
         self.port = port or free_port()
         self.directory = Path(work).resolve()
         if self.directory.exists():

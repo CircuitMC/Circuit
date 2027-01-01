@@ -14,7 +14,8 @@ def run(context):
     at = "0 -60 2"
 
     def one(block, data, bit):
-        writes = [exchange.say(f"setblock {at} air"), exchange.say(f"setblock {at} {block}")]
+        writes = [exchange.say(f"setblock {at} air"), exchange.say(f"execute if block {at} air"),
+                  exchange.say(f"setblock {at} {block}")]
 
         def read():
             rows = [exchange.say(f"data get block {at}")]

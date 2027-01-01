@@ -27,7 +27,9 @@ def run(context):
         if not spectator or any(packet == "open_window" for packet, _ in opened):
             menu = window(opened)
             if spectator:
-                result["attempt"] = view.click(client, menu, 0)
+                # Try the populated hotbar first. Clicking only an empty slot is inconclusive.
+                start = {"loom": 31, "grindstone": 30, "stonecutter": 29, "smithing_table": 31, "cartography_table": 30}
+                result["attempt"] = [view.click(client, menu, slot) for slot in (start[block], 0)]
             else:
                 output = 3 if block == "smithing_table" else 2
                 result["inputs"] = []

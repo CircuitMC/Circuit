@@ -5,7 +5,7 @@ Adding a fraction to ten keeps negative rounding visible even when direct assign
 the stack. The add and replace controls distinguish floor, truncation and clamping.
 """
 from probekit.exchange import Exchange
-from probekit.scene import WINDOW, inventory
+from probekit.scene import CHAT, WINDOW, inventory
 
 
 def prepare(context):
@@ -27,9 +27,10 @@ def run(context):
     def alias():
         slots = ["player.cursor", *(f"player.crafting.{i}" for i in range(4))]
         stacks = ["stick 1", "stone 2", "dirt 3", "diamond 4", "emerald 6"]
-        result = [exchange.say(f"item replace entity @s {slot} with {stack}") for slot, stack in zip(slots, stacks)]
+        result = [exchange.say(f"item replace entity @s {slot} with {stack}", keep=CHAT | WINDOW)
+                  for slot, stack in zip(slots, stacks)]
         for operation in ("execute if items entity @s horse.3 *", "item modify entity @s horse.3 t:five"):
-            result.append(exchange.say(operation))
+            result.append(exchange.say(operation, keep=CHAT | WINDOW))
             result.extend(exchange.say(f"execute if items entity @s {slot} *") for slot in slots)
         client.close(0)
         result.append(exchange.view.read(client, WINDOW))
