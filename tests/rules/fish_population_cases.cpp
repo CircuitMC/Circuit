@@ -21,6 +21,7 @@ struct Tank final : rules::RuleStub {
     BiomePopulation::Pool empty;
     LevelRandom random{32};
     std::vector<Entity> bodies;
+    bool dry{}, ready{true};
     Tick now() const override { return 1; }
     LevelRandom& level_random() override { return random; }
     std::vector<Presence> presences() override { return {{{1, 1}, {.5, -60., .5}}}; }
@@ -34,9 +35,16 @@ struct Tank final : rules::RuleStub {
     }
     std::optional<Generation> chunk_generation(ChunkPos) override { return Generation{1}; }
     std::optional<std::int32_t> column_top(std::int32_t, std::int32_t) override { return -57; }
-    BlockState load_block(BlockPos p) override { return p.y <= -57 ? blocks::water_source() : blocks::air(); }
-    std::uint8_t light(BlockPos) override { return 0; }
-    bool spawn_light_ready(ChunkPos) const override { return true; }
+    BlockState load_block(BlockPos p) override {
+        if (p.y > -57) return blocks::air();
+        return dry ? blocks::stone() : blocks::water_source();
+    }
+    std::uint8_t light(BlockPos) override {
+        require(ready, "no darkness check before the column has light");
+        return 0;
+    }
+    std::uint8_t sky_light(BlockPos p) override { return light(p); }
+    bool spawn_light_ready(ChunkPos) const override { return ready; }
     std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override { return {}; }
     bool can_spawn_linked(unsigned) const override { return true; }
     EntityId spawn_entity(const Entity& body) override {
@@ -47,6 +55,29 @@ struct Tank final : rules::RuleStub {
     const Entity* peek_entity(EntityId id) override { return &bodies.at(id.value - 1); }
     std::uint32_t record(TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::uint64_t) override { return 0; }
 };
+
+CIRCUIT_TEST("bats and glow squid wait for stable light while fish can spawn immediately") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Tank tank(**BundleRegistry::select_for_replay(game, portal_rules));
+        tank.table.pools[static_cast<unsigned>(Tank::Category::ambient)] =
+            {{{"minecraft:bat", EntityKind::bat, 1, 4, 4}}, 1};
+        const auto pass = [&] {
+            tank.bodies.clear();
+            for (int i = 0; i < 64; ++i) spawn_fish(tank, {0, -60, 0}, 0, {{2, 0}});
+        };
+        tank.ready = false;
+        pass();
+        require(!tank.bodies.empty() && std::ranges::all_of(tank.bodies, [](const Entity& e) {
+            return e.kind == EntityKind::tropical_fish;
+        }), "a cold tank admits only ordinary fish");
+        tank.dry = true;
+        pass();
+        require(tank.bodies.empty(), "a cold floor admits no bats");
+        tank.ready = true;
+        pass();
+        require(!tank.bodies.empty() && tank.bodies.front().kind == EntityKind::bat, "a dark floor admits bats");
+    }
+}
 
 CIRCUIT_TEST("empty structure pools suppress only their own schools within the piece") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {

@@ -88,6 +88,9 @@ std::string_view substrate(BlockState s) {
 }
 
 bool aquatic_site(RuleContext& ctx, BlockPos site, Category category, int sea) {
+    // A missing sample also reads as zero. Only bats and glow squid need darkness.
+    if ((category == Category::ambient || category == Category::underground) &&
+        !ctx.spawn_light_ready(contracts::chunk_of(site))) return false;
     const auto state = ctx.block(site);
     const auto below = ctx.block(site.relative(contracts::Direction::down));
     if (category == Category::ambient) {
