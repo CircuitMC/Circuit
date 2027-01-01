@@ -28,7 +28,7 @@ void open(Host& h, int number) {
     h.input(h.play("interact").varint(number).varint(0).varint(0).boolean(false).take());
 }
 
-void menu(Host& h, bool hopper) {
+void menu(Host& h, bool hopper, std::optional<std::size_t> stone = {}) {
     const auto frames = h.selected({h.packet("open_screen"), h.packet("container_set_content")});
     require(frames.size() == 2, "window then complete contents");
     auto opened = protocol::open_packet(frames.front()).value();
@@ -38,6 +38,15 @@ void menu(Host& h, bool hopper) {
     require(full.id == h.packet("container_set_content") && full.fields.varint().value() == 1, "first menu image");
     (void)full.fields.varint().value();
     require(full.fields.varint().value() == (hopper ? 41 : 63), "all cargo and player slots");
+    if (stone) {
+        require(*stone < 27, "the reward is in the raft");
+        for (std::size_t i = 0; i < 27; ++i) {
+            if (i != *stone) require(full.fields.varint().value() == 0, "empty cargo slot");
+            else require(full.fields.varint().value() == 1 && full.fields.varint().value() == h.item(items::stone) &&
+                         full.fields.varint().value() == 0 && full.fields.varint().value() == 0,
+                         "the first menu shows one plain stone in the generated slot");
+        }
+    }
 }
 
 CIRCUIT_TEST("frozen minecart placement, interaction, transfer and close publish once with independent cart images") {
@@ -173,7 +182,7 @@ CIRCUIT_TEST("opening a sealed chest raft while frozen publishes its generated c
         h.sessions.commit_prefix(commands, receipt);
         h.sessions.publish(*baseline, h.out);
         h.out.flush();
-        menu(h, false);
+        menu(h, false, receipt.events.back().b >> 48);
         h.engine->advance({});
         h.sessions.publish(*h.engine, h.out);
         h.out.flush();
