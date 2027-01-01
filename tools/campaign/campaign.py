@@ -178,30 +178,18 @@ def explore(run):
     run.bots = hosts.Bots(host, "crowd.cjs", names, view=options.view or 6)
     host.start()
     run.bots.ask("join", timeout=1800)
-    for name in names:
-        host.say(f"gamemode creative {name}")
+    run.bots.ask("order", lines=[f"gamemode creative {name}" for name in names])
     run.report["minutes"] = []
 
     def minute(leg, places):
         """`places` gives the distance along the line for every second. The ground left behind must be unloaded."""
-        begin = time.monotonic()
-        for second, x in enumerate(places):
-            for n, name in enumerate(names):
-                host.say(f"execute in overworld run tp {name} {x} 130 {n * lane}")
-            time.sleep(max(0, begin + second + 1 - time.monotonic()))
-        host.alive()
+        run.bots.ask("fly", each=1000, places=places, lane=lane)
         sample = {"leg": leg, "x": places[-1], **host.measure()}
-        found = re.search(r"count: (\d+)|(failed)", host.ask("execute if entity @e[type=!player]", r"^Test (passed|failed)", 300))
-        sample["entities"] = int(found[1] or 0)
-        # A point of every lane each 256 blocks; those within 256 blocks of a player may be loaded.
-        at = len(host.lines)
+        found = re.search(r"count: (\d+)", str(run.bots.ask("ask", line="execute if entity @e[type=!player]", answer="^Test (passed|failed)")))
+        sample["entities"] = int(found[1]) if found else 0
+        # A point of every line each 256 blocks. Those within 256 blocks of a player may be loaded.
         far = [(x, n * lane) for n in range(len(names)) for x in range(0, options.leg * 60 * speed, 256) if abs(x - places[-1]) > 256]
-        for x, z in far:
-            host.say(f"execute in overworld if loaded {x} 64 {z}")
-        host.say("execute if entity @a")
-        host.wait(r"^Test passed, count", at, 300)
-        sample["far_loaded"] = sum(line.startswith("Test passed") for line in host.lines[at:]) - 1
-        sample["far_asked"] = len(far)
+        sample |= {"far_loaded": run.bots.ask("loaded", places=far), "far_asked": len(far)}
         run.report["minutes"].append(sample)
         run.tell(json.dumps(sample))
 
