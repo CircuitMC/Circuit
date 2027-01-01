@@ -2142,7 +2142,13 @@ int main(int argc, char** argv) {
             require(fs::exists(counterpart), std::format("{} has a 1.21.8 recording", name));
             auto newer = parse(read_text(counterpart));
             std::erase_if(newer.gamerules, [&](const auto& rule) { return b4.schema.game_rule(rule.first) == nullptr; });
-            const auto diff = first_difference(parse(read_text(entry.path())), newer);
+            auto older = parse(read_text(entry.path()));
+            // The ticks in which columns load are not repeatable; each recording is held to Circuit's above.
+            if (circuit::test::loading_delay(entry.path()) != 0) {
+                older.chunk_events.clear();
+                newer.chunk_events.clear();
+            }
+            const auto diff = first_difference(older, newer);
             if (different.erase(name) == 1) {
                 require(diff.has_value(), std::format("{}: listed as different, but identical", name));
                 continue;

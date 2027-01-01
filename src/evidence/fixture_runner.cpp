@@ -954,16 +954,6 @@ std::expected<FixtureInputs, std::string> fixture_inputs(const Fixture& f) {
     return FixtureInputs{prepared->bundle, prepared->inputs};
 }
 
-namespace {
-// The harness reports a container in an unloaded column as empty
-// (chunk_level_rings).
-std::optional<contracts::ItemStack> probed_slot(const FixtureExecutor& exec, BlockPos pos, std::uint8_t slot) {
-    auto stack = exec.slot(pos, slot);
-    if (!stack && exec.block(pos).is_unloaded()) return contracts::ItemStack{};
-    return stack;
-}
-} // namespace
-
 FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory, const FixtureOptions& options) {
     auto prepared = prepare(f, true, options);
     if (!prepared) return prepared.error();
@@ -1151,7 +1141,7 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory,
         }
         for (const auto& [probe, stack] : p.slots) {
             if (probe->tick != t) continue;
-            const auto observed = probed_slot(*exec, probe->pos, probe->slot);
+            const auto observed = exec->slot(probe->pos, probe->slot);
             // A bottle's potion is compared by name, from its components.
             const auto potion = probe_potion(*probe);
             const auto* data = exec->data();
@@ -1275,7 +1265,7 @@ std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, cons
             }
         for (auto& probe : out.slot_probes) {
             if (probe.tick != t) continue;
-            const auto s = probed_slot(*exec, probe.pos, probe.slot);
+            const auto s = exec->slot(probe.pos, probe.slot);
             if (!s) return report(Outcome::invalid, std::format("line {}: no container slot to record", probe.line));
             probe.item.value = s->empty() ? std::string("empty") : p.mapping->item_name(s->item);
             if (const auto* data = exec->data(); !s->empty() && data && data->potion_of)

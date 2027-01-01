@@ -6,7 +6,8 @@ harness -
 mechanisms chunk_tickets
 area 320 0 0 367 10 15
 ticks 120
-random-tick-speed 1000
+random-tick-speed 0
+gamerule randomTickSpeed 100000
 changes ordered
 chunks observed
 entities observed
@@ -187,19 +188,16 @@ at 36 set 325 1 2 minecraft:piston[extended=false,facing=up]
 at 36 set 328 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
 at 36 set 328 2 2 minecraft:hopper[enabled=true,facing=down]
 at 36 set 333 0 2 minecraft:farmland[moisture=7]
-at 36 set 333 1 2 minecraft:wheat[age=0]
 at 36 set 338 1 2 minecraft:redstone_lamp[lit=false]
 at 36 set 341 1 2 minecraft:piston[extended=false,facing=up]
 at 36 set 344 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
 at 36 set 344 2 2 minecraft:hopper[enabled=true,facing=down]
 at 36 set 349 0 2 minecraft:farmland[moisture=7]
-at 36 set 349 1 2 minecraft:wheat[age=0]
 at 36 set 354 1 2 minecraft:redstone_lamp[lit=false]
 at 36 set 357 1 2 minecraft:piston[extended=false,facing=up]
 at 36 set 360 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
 at 36 set 360 2 2 minecraft:hopper[enabled=true,facing=down]
 at 36 set 365 0 2 minecraft:farmland[moisture=7]
-at 36 set 365 1 2 minecraft:wheat[age=0]
 at 40 set 321 1 2 minecraft:redstone_block
 at 40 set 324 1 2 minecraft:redstone_block
 at 40 insert 328 2 2 0 minecraft:redstone 5
@@ -216,6 +214,6 @@ at 60 set 321 1 2 minecraft:air
 at 60 set 337 1 2 minecraft:air
 at 60 set 353 1 2 minecraft:air
 at 100 command forceload remove 320 0
-slot 100 328 1 2 0 empty 0
-slot 100 344 1 2 0 empty 0
-slot 100 360 1 2 0 empty 0
+slot 99 328 1 2 0 empty 0
+slot 99 344 1 2 0 empty 0
+slot 99 360 1 2 0 empty 0

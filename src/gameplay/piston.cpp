@@ -90,6 +90,10 @@ private:
         return is_movable(s) && !(pulling_ && push_only(s)) && border_.contains(p);
     }
 
+    // Slime and honey do not drag a block that pistons only push (glazed
+    // terracotta; random machines and glazed_drag).
+    bool slides(BlockState s) const { return live(ctx_) && push_only(s); }
+
     bool line(BlockPos origin) {
         auto state = ctx_.block(origin);
         if (state.is_air() || !movable(state, origin) || origin == piston_ || contains(origin)) return true;
@@ -99,7 +103,7 @@ private:
         while (sticky(state)) {
             const auto behind = origin.relative(contracts::opposite(movement_), static_cast<std::int32_t>(count));
             const auto bs = ctx_.block(behind);
-            if (bs.is_air() || !stick(state, bs) || !movable(bs, behind) || behind == piston_) break;
+            if (bs.is_air() || !stick(state, bs) || !movable(bs, behind) || slides(bs) || behind == piston_) break;
             if (++count + moved.size() > push_limit) return false;
             state = bs;
         }
@@ -125,7 +129,7 @@ private:
             if (d == movement_ || d == contracts::opposite(movement_)) continue;
             const auto n = p.relative(d);
             const auto ns = ctx_.block(n);
-            if (ns.is_air() || !stick(ctx_.block(p), ns) || !movable(ns, n) || n == piston_) continue;
+            if (ns.is_air() || !stick(ctx_.block(p), ns) || !movable(ns, n) || slides(ns) || n == piston_) continue;
             if (!line(n)) return false;
         }
         return true;

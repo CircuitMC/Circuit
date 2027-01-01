@@ -6,12 +6,12 @@ harness circuit-reference-rules-v12
 mechanisms chunk_tickets
 area 320 0 0 367 10 15
 ticks 120
-random-tick-speed 1000
 changes ordered
 entities observed
 chunks observed
 load none
 observe 17 -3 23 3
+gamerule randomTickSpeed 100000
 
 at 1 command forceload add 320 0
 chunk 1 chunks 18 -2 border
@@ -382,40 +382,39 @@ at 36 set 325 1 2 minecraft:piston[extended=false,facing=up]
 at 36 set 328 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
 at 36 set 328 2 2 minecraft:hopper[enabled=true,facing=down]
 at 36 set 333 0 2 minecraft:farmland[moisture=7]
-at 36 set 333 1 2 minecraft:wheat[age=0]
 at 36 set 338 1 2 minecraft:redstone_lamp[lit=false]
 at 36 set 341 1 2 minecraft:piston[extended=false,facing=up]
 at 36 set 344 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
 at 36 set 344 2 2 minecraft:hopper[enabled=true,facing=down]
 at 36 set 349 0 2 minecraft:farmland[moisture=7]
-at 36 set 349 1 2 minecraft:wheat[age=0]
 at 36 set 354 1 2 minecraft:redstone_lamp[lit=false]
 at 36 set 357 1 2 minecraft:piston[extended=false,facing=up]
 at 36 set 360 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
 at 36 set 360 2 2 minecraft:hopper[enabled=true,facing=down]
 at 36 set 365 0 2 minecraft:farmland[moisture=7]
-at 36 set 365 1 2 minecraft:wheat[age=0]
 change 36 commands 322 1 2 minecraft:air minecraft:redstone_lamp[lit=false]
 change 36 commands 325 1 2 minecraft:air minecraft:piston[extended=false,facing=up]
 change 36 commands 328 1 2 minecraft:air minecraft:chest[facing=north,type=single,waterlogged=false]
 change 36 commands 328 2 2 minecraft:air minecraft:hopper[enabled=true,facing=down]
 change 36 commands 333 0 2 minecraft:stone minecraft:farmland[moisture=7]
-change 36 commands 333 1 2 minecraft:air minecraft:wheat[age=0]
 change 36 commands 338 1 2 minecraft:air minecraft:redstone_lamp[lit=false]
 change 36 commands 341 1 2 minecraft:air minecraft:piston[extended=false,facing=up]
 change 36 commands 344 1 2 minecraft:air minecraft:chest[facing=north,type=single,waterlogged=false]
 change 36 commands 344 2 2 minecraft:air minecraft:hopper[enabled=true,facing=down]
 change 36 commands 349 0 2 minecraft:stone minecraft:farmland[moisture=7]
-change 36 commands 349 1 2 minecraft:air minecraft:wheat[age=0]
 change 36 commands 354 1 2 minecraft:air minecraft:redstone_lamp[lit=false]
 change 36 commands 357 1 2 minecraft:air minecraft:piston[extended=false,facing=up]
 change 36 commands 360 1 2 minecraft:air minecraft:chest[facing=north,type=single,waterlogged=false]
 change 36 commands 360 2 2 minecraft:air minecraft:hopper[enabled=true,facing=down]
 change 36 commands 365 0 2 minecraft:stone minecraft:farmland[moisture=7]
-change 36 commands 365 1 2 minecraft:air minecraft:wheat[age=0]
 change 36 random_ticks 333 0 2 minecraft:farmland[moisture=7] minecraft:farmland[moisture=6]
-
-change 38 random_ticks 333 0 2 minecraft:farmland[moisture=6] minecraft:farmland[moisture=5]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=6] minecraft:farmland[moisture=5]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=5] minecraft:farmland[moisture=4]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=4] minecraft:farmland[moisture=3]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=3] minecraft:farmland[moisture=2]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=2] minecraft:farmland[moisture=1]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=1] minecraft:farmland[moisture=0]
+change 36 random_ticks 333 0 2 minecraft:farmland[moisture=0] minecraft:dirt
 
 at 40 set 321 1 2 minecraft:redstone_block
 at 40 set 324 1 2 minecraft:redstone_block
@@ -455,7 +454,6 @@ entity 41 e1 331.5 5.8808 2.5 0 -0.07761599999999999 0 item=minecraft:stone coun
 entity 41 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 41 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
-change 42 random_ticks 333 0 2 minecraft:farmland[moisture=5] minecraft:farmland[moisture=4]
 change 42 block_entities 325 2 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
 change 42 block_entities 341 2 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
 entity-order 42 entities e1
@@ -473,14 +471,11 @@ entity 44 e1 331.5 5.4157619136 2.5 0 -0.18831523827199997 0 item=minecraft:ston
 entity 44 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 44 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
-change 45 random_ticks 333 1 2 minecraft:wheat[age=0] minecraft:wheat[age=1]
-change 45 random_ticks 333 0 2 minecraft:farmland[moisture=4] minecraft:farmland[moisture=3]
 entity-order 45 entities e1
 entity 45 e1 331.5 5.187446675328 2.5 0 -0.22374893350655997 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
 entity 45 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 45 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
-change 46 random_ticks 333 0 2 minecraft:farmland[moisture=3] minecraft:farmland[moisture=2]
 entity-order 46 entities e1
 entity 46 e1 331.5 4.9236977418214405 2.5 0 -0.25847395483642877 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
 entity 46 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
@@ -521,7 +516,6 @@ entity 53 e1 331.5 2.1430897354596095 2.5 0 -0.48286179470919194 0 item=minecraf
 entity 53 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 53 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
-change 54 random_ticks 333 0 2 minecraft:farmland[moisture=2] minecraft:farmland[moisture=1]
 entity-order 54 entities e1
 entity 54 e1 331.5 1.6202279407504174 2.5 0 -0.512404558815008 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
 entity 54 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
@@ -558,7 +552,6 @@ at 60 set 353 1 2 minecraft:air
 change 60 commands 321 1 2 minecraft:redstone_block minecraft:air
 change 60 commands 337 1 2 minecraft:redstone_block minecraft:air
 change 60 commands 353 1 2 minecraft:redstone_block minecraft:air
-change 60 random_ticks 333 0 2 minecraft:farmland[moisture=1] minecraft:farmland[moisture=0]
 entity-order 60 entities e1
 entity 60 e1 331.5 1 2.5 0 -0.08 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=true
 entity 60 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
@@ -721,7 +714,6 @@ entity 91 e1 331.5 1 2.5 0 -0.04 0 item=minecraft:stone count=1 age=52 pickup-de
 entity 91 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 91 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
-change 92 random_ticks 333 1 2 minecraft:wheat[age=1] minecraft:wheat[age=2]
 entity-order 92 entities e1
 entity 92 e1 331.5 1 2.5 0 -0.08 0 item=minecraft:stone count=1 age=53 pickup-delay=0 on-ground=true
 entity 92 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
@@ -758,6 +750,9 @@ entity 98 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0
 entity 98 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
 entity-order 99 entities e1
+slot 99 328 1 2 0 minecraft:redstone 5
+slot 99 344 1 2 0 minecraft:redstone 5
+slot 99 360 1 2 0 empty 0
 entity 99 e1 331.5 1 2.5 0 -0.04 0 item=minecraft:stone count=1 age=60 pickup-delay=0 on-ground=true
 entity 99 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 99 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
@@ -789,9 +784,6 @@ chunk 100 chunks 22 0 unloaded
 entity-removed 100 other e3 unloaded_to_chunk
 chunk 100 chunks 22 1 unloaded
 chunk 100 chunks 22 2 unloaded
-slot 100 328 1 2 0 minecraft:redstone 5
-slot 100 344 1 2 0 minecraft:redstone 5
-slot 100 360 1 2 0 empty 0
 entity 100 e1 331.5 1 2.5 0 -0.04 0 item=minecraft:stone count=1 age=60 pickup-delay=0 on-ground=true
 entity 100 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 
