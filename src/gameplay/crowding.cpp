@@ -16,8 +16,6 @@
 namespace circuit::gameplay::detail {
 using namespace contracts;
 namespace {
-// Half of the width of the widest body that pushes, and its height.
-constexpr double reach = 3;
 
 struct Contact {
     EntityId id;
@@ -59,6 +57,9 @@ void push_others(RuleContext& ctx, EntityId id) {
         self->kind == EntityKind::shulker || self->kind == EntityKind::vex) return;
     const auto at = self->position;
     const auto box = entity_box(*self);
+    // Half of the width of the widest body: a ghast, or a slime of any size
+    // that spawns on its own. Twice that is their height.
+    const double reach = ctx.has_wide_bodies(false) ? 3 : 2;
     const auto low = block_of({box.min_x - reach, box.min_y - 2 * reach, box.min_z - reach});
     const auto high = block_of({box.max_x + reach, box.max_y, box.max_z + reach});
     std::array<Contact, 48> few;
