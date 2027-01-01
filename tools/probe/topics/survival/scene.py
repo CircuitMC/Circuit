@@ -62,7 +62,7 @@ def changes(log, tick, state):
 
 
 class Scene:
-    def __init__(self, context, witness=True, chunks=False, rate=200):
+    def __init__(self, context, witness=True, chunks=False, rate=200, settle=4):
         self.server, self.version = context.server, context.version
         self.states = context.reports.states()
         self.sounds, self.kinds = (context.reports.names(name) for name in ("sound_event", "entity_type"))
@@ -76,7 +76,8 @@ class Scene:
             self.bob = self.server.join("bob", want=("map_chunk", "level_chunk_with_light") if chunks else ())
             self.players.append(self.bob)
             self.setup("gamemode spectator bob", "tp bob 8.5 -57 14.5 180 20")
-        self.step(4)
+        if settle:
+            self.step(settle)
         self.flush()
 
     def clear(self, *commands):

@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Cooking progress, replacement release ticks, coral deadlines and competing sculk charges across a restart",
+  "families": ["V13", "V14", "V16", "V34"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "sources": ["scene.py"],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-32, -32, 47, 47]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

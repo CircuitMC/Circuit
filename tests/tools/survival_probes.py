@@ -131,6 +131,12 @@ class DryServer(Server):
         self.version, self.tree, self.now = version, tree, 0
         self.kind, self.frames = "official", False
 
+    def stop(self):
+        self.tree.check("stop")
+
+    def start(self):
+        self.now += 2
+
     def names(self, registry):
         return {0: "item"}
 
