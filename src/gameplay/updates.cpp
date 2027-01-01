@@ -474,12 +474,13 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         // schedule their check before the write in the command handler.
         if (moved_in) {
             // One moved in the middle of its pulse ends it on arrival, seen
-            // only by the block behind it (piston_arrivals).
+            // only by the block behind it, and starts none (piston_arrivals).
             if (state.flag() && growth::live(ctx)) {
                 const auto dark = state.with_flag(false);
                 ctx.write_block(pos, dark);
                 ctx.record(TraceKind::block_changed, pos, state.raw(), dark.raw());
                 update_front(ctx, pos, contracts::opposite(state.facing()), state);
+                break;
             }
             schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
         }

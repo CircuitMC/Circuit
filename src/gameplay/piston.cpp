@@ -197,12 +197,16 @@ public:
     // Places a moving piston that turns into `carried` after the move.
     void moving(BlockPos p, BlockState carried, Motion motion, bool sticky_type, bool told = true) {
         if (has_block_entity(ctx_.block(p).type())) ctx_.remove_block_entity(p);
-        write(p, blocks::moving_piston(motion.facing, sticky_type), true, told);
+        // What stands on a base that retracts asks for its motion at once (bearing).
+        const auto state = blocks::moving_piston(motion.facing, sticky_type);
+        const bool shapes = live(ctx_) && ctx_.block(p) != state;
+        write(p, state, !live(ctx_), told);
         ctx_.create_block_entity(p, BlockType::moving_piston);
         auto* be = ctx_.block_entity(p);
         be->moving = carried.raw();
         be->motion = motion.pack();
         be->progress = 0;
+        if (shapes) notify_shapes(ctx_, p);
     }
     // Ends a move at once: the carried block appears in place.
     void finish_moving(BlockPos p, BlockState carried) {
@@ -242,7 +246,12 @@ public:
         // Dust that climbed to a destroyed wire lets go before any neighbor update (piston_fronts).
         for (const auto& [p, s] : destroyed_) indirect_shapes(ctx_, p, s);
         destroyed_.clear();
-        for (auto p : changed_) notify_neighbors(ctx_, p, std::nullopt, causes_.at(p));
+        for (auto p : changed_) {
+            // A shining observer that leaves tells the block behind it (piston_gates).
+            if (const auto cause = causes_.at(p); live(ctx_) && cause.is(BlockType::observer) && cause.flag())
+                update_front(ctx_, p, contracts::opposite(cause.facing()), cause);
+            notify_neighbors(ctx_, p, std::nullopt, causes_.at(p));
+        }
         placed_.clear();
         changed_.clear();
     }
