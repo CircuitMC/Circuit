@@ -143,7 +143,7 @@ class Tree:
                 return int(self.saddle)
             return int(bool(re.fullmatch(r"weapon\.mainhand|armor\.chest|(?:container|hotbar)\.\d+", word)))
         elif parser == 38:
-            return int(word.isdigit())
+            return int(bool(re.fullmatch(r"-?\d+(?:\.\.(?:-?\d+)?)?|\.\.-?\d+", word)))
         elif parser == 41:
             return int(word in ("creative", "survival", "spectator", "adventure"))
         elif parser == 42:
@@ -435,7 +435,7 @@ class Scenes(unittest.TestCase):
                         self.assertNotIn(name, cases)
                         cases[name] = json.dumps(value, allow_nan=False)
 
-                    reports = SimpleNamespace(names=lambda key: {1: "pig"})
+                    reports = SimpleNamespace(names=lambda key: {1: "pig"}, resources=lambda key: ["blocks/stone", "chests/igloo_chest"])
                     context = probes.Context(probe, version, s, SimpleNamespace(row=row), reports)
                     module = probe.module()
                     if hasattr(module, "prepare"):

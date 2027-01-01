@@ -32,6 +32,8 @@ encoded in the scripts.
 | `record_player_scene menus/handwork` | Repeated and Shift placement in both grids, mixed and missing wood, both flowers in stew, map swap totals | 4 |
 | `record_player_scene menus/interrupted` | Movement and close, creative drag, broken trapped double chest, beacon payment on death | 4 |
 | `record_player_scene menus/workshops` | Renaming, curses, enchantment costs, trims and spectator clicks. Custom trim materials require 1.21.8 | 3 |
+| `record_player_scene menus/benches` | Every stonecutting choice, trim, netherite upgrade, loom pattern and sherd | 6 |
+| `record_player_scene menus/book` | Every recipe of the book placed once at a crafting table | 8 |
 | `record_player_scene progress/pickup` | Partial pickup, mining before collection, absorption, resistance, breakage, spyglass and book counters | 3 |
 | `record_player_scene worlds/beds worlds/sleep` | Zombie danger, binding, eligible sleepers, thresholds and last-tick interruptions | 3, 5 |
 | `record_player_scene worlds/sky worlds/border` | Weather timers and ramps, portal landings, spawn search and damage across restarts | 6, 4 |
