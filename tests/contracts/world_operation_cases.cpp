@@ -45,7 +45,7 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 17, "one sample per published id, and a second MoveActors");
+    require(all.size() == 18, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);

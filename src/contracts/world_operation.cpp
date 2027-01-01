@@ -481,7 +481,7 @@ std::optional<WorldOperation> read_operation(std::span<const std::byte> in, std:
     std::uint8_t id{};
     std::optional<WorldOperation> result;
     if (!r.get(id) || !id) return {};
-    constexpr auto last = static_cast<std::uint8_t>(WorldOperationId::set_actor_item);
+    constexpr auto last = static_cast<std::uint8_t>(WorldOperationId::set_attribute);
     constexpr auto lock = static_cast<std::uint8_t>(WorldOperationId::difficulty_lock);
     if ((id > last && id != lock) || !read_as(r, id == lock ? last : id - 1u, result) || !valid_operation(*result)) return {};
     used = r.at;
