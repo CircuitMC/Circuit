@@ -126,6 +126,27 @@ CIRCUIT_TEST("fresh flat columns share immutable sections until the first unequa
             "reverse block order still restores the same two-state terrain");
 }
 
+CIRCUIT_TEST("common layers include air gaps and require every column to share the template") {
+    const std::vector<std::pair<std::int32_t, BlockState>> rows{{-62, blocks::stone()}, {-60, blocks::glass()}};
+    const std::array area{ChunkPos{-1, 0}, ChunkPos{0, 0}};
+    ColumnStore store({-64, 384});
+    store.set_flat_terrain(rows);
+    store.set_levels(area[0], active, 1, no_cursor);
+    require(store.common_layers(area).empty(), "missing neighbour");
+    store.set_levels(area[1], active, 1, no_cursor);
+    const std::array expected{blocks::air(), blocks::air(), blocks::stone(), blocks::air(), blocks::glass()};
+    require(std::ranges::equal(store.common_layers(area), expected), "from world bottom to top");
+    store.write({0, -61, 0}, blocks::water_source(), no_cursor);
+    require(store.common_layers(area).empty(), "a private section invalidates the shortcut");
+    require(std::ranges::equal(store.common_layers(std::span(area).first(1)), expected), "unmodified neighbour");
+
+    ColumnStore decorated({-64, 384});
+    const std::array tree{std::pair{BlockPos{0, -59, 0}, blocks::stone()}};
+    decorated.set_flat_terrain(rows, tree);
+    for (auto pos : area) decorated.set_levels(pos, active, 1, no_cursor);
+    require(decorated.common_layers(area).empty(), "decoration breaks horizontal uniformity");
+}
+
 CIRCUIT_TEST("random ticks skip empty sections and see new growth above a private override") {
     ColumnStore store({-64, 384});
     const std::vector<std::pair<std::int32_t, BlockState>> rows{{0, blocks::wheat()}, {64, blocks::wheat()}};

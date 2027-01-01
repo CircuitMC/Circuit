@@ -180,7 +180,7 @@ int group_size(RuleContext& ctx, EntityKind kind) {
 
 bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const Presence> players,
             std::span<const ChunkPos> ticking, Census& census, std::int32_t sea, int& remaining,
-            int& salmon_left) {
+            int& salmon_left, bool dry) {
     BlockPos site = source;
     std::optional<EntityKind> kind;
     int attempts = 1 + ctx.random_int(4);
@@ -196,7 +196,7 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
         });
         // Both population sources require water. Keep the walk and its
         // draws, but reject dry sites before searching players and biomes.
-        if (!water(ctx, site)) continue;
+        if (dry || !water(ctx, site)) continue;
         const auto chunk = contracts::chunk_of(site);
         const Vec3 feet{site.x + .5, static_cast<double>(site.y), site.z + .5};
         if (!std::ranges::binary_search(ticking, chunk) || !census.open(chunk) ||
@@ -262,13 +262,18 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
 }
 } // namespace
 
-void spawn_fish(RuleContext& ctx, BlockPos spawn, std::int32_t sea, std::vector<ChunkPos> ticking) {
+void spawn_fish(RuleContext& ctx, BlockPos spawn, std::int32_t sea, std::vector<ChunkPos> ticking,
+                std::span<const BlockState> layers) {
     if (ctx.dimension() != contracts::DimensionId::overworld || ctx.bundle().rules->id != contracts::portal_rules ||
         ticking.empty() || !ctx.final_ids() || !ctx.now() || !ctx.game_rule("doMobSpawning")) return;
     const auto players = ctx.presences();
     Census census(players, per_player);
     Census air(players, 15), cave(players, 5), rivers(players, 5), dark(players, 5);
     if (census.full()) return;
+    // A walk may leave the area, but only a ticking site can succeed.
+    // Dry layers rule out every school there. Keep the population limits
+    // and the original calls to random_int and random_draws in either case.
+    const bool dry = !layers.empty() && std::ranges::none_of(layers, detail::holds_water_fluid);
     const auto group = [&](Category type) -> Census& {
         if (type == Category::ambient) return air;
         if (type == Category::underground) return dark;
@@ -278,10 +283,11 @@ void spawn_fish(RuleContext& ctx, BlockPos spawn, std::int32_t sea, std::vector<
     for (auto id : ctx.entities_in_cells({-edge, INT32_MIN, -edge}, {edge - 1, INT32_MAX, edge - 1})) {
         const auto* body = ctx.peek_entity(id);
         if (!body) continue;
-        census.potential.observe(ctx, *body);
         if (counts_as_water_ambient(*body)) {
             census.add(contracts::chunk_of(contracts::block_of(body->position)));
         }
+        if (dry) continue;
+        census.potential.observe(ctx, *body);
         if (const auto type = habitat(body->kind); type && body->mob().health && !body->mob().persistent &&
             !body->animal_display().persistent && !(body->kind == EntityKind::axolotl &&
              contracts::wildlife::as<contracts::wildlife::Axolotl>(body->mob().equipped().profile).from_bucket))
@@ -291,7 +297,8 @@ void spawn_fish(RuleContext& ctx, BlockPos spawn, std::int32_t sea, std::vector<
     }
     std::ranges::sort(ticking);
     const auto order = random_tick_order(ticking);
-    for (const auto chunk : order) {
+    // The other categories run only with a spatial population table.
+    if (!dry) for (const auto chunk : order) {
         const BlockPos sample{chunk.x * 16 + 8, sea, chunk.z * 16 + 8};
         const auto* table = ctx.biome_population(ctx.biome_at(sample));
         if (!table) continue;
@@ -299,21 +306,23 @@ void spawn_fish(RuleContext& ctx, BlockPos spawn, std::int32_t sea, std::vector<
             wild_school(ctx, spawn, sea, players, ticking, chunk, type, group(type), census);
     }
     if (census.full()) return;
+    const auto bottom = ctx.world().min_y;
     for (const auto chunk : order) {
         if (!census.open(chunk)) continue;
         const auto x = chunk.x * 16 + ctx.random_int(16);
         const auto z = chunk.z * 16 + ctx.random_int(16);
-        const auto top = ctx.column_top(x, z);
-        const auto bottom = ctx.world().min_y;
+        const auto top = dry ? std::optional{bottom + static_cast<int>(layers.size()) - 1} : ctx.column_top(x, z);
         if (!top || *top <= bottom) continue;
         const auto y = bottom + ctx.random_int(*top - bottom + 2);
         const BlockPos source{x, y, z};
-        if (y <= bottom || !ctx.world().contains_y(y + 1) || detail::is_conductor(ctx.block(source))) continue;
+        if (y <= bottom || !ctx.world().contains_y(y + 1)) continue;
+        const auto state = dry ? (y > *top ? blocks::air() : layers[y - bottom]) : ctx.block(source);
+        if (detail::is_conductor(state)) continue;
         // One origin can retry placement. In both sets of tank
         // cohorts, salmon at that height stopped at five.
         int remaining = burst_limit, salmon_left = salmon_limit;
         for (int pack = 0; pack < 3 && remaining; ++pack)
-            if (!school(ctx, source, spawn, players, ticking, census, sea, remaining, salmon_left)) return;
+            if (!school(ctx, source, spawn, players, ticking, census, sea, remaining, salmon_left, dry)) return;
     }
 }
 

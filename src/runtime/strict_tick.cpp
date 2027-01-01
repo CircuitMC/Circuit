@@ -1138,7 +1138,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             }
             if (fish) {
                 root(Phase::chunks, 5);
-                gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(fish_columns));
+                const auto layers = lv.store.common_layers(fish_columns);
+                gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(fish_columns), layers);
             }
         }
         if (bundle().rules->id == contracts::portal_rules &&
