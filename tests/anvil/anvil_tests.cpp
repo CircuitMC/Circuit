@@ -3353,6 +3353,10 @@ int main() {
             for (auto kind : circuit::gameplay::spawner_kinds) {
                 const std::string id(entity_kind_name(kind));
                 const auto source = create(profile(id.c_str()));
+                if (kind == EntityKind::happy_ghast && version.protocol == 769) {
+                    require(!anvil::import_world(source, version, expanded), "1.21.4 has no happy ghast to spawn");
+                    continue;
+                }
                 const auto inert = anvil::import_world(source, version, {.entity_namespace = ns}).value();
                 const auto& raw = inert.state.overworld().block_entities.front().second;
                 require(!raw.spawner && !raw.saved.bytes().empty(), "all profiles default to opaque");
