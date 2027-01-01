@@ -1155,9 +1155,11 @@ The selected game version determines the block palette, item table, component co
 | Items | Enchantments, attribute modifiers, dyed color, songs and block predicates lose their wrapper. Hidden tooltips become `tooltip_display`. The look of a fish or an axolotl in a bucket and the variant of a painting item become components |
 | Creatures | `ArmorItems`, `HandItems`, `body_armor_item`, `SaddleItem` and `Saddle` become `equipment`, and drop chances other than 0.085 become `drop_chances`. `FallDistance` becomes `fall_distance`. Three numbers of a position become one array (beds, hanging entities, turtles, vexes, phantoms) |
 | Potions in flight | `potion` becomes `splash_potion` or `lingering_potion` after its item |
+| Blocks | The `active` property of a creaking heart becomes `creaking_heart_state`: `awake` or `uprooted` |
 | Saved data | Forced areas become tickets. Raids get their new field names |
+| Statistics, advancements | Only the version changes. Advancements that 1.21.8 no longer has, such as those for dyed beds and carpets, are left out and named |
 
-The text of a sign item stays as it was when the item names its block entity after the block, and so do the creatures in the two configurations of a trial spawner. The official server leaves both, too. Worlds of other releases are refused, and a world of 1.21.8 cannot be opened as 1.21.4. Statistics and advancements of 1.21.4 are not converted yet.
+The text of a sign item stays as it was when the item names its block entity after the block, and so do the creatures in the two configurations of a trial spawner. The official server leaves both, too. Worlds of other releases are refused, and a world of 1.21.8 cannot be opened as 1.21.4.
 
 **What an import cannot keep.** With `--substitute-unsupported` a record that cannot be read costs itself and nothing beside it. The report names each one with its dimension and position, its custom name and its owner where the record has them, and the reason. `ImportReport::losses` holds the list, and the server writes it to `import-losses.txt` in the new world directory. The default policy imports nothing. Its message counts every kind and shows the first three places of each. The written list holds up to 200,000 places besides those; a kind with more ends with a line that counts the rest. Where the official servers read past such damage, Circuit does the same:
 

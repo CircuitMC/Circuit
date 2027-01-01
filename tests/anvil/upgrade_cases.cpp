@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Worlds of Java Edition 1.21.4 opened as 1.21.8, against what the official 1.21.8 server made of the same world.
 #include "saved_world.hpp"
+#include "../../src/server/anvil_knowledge.hpp"
+#include "../../src/server/anvil_statistics.hpp"
 #include "../../src/server/anvil_upgrade.hpp"
 #include "../../src/server/server_data.hpp"
 #include <circuit/server/anvil.hpp>
@@ -131,9 +133,46 @@ CIRCUIT_TEST("a world of 1.21.4 imports as 1.21.8 without a loss for its age") {
     in.components = data->components;
     const auto read = anvil::import_world(saved_world::directory("1.21.4"), bundle, in);
     require(read.has_value(), read ? "" : read.error());
-    for (const auto& loss : read->report.losses)
-        require(loss.kind.find("DataVersion") == std::string::npos, anvil::loss_text(loss));
+    for (const auto& loss : read->report.losses) {
+        const auto text = anvil::loss_text(loss);
+        require(!loss.kind.contains("DataVersion") && !text.contains("statistics DataVersion") &&
+                !text.contains("incompatible player advancements"), text);
+    }
     require(read->report.forced_chunks.size() == 24, "forced areas");
+}
+
+CIRCUIT_TEST("statistics and advancements of 1.21.4 count on in 1.21.8") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", circuit::contracts::portal_rules);
+    const auto& former = **BundleRegistry::select_for_replay("java-1.21.4", circuit::contracts::portal_rules);
+    const auto text = [](std::filesystem::path file) {
+        const auto raw = saved_world::bytes(saved_world::directory("1.21.4") / file);
+        return std::string(reinterpret_cast<const char*>(raw.data()), raw.size());
+    };
+    const auto renamed = [](std::string from) {
+        const auto at = from.find("4189");
+        require(at != std::string::npos, "the version of the older release");
+        return from.replace(at, 4, "4440");
+    };
+    for (const auto* player : {"404198aa-cc64-3021-9fdf-8766c0d0096c.json", "83450b92-796c-35b3-8382-f4e4e7dac4dd.json"}) {
+        const auto saved = text(std::filesystem::path("stats") / player);
+        const auto read = anvil::players::read_statistics(saved, bundle), same = anvil::players::read_statistics(renamed(saved), bundle);
+        require(read && same && *read == *same && !(*read == circuit::contracts::Statistics{}), "the counts of a player");
+        require(!anvil::players::read_statistics(renamed(saved), former), "no way back");
+    }
+    const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
+    if (!jar) return;
+    const auto data = server::load_server_data(bundle, {jar, {}});
+    require(data.has_value(), data ? "" : data.error());
+    const auto progress = [&](const std::string& file) {
+        circuit::gameplay::PlayerInventory out;
+        const auto read = anvil::players::read_progress(out, nullptr, file, bundle, {data->recipe_book.get(), data->game.get()},
+                                                        [](std::string_view, std::string_view) {});
+        require(read.has_value(), read ? "" : read.error());
+        return out.knowledge;
+    };
+    const auto saved = text("advancements/83450b92-796c-35b3-8382-f4e4e7dac4dd.json");
+    const auto read = progress(saved);
+    require(read == progress(renamed(saved)) && !read.data().advancements.empty(), "the advancements of a player");
 }
 
 CIRCUIT_TEST("a player of 1.21.4 keeps what is worn and the way home in the form of 1.21.8") {
