@@ -1697,6 +1697,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
 // of its effects. The roots count as delivered, so the thaw is silent too.
 Sessions::PrefixImages Sessions::bare_prefix(const runtime::CommandPrefix& receipt) const {
     PrefixImages images;
+    images.whole = false;
     std::map<EntityId, const gameplay::Entity*> bodies;
     for (const auto* group : {&receipt.bundle_drops, &receipt.crossbow_projectiles, &receipt.hand_fireworks,
                               &receipt.block_use_drops, &receipt.thrown_tridents, &receipt.spin_drops,
@@ -1727,6 +1728,15 @@ Sessions::PrefixImages Sessions::bare_prefix(const runtime::CommandPrefix& recei
         }
     }
     return images;
+}
+
+// What a frozen world still does for its players by itself. Anything that such
+// a turn does to a block or to another entity has an image of its own.
+static bool own_turn(const Command& command) {
+    return contracts::holds_alternative<PlayerFrozenTick>(command.body) || contracts::holds_alternative<PlayerMove>(command.body) ||
+           contracts::holds_alternative<PlayerSneak>(command.body) || contracts::holds_alternative<PlayerResume>(command.body) ||
+           contracts::holds_alternative<PlayerStatistic>(command.body) ||
+           contracts::holds_alternative<WorldBorderChange>(command.body);
 }
 
 void Sessions::store_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt, PrefixImages images) {
@@ -1797,6 +1807,9 @@ void Sessions::store_prefix(std::span<const Command> admitted, const runtime::Co
         prefix_->snapshot.contacts[target] = contact;
         prefix_->snapshot.changed.push_back(target);
     }
+    prefix_->own_turns = prefix_->own_turns && images.whole && std::ranges::all_of(admitted, own_turn) &&
+                         prefix_->blocks.empty() && prefix_->snapshot.spawned.empty() && prefix_->snapshot.captured.empty() &&
+                         prefix_->snapshot.carts.empty() && prefix_->snapshot.changed.empty();
     for (const auto& command : admitted) {
         const auto* drop = contracts::get_if<DropItem>(&command.body);
         if (!drop) continue;

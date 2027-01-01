@@ -831,6 +831,12 @@ private:
     void item_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     [[nodiscard]] std::optional<gameplay::PlayerInventory> command_inventory(
         const Player&, const runtime::Engine&, bool reading = false) const;
+    // The first admission that the readable world does not hold yet. Without a
+    // value neither blocks nor entities can be read before the next publication.
+    [[nodiscard]] std::optional<std::uint64_t> settled() const;
+    // Whether the open prefix is followed by the queue alone. Otherwise a
+    // group already left the queue and waits for the next world tick.
+    [[nodiscard]] bool prefix_current() const;
     // No admitted step of this player waits, in a frozen world as well.
     [[nodiscard]] bool standing_still(const Player&, const runtime::Engine&) const;
     [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
@@ -1344,6 +1350,9 @@ private:
         std::size_t records{};
         contracts::TraceRecord last{};
         bool pending{};
+        // Nothing but the players' own turns so far: every block and every
+        // other entity is as the last world tick left it.
+        bool own_turns{true};
         std::map<SlotKey, contracts::ItemStack> slots;
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
@@ -1395,6 +1404,7 @@ private:
         std::map<CommittedPrefix::Cell, contracts::PassiveSpawner> cages{};
         std::map<EntityView::Target, EntityView::FrozenContact> contacts{};
         CoatChanges dyes{};
+        bool whole{true}; // false when a part of the receipt could not be shown
     };
     [[nodiscard]] PrefixImages check_prefix(std::span<const contracts::Command>, const runtime::CommandPrefix&) const;
     [[nodiscard]] PrefixImages bare_prefix(const runtime::CommandPrefix&) const;

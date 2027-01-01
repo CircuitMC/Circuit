@@ -107,7 +107,7 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
     const auto& client = clients_.at(player.id);
     // A frozen world still gives players their turns. Questions read the
     // last committed one. Writes wait for the tick that they belong to.
-    const bool open = prefix_ && published_ == engine.time() && !prefix_->pending;
+    const bool open = published_ == engine.time() && prefix_current();
     if ((prefix_ && !(reading && open)) || client.transfer || client.awaiting_resume || !client.avatar || client.avatar->pending_death ||
         client.avatar->respawning || !commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
             // Gear, the held stack and active effects can change before the
@@ -135,7 +135,7 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
 bool Sessions::standing_still(const Player& player, const runtime::Engine& engine) const {
     if (published_ != engine.time()) return false;
     if (!prefix_) return settled_admission_ == commands_.next_admission();
-    return !prefix_->pending && commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
+    return prefix_current() && commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
         const auto* step = contracts::get_if<contracts::PlayerMove>(&body);
         return !step || step->player != player.key();
     });
