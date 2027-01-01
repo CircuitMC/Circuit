@@ -335,6 +335,73 @@ CIRCUIT_TEST("avatar presentation publishes every swing in a batch and suppresse
     }
 }
 
+CIRCUIT_TEST("player damage uses the synchronized registry without loaded packs for both viewers") {
+    // tests/fixtures/registries: magic is 27 and player_attack is 34 on both releases.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        const auto bob = join_peer(h, other, "Bob", 2.5, .5);
+        const auto alice_id = h.sessions.find(h.id)->number, bob_id = h.sessions.find(bob)->number;
+        const auto events = std::vector{h.packet("damage_event")};
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob, offset, {});
+        h.tick({PlayerHurt{player, 2, static_cast<std::uint8_t>(Harm::magic)}});
+        h.tick({PlayerAttack{player, other, 40}});
+        const std::vector expected{h.wire.damage_event(alice_id, 27), h.wire.damage_event(bob_id, 34, alice_id, alice_id)};
+        require(h.selected(events) == expected && h.selected(bob, offset, events) == expected,
+                "the same magic wound and attributed melee hit reach both players");
+    }
+}
+
+CIRCUIT_TEST("a fatal mace smash keeps its damage type on the death screen and in chat") {
+    // The damage type recordings in commands/dtypes give the same key on both releases.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick({SetPlayerSlot{player, 36, {items::mace, 1}}});
+        const auto bob = join_peer(h, other, "Bob", 2.5, .5);
+        h.tick({PlayerMove{player, {.5, 5.5, .5}, 0, 0, false}});
+        const auto alice_id = h.sessions.find(h.id)->number, bob_id = h.sessions.find(bob)->number;
+        const auto chat = h.packet("system_chat");
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob, offset, {});
+        h.tick({PlayerMove{player, {.5, .5, .5}, 0, 0, false}, PlayerAttack{player, other, 40}});
+        const auto death = h.selected(bob, offset, {h.packet("damage_event"), h.packet("player_combat_kill"), chat});
+        const auto smash = [](const Bytes& packet) {
+            for (std::string_view text : {"death.attack.mace_smash", "/tell Bob ", "/tell Alice "})
+                if (std::ranges::search(packet, std::as_bytes(std::span{text})).empty()) return false;
+            return true;
+        };
+        require(death.size() == 3 && death[0] == h.wire.damage_event(bob_id, 26, alice_id, alice_id) &&
+                smash(death[1]) && smash(death[2]) && h.selected({chat}) == std::vector<Bytes>{death[2]},
+                "victim and attacker see the smash with both names");
+    }
+}
+
+CIRCUIT_TEST("a fatal wind charge uses the recorded mob death key") {
+    // commands/dtypes2 records death.attack.mob for minecraft:wind_charge.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick({SetGameRule{"naturalRegeneration", 0}, PlayerHurt{player, 19, static_cast<std::uint8_t>(Harm::magic)}});
+        for (int i = 0; i < 12; ++i) h.tick();
+        require(h.engine->player(player)->avatar->living.health == 1, "one point left after the hurt cooldown");
+        h.selected({});
+        SummonEntity shot{"minecraft:wind_charge", {2.5, 1, .5}, {-1, 0, 0}};
+        shot.projectile.emplace().directional.emplace().acceleration = 0;
+        h.tick({shot});
+        for (int i = 0; i < 3; ++i) h.tick();
+        const auto death = h.selected({h.packet("player_combat_kill"), h.packet("system_chat")});
+        constexpr std::string_view key = "death.attack.mob";
+        require(death.size() == 2 && std::ranges::all_of(death, [&](const Bytes& packet) {
+            return !std::ranges::search(packet, std::as_bytes(std::span{key})).empty();
+        }), "death screen and announcement use the wind charge damage type's key");
+    }
+}
+
 CIRCUIT_TEST("avatar presentation associates swings with hits within and across input batches") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);

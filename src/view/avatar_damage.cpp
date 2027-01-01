@@ -388,7 +388,7 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
         "fall", "outOfWorld", "starve", "genericKill", "magic", "wither", "inFire", "inFire", "onFire",
         "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns",
         "badRespawnPoint.message", "arrow", "fall", "mob", "fireworks", "trident", "lightningBolt", "flyIntoWall",
-        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "wind_charge", "mob", "witherSkull", "mob", "indirectMagic",
+        "explosion.player", "explosion", "sonic_boom", "fireball", "onFire", "indirectMagic", "mob", "mob", "witherSkull", "mob", "indirectMagic",
         "generic", "cramming", "inFire", "outsideBorder", "dryout", "stalagmite", "anvil", "fallingBlock", "fallingStalactite",
         "sting", "thrown", "mace_smash",
         "arrow", "badRespawnPoint.message", "dragonBreath", "fall", "explosion", "fireball", "fireworks",
@@ -601,7 +601,8 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
             return server::registry_index(registry, "minecraft:damage_type", name).value_or(0);
         };
         const auto index = config_.data ? damage_id(config_.data->registries) :
-            harm == Harm::ender_pearl || harm == Harm::lightning_bolt || harm == Harm::fly_into_wall || cauldron ?
+            bundle_.rules->id == portal_rules || harm == Harm::ender_pearl || harm == Harm::lightning_bolt ||
+            harm == Harm::fly_into_wall || cauldron ?
             damage_id(*server::synced_registries(bundle_.protocol)) : 0;
         std::optional<Vec3> source;
         if (harm == Harm::bad_respawn_point) source = Vec3{cell.x + 0.5, cell.y + 0.5, cell.z + 0.5};
