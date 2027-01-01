@@ -10,6 +10,7 @@
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include "internal.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -338,6 +339,7 @@ Plan board(RuleContext& ctx, const Entity& body, PlayerKey key) {
         owner.vehicle = id;
         sync(ctx, e);
         ctx.record(TraceKind::mount_board, block_of(e.position), id.value, key.hi, key.lo);
+        vibration::player_event(ctx, vibration::Event::entity_mount, e.position, key);
     };
 }
 

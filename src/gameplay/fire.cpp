@@ -277,6 +277,7 @@ bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, con
     if (const auto s = ctx.block(pos); lightable(s)) {
         sound(pos);
         set_block(ctx, pos, lit(s));
+        vibration::block(ctx, vibration::Event::block_change, pos, user);
         return true;
     }
     const auto target = pos.relative(face);
@@ -284,6 +285,7 @@ bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, con
     if (!fire) return false;
     sound(target);
     set_block(ctx, target, *fire);
+    vibration::block(ctx, vibration::Event::block_place, target, user);
     return true;
 }
 

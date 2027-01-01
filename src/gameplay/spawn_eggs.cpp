@@ -10,6 +10,7 @@
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/creature_egg.hpp>
 #include "passive_spawn.hpp"
+#include "sensor.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/spawner.hpp>
@@ -262,6 +263,7 @@ Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet, bool on_blo
         hand.label(body, true);
         const auto id = ctx.spawn_entity(body);
         record_spawn(ctx, id, *ctx.peek_entity(id));
+        vibration::player_event(ctx, vibration::Event::entity_place, feet, hand.player);
         ctx.record(TraceKind::spawn_egg_sound, contracts::block_of(feet), id.value, hand.player.hi, hand.player.lo);
         if (on_block && hand.consume) {
             auto& inv = ctx.player(hand.player);

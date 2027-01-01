@@ -370,6 +370,7 @@ Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
         if (seats[0].creature.value) std::swap(seats[0], seats[1]); // a player sits in front of it (storage/vehicle_return)
         sync(ctx, boat);
         ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
+        vibration::player_event(ctx, vibration::Event::entity_mount, boat.position, key);
     };
 }
 
