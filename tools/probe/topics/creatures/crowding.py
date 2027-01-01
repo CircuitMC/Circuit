@@ -43,6 +43,8 @@ def run(context):
 
     def trial(groups, ticks=8, before=(), step=8, build=None):
         """A group is a list of (kind, offset, extra data)."""
+        for kind in ("slime", "magma_cube"):   # no smaller ones where the last ones die
+            s.setup(f"?execute as @e[type={kind}] run data merge entity @s {{Size:0}}")
         field.clear(s)
         s.setup(*(f"?fill {x} -60 {z} {x + 47} -52 {z + 47} air" for x in (-48, 0) for z in (-48, 0)), *before)
         width = 88 // step
