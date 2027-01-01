@@ -10,6 +10,7 @@ import copy
 import gzip
 import json
 import re
+import struct
 import sys
 import tempfile
 import unittest
@@ -53,8 +54,8 @@ def words(line):
 class Tree:
     def __init__(self, version):
         roots = ROOT / f"tests/fixtures/commands/tree-{version}.txt"
-        self.allowed = {(int(level), name) for line in roots.read_text().splitlines() if not line.startswith("#")
-                        for level, name, _ in [line.split()]}
+        self.allowed = {(int(level), name): digest for line in roots.read_text().splitlines() if not line.startswith("#")
+                        for level, name, digest in [line.split()]}
         path = ROOT / ("src/view/command_tree_" + str(version).replace(".", "_") + ".inc")
         self.nodes = [line.split() for line in path.read_text().splitlines() if line[:1].isdigit()]
         self.message = next(parser for _, name, parser, *_ in self.nodes if name == "action" and parser in ("19", "20"))
@@ -63,6 +64,43 @@ class Tree:
                       if key in ("block", "item", "entity", "damage_type", "effect", "attribute", "enchantment")}
         self.names["item"].add("air")
         self.checked = set()
+
+    def children(self, parent, level):
+        for group in self.nodes[parent][7].split(","):
+            if group == ".":
+                continue
+            bounds = group.split("-")
+            for i in range(int(bounds[0]), int(bounds[-1]) + 1):
+                required = self.nodes[i][6]
+                if required == "." or int(required) <= level:
+                    yield i
+
+    def digest(self, root, level):
+        # Same serialization as command_level_cases.cpp, including suggestion namespace
+        # and the redirect target's name. Never follow redirects while hashing.
+        def describe(index):
+            flags, name, parser, properties, suggestion, redirect, _, _ = self.nodes[index]
+            fields = [name, flags, parser, properties, suggestion, redirect]
+            if suggestion != ".":
+                fields[4] = "minecraft:" + suggestion
+            fields[5] = "-" if redirect == "." else self.nodes[int(redirect)][1]
+            header = "|".join("" if field == "." else field for field in fields)
+            return header + "(" + ",".join(describe(i) for i in self.children(index, level)) + ")"
+
+        value = 0xcbf29ce484222325
+        for byte in describe(root).encode():
+            value = (value ^ byte) * 0x100000001b3 & 0xffffffffffffffff
+        return f"{value:016x}"
+
+    @staticmethod
+    def number(parser, properties, token):
+        if not re.fullmatch(r"-?(?:\d+(?:\.\d*)?|\.\d+)" if parser in ("1", "2") else r"-?\d+", token):
+            return False
+        raw = bytes.fromhex(properties)
+        kind = {"1": "f", "2": "d", "3": "i", "4": "q"}[parser]
+        bounds = iter(struct.unpack(">" + kind * raw[0].bit_count(), raw[1:]))
+        value = float(token)
+        return not (raw[0] & 1 and value < next(bounds) or raw[0] & 2 and value > next(bounds))
 
     def registered(self, parser, properties, token):
         kinds = {"12": "block", "13": "block", "14": "item", "15": "item"}
@@ -93,34 +131,28 @@ class Tree:
                 parent = int(redirect)
             if not parent and (level, tokens[at]) not in self.allowed:
                 return False
-            for group in self.nodes[parent][7].split(","):
-                if group == ".":
+            for i in self.children(parent, level):
+                _, name, parser, properties, _, _, _, _ = self.nodes[i]
+                size = 1
+                if parser == ".":
+                    if name != tokens[at]:
+                        continue
+                elif not self.registered(parser, properties, tokens[at]):
                     continue
-                bounds = group.split("-")
-                for i in range(int(bounds[0]), int(bounds[-1]) + 1):
-                    _, name, parser, properties, _, _, required, _ = self.nodes[i]
-                    if required != "." and int(required) > level:
+                elif parser == "0":
+                    if tokens[at] not in ("true", "false"):
                         continue
-                    size = 1
-                    if parser == ".":
-                        if name != tokens[at]:
-                            continue
-                    elif not self.registered(parser, properties, tokens[at]):
+                elif parser in ("1", "2", "3", "4") and not self.number(parser, properties, tokens[at]):
+                    continue
+                elif parser == self.message or (parser == "5" and properties == "02"):
+                    size = len(tokens) - at
+                elif parser in ("8", "9", "10", "11", str(int(self.message) + 9)):
+                    size = 3 if parser in ("8", "10") else 2
+                    if not all(re.fullmatch(r"[~^]?(?:-?\d+(?:\.\d*)?|-?\.\d+)?", value)
+                               for value in tokens[at:at + size]):
                         continue
-                    elif parser == "0":
-                        if tokens[at] not in ("true", "false"):
-                            continue
-                    elif parser == "3" and not re.fullmatch(r"-?\d+", tokens[at]):
-                        continue
-                    elif parser == self.message or (parser == "5" and properties == "02"):
-                        size = len(tokens) - at
-                    elif parser in ("8", "9", "10", "11", str(int(self.message) + 9)):
-                        size = 3 if parser in ("8", "10") else 2
-                        if not all(re.fullmatch(r"[~^]?(?:-?\d+(?:\.\d*)?|-?\.\d+)?", value)
-                                   for value in tokens[at:at + size]):
-                            continue
-                    if at + size <= len(tokens) and walk(i, at + size):
-                        return True
+                if at + size <= len(tokens) and walk(i, at + size):
+                    return True
             return False
 
         if tokens and walk(0, 0):
@@ -166,8 +198,12 @@ class Client:
     def send(self, packet, **params):
         if packet == "chat_command":
             # The two direct permission probes deliberately include a hidden or incomplete root.
-            if params["command"] not in ("test", "test stop"):
-                self.server.ask(params["command"], self.server.settings.get("operators", {}).get(self.name, 0))
+            level = self.server.settings.get("operators", {}).get(self.name, 0)
+            hidden = level < 2 or not self.server.version.can("game_tests")
+            if params["command"] == "test" or (params["command"] == "test stop" and hidden):
+                assert not self.server.tree.accepts(params["command"], level)
+            else:
+                self.server.ask(params["command"], level)
 
     def quit(self):
         self.server.clients.remove(self)
@@ -375,6 +411,13 @@ class Dry(unittest.TestCase):
         with self.assertRaises(ProbeError):
             display([["recipe_book_add", {"entries": [{"recipe": {"other": 1}}]}]])
 
+    def test_tree_digests(self):
+        for version in versions.load().values():
+            tree = Tree(version)
+            roots = {tree.nodes[i][1]: i for i in tree.children(0, 4)}
+            for (level, name), expected in tree.allowed.items():
+                self.assertEqual(tree.digest(roots[name], level), expected, (version, level, name))
+
     def test_commands(self):
         definitions = probes.load()
         for version in versions.load().values():
@@ -384,6 +427,8 @@ class Dry(unittest.TestCase):
             self.assertFalse(tree.accepts("give @a unknown_item"))
             self.assertFalse(tree.accepts("summon unknown_entity"))
             self.assertFalse(tree.accepts("tick freeze", 2))
+            self.assertFalse(tree.accepts("tick rate 0"))
+            self.assertFalse(tree.accepts("give @a stick 0"))
             for name in SCENES:
                 probe = definitions[name]
                 with self.subTest(version=str(version), scene=name), tempfile.TemporaryDirectory() as tmp:
