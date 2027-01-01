@@ -4,6 +4,7 @@
 #include "anvil_enderman.hpp"
 #include "anvil_undead.hpp"
 #include "anvil_village.hpp"
+#include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/creature_attributes.hpp>
 #include <algorithm>
 #include <array>
@@ -78,6 +79,23 @@ Tag natural(const Tag& record, EntityKind kind, int protocol) {
     return hostile_living::natural_attributes(record, body, protocol);
 }
 
+// The engine recomputes the modifiers of active effects. A record that names
+// other ones, or leaves one out, would change silently, so it is not taken.
+bool agrees(const Entity& e, const std::vector<SavedAttribute>& wanted) {
+    const auto held = gameplay::export_attributes(e);
+    return std::ranges::all_of(wanted, [&](const SavedAttribute& entry) {
+        const auto same = std::ranges::find(held, entry.key, &SavedAttribute::key);
+        if (same == held.end() || same->modifiers != entry.modifiers) return false;
+        return std::ranges::all_of(e.animal_effects(), [&](const auto& effect) {
+            if (effect.levels.empty()) return true;
+            const auto made = gameplay::attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
+            if (!made || gameplay::attributes::name(made->attribute) != contracts::attribute_name(entry.key)) return true;
+            const auto id = "minecraft:" + std::string(made->modifier.id);
+            return std::ranges::any_of(entry.modifiers, [&](const auto& m) { return m.id == id; });
+        });
+    });
+}
+
 float* health(Entity& e) {
     return e.undead_family() ? &e.undead().health : e.has_ground_body() ? &e.hostile_mob().health :
            e.fish_family() ? &e.fish().health : e.kind == EntityKind::endermite ? &e.endermite().health : nullptr;
@@ -149,7 +167,7 @@ std::optional<Entity> read(const Tag& record, EntityKind kind, const contracts::
     auto out = body(with(fields, {}));
     const bool set_health = !out && limited;
     if (set_health) out = body(with(fields, limited));
-    if (!out || (!kept.empty() && !gameplay::import_attributes(*out, std::move(kept), bundle.protocol))) return {};
+    if (!out || (!kept.empty() && (!gameplay::import_attributes(*out, kept, bundle.protocol) || !agrees(*out, kept)))) return {};
     if (set_health) {
         if (auto* field = health(*out)) *field = hp;
         else if (!out->set_animal_health(hp, 0.f)) return {};

@@ -439,6 +439,18 @@ CIRCUIT_TEST("Anvil animal effects survive reordered lists with one copy of each
     }
 }
 
+// A changed attribute of the first creature comes back from an export as it was read.
+void keep(const fs::path& world, const Tag& root, const circuit::contracts::VersionBundle& bundle, const fs::path& copy, const Tag& attributes) {
+    replace(world, root, changed(*root.find("Entities"), 0, "attributes", attributes));
+    const auto read = anvil::import_world(world, bundle, {.entity_namespace = realm});
+    require(read.has_value(), read ? "" : read.error());
+    require(anvil::export_world(read->state, bundle, copy, output).has_value(), "write the changed attribute");
+    const auto again = saved(copy);
+    // A compound has no order of its keys.
+    using circuit::protocol::nbt::canonical;
+    require(canonical(*again.find("Entities")->items().at(0).find("attributes")) == canonical(attributes), "the changed attribute is unchanged");
+}
+
 CIRCUIT_TEST("Anvil animal effects reject partial, duplicated, unrelated and inconsistent attribute state") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
@@ -467,9 +479,14 @@ CIRCUIT_TEST("Anvil animal effects reject partial, duplicated, unrelated and inc
         auto wrong_type = Tag::list(TagType::int_);
         wrong_type.push(Tag::int_(0));
         reject("attributes", std::move(wrong_type));
-        reject("attributes", changed(attrs, 0, "base", Tag::double_(.2)));
         reject("attributes", changed(attrs, 0, "modifiers", changed(modifiers, 1, "amount", Tag::double_(0.))));
         reject("attributes", changed(attrs, 0, "modifiers", changed(modifiers, 1, "id", *modifiers.items()[0].find("id"))));
+        // A changed base does not hide a modifier that an active effect lacks or has otherwise.
+        const auto slow = changed(attrs, 0, "base", Tag::double_(.2));
+        auto first = Tag::list(TagType::compound);
+        first.push(modifiers.items().at(0));
+        reject("attributes", changed(slow, 0, "modifiers", std::move(first)));
+        reject("attributes", changed(slow, 0, "modifiers", changed(modifiers, 1, "amount", Tag::double_(0.))));
         reject("active_effects", changed(effects, 1, "id", Tag::string("minecraft:speed")));
         reject("active_effects", changed(effects, 1, "id", Tag::string("minecraft:unknown")));
         reject("active_effects", changed(effects, 1, "duration", Tag::short_(50)));
@@ -478,6 +495,7 @@ CIRCUIT_TEST("Anvil animal effects reject partial, duplicated, unrelated and inc
         auto hidden = *effects.items().front().find("hidden_effect");
         hidden.set("id", Tag::string("minecraft:speed"));
         reject("active_effects", changed(effects, 0, "hidden_effect", std::move(hidden)));
+        keep(path, root, bundle, dir.root / "kept", changed(attrs, 0, "base", Tag::double_(.2)));
         require(e.set_splash_effects({{20, {{1, 20}}}}), "unrepresented health boost");
         const auto outside = dir.root / "rejected";
         require(!anvil::export_world(state, bundle, outside, output) && !fs::exists(outside),
@@ -517,11 +535,11 @@ CIRCUIT_TEST("Anvil animal effects preserve high amplifiers and accept only an u
             movement.set("base", Tag::double_(base));
             auto attrs = Tag::list(TagType::compound);
             attrs.push(std::move(movement));
-            replace(path, root, changed(*root.find("Entities"), 0, "attributes", std::move(attrs)));
+            replace(path, root, changed(*root.find("Entities"), 0, "attributes", attrs));
             const auto result = anvil::import_world(path, bundle, {.entity_namespace = realm});
-            if (base == .23f) require(result && result->state.overworld().entities == state.overworld().entities,
-                                     "the exact widened default is inert");
-            else require(!result, "a nearby custom base is significant");
+            require(result && (result->state.overworld().entities == state.overworld().entities) == (base == .23f),
+                    "the exact widened default is inert and a nearby custom base is significant");
+            if (base != .23f) keep(path, root, bundle, dir.root / "near", attrs);
         }
     }
 }
@@ -894,12 +912,13 @@ CIRCUIT_TEST("animal effect profile requires a complete follow range modifier be
             require(loose && fixture::names_only(*loose, "minecraft:cow", state.overworld().entities),
                     "substitution reports the whole rejected entity before accepting the good one");
         };
-        reject(changed(attrs, 0, "base", Tag::double_(17.)));
         reject(changed(attrs, 0, "modifiers", changed(modifiers, 0, "amount", Tag::float_(.25f))));
-        reject(changed(attrs, 0, "modifiers", changed(modifiers, 0, "operation", Tag::string("add_multiplied_total"))));
         auto duplicate = modifiers;
         duplicate.push(modifiers.items().at(0));
         reject(changed(attrs, 0, "modifiers", std::move(duplicate)));
+        keep(path, root, bundle, dir.root / "base", changed(attrs, 0, "base", Tag::double_(17.)));
+        keep(path, root, bundle, dir.root / "operation",
+             changed(attrs, 0, "modifiers", changed(modifiers, 0, "operation", Tag::string("add_multiplied_total"))));
     }
 }
 
@@ -1198,7 +1217,7 @@ CIRCUIT_TEST("endermite traits reject unrepresentable activity before Anvil expo
         attack.set("id", Tag::string("minecraft:attack_damage"));
         attack.set("base", Tag::double_(3.));
         attributes.push(std::move(attack));
-        reject("attributes", std::move(attributes));
+        keep(origin, root, bundle, dir.root / "attack", attributes);
     }
 }
 
