@@ -35,6 +35,26 @@ CIRCUIT_TEST("bell holders distinguish the bell and the supporting frame") {
     }
 }
 
+CIRCUIT_TEST("a center hit on the north face of a default bell counts one ring") {
+    // progress/statistics, "use bell". The recorded cursor is halfway up
+    // the face, within the part of a floor bell that can be struck.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.tick({place({0, 0, 2}, registry_block("bell"))});
+        const auto rings = [&] {
+            return h.engine->player(player)->statistics.get(StatisticKind::custom, "minecraft:bell_ring");
+        };
+        const auto before = rings();
+        h.input(h.play("use_item_on").varint(0).position({0, 0, 2}).varint(2)
+                .f32(.5f).f32(.5f).f32(.5f).boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        h.tick();
+        require(rings() == before + 1, "one bell_ring for the recorded click");
+    }
+}
+
 CIRCUIT_TEST("bell placement excludes the actor and frozen ringing defers the swing but plays its sound once") {
     constexpr BlockPos base{0, 0, 1}, target{0, 0, 2};
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool frozen : {false, true}) {
