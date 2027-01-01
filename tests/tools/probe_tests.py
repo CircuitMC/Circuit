@@ -184,6 +184,17 @@ class Definitions(Work):
             with self.assertRaises(ProbeError, msg=data):
                 self.probe(data)
 
+    def test_sources(self):
+        source = self.work / "topics" / "t" / "shared.py"
+        definition = {"ask": ["seed"], "cases": [{"name": "a"}], "sources": ["shared.py"]}
+        with self.assertRaises(ProbeError):
+            self.probe(definition)
+        source.write_text("first = 1")
+        probe = self.probe(definition)
+        first = probe.revision
+        source.write_text("first = 2")
+        self.assertNotEqual(first, probe.revision)
+
     def test_revision_follows_the_files(self):
         first = self.probe({"ask": ["seed"], "cases": [{"name": "a"}]}).revision
         self.assertNotEqual(first, self.probe({"ask": ["seed"], "cases": [{"name": "b"}]}).revision)

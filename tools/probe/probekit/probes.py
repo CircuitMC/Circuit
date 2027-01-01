@@ -38,6 +38,9 @@ class Probe:
                 problems.append("schema, families, needs or samples is wrong")
             if bool(self.script) == ("ask" in data):
                 problems.append("a probe has either a script or 'ask'")
+            for name in data.get("sources", []):
+                if not isinstance(name, str) or Path(name).is_absolute() or not (self.path.parent / name).is_file():
+                    problems.append(f"expected a relative source file, got {name!r}")
             names = [case["name"] for case in data.get("cases", [])]
             problems += [f"case {name!r} appears twice" for name in sorted({n for n in names if names.count(n) > 1})]
         if problems:
