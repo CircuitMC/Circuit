@@ -168,7 +168,7 @@ void affect(LivingState& life, bool skull, int difficulty) {
 void reward(RuleContext& ctx, EntityId shooter) {
     auto* actor = shooter.value ? ctx.entity(shooter) : nullptr;
     if (!actor || actor->kind != EntityKind::wither || !actor->mob().health) return;
-    actor->mob().health = std::min(300.f, actor->mob().health + 5.f);
+    actor->mob().health = std::min(actor->maximum_health(), actor->mob().health + 5.f);
 }
 
 void struck(RuleContext& ctx, const Entity& source, EntityId victim, EntityId shooter) {

@@ -5,12 +5,14 @@
 #include "hostile.hpp"
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/equipment.hpp>
+#include <circuit/gameplay/ground_mob.hpp>
 #include <algorithm>
 #include <cmath>
 
 namespace circuit::gameplay::detail {
 
-ZombieCombat zombie_combat(const Entity& e) {
+namespace {
+ZombieCombat bare_combat(const Entity& e) {
     ZombieCombat values;
     if (e.kind == EntityKind::zombified_piglin) values.damage = 5.f;
     if (e.skeleton_family()) {
@@ -21,6 +23,10 @@ ZombieCombat zombie_combat(const Entity& e) {
                         e.undead().loadout.get().follow_bonus ? 4.f : 2.f;
         values.armor = 0.f;
     }
+    return values;
+}
+
+ZombieCombat worn_combat(const Entity& e, ZombieCombat values) {
     const auto& gear = e.undead().loadout;
     if (!gear.present()) return values;
     const auto& p = gear.get();
@@ -36,6 +42,29 @@ ZombieCombat zombie_combat(const Entity& e) {
     }
     values.knockback_resistance = std::min(1., values.knockback_resistance);
     return values;
+}
+} // namespace
+
+ZombieCombat zombie_combat(const Entity& e) {
+    const auto bare = bare_combat(e);
+    auto values = worn_combat(e, bare);
+    if (e.saved_attributes().empty()) return values;
+    // A saved base replaces that of the kind. What the creature wears is added.
+    using enum contracts::AttributeKey;
+    const auto value = [&](contracts::AttributeKey key, double own, double total) {
+        return e.attribute(key, own, {{total - own, contracts::AttributeOperation::add_value}});
+    };
+    values.damage = static_cast<float>(value(attack_damage, bare.damage, values.damage));
+    values.armor = static_cast<float>(value(armor, bare.armor, values.armor));
+    values.toughness = static_cast<float>(value(armor_toughness, bare.toughness, values.toughness));
+    values.knockback_resistance = value(knockback_resistance, 0., values.knockback_resistance);
+    return values;
+}
+
+double push_resistance(const Entity& e) {
+    if (e.undead_family()) return zombie_combat(e).knockback_resistance;
+    const double own = e.has_ground_body() ? ground_mob_profile(e.kind)->knockback_resistance : 0.;
+    return e.attribute(contracts::AttributeKey::knockback_resistance, own);
 }
 
 bool wound_zombie(Entity& e, float amount, bool armored, bool from_player, bool bypass, bool kill,
@@ -75,8 +104,7 @@ bool wound_zombie(Entity& e, float amount, bool armored, bool from_player, bool 
         z.spawn_guard = 0;
         return true;
     }
-    const auto limit = contracts::skeleton_max_health(skeleton_species(e.kind));
-    note_hostile_hit(z.activity, std::min(amount, limit));
+    note_hostile_hit(z.activity, std::min(amount, e.maximum_health()));
     return true;
 }
 

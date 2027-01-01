@@ -187,7 +187,13 @@ CIRCUIT_TEST("zombie injury fields preserve the earlier health limit and reject 
                     !read_hostile_fall_health(fall | resisted_fall, 20), "unambiguous fall with positive loss");
         }
     }
-    for (float hp : {-0.f, -1.f, 20.01f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
+    for (float hp : {20.01f, 21.f, 44.f, 1024.f}) {
+        const auto bits = encode_hostile_health(hp);
+        require(bits >> 31 == 3 && read_hostile_health(bits) == hp && read_hostile_health(bits & ~(1ULL << 31)) != hp &&
+                encode_animal_health(hp) == bits && read_animal_health(encode_animal_health(12.f)) == 12.f &&
+                !read_hostile_health(encode_animal_health(12.f)), "health above the limit of the kind has its own form");
+    }
+    for (float hp : {-0.f, -1.f, 1024.5f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
         require(encode_hostile_health(hp) == UINT64_MAX && !read_hostile_health(encode_hostile_health(hp)),
                 "finite bounds without negative zero");
     require(!read_hostile_health((1ULL << 32) | std::bit_cast<std::uint32_t>(15.f)) &&
