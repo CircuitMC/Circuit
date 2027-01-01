@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "boat.hpp"
+#include "growth.hpp"
 #include "piston_motion.hpp"
 #include "projectile_contact.hpp"
 #include "sensor.hpp"
@@ -143,6 +144,31 @@ private:
     contracts::BorderEdges border_ = ctx_.border();
 };
 
+// Whether a block a piston set down can stay where it arrived: a head needs
+// its base, a coral fan and a rail their support (both official servers;
+// moved_arrivals).
+bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
+    switch (s.type()) {
+    case BlockType::piston_head: return head_has_base(ctx, pos, s);
+    case BlockType::coral_fan: case BlockType::coral_wall_fan: {
+        const auto side = s.is(BlockType::coral_fan) ? Direction::down : contracts::opposite(s.facing());
+        return face_sturdy(ctx, as_settled(ctx, pos.relative(side)), contracts::opposite(side));
+    }
+    case BlockType::rail: {
+        const auto below = as_settled(ctx, pos.relative(Direction::down));
+        return live(ctx) ? supports_diode(ctx, below) : supports_dust(ctx, below);
+    }
+    case BlockType::other:
+        if (live(ctx) && (growth::dead_coral_plant(s) || (growth::living_coral(s) && growth::name_of(s).ends_with("_coral"))))
+            return face_sturdy(ctx, as_settled(ctx, pos.relative(Direction::down)), Direction::up);
+        // Sugar cane and cacti stay until their tick (updates.cpp).
+        return !needs_support(s) || checks_later(s)
+            || supported(s, [&](BlockPos o) { return as_settled(ctx, {pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
+                         [&] { return ctx.light(pos); });
+    default: return true;
+    }
+}
+
 // Writes of one piston action, in the target version's order. Every write
 // but a destruction sends shape updates at once (observed in target-version
 // traces); neighbor updates for the changed positions follow when a part of
@@ -218,7 +244,13 @@ public:
     // Ends a move at once: the carried block appears in place.
     void finish_moving(BlockPos p, BlockState carried) {
         ctx_.remove_block_entity(p);
-        write(p, settled(ctx_, p, dried(carried)));
+        const auto arrived = settled(ctx_, p, dried(carried));
+        // One that cannot stay there is gone without a drop; a rail is set down (short_pulls).
+        if (live(ctx_) && !arrived.is_air() && !arrived.is(BlockType::rail) && !stays(ctx_, p, arrived)) {
+            write(p, blocks::air());
+            return;
+        }
+        write(p, arrived);
         placed_.push_back(p);
     }
     // Moves a resolved structure one block along `dir`: destroyed blocks first,
@@ -699,31 +731,6 @@ BlockState bearing(RuleContext& ctx, BlockPos p) {
     const auto base = BlockState::decode(be->moving).value_or(s);
     return motion.source && !motion.extending && is_piston(base.type()) ? base.with_flag(true) : s;
 }
-
-namespace {
-// Whether a block a piston set down can stay where it arrived: a head needs
-// its base, a coral fan and a rail their support (both official servers;
-// moved_arrivals).
-bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
-    switch (s.type()) {
-    case BlockType::piston_head: return head_has_base(ctx, pos, s);
-    case BlockType::coral_fan: case BlockType::coral_wall_fan: {
-        const auto side = s.is(BlockType::coral_fan) ? Direction::down : contracts::opposite(s.facing());
-        return face_sturdy(ctx, as_settled(ctx, pos.relative(side)), contracts::opposite(side));
-    }
-    case BlockType::rail: {
-        const auto below = as_settled(ctx, pos.relative(Direction::down));
-        return live(ctx) ? supports_diode(ctx, below) : supports_dust(ctx, below);
-    }
-    case BlockType::other:
-        // Sugar cane and cacti stay until their tick (updates.cpp).
-        return !needs_support(s) || checks_later(s)
-            || supported(s, [&](BlockPos o) { return as_settled(ctx, {pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
-                         [&] { return ctx.light(pos); });
-    default: return true;
-    }
-}
-} // namespace
 
 void tick_moving_piston(RuleContext& ctx, BlockPos pos) {
     auto* be = ctx.block_entity(pos);
