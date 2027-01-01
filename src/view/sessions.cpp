@@ -1427,7 +1427,7 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
                     // An advancement for the item is announced first.
                     late_lines_.push_back({notice.sender, std::move(notice.reply)});
                 else if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
-                    out.send(notice.sender, notice.reply);
+                    echo(notice.sender, out).send(notice.sender, notice.reply);
                 else if (notice.kind == PlayerNotice::Kind::points)
                     out.send(notice.sender, wire_.system_chat(command_feedback::diagnostic("",
                         {command_feedback::translated("commands.experience.set.points.invalid")},

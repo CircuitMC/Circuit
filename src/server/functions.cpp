@@ -30,6 +30,7 @@
 #include "function_macro.hpp"
 #include "item_argument.hpp"
 #include "item_modify.hpp"
+#include "sound_seed.hpp"
 #include "block_argument.hpp"
 #include "container_command.hpp"
 #include "operation_line.hpp"
@@ -6088,7 +6089,7 @@ struct Plan {
         const auto players = player_group(frame, effect.target);
         if (!players) return std::unexpected(players.error());
         if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
-        effect.seed = static_cast<std::int64_t>(source.sound_seed + report.sounds);
+        effect.seed = static_cast<std::int64_t>(scatter(source.sound_seed + report.sounds));
         if ((top || fork) && effect.kind == view::CommandEffect::Kind::play && source.scores) {
             const auto board = read_board();
             if (!board) return std::unexpected(board.error());

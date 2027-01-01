@@ -353,7 +353,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     // It does not consume simulation randomness or enter a world journal.
     std::size_t delivered = 0;
     const Player* last_listener{};
-    const auto seed = static_cast<std::int64_t>(sound_seed_);
+    const auto seed = static_cast<std::int64_t>(server::scatter(sound_seed_.count()));
     for (auto key : selected) {
         const auto& listener = target(key);
         const auto sound = heard(effect, listener.position);
@@ -363,7 +363,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
         ++delivered;
     }
     if (!delivered) return fail({translated("commands.playsound.failed")});
-    ++sound_seed_;
+    sound_seed_ += 1;
 
     out.send(sender.id, wire_.system_chat(play_reply(effect, bundle_.protocol, selected.size(), delivered,
                                                      display_name(*last_listener, bundle_.protocol == 772))));

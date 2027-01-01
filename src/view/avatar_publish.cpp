@@ -2,6 +2,7 @@
 #include "avatar.hpp"
 #include "data_command.hpp"
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "player_level.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -499,7 +500,10 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         updates.apply(effect.id, {effect.amplifier, effect.duration, effect.ambient, !effect.hidden, !effect.hidden}, sound);
     }
     a.effect_commands.clear();
-    for (auto& packet : a.effect_feedback) updates.send(std::move(packet));
+    for (auto& packet : a.effect_feedback) {
+        if (updates.deferred) updates.send(std::move(packet));
+        else echo(p.id, out).send(p.id, packet);
+    }
     // All subsequent effect transitions share this delivery order. An
     // instant effect or milk can remove a deferred grant in the same tick.
     a.effect_feedback.clear();
@@ -802,7 +806,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (life.health < previous.health)
         a.hold_health |= living::attribute(previous, Attribute::max_health) > living::attribute(life, Attribute::max_health);
     if (life.dead) a.hold_health = tick.attacked;
-    for (const auto& packet : a.kill_feedback) out.send(p.id, packet);
+    for (const auto& packet : a.kill_feedback) echo(p.id, out).send(p.id, packet);
     a.kill_feedback.clear();
     bool periodic{};
     if (!life.dead || before->effects != life.effects)

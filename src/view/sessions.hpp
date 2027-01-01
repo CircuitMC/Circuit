@@ -7,6 +7,7 @@
 #include "suggestions.hpp"
 #include "entities.hpp"
 #include "operation_labels.hpp"
+#include "../server/sound_seed.hpp"
 #include "../server/function_reply.hpp"
 #include "limits.hpp"
 #include "recovery.hpp"
@@ -1432,12 +1433,9 @@ private:
     // gives neighboring seeds the same variant, so the count is scattered.
     class SoundSeed {
     public:
-        std::uint64_t operator++(int) noexcept {
-            auto x = ++count_ * 0x9e3779b97f4a7c15u;
-            x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9u;
-            x = (x ^ (x >> 27)) * 0x94d049bb133111ebu;
-            return x ^ (x >> 31);
-        }
+        std::uint64_t operator++(int) noexcept { return server::scatter(count_++); }
+        void operator+=(std::uint64_t sounds) noexcept { count_ += sounds; }
+        [[nodiscard]] std::uint64_t count() const noexcept { return count_; }
 
     private:
         std::uint64_t count_{};
