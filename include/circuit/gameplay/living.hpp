@@ -81,6 +81,10 @@ struct FootstepState {
     bool operator==(const FootstepState&) const = default;
 };
 
+// Turns after which a client that never said it has loaded counts as loaded
+// (both official servers, travel/loading).
+inline constexpr std::uint8_t client_loading_turns = contracts::ClientLoading::longest;
+
 struct PlayerAvatar {
     LivingState living;
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
@@ -122,6 +126,9 @@ struct PlayerAvatar {
     FootstepState footsteps{};
     ActorState<contracts::LocatorSettings> locator{};
     EntityTags labels{}; // command tags
+    // Turns left in which nothing harms the player, because their client has
+    // not loaded the surroundings. Only a live session starts them.
+    std::uint8_t loading{};
     [[nodiscard]] bool has_motion_data() const noexcept {
         return recent_motion != contracts::Vec3{} || vertical_motion != 0 || spin_ticks != 0 || spin_motion != contracts::Vec3{} ||
                glide.has_value();

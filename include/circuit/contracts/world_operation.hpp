@@ -34,6 +34,8 @@ enum class WorldOperationId : std::uint8_t {
     run_command = 13,
     summon_data = 14,
     set_actor_item = 15,
+    survival = 16, // reserved, not read yet
+    client_loading = 17,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -207,14 +209,29 @@ struct SetActorItem {
     bool operator==(const SetActorItem&) const = default;
 };
 
+// The place of an id that is given away but has no operation. Never valid.
+struct ReservedOperation {
+    bool operator==(const ReservedOperation&) const = default;
+};
+
+// For so many of the player's turns their client loads the surroundings of a
+// new body, and nothing harms them. Zero: the client has loaded them.
+struct ClientLoading {
+    static constexpr std::uint8_t longest = 60;
+    PlayerKey player;
+    std::uint8_t turns{};
+    bool operator==(const ClientLoading&) const = default;
+};
+
 // The alternatives follow the ids, which start at one.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem>;
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem,
+                                    ReservedOperation, ClientLoading>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
     return static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_actor_item));
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::client_loading));
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.

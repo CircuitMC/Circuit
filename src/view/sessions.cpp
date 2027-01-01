@@ -500,6 +500,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
         if (named) submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
+        if (!saved || (!saved->living.dead && !saved->awaiting_credits)) await_client(p);
     }
 
     const auto overworld = request.registry_layout == net::RegistryLayout::standard ? dimension_type_ : 0;
@@ -1503,6 +1504,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         fields.remaining()) return malformed();
     if (std::holds_alternative<server::intent::Command>(intent) &&
         packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
+    if (std::holds_alternative<server::intent::Loaded>(intent)) return client_loaded(p);
+    if (p.loading && needs_surroundings(intent)) return;
     const auto* move = std::get_if<server::intent::Move>(&intent);
     if ((move && ((move->position && *move->position != p.position) ||
                   (move->rotation && *move->rotation != std::pair{p.yaw, p.pitch}))) || std::holds_alternative<server::intent::MoveVehicle>(intent) ||
@@ -1577,6 +1580,7 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
         else packet(event, out, dispatch, engine);
     }
     pulse(out);
+    pass_loading();
     cutoff_ = batch.cutoff;
     return cutoff_;
 }
@@ -1609,6 +1613,42 @@ void Sessions::pulse(net::Outbox& out) {
     for (auto id : expired) {
         out.kick(id, "translate:disconnect.timeout");
         leave(id, out);
+    }
+}
+
+void Sessions::await_client(Player& p) noexcept {
+    if (!avatars() || bundle_.rules->id != portal_rules) return;
+    p.loading = ClientLoading::longest;
+    p.loading_changed = true;
+}
+
+// A word in the same batch as the new body leaves nothing to announce.
+void Sessions::client_loaded(Player& p) noexcept {
+    if (!p.loading) return;
+    p.loading = 0;
+    p.loading_changed = !p.loading_changed;
+}
+
+bool Sessions::needs_surroundings(const server::Intent& intent) noexcept {
+    namespace input = server::intent;
+    return std::visit([]<class T>(const T&) {
+        return std::is_same_v<T, input::Move> || std::is_same_v<T, input::Dig> || std::is_same_v<T, input::UseOn> ||
+               std::is_same_v<T, input::Use> || std::is_same_v<T, input::Interact> || std::is_same_v<T, input::Attack> ||
+               std::is_same_v<T, input::Sneak> || std::is_same_v<T, input::Sprint> || std::is_same_v<T, input::Glide> ||
+               std::is_same_v<T, input::MountJump> || std::is_same_v<T, input::VehicleInventory>;
+    }, intent);
+}
+
+void Sessions::pass_loading() {
+    for (auto& [_, p] : players_) {
+        if (p.loading_changed && commands_.can_admit(1)) {
+            StoredPlacement body;
+            body.return_only = true;
+            body.operation = ClientLoading{p.key(), p.loading};
+            submit(commands_, p.dimension, {std::move(body)});
+            p.loading_changed = false;
+        }
+        if (p.loading) --p.loading;
     }
 }
 

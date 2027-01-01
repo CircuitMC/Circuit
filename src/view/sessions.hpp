@@ -164,6 +164,10 @@ public:
         float yaw{}, pitch{};
         std::int32_t number{1};
         std::uint8_t chat_visibility{};
+        // Turns left in which the client may still load the surroundings of a
+        // new body, and whether the simulation has yet to learn of them.
+        std::uint8_t loading{};
+        bool loading_changed{};
         std::uint32_t chat_index{}; // per connection, only on protocol 772
         std::string remote_address{};
         // Position, tracking and the current view ticket share one dimension.
@@ -947,6 +951,12 @@ private:
     std::vector<DugBlock> dug_{};
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
+    // Until the client says that it has loaded, for 60 turns at most, nothing
+    // harms a new body and its hands and feet are ignored (travel/loading).
+    void await_client(Player&) noexcept;
+    void client_loaded(Player&) noexcept;
+    [[nodiscard]] static bool needs_surroundings(const server::Intent&) noexcept;
+    void pass_loading();
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
     struct InteractionUpdate {

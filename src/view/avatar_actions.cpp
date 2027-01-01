@@ -78,6 +78,7 @@ bool Sessions::request_respawn(Player& p, const runtime::Engine& engine) {
     }
     a.waiting_for_spawn.reset();
     admit(PlayerRespawn{p.key(), spawn_point(home.loaded ? home.feet : *a.spawn, engine)}, {p.id});
+    await_client(p);
     return true;
 }
 

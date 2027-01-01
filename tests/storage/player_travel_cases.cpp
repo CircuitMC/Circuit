@@ -33,6 +33,24 @@ Checkpoint travelers(const char* id) {
     return c;
 }
 
+CIRCUIT_TEST("marker 325 keeps how long a client may still load, with one byte per avatar") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = travelers(id);
+        const auto plain = storage::encode_checkpoint(c);
+        const auto size = storage::checkpoint_body(c).size();
+        const auto sum = digest(c.state);
+        c.state.players.at(1).avatar->loading = 60;
+        const auto kept = storage::encode_checkpoint(c);
+        require(kept.at(10) == std::byte{1} && kept.at(11) == std::byte{325 - 256} && plain.at(11) != kept.at(11), "the marker leads");
+        require(storage::checkpoint_body(c).size() == size + 3 && storage::decode_checkpoint(kept) == c, "one byte each");
+        require(digest(c.state) != sum, "part of the state");
+        c.state.players.at(1).avatar->loading = 61;
+        bool refused = false;
+        try { refused = !storage::decode_checkpoint(storage::encode_checkpoint(c)); } catch (const std::exception&) { refused = true; }
+        require(refused, "more than sixty turns");
+    }
+}
+
 CIRCUIT_TEST("player motion marker 132 preserves the spin weapon and independent recent displacements") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         auto c = travelers(id);

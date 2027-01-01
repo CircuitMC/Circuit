@@ -313,6 +313,16 @@ bool read(Reader& r, SetActorItem& op) {
     return true;
 }
 
+void write(Writer&, const ReservedOperation&) {}
+bool read(Reader&, ReservedOperation&) { return false; }
+
+void write(Writer& w, const ClientLoading& op) {
+    w.put(op.player.hi);
+    w.put(op.player.lo);
+    w.put(op.turns);
+}
+bool read(Reader& r, ClientLoading& op) { return r.get(op.player.hi) && r.get(op.player.lo) && r.get(op.turns); }
+
 void write(Writer& w, const MoveActors& op) {
     // 0: turn only, 1: within the level, 2: into the level that follows.
     w.put(static_cast<std::uint8_t>(op.to ? op.level ? 2 : 1 : 0));
@@ -419,6 +429,8 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
+        [](const ReservedOperation&) { return false; },
+        [](const ClientLoading& o) { return o.player != PlayerKey{} && o.turns <= ClientLoading::longest; },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
                 (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&

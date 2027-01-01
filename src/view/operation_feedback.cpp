@@ -65,6 +65,8 @@ struct Replies {
         }
     }
     Tag operator()(const RunCommand&) const { return common(); }
+    Tag operator()(const ReservedOperation&) const { return common(); }
+    Tag operator()(const ClientLoading&) const { return common(); }
     // The label of the stack follows the name of a lone target.
     Tag operator()(const SetActorItem& op) const {
         if (done())

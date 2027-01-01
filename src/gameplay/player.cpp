@@ -253,7 +253,8 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
     const auto rule = living::damage_rule(harm);
     living::Defense out{p.game_mode, rule.empty() || ctx.game_rule(rule) != 0};
     const auto* data = ctx.data();
-    if (!out.enabled || !data) return out;
+    out.immune = p.loading != 0;
+    if (!out.enabled || out.immune || !data) return out;
     const bool splash = direct && harm == Harm::magic;
     const auto type = actor.smash ? "minecraft:mace_smash" :
                       splash ? "minecraft:indirect_magic" : damage_type(harm);
@@ -918,6 +919,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
     }
     if (input.pose.sneaking) statistics::award(ctx, inv, "minecraft:sneak_time");
     living::begin_tick(s);
+    if (p.loading) --p.loading;
     // A player's own turn advances both independent clocks, including
     // a frozen player turn. Waiting offline advances neither.
     auto& previous_hit = inv.profile.contact;
@@ -964,6 +966,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
 
     // client/eat: a final hunger effect can take food before it disappears.
     living::Defense magic{p.game_mode}, wither{p.game_mode};
+    magic.immune = wither.immune = p.loading != 0;
     if (!s.effects.empty() && ctx.data()) {
         static const auto harm = effects::id("instant_damage").value(), poison = effects::id("poison").value();
         static const auto decay = effects::id("wither").value();
