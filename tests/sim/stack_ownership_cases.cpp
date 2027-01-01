@@ -113,6 +113,20 @@ void prepare_grids(Host& h) {
     require(inv.slots[0] == planks && inv.table[0] == planks, "one log and one preview in each grid");
 }
 
+CIRCUIT_TEST("recipe placement rejects a selected slot outside the hotbar before returning the grid") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        prepare_grids(h);
+        const auto before = h.strict->player(user).value();
+        const auto state = h.step({PlaceRecipe{user, table, 0, 0, false, 35},
+                                   PlaceRecipe{user, table, 0, 0, false, 45},
+                                   PlaceRecipe{user, std::nullopt, 0, 0, true, 255}});
+        const auto& inv = state.players.at(0);
+        require(h.refused() == 3 && inv.table == before.table && inv.slots == before.slots &&
+                inv.table_recipe == before.table_recipe, "no ingredient moved and no recipe selected");
+    }
+}
+
 CIRCUIT_TEST("only a changed crafting grid follows the current crafting rule") {
     for (auto game : games) {
         Host h(game, DimensionId::overworld);

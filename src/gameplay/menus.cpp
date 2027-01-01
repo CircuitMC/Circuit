@@ -1796,6 +1796,8 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
 } // namespace
 
 contracts::Result<std::function<void()>> plan_place_recipe(RuleContext& ctx, const contracts::PlaceRecipe& c) {
+    if (c.selected < contracts::hotbar_first || c.selected >= contracts::hotbar_first + 9)
+        return std::unexpected(contracts::ErrorCode::invalid_slot);
     auto parts = menu_parts(ctx, c.container);
     if (!parts) return std::unexpected(parts.error());
     if (c.kind > 3) return std::unexpected(contracts::ErrorCode::invalid_argument);
