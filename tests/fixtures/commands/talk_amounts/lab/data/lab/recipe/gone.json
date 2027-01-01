@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:wheat"], "result": {"id": "minecraft:iron_sword", "count": 1, "components": {"!minecraft:max_damage": {}, "!minecraft:damage": {}}}}

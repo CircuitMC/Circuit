@@ -1,0 +1,1044 @@
+# commands/talk_recursion, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# prepare
+> scoreboard objectives add c dummy
+= 1 3
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard objectives add d dummy
+= 1 4
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"d"},text:"d"}]}]}
+~ summon armor_stand 1 -60 4 {Tags:["s1"]}
+~ summon armor_stand 2 -60 4 {Tags:["s2"]}
+~ summon armor_stand 3 -60 4 {Tags:["s3"]}
+~ tp alice 0.5 -60 0.5 0 0
+~ setblock 0 -59 30 stone
+# ends by itself
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+~ scoreboard players set #n c 50
+> function lab:down
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:down"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 50
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":50},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+~ scoreboard players set #n c 500
+> function lab:down
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:down"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 500
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":500},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+~ scoreboard players set #n c 5000
+> function lab:down
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:down"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 5000
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":5000},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ping
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ping"]}
+> scoreboard players get #n c
+= 1 22
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":22},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret
+= 1 7
+< {translate:"commands.function.scheduled.single",with:["lab:ret"]}
+< {translate:"commands.function.result",with:[{"":"lab:ret"},{"":7}]}
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_plain
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_plain"]}
+> scoreboard players get #n c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":5},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:store
+= 1 4
+< {translate:"commands.function.scheduled.single",with:["lab:store"]}
+< {translate:"commands.function.result",with:[{"":"lab:store"},{"":4}]}
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #s c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#s"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+~ data modify storage lab:s x set value 1
+> function lab:macro {x:1}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro"]}
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #m c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#m"},{"":30},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:cond
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:cond"]}
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #s c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#s"},{"":5},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# rays
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as alice at @s anchored eyes positioned ^ ^ ^ run function lab:ray
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ray"]}
+> scoreboard players get #n c
+= 1 60
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":60},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> execute if block 0 -58 30 gold_block
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+# splits
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+~ scoreboard players set alice d 8
+> execute as alice run function lab:twice_until
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice_until"]}
+> scoreboard players get #n c
+= 1 255
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":255},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# order
+~ data remove storage lab:s o
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> data get storage lab:s o
+= 1 10
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"e"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"f"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"d"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"]"}],text:""}]}
+# several
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get @e[tag=s1,limit=1] c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{hover_event:{action:"show_text",value:"a76cc8f0-5b23-4b5b-b696-903b53387184"},insertion:U,translate:"entity.minecraft.armor_stand"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get @e[tag=s2,limit=1] c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{hover_event:{action:"show_text",value:"102be9f5-c677-4c7f-bb34-71526a089d97"},insertion:U,translate:"entity.minecraft.armor_stand"},{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get @e[tag=s3,limit=1] c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{hover_event:{action:"show_text",value:"143542ca-e356-495d-b25f-6a7c22297c5f"},insertion:U,translate:"entity.minecraft.armor_stand"},{"":3},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:wide
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:wide"]}
+> scoreboard players get #n c
+= 1 3000
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3000},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# long
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= 1 6000
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6000},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# endless
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 32767
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32767},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= 1 32767
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32767},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= 1 32767
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32767},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= 1 32767
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32767},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# limit 1
+~ gamerule maxCommandChainLength 1
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as @e[type=armor_stand] run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+# limit 2
+~ gamerule maxCommandChainLength 2
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as @e[type=armor_stand] run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+# limit 3
+~ gamerule maxCommandChainLength 3
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as @e[type=armor_stand] run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# limit 10
+~ gamerule maxCommandChainLength 10
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as @e[type=armor_stand] run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# limit 11
+~ gamerule maxCommandChainLength 11
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= 1 8
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":8},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as @e[type=armor_stand] run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# limit 100
+~ gamerule maxCommandChainLength 100
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 49
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":49},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop_after
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop_after"]}
+> scoreboard players get #n c
+= 1 49
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":49},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:twice
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:twice"]}
+> scoreboard players get #n c
+= 1 49
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":49},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:ret_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ret_loop"]}
+> scoreboard players get #n c
+= 1 49
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":49},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each"]}
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:each_loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:each_loop"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:long
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:long"]}
+> scoreboard players get #n c
+= 1 97
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":97},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:order
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:order"]}
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute as @e[type=armor_stand] run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 48
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":48},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> execute run function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= 1 49
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":49},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> scoreboard players get #after c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#after"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+# limit 0
+~ gamerule maxCommandChainLength 0
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> function lab:loop
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:loop"]}
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+~ scoreboard players set #n c 0
+~ scoreboard players set #after c 0
+~ scoreboard players set #s c 0
+> scoreboard players add #n c 1
+= -
+> scoreboard players get #n c
+= -
+> scoreboard players get #after c
+= -
+# limit 20 for blocks
+~ gamerule maxCommandChainLength 20
+~ scoreboard players set #n c 0
+> setblock 5 -60 5 command_block{Command:"function lab:loop",auto:1b}
+= 1 1
+< {translate:"commands.setblock.success",with:[5,-60,5]}
+< {color:"gray",italic:1b,translate:"chat.type.admin",with:[{"":"@"},{translate:"commands.function.scheduled.single",with:["lab:loop"]}]}
+. 4
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+> data get block 5 -60 5 SuccessCount
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":5},{extra:[{color:"gold",text:"0"}],text:""}]}
+> setblock 5 -60 5 air
+= 1 1
+< {translate:"commands.setblock.success",with:[5,-60,5]}
+# scheduled
+~ gamerule maxCommandChainLength 20
+~ scoreboard players set #n c 0
+> schedule function lab:loop 1t
+= 1 2837
+< {translate:"commands.schedule.created.function",with:[{"":"lab:loop"},{"":1},{"":[0, 2837]L}]}
+. 4
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+> schedule function lab:sched 1t
+= 1 2867
+< {translate:"commands.schedule.created.function",with:[{"":"lab:sched"},{"":1},{"":[0, 2867]L}]}
+. 6
+> schedule clear lab:sched
+= 1 1
+< {translate:"commands.schedule.cleared.success",with:[{"":1},{"":"lab:sched"}]}

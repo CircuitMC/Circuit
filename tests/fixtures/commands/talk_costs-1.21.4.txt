@@ -1,0 +1,2467 @@
+# commands/talk_costs, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# prepare
+~ gamerule maxCommandChainLength 65536
+~ scoreboard objectives add c dummy
+~ summon armor_stand 1 -60 4 {NoGravity:1b}
+~ summon armor_stand 2 -60 4 {NoGravity:1b}
+~ summon armor_stand 3 -60 4 {NoGravity:1b}
+~ data modify storage lab:m a set value "#n"
+# limit 31
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":30},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_noted
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":30},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_run
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":30},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_run_run
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":30},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_unless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_as_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_positioned
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_in
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_align
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_anchored
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_rotated
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_facing
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_as_run_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_store_two
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 22
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":22},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_three_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_three_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_three_later
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_nobody
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_nobody_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if_not
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if_not_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_ask
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_ask_not
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_ask_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_fails
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_missing
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":30},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_empty
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_empty_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_empty_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_tag
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_tag_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_tag_none
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 30
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":30},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_call
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_call_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 12
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":12},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_call_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_call_returns
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_call_macro
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_call_macro_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if_function
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if_function_empty
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 31
+~ function lab:cost_if_function_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 9
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":9},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+# limit 32
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_noted
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_run
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_run_run
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_unless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_as_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_positioned
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_in
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_align
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_anchored
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_rotated
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_facing
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_as_run_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_store_two
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 23
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":23},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_three_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_three_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_three_later
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_nobody
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_nobody_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if_not
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if_not_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_ask
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_ask_not
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_ask_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_fails
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_missing
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_empty
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_empty_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_empty_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_tag
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_tag_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_tag_none
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 31
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":31},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_call
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_call_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 13
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":13},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_call_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_call_returns
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_call_macro
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_call_macro_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if_function
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if_function_empty
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 15
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":15},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 32
+~ function lab:cost_if_function_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 9
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":9},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+# limit 33
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 32
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_noted
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 32
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_run
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 32
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_run_run
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 32
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_unless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_as_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_positioned
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_in
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_align
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_anchored
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_rotated
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_facing
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_as_run_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_store_two
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 24
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":24},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_three_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_three_if
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_three_later
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 18
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":18},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_nobody
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_nobody_at
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if_not
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if_not_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_ask
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_ask_not
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_ask_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_fails
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_missing
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 32
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_empty
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_empty_as
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_empty_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_tag
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_tag_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_tag_none
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 32
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":32},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_call
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_call_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 13
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":13},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_call_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 10
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":10},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_call_returns
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_call_macro
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_call_macro_store
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if_function
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 11
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":11},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if_function_empty
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 16
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":16},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 33
+~ function lab:cost_if_function_three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 9
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":9},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+# typed calls
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @s at @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute if score #n c matches 0.. run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @e[type=armor_stand] run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @e[type=armor_stand] at @s run function lab:one
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute store result score #q c run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ function lab:endless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ function lab:forward
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ function #lab:three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ function lab:macro_wide {a:"#n"}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ function lab:macro_wide with storage lab:m
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute if function lab:cost_plain run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute if function lab:returns run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @s at @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute if score #n c matches 0.. run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @e[type=armor_stand] run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @e[type=armor_stand] at @s run function lab:one
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute store result score #q c run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ function lab:endless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ function lab:forward
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ function #lab:three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ function lab:macro_wide {a:"#n"}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ function lab:macro_wide with storage lab:m
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute if function lab:cost_plain run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute if function lab:returns run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 101
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":101},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @s at @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute if score #n c matches 0.. run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @e[type=armor_stand] run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @e[type=armor_stand] at @s run function lab:one
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute store result score #q c run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ function lab:endless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ function lab:forward
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ function #lab:three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ function lab:macro_wide {a:"#n"}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ function lab:macro_wide with storage lab:m
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute if function lab:cost_plain run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute if function lab:returns run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 101
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":101},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute as @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute as @s at @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute if score #n c matches 0.. run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute as @e[type=armor_stand] run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute as @e[type=armor_stand] at @s run function lab:one
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute store result score #q c run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ function lab:endless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ function lab:forward
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ function #lab:three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ function lab:macro_wide {a:"#n"}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ function lab:macro_wide with storage lab:m
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute if function lab:cost_plain run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ execute if function lab:returns run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 101
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":101},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute as @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute as @s at @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":5},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute if score #n c matches 0.. run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute as @e[type=armor_stand] run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute as @e[type=armor_stand] at @s run function lab:one
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute store result score #q c run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ function lab:endless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ function lab:forward
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ function #lab:three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ function lab:macro_wide {a:"#n"}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ function lab:macro_wide with storage lab:m
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute if function lab:cost_plain run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 8
+~ execute if function lab:returns run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 101
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":101},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 8
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":8},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 8
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":8},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute as @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute as @s at @s run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 6
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":6},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute if score #n c matches 0.. run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute as @e[type=armor_stand] run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute as @e[type=armor_stand] at @s run function lab:one
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute store result score #q c run function lab:cost_plain
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 7
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ function lab:endless
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ function lab:forward
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ function #lab:three
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ function lab:macro_wide {a:"#n"}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 8
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":8},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ function lab:macro_wide with storage lab:m
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 8
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":8},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute if function lab:cost_plain run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 8
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":8},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 9
+~ execute if function lab:returns run scoreboard players add #n c 100
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 101
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":101},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+# typed commands
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ execute run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ execute as @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ execute as @s at @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ execute as @e[type=armor_stand] run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ execute store result score #q c run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 0
+~ execute if score #n c matches 0.. run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ execute run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ execute as @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ execute as @s at @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ execute as @e[type=armor_stand] run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ execute store result score #q c run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ execute if score #n c matches 0.. run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @s at @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute as @e[type=armor_stand] run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute store result score #q c run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ execute if score #n c matches 0.. run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @s at @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute as @e[type=armor_stand] run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute store result score #q c run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ execute if score #n c matches 0.. run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @s at @s run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute as @e[type=armor_stand] run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute store result score #q c run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ execute if score #n c matches 0.. run scoreboard players add #n c 1
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+# blocks
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ setblock 5 -60 5 command_block{Command:"scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ setblock 5 -60 5 command_block{Command:"function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ setblock 5 -60 5 command_block{Command:"execute as @p run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ setblock 5 -60 5 command_block{Command:"execute as @p run function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 1
+~ setblock 5 -60 5 command_block{Command:"execute as @e[type=armor_stand] run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ setblock 5 -60 5 command_block{Command:"scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ setblock 5 -60 5 command_block{Command:"function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ setblock 5 -60 5 command_block{Command:"execute as @p run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ setblock 5 -60 5 command_block{Command:"execute as @p run function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 2
+~ setblock 5 -60 5 command_block{Command:"execute as @e[type=armor_stand] run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ setblock 5 -60 5 command_block{Command:"scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ setblock 5 -60 5 command_block{Command:"function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ setblock 5 -60 5 command_block{Command:"execute as @p run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ setblock 5 -60 5 command_block{Command:"execute as @p run function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 3
+~ setblock 5 -60 5 command_block{Command:"execute as @e[type=armor_stand] run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ setblock 5 -60 5 command_block{Command:"scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ setblock 5 -60 5 command_block{Command:"function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ setblock 5 -60 5 command_block{Command:"execute as @p run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ setblock 5 -60 5 command_block{Command:"execute as @p run function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 4
+~ setblock 5 -60 5 command_block{Command:"execute as @e[type=armor_stand] run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ setblock 5 -60 5 command_block{Command:"scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ setblock 5 -60 5 command_block{Command:"function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 4
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":4},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ setblock 5 -60 5 command_block{Command:"execute as @p run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ setblock 5 -60 5 command_block{Command:"execute as @p run function lab:cost_plain",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ gamerule maxCommandChainLength 65536
+~ setblock 5 -60 5 air
+~ scoreboard players set #n c 0
+~ gamerule maxCommandChainLength 5
+~ setblock 5 -60 5 command_block{Command:"execute as @e[type=armor_stand] run scoreboard players add #n c 1",auto:1b}
+~ gamerule maxCommandChainLength 65536
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+. 2
+> scoreboard players get #n c
+= 1 3
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#n"},{"":3},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
