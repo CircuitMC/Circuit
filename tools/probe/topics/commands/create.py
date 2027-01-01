@@ -31,8 +31,7 @@ def run(context):
     context.case("empty", show)
     for label, name in (("first", "demo"), ("again", "demo"), ("invalid", "bad?name")):
         context.case(label, lambda: create(name))
-    server.reload()
-    server.step(4)
+    context.case("reload", exchange.reload)
     context.case("after reload", show)
     server.stop()
     server.start()

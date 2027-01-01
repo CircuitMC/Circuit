@@ -450,9 +450,13 @@ class CircuitServer(Server):
         sender.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
+        root = self.directory / "packs" / name
+        if root in self.packs:
+            write_pack(root, name, self.version, files)
+            return
         if self.process:
             raise Unsupported("a data pack installed while the server runs")
-        self.packs.append(write_pack(self.directory / "packs" / name, name, self.version, files))
+        self.packs.append(write_pack(root, name, self.version, files))
 
     def reload(self):
         raise Unsupported("reload")

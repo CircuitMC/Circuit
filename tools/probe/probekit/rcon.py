@@ -37,8 +37,13 @@ class Rcon:
     def fragments(self, line):
         """Use the id of a short following command to delimit an unknown number of parts."""
         first = self._send(COMMAND, line)
+        # Wait for the first reply before sending the delimiter. A server may read
+        # two small adjacent requests together.
+        number, data = self._frame()
+        if number != first:
+            raise ProbeError(f"unexpected RCON response id {number}")
+        result = [data]
         last = self._send(COMMAND, "list")
-        result = []
         while True:
             number, data = self._frame()
             if number == last:

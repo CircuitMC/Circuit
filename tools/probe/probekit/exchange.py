@@ -15,6 +15,15 @@ class Exchange:
     def read(self):
         return self.view.both(self.clients, CHAT)
 
+    def reload(self):
+        """Keep the initiating command's replies and wait for the asynchronous reload."""
+        begin = len(self.server.lines)
+        result = self.say("reload")
+        if self.server.kind == "official":
+            self.server.wait(r"Loaded \d+ advancements|Failed to execute reload", begin, 45)
+        self.server.step(3)
+        return {**result, "later": self.read()}
+
     def say(self, command, store=True, keep=CHAT):
         if store:
             self.server.setup("scoreboard players set result zProbe -99", "scoreboard players set success zProbe -99")

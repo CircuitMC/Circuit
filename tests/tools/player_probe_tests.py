@@ -259,7 +259,7 @@ class Console:
     def close(self):
         pass
 
-    def wait(self, timeout):
+    def wait(self, *args, timeout=None):
         return 0
 
     def reload(self):

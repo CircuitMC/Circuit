@@ -24,18 +24,12 @@ def run(context):
     alice = server.join("alice")
     server.setup("op alice", "tick rate 50")
     exchange = Exchange(context, alice)
-    # Select priority explicitly. Reload completion is asynchronous.
-    server.ask('datapack disable "file/upper"')
-    server.reload()
-    server.ask('datapack enable "file/upper" last')
-    server.reload()
 
     def phase(number, override):
         server.pack("upper", {**files("upper"), **override,
                               "function:t/stamp.mcfunction": f"return {number}\n"})
-        server.reload()
-        server.step(3)
-        return [exchange.say(line) for line in ("datapack list enabled", "function t:stamp",
+        result = [exchange.reload()]
+        return result + [exchange.say(line) for line in ("datapack list enabled", "function t:stamp",
                 "data remove storage t:log winner", "function t:value", "data get storage t:log winner",
                 "advancement revoke @s only t:value", "advancement grant @s only t:value upper",
                 "advancement grant @s only t:value lower")]
