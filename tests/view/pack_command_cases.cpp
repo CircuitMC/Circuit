@@ -66,6 +66,20 @@ CIRCUIT_TEST("execute if predicate uses the winning pack and the release's missi
     }
 }
 
+CIRCUIT_TEST("a missing function reports its name and stores zero for result and success") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        test::exchange::Server host(version);
+        (void)host.command("scoreboard objectives add zR dummy");
+        (void)host.command("scoreboard objectives add zS dummy");
+        (void)host.command("scoreboard players set r zR -99");
+        (void)host.command("scoreboard players set s zS -99");
+        const auto lines = host.command("execute store result score r zR store success score s zS run function t:value");
+        require(host.score("r", "zR") == 0 && host.score("s", "zS") == 0, "failed call reached both stores");
+        require(lines.size() == 1 && lines[0].contains("arguments.function.unknown") && lines[0].contains("t:value"),
+                "one failure without a scheduling message or syntax context");
+    }
+}
+
 CIRCUIT_TEST("pack commands change only configured names and prepare client updates between ticks") {
     using namespace test::exchange;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

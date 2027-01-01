@@ -1044,7 +1044,7 @@ struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
                  DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
-                 std::shared_ptr<const OperationLine>> action;
+                 std::shared_ptr<const OperationLine>, CommandFailure> action;
     std::shared_ptr<const CallInput> arguments{};
 };
 
@@ -1053,7 +1053,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false,
-                                                std::uint8_t permission = 4, bool asks_world = false) {
+                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     // Any part of the text can become one NBT string.
@@ -1731,6 +1731,14 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     if (args.front() == "function") {
         if (args.size() < 2) return std::unexpected("expected one function name");
         const auto id = function_id(args[1], ids);
+        // In talk_packs a missing function fails at execution, so both
+        // stores receive zero. Static pack dependencies still have to resolve.
+        if (!id && spoken && args.size() == 2 && bundle.rules && bundle.rules->id == portal_rules) {
+            if (auto name = function_name(args[1])) {
+                step.action = CommandFailure{"arguments.function.unknown", {*name}};
+                return step;
+            }
+        }
         // Dynamic names are resolved when the expanded instruction runs.
         // The out-of-range sentinel can only occur in an instantiated line.
         if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
@@ -5916,6 +5924,8 @@ struct Plan {
     }
 
     std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {
+        if (const auto* failure = std::get_if<CommandFailure>(&step.action))
+            return refuse(*failure, frame, top, fork);
         if (const auto* line = std::get_if<std::shared_ptr<const OperationLine>>(&step.action))
             return operation_action(**line, frame, top, fork);
         if (const auto* status = std::get_if<StatusLine>(&step.action))
@@ -6380,7 +6390,8 @@ std::expected<CommandReport, std::string> Functions::execute(
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                             false, source.permission, source.live || source.item_error);
+                             false, source.permission, source.live || source.item_error,
+                             source.spoken && source.sender.allowed && !source.block_source);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;
