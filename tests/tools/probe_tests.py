@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools/probe"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOL))
-from probekit import ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
+from probekit import UNREAD, ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
 from probekit.rcon import Rcon
 from probe_scenes import SceneTests
 from probekit import encounter, snbt
@@ -445,6 +445,16 @@ class Recordings(Work):
         for a, b in ((1, True), ([1], [1, 1]), ({"a": 1}, {}), ("a", "b"), (None, 0), (float("nan"), 1.0), (1, "1")):
             self.assertIsNotNone(compare.first_difference(a, b, 5.0), (a, b))
         self.assertIsNone(compare.first_difference({"a": [1, None, "x"]}, {"a": [1.0, None, "x"]}))
+
+    def test_state_before_the_first_tick(self):
+        gap = [0, UNREAD]
+        for official, circuit, same in (
+                ([[0, "a"], [1, "b"]], [gap, [1, "b"]], True), ([[0, "a"], [3, "b"]], [gap, [1, "a"], [3, "b"]], True),
+                ([[0, "a"]], [gap, [1, "a"]], True), ([[0, "a"]], [gap, [1, "b"]], False),
+                ([[0, "a"], [1, "b"]], [gap, [1, "a"]], False), ([[0, "a"], [2, "b"]], [gap, [1, "b"]], False),
+                ([[0, "a"]], [gap], False), ([[0, "a"]], [[0, "b"]], False)):
+            found = compare.first_difference({"x": official}, {"x": circuit})
+            self.assertEqual(found is None, same, (official, circuit, found))
 
     def test_table(self):
         probe = self.probe({"ask": ["seed"], "cases": [{"name": "a"}], "requires": ["happy_ghast"]})

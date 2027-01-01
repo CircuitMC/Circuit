@@ -46,6 +46,7 @@ def run(context):
         # Whatever has no health cannot be a monster.
         bed()
         s.setup(f"?summon {kind} 11.5 -60 8.5 {{NoAI:1b,NoGravity:1b}}")
+        s.step()
         if body(s, f"@e[type={kind},limit=1]", "Health", optional=True)["Health"] is None:
             continue
         context.case(f"kind {kind}", lambda: near(kind))

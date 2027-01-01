@@ -2,7 +2,7 @@
 """Read a frozen scene. Keep packet order, omit chat markers and resolve registry numbers."""
 import struct
 
-from . import ProbeError, snbt
+from . import UNREAD, ProbeError, Unsupported, snbt
 from .clicking import HEARD, text_of, told
 from .client import simple
 from .placing import TARGET, changed_cells
@@ -71,12 +71,18 @@ def drops(server):
 
 
 def samples(server, ticks, read):
-    """State before the first step and after every step. Omit identical successors."""
+    """State before the first step and after every step. Omit identical successors. Circuit builds
+    a scene in the next tick, so its first state can be missing; `compare` then leaves it out."""
     result = []
     for t in range(ticks + 1):
         if t:
             server.step()
-        now = read(t)
+        try:
+            now = read(t)
+        except Unsupported as gap:
+            if t or not ticks or server.kind != "circuit" or not server.LATER.search(str(gap)):
+                raise
+            now = UNREAD
         if not result or now != result[-1][1]:
             result.append([t, now])
     return result

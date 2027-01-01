@@ -15,5 +15,5 @@ def crossing(s, tag, extra="", levels=("overworld", "the_nether")):
 
 def light(s, x, y, z, level="overworld", size=3):
     s.setup(*portal(x, y, z, level, size))
-    if not passed(s.ask(f"execute in minecraft:{level} if block {x} {y} {z} nether_portal")):
+    if not passed(s.answers([f"execute in minecraft:{level} if block {x} {y} {z} nether_portal"])[0]):
         raise ProbeError("the frame did not light")

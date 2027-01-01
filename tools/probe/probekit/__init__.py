@@ -10,5 +10,9 @@ class ProbeError(Exception):
     """The run could not be carried out. It says nothing about the server's features."""
 
 
+# The first sample of a scene that Circuit can only read after the next tick.
+UNREAD = "not read before the first tick"
+
+
 class Unsupported(Exception):
     """The server refused a command or input that the probe's version has."""

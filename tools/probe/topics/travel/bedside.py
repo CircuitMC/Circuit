@@ -30,13 +30,15 @@ def run(context):
     alice = s.join("alice")
     s.step(3)
 
-    def back(level, y):
+    def back(level, y, question=None):
         """The ground is laid anew, the block set without an update, and the player comes back."""
         s.step(2)
         s.setup("kill alice")
         alice.respawn()
         s.step(2)
         here = body(s, "alice", "Pos Dimension Health")
+        if question:
+            here = [here, s.ask(question)]
         s.setup("effect clear alice", "effect give alice instant_health 1 4 true")
         return here
 
@@ -50,12 +52,12 @@ def run(context):
     def inside(block):
         bedroom()
         put("", 16, -60, 7, block)
-        return [back("overworld", -60), s.ask(f"execute if block 16 -60 7 {block.partition('[')[0]}")]
+        return back("overworld", -60, f"execute if block 16 -60 7 {block.partition('[')[0]}")
 
     def below(block):
         bedroom()
         put("?" if block == "air" else "", 16, -61, 7, block)
-        return [back("overworld", -60), s.ask(f"execute if block 16 -61 7 {block.partition('[')[0]}")]
+        return back("overworld", -60, f"execute if block 16 -61 7 {block.partition('[')[0]}")
 
     def above(block, height):
         bedroom()
