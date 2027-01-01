@@ -21,6 +21,7 @@ def run(context):
     server = context.server
     stage = Scene(context, "alice", "bob", packets=BODY + MENU)
     mine = owner(stage, "alice")
+    players = {name: stage.uuid(name) for name in stage.players}
     stage.setup("time set noon")
 
     def feed(kind, food, data="", name="alice", mode="survival", hand=0, full=False, reconnect=False, clicks=2, flower=False):
@@ -58,7 +59,7 @@ def run(context):
             stage.players[name] = server.join(name, want=("advancements",))
             server.step(6)
             log.append(seen())
-        return log
+        return {"players": players, "observations": log}
 
     for kind, foods in {"chicken": ("wheat_seeds", "beetroot_seeds", "melon_seeds", "pumpkin_seeds", "torchflower_seeds", "pitcher_pod"),
                         "horse": ("carrot", "golden_carrot", "golden_apple"), "panda": ("bamboo",), "cow": ("wheat",)}.items():

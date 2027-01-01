@@ -78,7 +78,7 @@ def full_inventory(server, name="alice", start=0):
 
 
 def owner(stage, name):
-    return "Owner:[I;" + ",".join(map(str, stage.uuid(name))) + "]"
+    return "Tame:1b,Owner:[I;" + ",".join(map(str, stage.uuid(name))) + "]"
 
 
 def bed(x, z):

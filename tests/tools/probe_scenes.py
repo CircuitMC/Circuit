@@ -137,7 +137,10 @@ def argument(kind, props, word, names):
     if kind in (35, 36, 46):
         return re.fullmatch(r"[a-z0-9_:/.-]+", word)
     forms = {0: "true|false", 5: r"\w+", 17: r".+", 22: r"[\w.:\[\]\"-]+", 23: r"\w+", 24: r"[\w:.]+",
-             25: r"\+=", 30: r"[#@\w]+", 33: r"(?:weapon|armor|container|hotbar|horse)\.\w+", 38: r"-?\d+(?:\.\.\d*)?",
+             25: r"\+=", 30: r"[#@\w]+",
+             33: r"weapon\.(?:mainhand|offhand)|armor\.(?:head|body)|container\.(?:[0-9]|[12]\d|3[0-5])|"
+                 r"hotbar\.[0-8]|horse\.(?:chest|[0-9]|1[0-4])",
+             38: r"-?\d+(?:\.\.\d*)?",
              41: "survival|creative|spectator", 42: r"\d+"}
     return kind in forms and re.fullmatch(forms[kind], word)
 
@@ -264,7 +267,7 @@ class Dry(server.Server):
         if ticks == 20 and any('Tags:["one"]' in role for role in list(self.roles.values())[-2:]):
             self.players[-1].pending.append(["rx", "entity_status", {"entityId": 7, "entityStatus": 12}])
         if self.now == getattr(self, "crack", None):
-            self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1, "location": {"x": 8, "y": -40, "z": -14}}])
+            self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1, "location": {"x": 8, "y": -40, "z": -3}}])
 
     def game_time(self):
         self.validate("time query gametime")
@@ -290,7 +293,7 @@ class Dry(server.Server):
                                        "objectUUID": f"00000007-0000-0000-0000-{int(found[1]):012x}"}])
         if command in ("forceload remove all", "forceload remove 320 0"):
             self.away = True
-        if command == "tp eve 8.5 -39 8.5 0 0" or command.startswith("summon zombie 2.5 -40 -13.5 "):
+        if command == "tp eve 8.5 -39 8.5 0 0" or command.startswith("summon zombie 2.5 -40 -2.5 "):
             self.crack = self.now + 32
         if command.startswith("data get block"):
             return ["Dispenser has the following block data: {Items:[]}"]
@@ -406,7 +409,8 @@ class SceneTests(unittest.TestCase):
                             "gamerule mobGriefing maybe", "tick rate 20000", "summon cow 1 2 3 {Age:",
                             "setblock 1 2 3 oak_door[half=bottom]", "effect give alice bad_omens",
                             "execute if entity @e[type=huks]", "summon missing_animal 0 0 0",
-                            "item replace entity alice weapon.mainhand with cows 4"):
+                            "item replace entity alice weapon.mainhand with cows 4",
+                            "item replace entity alice hotbar.9 with wheat"):
                 with self.assertRaises((AssertionError, IndexError, ValueError), msg=command):
                     verify(command, commands(version))
 

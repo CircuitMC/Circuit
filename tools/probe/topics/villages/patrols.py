@@ -48,7 +48,8 @@ def run(context):
         stage.players["alice"].look(0, 0)
         server.step(10)
         result = {"home": entity(server, villager, "Pos Brain"), "start": clocks(), "groups": [],
-                  "columns": {str(dx): check(server, f"loaded {x+dx} -60 8") for dx in (-64, -48, -32, 32, 48, 64)}}
+                  "columns": [[dx, dz, check(server, f"loaded {x+dx} -60 {8+dz}")] for d in (32, 48, 64, 80, 96)
+                              for dx, dz in ((-d, 0), (d, 0), (0, -d), (0, d), (d, d), (-d, -d), (-d, d), (d, -d))]}
         for part in range(100):
             if interrupt and part == 50:
                 before = clocks()

@@ -29,7 +29,8 @@ def run(context):
         subjects, plan = {}, {}
         for i, kind in enumerate(("zombie", "husk")):
             for j, lane in enumerate(LANES):
-                z = -14 + 4*(i*len(LANES) + j)
+                # Shared stone walls keep every door close enough for the same listener.
+                z = -3 + 2*(i*len(LANES) + j)
                 corridor(server, z)
                 stage.summon("villager", 14.5, -40, z+.5, "NoAI:1b," + STRONG)
                 plan[z] = (kind, lane)

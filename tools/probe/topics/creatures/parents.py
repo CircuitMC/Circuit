@@ -28,6 +28,7 @@ def run(context):
     stage = Scene(context, "alice", "bob")
     players = ("alice", "bob")
     owners = [owner(stage, name) for name in players]
+    identities = {name: stage.uuid(name) for name in players}
     stage.setup("time set noon")
     # Only changed statistics may be sent on the next request.
     totals = dict.fromkeys(players, 0)
@@ -94,7 +95,7 @@ def run(context):
                 stage.players[leave] = server.join(leave, want=("advancements",))
                 server.step(5)
         after = scores()
-        return {"after feeding": parents, "tick 59": at, "ticks": log, "events": credit, "absence": absence,
+        return {"feeders": identities, "after feeding": parents, "tick 59": at, "ticks": log, "events": credit, "absence": absence,
                 "grew": {name: after[name] - before[name] for name in players}}
 
     for order in (0, 1):
