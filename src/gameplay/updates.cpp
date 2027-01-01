@@ -552,6 +552,21 @@ void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
     }
 }
 
+namespace {
+bool is_head(BlockState s) {
+    const auto name = growth::name_of(s);
+    return name.ends_with("_head") || name.ends_with("_skull");
+}
+
+// A mob's head shows whether power reaches it, without telling its neighbors
+// (drained_blocks).
+void check_head(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const bool powered = has_neighbor_signal(ctx, pos);
+    if ((growth::value_of(s, "powered") == "true") != powered)
+        set_block_quiet(ctx, pos, growth::with(s, "powered", powered ? "true" : "false"));
+}
+} // namespace
+
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause) {
     const auto s = ctx.block(target);
     if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(s)) {
@@ -577,6 +592,11 @@ void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, Block
     case BlockType::note_block: check_note_block(ctx, target, s); break;
     case BlockType::rail: check_rail(ctx, target, cause); break;
     case BlockType::piston: case BlockType::sticky_piston: check_piston(ctx, target); break;
+    // A head passes what it hears on to its base (piston_heads).
+    case BlockType::piston_head:
+        if (ctx.bundle().rules->id == contracts::portal_rules && head_has_base(ctx, target, s))
+            notify_single(ctx, target.relative(contracts::opposite(s.facing())), target, cause);
+        break;
     case BlockType::hopper: check_hopper(ctx, target); break;
     case BlockType::dispenser: check_dispenser(ctx, target); break;
     case BlockType::crafter: check_crafter(ctx, target); break;
@@ -591,6 +611,7 @@ void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, Block
             else if (command_cell::mode(s)) command_cell::neighbor(ctx, target, s);
             else if (editor_cell::kind(s) != editor_cell::Kind::none) editor_cell::neighbor(ctx, target, s);
             else if (bulb::present(s)) bulb::update(ctx, target, s);
+            else if (is_head(s)) check_head(ctx, target, s);
             else sponge::update(ctx, target, s, false);
         }
         break;

@@ -347,6 +347,7 @@ machine low_floors plain 4 1.21.8 1.21.4
 machine offset_shapes plain 4 1.21.8 1.21.4
 machine own_kinds_in_carts plain 5 1.21.8
 machine own_kinds_stop_carts plain 5 1.21.8
+machine piston_heads plain 4 1.21.8 1.21.4
 machine push_head_a plain 4 1.21.8 1.21.4
 machine push_head_b plain 4 1.21.8 1.21.4
 machine push_over_edges plain 6 1.21.8 1.21.4
