@@ -153,6 +153,37 @@ ComponentPatch limited(const VersionBundle& bundle, std::uint8_t limit) {
     return ComponentPatch::make(bundle.protocol, std::move(added), {}, typed);
 }
 
+CIRCUIT_TEST("restore checks ender chest, cartography and beacon stacks including the map preview") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        auto state = h.step({near, PlayerMode{user, 0}});
+        auto& inv = state.players.at(0);
+        const auto check = [&](ItemStack& slot) {
+            const auto saved = slot;
+            slot.count = 100;
+            for (auto make : {circuit::runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+                bool rejected = false;
+                try { (void)make(h.bundle, 23, h.options, &state); }
+                catch (const std::invalid_argument&) { rejected = true; }
+                require(rejected, "a stack above the absolute limit cannot enter through restore");
+            }
+            slot = saved;
+        };
+        inv.ender.back() = {items::stone, 64};
+        inv.cartography[0] = {items::filled_map, 1, 0, limited(h.bundle, 1)};
+        inv.cartography[1] = {items::map, 1};
+        inv.cartography[2] = inv.cartography[0];
+        inv.cartography[2].count = 2; // A copy can exceed the map's own stack limit.
+        h.save(state);
+        check(inv.ender.back());
+        for (auto& slot : inv.cartography) check(slot);
+        inv.cartography = {};
+        inv.beacon[0] = {items::iron_ingot, 1};
+        h.save(state);
+        check(inv.beacon[0]);
+    }
+}
+
 CIRCUIT_TEST("copies of a map keep the whole count above the limit the map carries") {
     for (auto game : games) for (const int limit : {1, 2}) {
         Host h(game, DimensionId::overworld);
