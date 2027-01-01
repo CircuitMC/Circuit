@@ -863,6 +863,29 @@ void reset_drag(PlayerInventory& inv) {
 
 void pickup(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c, std::int16_t slot, std::uint8_t button);
 
+// Only the grid that changed follows the current recipe book and rules
+// (client/recipe_take). A saved preview is never a recipe in its own right.
+void update_grid(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid) {
+    const bool table = grid.first == table_grid.first;
+    auto slots = table ? std::span<ItemStack>(inv.table) : std::span(inv.slots).first(5);
+    const auto inputs = slots.subspan(1);
+    ItemStack result;
+    if (const auto* data = ctx.data(); data && std::ranges::any_of(inputs, [](const ItemStack& s) { return !s.empty(); })) {
+        // Only a crafting table keeps a placed recipe (client/ns_place).
+        const auto r = grid_recipe(*data, {grid.width, grid.width, inputs}, table ? inv.table_recipe : -1, map_lookup(ctx));
+        if (r.made) {
+            const bool limited = ctx.bundle().schema.game_rule("doLimitedCrafting") && ctx.game_rule("doLimitedCrafting") != 0;
+            const auto index = static_cast<std::uint32_t>(r.made->recipe - data->crafting.data());
+            if (!limited || std::ranges::binary_search(inv.known_crafting, index)) result = r.made->result;
+        } else if (r.special) {
+            result = r.special->result;
+        }
+    }
+    if (slots[0] == result) return;
+    slots[0] = result;
+    record_slot(ctx, inv, grid.first);
+}
+
 // The result was taken: one of each grid item is used up. An item with a
 // remainder leaves it in its slot; when the slot still holds other items,
 // the remainder goes into the inventory, or drops when it does not fit.
@@ -910,7 +933,7 @@ void use_grid(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid, const c
         player_slot(inv, slot) = s;
         record_slot(ctx, inv, slot);
     }
-    update_crafting(ctx, inv);
+    update_grid(ctx, inv, grid);
 }
 
 // A stonecutter's result was taken: the input gives one item, and the
@@ -1080,6 +1103,7 @@ bool extends_map(RuleContext& ctx, const Menu& menu, PlayerInventory& inv) {
 
 void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c) {
     auto& inv = menu.inventory();
+    if ((menu.own() || menu.table()) && !ctx.data()) return update_grid(ctx, inv, menu.grid());
     if (menu.anvil() && !anvil_result_takeable(inv, c.creative)) return;
     const auto made_now = [&] { return menu.get(menu.result_slot()); };
     // One shift-click or repeated throw can take a whole stack. The
@@ -1183,28 +1207,7 @@ void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick&
 } // namespace
 
 void update_crafting(RuleContext& ctx, PlayerInventory& inv) {
-    const auto* data = ctx.data();
-    if (!data) return;
-    // With doLimitedCrafting on, only recipes the player knows make a result
-    // (in creative mode too; both official servers).
-    const bool limited = ctx.bundle().schema.game_rule("doLimitedCrafting") && ctx.game_rule("doLimitedCrafting") != 0;
-    const auto known = [&](const recipes::Recipe* r) {
-        return std::ranges::binary_search(inv.known_crafting, static_cast<std::uint32_t>(r - data->crafting.data()));
-    };
-    const auto craft = [&](std::span<ItemStack> slots, std::uint8_t width, std::uint8_t first, std::int32_t placed) {
-        const auto grid = slots.subspan(1);
-        const bool empty = std::ranges::all_of(grid, [](const ItemStack& s) { return s.empty(); });
-        const auto r = empty ? GridRecipe{} : grid_recipe(*data, {width, width, grid}, placed, map_lookup(ctx));
-        // Special recipes are not limited.
-        const auto result = r.made && (!limited || known(r.made->recipe)) ? r.made->result : r.special ? r.special->result : ItemStack{};
-        if (slots[0] == result) return;
-        slots[0] = result;
-        record_slot(ctx, inv, first);
-    };
-    // Only a crafting table keeps a placed recipe: the own grid makes the
-    // first recipe, placed or not (both official servers; client/ns_place).
-    craft(std::span(inv.slots).first(5), 2, 0, -1);
-    craft(std::span(inv.table), 3, contracts::table_first, inv.table_recipe);
+    update_grid(ctx, inv, own_grid);
 }
 
 contracts::Result<std::vector<BlockPos>> menu_parts(RuleContext& ctx, std::optional<BlockPos> container) {
@@ -1346,7 +1349,7 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             PlayerInventory& inv;
             const Menu& menu;
             ~Recraft() {
-                if (menu.grid_changed()) update_crafting(ctx, inv);
+                if (menu.grid_changed()) update_grid(ctx, inv, menu.grid());
             }
         } recraft{ctx, inv, menu};
         // Drags collect slots over several clicks; any other click ends one.
@@ -1741,7 +1744,7 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
         add_to_player(ctx, inv, grid[k], c.selected);
     }
     if (biggest == 0) {
-        if (crafting) update_crafting(ctx, inv);
+        if (crafting) update_grid(ctx, inv, menu.grid());
         if (!(menu.table() && c.kind != 0)) ctx.record(TraceKind::recipe_ghost, {}, inv.player.hi, inv.player.lo, std::uint64_t{c.kind} << 32 | c.recipe);
         return;
     }
@@ -1788,7 +1791,7 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
     // also where an earlier recipe takes it, with doLimitedCrafting off and on
     // (both official servers; client/ns_place, client/ns_place2).
     if (menu.table()) inv.table_recipe = static_cast<std::int32_t>(c.recipe);
-    if (crafting) update_crafting(ctx, inv);
+    if (crafting) update_grid(ctx, inv, menu.grid());
 }
 } // namespace
 
@@ -1889,7 +1892,8 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
         for (const auto grid : {own_grid, table_grid})
             for (std::size_t k = 1; k <= grid.size(); ++k) clear(player_slot(inv, grid.record(k)), grid.record(k));
         inv.table_recipe = -1;
-        update_crafting(ctx, inv);
+        update_grid(ctx, inv, own_grid);
+        update_grid(ctx, inv, table_grid);
         // An open stonecutter's input and smithing table's inputs too; their
         // results and the stonecutter's recipe clear.
         for (const auto slot : {contracts::cutter_first, contracts::smith_first, static_cast<std::uint8_t>(contracts::smith_first + 1),

@@ -97,6 +97,55 @@ CIRCUIT_TEST("a hopper minecart collects one item of what give shows, a hopper n
     }
 }
 
+constexpr BlockPos table{8, 64, 4};
+const ItemStack planks{items::oak_planks, 4};
+
+void prepare_grids(Host& h) {
+    auto data = std::make_shared<GameData>();
+    data->crafting = {{recipes::Recipe::Kind::shapeless, "minecraft:oak_planks", 0, 0,
+                       {recipes::Ingredient{{items::oak_log}}}, planks}};
+    h.options.data = data;
+    h.open(h.strict->dump());
+    h.step({near, PlayerMode{user, 0}, place(table, h.part("crafting_table"))});
+    const auto state = h.saved_step({SetPlayerSlot{user, 1, {items::oak_log, 1}}, SetPlayerSlot{user, 36, {items::oak_log, 1}},
+                                     ContainerClick{user, table, 37, 0, 0, false, {}, {}}, ContainerClick{user, table, 1, 0, 0, false, {}, {}}});
+    const auto& inv = state.players.at(0);
+    require(inv.slots[0] == planks && inv.table[0] == planks, "one log and one preview in each grid");
+}
+
+CIRCUIT_TEST("only a changed crafting grid follows the current crafting rule") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        prepare_grids(h);
+        const ContainerClick lift{user, table, 1, 0, 0, false, {}, {}};
+        auto state = h.saved_step({SetGameRule{"doLimitedCrafting", 1}, lift, lift});
+        const auto& inv = state.players.at(0);
+        require(inv.slots[0] == planks && inv.table[0].empty() && inv.table[1].item == items::oak_log,
+                "only the table log was lifted and put back");
+        state = h.saved_step({SetGameRule{"doLimitedCrafting", 0}, ContainerClick{user, std::nullopt, 0, 0, 1, false, {}, {}}});
+        const auto& after = state.players.at(0);
+        require(after.slots[44] == planks && after.slots[0].empty() && after.slots[1].empty() && after.table[0].empty(),
+                "taking the own result leaves the table alone");
+    }
+}
+
+CIRCUIT_TEST("a saved preview cannot supply items without the data packs") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        prepare_grids(h);
+        h.options.data.reset();
+        h.open(h.strict->dump());
+        auto state = h.saved_step({ContainerClick{user, table, 0, 0, 1, false, {}, {}}});
+        require(state.players.at(0).table[0].empty() && state.players.at(0).table[1].item == items::oak_log,
+                "shift-click cannot repeat the saved result");
+        state = h.saved_step({CloseContainer{user, {8.5, 65, 2.5}, {}, false, table}});
+        const auto& inv = state.players.at(0);
+        require(inv.slots[0].empty() && inv.slots[1].empty() && std::ranges::all_of(inv.table, &ItemStack::empty) &&
+                inv.slots[36] == ItemStack{items::oak_log, 2} && std::ranges::count_if(inv.slots, &ItemStack::empty) == player_slots - 1 &&
+                inv.cursor.empty() && Ground(state).items.empty(), "only the two logs return");
+    }
+}
+
 ComponentPatch limited(const VersionBundle& bundle, std::uint8_t limit) {
     ComponentPatch::Typed typed;
     typed.max_stack_size = limit;
