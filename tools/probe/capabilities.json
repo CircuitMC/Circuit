@@ -134,6 +134,7 @@
     "Raids": [
       "villages/omens",
       "villages/waves",
+      "villages/first_waves",
       "villages/membership",
       "villages/hero_returns",
       "villages/patrols",
