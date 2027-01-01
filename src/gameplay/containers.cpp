@@ -362,9 +362,9 @@ std::vector<BlockPos> container_parts(RuleContext& ctx, BlockPos pos) {
 // Fullness as the target version computes it, in single precision: the sum of
 // each slot's count over its limit, divided by the number of slots; 0 when
 // empty, else 1 + floor(14 * fullness).
-std::uint8_t container_signal(RuleContext& ctx, BlockPos pos) {
+std::uint8_t container_signal(RuleContext& ctx, BlockPos pos, BlockState state) {
     // A crafter's: its slots that hold something or are disabled.
-    if (ctx.block(pos).is(BlockType::crafter)) {
+    if (state.is(BlockType::crafter)) {
         const auto* be = ctx.peek_block_entity(pos);
         std::uint8_t n = 0;
         for (std::size_t k = 0; be && k < be->slots.size(); ++k)
@@ -373,10 +373,10 @@ std::uint8_t container_signal(RuleContext& ctx, BlockPos pos) {
     }
     float fullness = 0.0f;
     std::size_t slots = 0;
-    for (const auto p : ordered_parts(ctx, pos, ctx.block(pos))) {
-        open_bonus(ctx, p);
+    for (const auto p : ordered_parts(ctx, pos, state)) {
         const auto* be = ctx.peek_block_entity(p);
         if (!be) continue;
+        if (be->loot) open_bonus(ctx, p);
         slots += be->slots.size();
         for (const auto& s : be->slots)
             if (!s.empty()) fullness += static_cast<float>(s.count) / static_cast<float>(slot_limit(s));

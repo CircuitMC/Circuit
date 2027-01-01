@@ -77,6 +77,8 @@ std::int32_t strong_into(RuleContext& ctx, BlockPos pos, bool wires);
 // Power a component reads from the block at `from` in direction `toward`: what
 // the block gives, or for a conductor what it receives strongly.
 std::int32_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires = true);
+// Input of a diode from behind, reading dust there whatever its shape.
+std::int32_t diode_input(RuleContext& ctx, BlockPos from, BlockState source, Direction toward);
 std::uint8_t best_neighbor_signal(RuleContext& ctx, BlockPos pos, bool wires);
 bool has_neighbor_signal(RuleContext& ctx, BlockPos pos);
 
@@ -185,8 +187,6 @@ void wire_placed(RuleContext& ctx, BlockPos pos);
 void wire_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 // A player's use: a cross becomes a dot and a dot a cross.
 void toggle_wire(RuleContext& ctx, BlockPos pos, BlockState s);
-// Input of a diode from behind, reading dust there whatever its shape.
-std::int32_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s);
 bool schedule(RuleContext& ctx, TickList list, BlockPos pos, BlockType block, std::uint32_t delay, std::int8_t priority);
 bool queue_block_event(RuleContext& ctx, const BlockEvent& event);
 
@@ -813,7 +813,7 @@ std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aa
 // first); empty if `pos` holds no container.
 std::vector<BlockPos> container_parts(RuleContext& ctx, BlockPos pos);
 // Comparator reading of a container: 0 when empty, else 1 + 14 * fullness.
-std::uint8_t container_signal(RuleContext& ctx, BlockPos pos);
+std::uint8_t container_signal(RuleContext& ctx, BlockPos pos, BlockState state);
 // Notifies comparators that read a container whose contents changed.
 void container_changed(RuleContext& ctx, BlockPos pos);
 void check_chest(RuleContext& ctx, BlockPos pos);

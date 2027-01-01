@@ -192,11 +192,21 @@ std::int32_t strong_into(RuleContext& ctx, BlockPos pos, bool wires) {
     return best;
 }
 
-std::int32_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires) {
-    const auto s = ctx.block(from);
+static std::int32_t signal_from(RuleContext& ctx, BlockPos from, BlockState s, Direction toward, bool wires) {
     auto power = emitted(ctx, from, s, toward, wires);
     if (power < 15 && is_conductor(s)) power = std::max(power, strong_into(ctx, from, wires));
     return power;
+}
+
+std::int32_t signal_from(RuleContext& ctx, BlockPos from, Direction toward, bool wires) {
+    return signal_from(ctx, from, ctx.block(from), toward, wires);
+}
+
+std::int32_t diode_input(RuleContext& ctx, BlockPos from, BlockState source, Direction toward) {
+    // Dust never conducts. Its own level already includes everything a
+    // diode could read, without recomputing the connected sides.
+    if (source.is(BlockType::redstone_wire)) return source.level();
+    return signal_from(ctx, from, source, toward, true);
 }
 
 std::uint8_t best_neighbor_signal(RuleContext& ctx, BlockPos pos, bool wires) {

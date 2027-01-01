@@ -112,6 +112,38 @@ CIRCUIT_TEST("replacing a hopper in a still ticking column reverses competition 
     }
 }
 
+CIRCUIT_TEST("a comparator subtracts side dust from a full hopper through stone") {
+    // comparator_signal, including the change to compare mode.
+    const BlockPos source{0, 0, 7}, reader{2, 0, 7}, lever{2, 0, 3};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0), SetGameRule{"randomTickSpeed", 0}});
+        std::vector<CommandBody> build;
+        for (int z = 3; z <= 7; ++z) build.push_back(place({2, -1, z}, blocks::stone()));
+        for (int x = 0; x <= 4; ++x)
+            if (x != 2) build.push_back(place({x, -1, 7}, blocks::stone()));
+        build.push_back(place(source, blocks::hopper()));
+        build.push_back(place({1, 0, 7}, blocks::stone()));
+        build.push_back(place(reader, blocks::comparator(Direction::east, true)));
+        for (int x : {3, 4}) build.push_back(place({x, 0, 7}, blocks::wire()));
+        for (int z : {6, 5, 4}) build.push_back(place({2, 0, z}, blocks::wire()));
+        build.push_back(place(lever, blocks::lever()));
+        run.step(std::move(build));
+        std::vector<CommandBody> fill;
+        for (std::uint8_t i = 0; i < 5; ++i) fill.push_back(insert(source, i, items::stone, 64));
+        run.step(std::move(fill));
+        const auto output = [](const WorldDump& state, int level) {
+            require(state_at(state, {3, 0, 7}).level() == level && state_at(state, {4, 0, 7}).level() == level - 1,
+                    "power at both output wires");
+        };
+        output(run.step(), 15);
+        run.step();
+        run.step({use_lever(lever)});
+        output(run.step(), 2);
+        output(run.step({use_block(reader)}), 15);
+    }
+}
+
 CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
     for (auto version : versions) {
         for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),

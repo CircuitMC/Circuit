@@ -13,8 +13,6 @@ constexpr std::array<Direction, 4> plane{Direction::north, Direction::east, Dire
 constexpr std::array<Direction, 6> all_in_order{Direction::down, Direction::up, Direction::north,
                                                 Direction::south, Direction::west, Direction::east};
 
-std::uint8_t wire_power(BlockState s) { return s.is(BlockType::redstone_wire) ? s.level() : 0; }
-
 // Blocks dust connects to on side `d` (from the dust): other dust always;
 // repeaters along their axis, an observer whose output faces the dust, and the
 // other sources on every side. Without a side (a step), only dust.
@@ -102,14 +100,6 @@ std::int8_t repeater_priority(RuleContext& ctx, BlockPos pos, BlockState s) {
 // The turn-off scheduled by pulse extension is not raised for a diode in front.
 constexpr std::int8_t pulse_end_priority = -2;
 } // namespace
-
-std::int32_t diode_input(RuleContext& ctx, BlockPos pos, BlockState s) {
-    const auto behind = pos.relative(contracts::opposite(s.facing()));
-    const auto power = signal_from(ctx, behind, s.facing());
-    if (power >= 15) return power;
-    // Diodes read dust behind them whatever its shape.
-    return std::max<std::int32_t>(power, wire_power(ctx.block(behind)));
-}
 
 bool is_dot(BlockState s) {
     return s.is(BlockType::redstone_wire) && std::ranges::none_of(plane, [&](Direction d) { return s.wire_connected(d); });
@@ -244,7 +234,10 @@ bool feeds_diode(RuleContext& ctx, BlockPos pos, BlockState s) {
         && front.facing() != contracts::opposite(s.facing());
 }
 
-bool repeater_input(RuleContext& ctx, BlockPos pos, BlockState s) { return diode_input(ctx, pos, s) > 0; }
+bool repeater_input(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const auto behind = pos.relative(contracts::opposite(s.facing()));
+    return diode_input(ctx, behind, ctx.block(behind), s.facing()) > 0;
+}
 
 bool repeater_locked_now(RuleContext& ctx, BlockPos pos, BlockState s) {
     for (const auto side : {contracts::clockwise(s.facing()), contracts::counter_clockwise(s.facing())}) {
