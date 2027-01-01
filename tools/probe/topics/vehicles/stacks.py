@@ -17,7 +17,7 @@ YOUNG = {"Age:-24000": ("cow", "pig", "chicken", "sheep", "horse", "donkey", "mu
                         "skeleton_horse", "zombie_horse", "villager", "happy_ghast", "dolphin", "squid", "glow_squid", "trader_llama", "frog"),
          "IsBaby:1b": ("zombie", "husk", "drowned", "zombie_villager", "zombified_piglin", "piglin", "zoglin")}
 KEYS = ("id", "Pos", "Motion", "OnGround", "fall_distance", "FallDistance", "Health", "HurtTime", "DeathTime", "PortalCooldown", "Tags")
-STILL = "NoAI:1b,Silent:1b"
+STILL = "NoAI:1b"
 
 
 def tree(entity):
@@ -111,9 +111,9 @@ def run(context):
             result.append(context.film.record(ticks, free, [command]))
         return result
 
-    still = "NoAI:1b,Silent:1b"
+    still = "NoAI:1b"
     context.case("a fall of eight blocks", lambda: tower(40, f"pig{{{still}", f"chicken{{{still}", f"zombie{{{still}", at="8.5 -52 8.5", then=["time set noon"]))
-    context.case("a push", lambda: tower(20, "pig{Silent:1b,Attributes:[{id:\"minecraft:movement_speed\",base:0d}]", f"cow{{{still}", then=["data merge entity @e[tag=level0,limit=1] {Motion:[0.6d,0.4d,0.2d]}"]))
+    context.case("a push", lambda: tower(20, "pig{Attributes:[{id:\"minecraft:movement_speed\",base:0d}]", f"cow{{{still}", then=["data merge entity @e[tag=level0,limit=1] {Motion:[0.6d,0.4d,0.2d]}"]))
     context.case("the carrier dies", lambda: tower(24, f"pig{{{still}", f"cow{{{still}", f"sheep{{{still}", then=["kill @e[tag=level0]"]))
     context.case("the middle dies", lambda: tower(24, f"pig{{{still}", f"cow{{{still}", f"sheep{{{still}", then=["kill @e[tag=level1]"]))
     context.case("the rider dies", lambda: tower(24, f"pig{{{still}", f"cow{{{still}", then=["kill @e[tag=level1]"]))

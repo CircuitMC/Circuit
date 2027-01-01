@@ -46,11 +46,11 @@ def run(context):
 
     def cart(i, kind, x, z):
         s.setup(f"fill {x} -60 {z} {x + 5} -60 {z} rail[shape=east_west]",
-                f"?summon {kind} {x + 3}.5 -60 {z}.5 {{NoAI:1b,Silent:1b,Tags:[k{i}]{',' + STILL[kind] if kind in STILL else ''}}}",
+                f"?summon {kind} {x + 3}.5 -60 {z}.5 {{NoAI:1b,Tags:[k{i}]{',' + STILL[kind] if kind in STILL else ''}}}",
                 f"summon minecart {x}.5 -59.9375 {z}.5 {{Motion:[.39d,0d,0d],Tags:[h{i}]}}")
 
     def boat(i, kind, x, z):
-        s.setup(f"?summon {kind} {x + 1}.5 -60 {z}.5 {{NoAI:1b,Silent:1b,Tags:[k{i}]{',' + STILL[kind] if kind in STILL else ''}}}",
+        s.setup(f"?summon {kind} {x + 1}.5 -60 {z}.5 {{NoAI:1b,Tags:[k{i}]{',' + STILL[kind] if kind in STILL else ''}}}",
                 f"summon oak_boat {x + .5 + .2} -60 {z}.5 {{Tags:[h{i}]}}")
     context.case("a cart rolls into every kind", lambda: meet("minecart", kinds, cart))
     context.case("a boat lies beside every kind", lambda: meet("oak_boat", kinds, boat))

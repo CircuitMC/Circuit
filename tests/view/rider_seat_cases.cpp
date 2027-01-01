@@ -8,7 +8,7 @@
 
 namespace circuit::test::avatar {
 namespace {
-constexpr std::string_view still = "NoAI:1b,Silent:1b";
+constexpr std::string_view still = "NoAI:1b";
 
 // The `summon` data of a name in the recording: the kind and what sets it apart.
 std::pair<std::string, std::string> recorded_body(const std::string& name) {

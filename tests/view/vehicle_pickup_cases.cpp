@@ -40,7 +40,7 @@ CIRCUIT_TEST("carts and boats take aboard what they take on the official servers
             const auto more = needs.find(kind);
             const auto riders = rider == "-" ? std::string{} : ",Passengers:[{id:" + rider + ",NoAI:1b}]";
             // Both in one tick: the cart rolls at once.
-            t->h->command(std::format("summon {} {} 4 8.5 {{NoAI:1b,Silent:1b,Tags:[body]{}{}}}", kind, cart ? 7.5 : 5.5,
+            t->h->command(std::format("summon {} {} 4 8.5 {{NoAI:1b,Tags:[body]{}{}}}", kind, cart ? 7.5 : 5.5,
                                       more == needs.end() ? "" : more->second, riders));
             t->h->command(std::format("summon {} {} {} 8.5 {{{}Tags:[hull]}}", hull, cart ? 4.5 : 4.7, cart ? 4.0625 : 4., cart ? "Motion:[.39d,0d,0d]," : ""));
             t->ticks(13);

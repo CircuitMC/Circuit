@@ -16,12 +16,12 @@ SHOTS = {
     "wither_skull": "acceleration_power:0d", "dragon_fireball": "acceleration_power:0d", "shulker_bullet": "Steps:0", "llama_spit": "",
     "wind_charge": "acceleration_power:0d", "breeze_wind_charge": "acceleration_power:0d",
     "firework_rocket": "ShotAtAngle:1b,LifeTime:40,FireworksItem:{id:firework_rocket,count:1,components:{fireworks:{explosions:[{shape:star,colors:[I;255]}]}}}"}
-STILL = "NoAI:1b,Silent:1b"
+STILL = "NoAI:1b"
 TARGETS = {**{kind: (height, STILL) for kind, height in {
     "cow": 1.4, "zombie": 1.95, "skeleton": 1.99, "spider": .9, "enderman": 2.9, "blaze": 1.8, "witch": 1.95, "breeze": 1.77, "shulker": 1.0,
     "iron_golem": 2.7, "snow_golem": 1.9, "villager": 1.95, "creeper": 1.7, "ghast": 4.0, "wither_skeleton": 2.4, "phantom": .5, "magma_cube": .52,
     "turtle": .4, "armadillo": .65, "allay": .6, "bee": .6, "chicken": .7, "horse": 1.6, "zombified_piglin": 1.95, "drowned": 1.95}.items()},
-    "creaking": (2.7, STILL), "wither": (3.5, "NoAI:1b,Silent:1b,Invul:0"), "ender_dragon": (8.0, "NoAI:1b"),
+    "creaking": (2.7, STILL), "wither": (3.5, "NoAI:1b,Invul:0"), "ender_dragon": (8.0, "NoAI:1b"),
     "armor_stand": (1.975, ""), "oak_boat": (.5625, ""), "minecart": (.7, ""),
     "chest_minecart": (.7, ""), "tnt_minecart": (.7, ""), "furnace_minecart": (.7, ""),
     "tnt": (.98, "fuse:200"), "falling_block": (.98, "BlockState:{Name:sand}"),
