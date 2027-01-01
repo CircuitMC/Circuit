@@ -89,6 +89,63 @@ CIRCUIT_TEST("session transfers carry the observed End arrival packets, then wai
     }
 }
 
+net::ConnId minimal(Host& h) {
+    auto peer = h.network.connect(h.bundle.protocol);
+    net::JoinRequest request{peer, {protocol::Uuid{player.hi, player.lo}.text(), "Alice", false, {}}, "en_us", 2};
+    request.registry_layout = net::RegistryLayout::minimal;
+    h.network.admit(std::move(request));
+    return peer->id();
+}
+
+CIRCUIT_TEST("the fallback Overworld type has local ID zero on login and respawn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {}).value());
+        for (auto& r : data->registries)
+            if (r.registry == "minecraft:dimension_type") std::swap(r.entries.at(0), r.entries.at(1));
+        Host h(version, portal_rules, nullptr, 0, false, data);
+        h.id = minimal(h);
+        h.confirm(1);
+        h.tick();
+        auto j = info(h, level);
+        require(h.selected({h.packet("login")}) == std::vector<Bytes>{h.wire.join_game(j)}, "local Overworld on arrival");
+        h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        j.last_death = server::Wire::JoinGame::DeathLocation{level, {0, 0, 0}};
+        require(h.selected({h.packet("respawn")}) == std::vector<Bytes>{h.wire.respawn(j)}, "same table after death");
+    }
+}
+
+CIRCUIT_TEST("a minimal registry cannot enter the End or displace a player already there") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1);
+        h.id = minimal(h);
+        h.confirm(1);
+        h.tick();
+        h.tick({place({}, registry_block("end_portal"))});
+        h.tick();
+        require(h.engine->player(player)->avatar->dimension == end_world && !h.sessions.find(h.id) &&
+                h.network.delivered(h.id).kicked && h.selected({h.packet("respawn")}).empty(),
+                "preserve the crossing without sending an unknown dimension type");
+        h.tick();
+        const auto away = h.engine->dump();
+        require(away.level(end_world).presences.empty() && std::ranges::none_of(away.tickets, [](const auto& t) {
+                    return t.type == TicketType::player_loading || t.type == TicketType::player_simulation;
+                }), "release the old session");
+        h.join();
+        h.tick();
+        home(h, end_world);
+        const auto next = h.sessions.next_ticket();
+        const auto duplicate = minimal(h);
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto& rejected = h.network.delivered(duplicate);
+        require(rejected.kicked && rejected.frames.empty() && !h.queue.size() && h.sessions.next_ticket() == next &&
+                h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "refuse before displacing the standard peer");
+    }
+}
+
 CIRCUIT_TEST("saved dimension, cooldown, death location and player inputs survive a live reconnect") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (auto d : {level, underworld, end_world}) {

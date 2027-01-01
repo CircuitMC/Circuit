@@ -401,7 +401,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     std::optional<gameplay::PlayerAvatar> saved;
     if (avatars()) {
         if (inventory) saved = inventory->avatar;
-        if (saved && !projects(saved->dimension)) {
+        // The fallback sends just the Overworld type, at local index zero.
+        if (saved && (!projects(saved->dimension) ||
+                      (saved->dimension != level && request.registry_layout == net::RegistryLayout::minimal))) {
             out.kick(id, "This saved player needs a dimension transfer");
             return;
         }
@@ -506,7 +508,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.presence_dirty = false;
     }
 
-    auto login = player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr);
+    const auto overworld = request.registry_layout == net::RegistryLayout::standard ? dimension_type_ : 0;
+    auto login = player_level(bundle_, config_, overworld, p, saved ? &*saved : nullptr);
     if (config_.chunk_projection == ChunkProjection::current) {
         login.reduced_debug_info = rule_set("reducedDebugInfo");
         login.respawn_screen = !rule_set("doImmediateRespawn");
@@ -840,7 +843,8 @@ void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::opt
 bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, const runtime::Engine& engine,
                                net::Outbox& out, bool respawn) {
     const auto from = p.dimension;
-    if (!projects(avatar.dimension) || !relocate_camera(p, avatar.position, avatar.dimension)) return false;
+    if (!projects(avatar.dimension) || !view_.columns().standard_registry(p.id) ||
+        !relocate_camera(p, avatar.position, avatar.dimension)) return false;
     // Ticket IDs are global. Admit both removals and the new pair as
     // one group even when the destination has the same chunk coordinate.
     auto& c = clients_.at(p.id);
