@@ -438,12 +438,17 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
     slots.reserve(w.size());
     const auto add = [&](const auto& items) { for (const auto& item : items) slots.push_back(stack(item)); };
     std::vector<std::int32_t> data;
+    const bool spectated = p.profile.game_mode == 3; // shows no choice (menus/workshops)
     switch (w.menu) {
     case 12: add(inv.table); break;
-    case 24: add(inv.cutter); data = {inv.cutter_recipe}; break;
-    case 21: add(inv.smith); break;
+    case 24: add(inv.cutter); data = {spectated ? 0 : inv.cutter_recipe}; break;
+    case 21:
+        add(inv.smith);
+        // The arrow is crossed out when three inputs make nothing.
+        data = {std::ranges::none_of(std::span(inv.smith).first(3), &ItemStack::empty) && inv.smith[3].empty()};
+        break;
     case 15: add(inv.grind); break;
-    case 18: add(inv.loom); data = {inv.loom_pattern}; break;
+    case 18: add(inv.loom); data = {spectated ? 0 : inv.loom_pattern}; break;
     case 8: add(inv.anvil); data = {inv.anvil_cost}; break;
     case 13:
         add(inv.enchant);
@@ -536,6 +541,7 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
             if (i < w.remote.size()) w.remote[i].reset();
             else w.carried.reset();
         }
+        w.data.fill({}); // the properties follow the contents again
         w.resync = false;
     } else {
         const auto update = [&](std::size_t i) {

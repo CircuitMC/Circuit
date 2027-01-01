@@ -63,6 +63,9 @@ public:
     gameplay::WorldDump dump() const override { invalid(); }
     runtime::Globals globals() const override { invalid(); }
     const gameplay::MapData* map(std::int32_t id) const override { return ctx.peek_map(id); }
+    std::optional<gameplay::RandomSequence> random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
+        return ctx.preview_random_sequence(id, hash);
+    }
     const runtime::ChangeFeed& changes() const override { invalid(); }
     const std::vector<TraceRecord>& events() const override { invalid(); }
     const runtime::PersistenceChanges& persistence() const override { invalid(); }
@@ -663,6 +666,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    caller.inventory_data = world.data();
     const auto menu = [&]() -> const view::CommandHelp& {
         if (!codecs.help) {
             view::ExtraCommands all;

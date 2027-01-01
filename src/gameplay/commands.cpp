@@ -413,7 +413,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerHitBlock& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::ResolveLoot& c) {
-    if (ctx.bundle().rules->id != contracts::portal_rules || !c.expected_seed)
+    if (ctx.bundle().rules->id != contracts::portal_rules)
         return std::unexpected(ErrorCode::invalid_argument);
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto* be = ctx.peek_block_entity(c.pos);
@@ -435,7 +435,7 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
     detail::LootCharts charts;
     RewardContext env;
     if (be->loot) charts.bind(env, ctx, c.pos);
-    auto opened = be->loot ? detail::bonus_contents(ctx.data(), be->loot, be->slots.size(), &env) : std::vector<ItemStack>{};
+    auto opened = be->loot ? charts.open(ctx, be->loot, be->slots.size(), env) : std::vector<ItemStack>{};
     const auto existing = be->loot ? opened[c.slot] : be->slots[c.slot];
     auto after = c.stack;
     if (c.replace) {

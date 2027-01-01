@@ -61,6 +61,8 @@
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
+#include <circuit/gameplay/sequence_hash.hpp>
 #include <circuit/gameplay/enchantment_names.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
@@ -2248,6 +2250,29 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     return std::move(**entry);
 }
 
+// The sequences that seedless containers advanced so far in one command.
+using Revealed = std::map<std::string, gameplay::RandomSequence>;
+
+// Fill a sealed container as its first use will. False without its table.
+bool reveal(const CommandSource& source, gameplay::BlockEntity& box, Revealed& revealed) {
+    using namespace gameplay;
+    const auto* data = source.inventory_data;
+    if (!box.valid_loot() || !can_open_loot(data, box.loot)) return false;
+    if (box.loot.seed) {
+        box.slots = detail::bonus_contents(data, box.loot, box.slots.size());
+        return true;
+    }
+    const auto key = detail::shared_sequence(data, box.loot);
+    if (key.empty()) return false; // the level's own stream is not readable here
+    const auto known = revealed.find(key);
+    RewardRandom draws;
+    draws.named = known != revealed.end() ? known->second : source.engine.random_sequence(key, sequence_id_hash(key));
+    if (!draws.named) return false;
+    box.slots = detail::reward_contents(data, box.loot, box.slots.size(), draws);
+    revealed.insert_or_assign(key, *draws.named);
+    return true;
+}
+
 // An absent result, a failed command and a successful zero are distinct.
 // A pending placement supplies its own callbacks at commit.
 struct FunctionExit {
@@ -2341,6 +2366,7 @@ struct Plan {
     std::size_t block_data_writes{};
     std::vector<std::variant<Region, SetDayTime, SetWeather, Template, ScoreMutation, CommandStorage, Deferred, Opening, Spawn, BlockEdit>> changes{};
     std::map<std::pair<DimensionId, BlockPos>, std::vector<ItemStack>> opened{};
+    Revealed revealed{};
 
     void project_opening(gameplay::BlockEntity& box, DimensionId level, BlockPos at) const {
         if (box.program) {
@@ -2650,9 +2676,8 @@ struct Plan {
             project_opening(*box, frame.level, at);
             if (std::cmp_less(test.range.first, box->slots.size())) {
                 if (box->loot) {
-                    if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+                    if (!reveal(source, *box, revealed))
                         return std::unexpected("The sealed inventory needs its loot table.");
-                    box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
                     opened.emplace(std::pair{frame.level, at}, box->slots);
                     changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
                     ++report.admissions;
@@ -4826,9 +4851,8 @@ struct Plan {
         }
         project_opening(*box, frame.level, at);
         if (box->loot) {
-            if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+            if (!reveal(source, *box, revealed))
                 return std::unexpected("The sealed inventory needs its loot table.");
-            box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
             if (!destination) {
                 changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
                 ++report.admissions;
@@ -6433,6 +6457,8 @@ struct Plan {
 };
 } // namespace
 
+bool settled_blocks(const CommandSource& source, const CommandQueue& queue) { return readable(source, queue); }
+
 std::optional<BlockPos> container_position(std::span<const std::string_view> position,
                                            const CommandSource& source, const CommandQueue& queue) {
     const auto& bundle = source.bundle;
@@ -6465,8 +6491,8 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
                                                     "commands.item.source.no_such_slot"});
     std::optional<ResolveLoot> opens;
     if (contents->loot && !destination) {
-        if (!contents->valid_loot() || !gameplay::can_open_loot(source.inventory_data, contents->loot)) return std::unexpected(Error{});
-        contents->slots = gameplay::detail::bonus_contents(source.inventory_data, contents->loot, contents->slots.size());
+        Revealed draws;
+        if (!reveal(source, *contents, draws)) return std::unexpected(Error{});
         opens = ResolveLoot{at, contents->loot.seed};
     }
     return ContainerSlot{at, std::move(contents->slots[slot]), opens};

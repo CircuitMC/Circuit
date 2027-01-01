@@ -24,9 +24,10 @@ CIRCUIT_TEST("bonus chest inspection tag 135 binds one reveal to its seed and di
         require(!decode_tick_input(altered), "unknown dimension");
         altered = bytes;
         std::fill(altered.end() - 8, altered.end(), std::byte{});
-        require(!decode_tick_input(altered), "missing seed");
+        input.commands.front().body = ResolveLoot{{-13, 72, 5}, 0};
+        require(decode_tick_input(altered) == input, "a seal without a seed");
         CommandQueue queue;
-        require(!queue.admit(ResolveLoot{{}, 0}, dim) && queue.drain().empty(), "no wildcard seed");
+        require(queue.admit(ResolveLoot{{}, 0}, dim).has_value() && queue.drain().size() == 1, "admitted as seen");
     }
 }
 } // namespace

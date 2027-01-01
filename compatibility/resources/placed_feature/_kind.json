@@ -1,0 +1,13 @@
+{
+  "defaults": {
+    "impl": "partial",
+    "evidence": "none",
+    "note": "The generator reads every feature of the built-in pack that its biomes place. Recorded placements cover some of them."
+  },
+  "classification": [
+    [
+      "V09",
+      ".*"
+    ]
+  ]
+}

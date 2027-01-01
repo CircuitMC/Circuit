@@ -104,7 +104,8 @@
 // Named tables (168, v15) extend deferred loot (159). Discriminator
 // two carries a signed seed and an identifier on a chest or barrel.
 // Deferred loot (159, v15) appends the table discriminator to each chest.
-// A sealed spawn bonus chest also stores its nonzero signed loot seed.
+// A sealed spawn bonus chest also stores its signed loot seed. Zero draws
+// from the table's own sequence at the first use.
 // Ground roaming (158, v15) retains an active land destination, the local
 // start tick and a cached heading. Real entity unloads clear this goal.
 // Jukeboxes (157, v15) add a typed one-slot inventory and a signed

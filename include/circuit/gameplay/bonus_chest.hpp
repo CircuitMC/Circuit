@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <cstddef>
+#include <string>
 #include <vector>
 
 namespace circuit::gameplay {
@@ -27,6 +28,9 @@ namespace detail {
 [[nodiscard]] std::vector<contracts::ItemStack> reward_contents(const GameData* data, const DeferredLoot& loot,
                                                                 std::size_t capacity, RewardRandom& draws,
                                                                 const RewardContext* = nullptr);
+// The sequence a sealed inventory without a seed draws from, empty for a
+// table that uses the level's own stream.
+[[nodiscard]] std::string shared_sequence(const GameData* data, const DeferredLoot& loot);
 void open_bonus(RuleContext& ctx, contracts::BlockPos pos);
 } // namespace detail
 

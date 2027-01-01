@@ -60,7 +60,7 @@ ItemStack preview(RuleContext& ctx, BlockPos pos, const BlockEntity* be, LootCha
     if (!be->loot) return be->slots.front();
     RewardContext env;
     charts.bind(env, ctx, pos);
-    return bonus_contents(ctx.data(), be->loot, 1, &env).front();
+    return charts.open(ctx, be->loot, 1, env).front();
 }
 } // namespace
 

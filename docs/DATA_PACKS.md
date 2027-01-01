@@ -205,7 +205,7 @@ The server uses this converter for a selected experiment. A report alone cannot 
   - stonecutting;
   - smithing.
 
-  As in the target version, a recipe that fails is skipped; the report lists why. Transmute results are item ids in 1.21.4 and stack templates in 1.21.8, and 1.21.8 trims name their pattern. All 1,407 recipes of 1.21.8 and 1,370 of 1.21.4 are valid. The shaped, shapeless and transmute recipes are used by the player's 2x2 crafting grid (see [simulation](SIMULATION.md)): 984 in 1.21.8 and 948 in 1.21.4. The twelve special recipes are made too (repairing, armor dye, banner copying, shield decoration, firework stars, firework rockets, star fades, book and map cloning, map extending, tipped arrows and decorated pots). Recipes whose results carry components (suspicious stews) are valid but make nothing yet.
+  As in the target version, a recipe that fails is skipped; the report lists why. Transmute results are item ids in 1.21.4 and stack templates in 1.21.8, and 1.21.8 trims name their pattern. All 1,407 recipes of 1.21.8 and 1,370 of 1.21.4 are valid. The shaped, shapeless and transmute recipes are used by the player's 2x2 crafting grid (see [simulation](SIMULATION.md)): 1,000 in 1.21.8 and 964 in 1.21.4, the 16 suspicious stews included. The twelve special recipes are made too (repairing, armor dye, banner copying, shield decoration, firework stars, firework rockets, star fades, book and map cloning, map extending, tipped arrows and decorated pots). Recipes whose results carry components (suspicious stews) are valid but make nothing yet.
 
 An advancement whose title, description or icon carries text or a name that clients cannot read is skipped, and so is a recipe that names a malformed tag in the recipe book.
 

@@ -3713,10 +3713,10 @@ private:
                 if (be.find("LootTable") || be.find("LootTableSeed")) {
                     const auto table = text(be, "LootTable");
                     const auto* seed = child(be, "LootTableSeed", TagType::long_);
-                    if (be.find("item") || !table || !seed || !seed->integer() || !options_.entity_namespace) return {};
+                    if (be.find("item") || !table || (be.find("LootTableSeed") && !seed) || !options_.entity_namespace) return {};
                     const auto* data = options_.loot_data;
                     if (!data && options_.players) data = options_.players->game;
-                    box.loot = {gameplay::DeferredLoot::Table::named, seed->integer(), *table};
+                    box.loot = {gameplay::DeferredLoot::Table::named, seed ? seed->integer() : 0, *table};
                     if (!gameplay::can_open_loot(data, box.loot)) return {};
                 }
                 if (!box.valid_pot()) return {};
@@ -3833,15 +3833,7 @@ private:
             if (!options_.entity_namespace || !(chest || barrel || hopper || box || device) ||
                 !table || (be.find("LootTableSeed") && !seed))
                 return std::unexpected(where + ": unsupported deferred loot table, seed or host");
-            // Without a seed the contents are drawn when it is opened. Draw the
-            // seed now, from the world and the position.
-            auto drawn = seed ? seed->integer() : 0;
-            if (!drawn) {
-                const auto mix = [](std::uint64_t v) { return (v ^ (v >> 31)) * 0x9e3779b97f4a7c15ULL; };
-                drawn = static_cast<std::int64_t>(mix(mix(mix(report().seed + static_cast<std::uint32_t>(pos.x)) +
-                                                          static_cast<std::uint32_t>(pos.y)) + static_cast<std::uint32_t>(pos.z)) | 1U);
-                note(std::format("{} {} {}: a loot seed was drawn for {}", pos.x, pos.y, pos.z, id));
-            }
+            const auto drawn = seed ? seed->integer() : 0;
             for (const auto& key : be.keys()) {
                 if (key == "id" || key == "x" || key == "y" || key == "z" ||
                     key == "LootTable" || key == "LootTableSeed" || (hopper && key == "TransferCooldown")) continue;
@@ -6463,7 +6455,7 @@ private:
             auto box = placed_block(block);
             if (be.loot) {
                 box.set("LootTable", Tag::string(std::string(be.loot.id())));
-                box.set("LootTableSeed", Tag::long_(be.loot.seed));
+                if (be.loot.seed) box.set("LootTableSeed", Tag::long_(be.loot.seed));
             }
             if (*be.pot_sherds != gameplay::brick_sides) {
                 auto faces = Tag::list(TagType::string);
@@ -6521,7 +6513,7 @@ private:
         const auto inventory = [&] {
             if (be.loot) {
                 t.set("LootTable", Tag::string(std::string(be.loot.id())));
-                t.set("LootTableSeed", Tag::long_(be.loot.seed));
+                if (be.loot.seed) t.set("LootTableSeed", Tag::long_(be.loot.seed));
             } else t.set("Items", items(be.slots));
         };
         switch (be.kind) {

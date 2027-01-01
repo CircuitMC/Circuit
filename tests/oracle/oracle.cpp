@@ -639,7 +639,7 @@ public:
 
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
-        const auto& streams = o_.at(dimension()).sequences;
+        const auto& streams = o_.at(DimensionId::overworld).sequences; // shared by all dimensions
         if (const auto it = streams.find(id); it != streams.end()) return it->second;
         return gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_);
     }
@@ -671,9 +671,10 @@ public:
     }
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return o_.interpreter_ ? &o_.running_ : nullptr; }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
-        auto it = lv().sequences.find(id);
-        if (it == lv().sequences.end())
-            it = lv().sequences.emplace(id, gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_)).first;
+        auto& streams = o_.at(DimensionId::overworld).sequences;
+        auto it = streams.find(id);
+        if (it == streams.end())
+            it = streams.emplace(id, gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_)).first;
         return it->second;
     }
 

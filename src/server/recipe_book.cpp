@@ -132,19 +132,9 @@ public:
             for (const auto& [name, value] : components->members()) {
                 const auto type = codec_->type_id(with_namespace(name));
                 if (with_namespace(name) != "minecraft:suspicious_stew_effects" || !type || value.kind() != Json::Kind::array) continue;
-                protocol::Writer w;
-                w.varint(static_cast<std::int32_t>(value.items().size()));
-                for (const auto& e : value.items()) {
-                    const auto* id = e.string("id");
-                    // Suspicious stews' results name effects by their registry id.
-                    const auto effect = id ? gameplay::effects::id(with_namespace(*id)) : std::nullopt;
-                    if (!effect) throw Bad{};
-                    const auto* duration = e.find("duration");
-                    w.varint(*effect)
-                        .varint(duration && duration->kind() == Json::Kind::number ? static_cast<std::int32_t>(duration->as_number()) : 160);
-                }
-                const auto bytes = w.take();
-                out.stack.components = contracts::ComponentPatch::make(protocol_, {{*type, {bytes.begin(), bytes.end()}}}, {}, {});
+                auto effects = stew_effects(value);
+                if (!effects) throw Bad{};
+                out.stack.components = contracts::ComponentPatch::make(protocol_, {{*type, std::move(*effects)}}, {}, {});
             }
         return out;
     }
