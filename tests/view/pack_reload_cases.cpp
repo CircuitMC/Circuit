@@ -196,6 +196,31 @@ CIRCUIT_TEST("broken reward overrides mask lower files at startup and on pack re
     }
 }
 
+CIRCUIT_TEST("a malformed advancement replacement masks the lower definition on 1.21.4") {
+    const Packs files;
+    const auto config = files.config("java-1.21.4");
+    constexpr auto lower = R"({"criteria":{"a":{"trigger":"minecraft:impossible"}}})";
+    constexpr auto upper = R"({"criteria":{"a":{"trigger":"minecraft:impossible"},"b_two":{"trigger":"minecraft:impossible"}}})";
+    constexpr auto path = "more/data/t/advancement/value.json";
+    files.write("base/data/t/advancement/value.json", lower);
+    files.write("more/data/t/advancement/other.json", lower);
+    files.write(path, upper);
+    const auto active = app::load_world_data(config);
+    const auto& original = *active->recipe_book;
+    require(original.advancements.at(original.advancement_ids.at("t:value")).criteria.size() == 2, "upper definition");
+    files.write(path, "{");
+    const auto broken = server::reload_data(config.bundle(), config.packs, *active).value();
+    const auto again = server::reload_data(config.bundle(), config.packs, *broken).value();
+    for (const auto& data : {broken, again}) {
+        const auto& ids = data->recipe_book->advancement_ids;
+        require(!ids.contains("t:value") && ids.contains("t:other"), "only the malformed advancement disappears");
+    }
+    files.write(path, upper);
+    const auto fixed = server::reload_data(config.bundle(), config.packs, *again).value();
+    const auto& book = *fixed->recipe_book;
+    require(book.advancements.at(book.advancement_ids.at("t:value")).criteria.size() == 2, "repair the override");
+}
+
 CIRCUIT_TEST("unsupported pack functions and conditions fail reload with a Circuit diagnostic") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;
