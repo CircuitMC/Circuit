@@ -305,8 +305,15 @@ CIRCUIT_TEST("ender pearl witnesses hear the wound and see the death before the 
                                   "only the owner gets an absolute position");
             require(take(h.packet("damage_event")) == h.wire.damage_event(owner, 8), "one sourceless pearl wound");
             if (witness)
-                require(take(h.packet("sound")) == h.wire.player_sound(lethal ? Sound::death : Sound::hurt, ball.position, 1, 1, 1),
-                        "only the observer hears pain");
+            {
+                // The voice varies by a fifth around its pitch; the seed follows it.
+                const auto& pain = take(h.packet("sound"));
+                const auto expected = h.wire.player_sound(lethal ? Sound::death : Sound::hurt, ball.position, 1, 1, 0);
+                protocol::Reader tail(std::span<const std::byte>(pain).last(12));
+                const auto voice = tail.f32().value();
+                require(pain.size() == expected.size() && std::ranges::equal(std::span(pain).first(pain.size() - 12), std::span(expected).first(pain.size() - 12)) &&
+                        voice > .79f && voice < 1.21f, "only the observer hears pain");
+            }
             if (lethal) {
                 if (!witness) require(fall(take(h.packet("player_combat_kill"))), "fall translation on the death screen");
                 require(fall(take(h.packet("system_chat"))) && take(h.packet("entity_event")) == h.wire.entity_event(owner, 3),

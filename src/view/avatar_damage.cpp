@@ -600,7 +600,10 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
         const auto sound = [&](Sound kind) {
             auto audience = nearby(position, 16, p.dimension);
             std::erase(audience, p.id);
-            if (!audience.empty()) out.send(audience, out.share(wire_.player_sound(kind, position, 1, 1, static_cast<std::int64_t>(sound_seed_++))));
+            if (audience.empty()) return;
+            const bool voice = kind != Sound::big_fall && kind != Sound::small_fall;
+            out.send(audience, out.share(wire_.player_sound(kind, position, 1, voice ? server::voice_pitch(animal_sound_state_) : 1,
+                                                            static_cast<std::int64_t>(sound_seed_++))));
         };
         if (harm == Harm::fall) sound(flags & hurt_event::big_fall ? Sound::big_fall : Sound::small_fall);
         if (flags & hurt_event::sound_only) return;

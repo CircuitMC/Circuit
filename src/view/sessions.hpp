@@ -467,6 +467,7 @@ private:
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&,
                         const FrozenAvatarNotice* frozen = nullptr);
     void avatar_finish(Player&, net::Outbox&);
+    void footstep(const Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&);
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
     void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
