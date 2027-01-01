@@ -122,9 +122,7 @@ void bodies(const std::string& name, bool modern) {
     require(compared && !failed, std::format("{}: {} of {} tags differ{}", name, failed, compared, failures));
 }
 
-CIRCUIT_TEST("a summon and a merge keep the tags of every type of entity") {
-    bodies("talk_bodies-1.21.4", false);
-    bodies("talk_bodies-1.21.8", true);
-}
+CIRCUIT_TEST("a summon and a merge keep the tags of every type of entity (1.21.4)") { bodies("talk_bodies-1.21.4", false); }
+CIRCUIT_TEST("a summon and a merge keep the tags of every type of entity (1.21.8)") { bodies("talk_bodies-1.21.8", true); }
 } // namespace
 } // namespace circuit::test::exchange
