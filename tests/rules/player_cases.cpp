@@ -243,7 +243,8 @@ CIRCUIT_TEST("avatar: soft blocks shorten a fall and dripstone makes it worse") 
         // move of nothing (survival/landings).
         struct Row { std::string_view block; float eleven, eighteen; };
         const Row rows[] = {{"stone", 12, 5}, {"hay_block", old ? 18.f : 19.f, 17}, {"honey_block", old ? 18.f : 19.f, 17},
-                            {"red_bed", old ? 17.f : 18.f, 14}, {"white_wool", 12, 5}};
+                            {"red_bed", old ? 17.f : 18.f, 14}, {"white_wool", 12, 5},
+                            {"slime_block", 20, 20}};
         for (const auto& row : rows) for (const bool far : {false, true}) for (const bool sneaking : {false, true}) {
             Scene s(b);
             s.blocks[{0, 63, 0}] = s.block_named(row.block);
