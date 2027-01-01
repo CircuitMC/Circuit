@@ -31,7 +31,7 @@ def bare(s, reach=19):
 def opening(s, level, position):
     """Every portal cell of the plane in which the body stands, as its corner, size and axis."""
     x, y, z = map(math.floor, position)
-    cells = [(a, b, c, axis) for axis in "xz" for b in range(y - 4, y + 5) for d in range(-4, 5)
+    cells = [(a, b, c, axis) for axis in "xz" for b in range(max(y - 4, 0 if level == "the_nether" else -64), y + 5) for d in range(-4, 5)
              for a, c in [(x + d, z) if axis == "x" else (x, z + d)]]
     rows = s.answers([f"execute in minecraft:{level} if block {a} {b} {c} nether_portal[axis={axis}]"
                       for a, b, c, axis in cells], asking=True)

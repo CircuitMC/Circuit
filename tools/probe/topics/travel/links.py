@@ -73,6 +73,7 @@ def run(context):
         for px, pz in exits:
             s.load(px - 16, pz - 16, px + 16, pz + 16)
             frame(s, px, 90, pz)
+        load(s, "the_nether", x - 16, z - 16, x + 16, z + 16)
         frame(s, x, 64, z, level="the_nether")
         return through(s, x + 1.0, 64.25, z + .5, turns=4, level="the_nether", to="overworld")
     for i, d in enumerate((127, 128, 129)):

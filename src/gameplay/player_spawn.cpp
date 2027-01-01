@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "animal_environment.hpp"
 #include "boat.hpp"
 #include "player_spawn.hpp"
-#include "focus.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
@@ -149,17 +149,28 @@ void begin_sleep(RuleContext& ctx, PlayerKey key, BlockPos head, BlockPos foot) 
     report_sleep(ctx, key, head, true, true);
 }
 
-// A monster within eight blocks to the side and five above or below keeps a
-// player awake, walls or not. A zombified piglin only does while it is angry
-// with that player.
-bool guarded(RuleContext& ctx, PlayerKey key, BlockPos head) {
-    const Vec3 at{head.x + .5, double(head.y), head.z + .5};
-    for (const auto id : entities_intersecting(ctx, {at.x - 8, at.y - 5, at.z - 8, at.x + 8, at.y + 5, at.z + 8})) {
-        const auto* e = ctx.peek_entity(id);
-        if (!e || !focus::monster(*e)) continue;
-        if (e->kind == EntityKind::zombified_piglin && e->piglin().angry_at != key) continue;
-        return true;
+// Which creatures keep a player out of bed (both official servers, travel/neighbors).
+// Slimes, ghasts, hoglins, phantoms and shulkers do not, and a zombified
+// piglin does only while it is angry with that player.
+bool keeps_awake(const Entity& e, PlayerKey key) {
+    using enum EntityKind;
+    switch (e.kind) {
+    case zombified_piglin: return e.piglin().angry_at == key;
+    case blaze: case bogged: case breeze: case cave_spider: case creaking: case creeper: case drowned:
+    case elder_guardian: case enderman: case endermite: case evoker: case giant: case guardian: case husk:
+    case illusioner: case piglin: case piglin_brute: case pillager: case ravager: case silverfish:
+    case skeleton: case spider: case stray: case vex: case vindicator: case warden: case witch: case wither:
+    case wither_skeleton: case zoglin: case zombie: case zombie_villager: return true;
+    default: return false;
     }
+}
+
+// Their bodies count within eight blocks to the sides of the pillow's middle
+// and five above and below its floor, through walls and while they die.
+bool guarded(RuleContext& ctx, PlayerKey key, BlockPos head) {
+    const double x = head.x + .5, y = head.y, z = head.z + .5;
+    for (const auto id : entities_intersecting(ctx, {x - 8, y - 5, z - 8, x + 8, y + 5, z + 8}))
+        if (const auto* e = ctx.peek_entity(id); e && keeps_awake(*e, key)) return true;
     return false;
 }
 
@@ -216,7 +227,7 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
         else {
             for (const auto p : {foot, head}) {
                 const auto above = ctx.block(p.relative(Direction::up));
-                if (is_solid(above)) warning = spawn_feedback::obstructed;
+                if (animal::suffocating(above)) warning = spawn_feedback::obstructed;
             }
         }
         if (warning) return SpawnPlan{[&ctx, key, head, warning] { signal(ctx, key, head, warning); }};
