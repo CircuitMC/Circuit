@@ -104,6 +104,16 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         says("data modify entity @e[tag=z,limit=1] Health set value 0f", "commands.data.entity.modified");
         says("data get entity @e[tag=z,limit=1] Health", "argument.entity.notfound.entity");
         says("data merge entity @s {Silent:1b}", "commands.data.entity.invalid");
+        // A UUID names an entity as a selector does, and its lead is a field like the others.
+        (void)server.command("summon pig 11 -60 5 {Tags:[\"p\"],NoAI:1b,UUID:[I;7,0,0,2]}");
+        (void)server.command("summon cow 12 -60 5 {Tags:[\"l\"],NoAI:1b,UUID:[I;7,0,0,1],leash:{UUID:[I;7,0,0,2]}}");
+        for (const auto* who : {"@e[tag=l,limit=1]", "00000007-0000-0000-0000-000000000001", "7-0-0-0-1"}) {
+            says(std::format("data get entity {} leash.UUID[3]", who), "\"2\"");
+            says(std::format("data get entity {} Rotation", who), "commands.data.entity.query");
+        }
+        says("data get entity 7-0-0-0-2 leash", "arguments.nbtpath.nothing_found");
+        says("data modify storage t:a x set from entity 7-0-0-0-1 leash", "commands.data.storage.modified");
+        says("data get entity 7-0-0-0-9 leash", "argument.entity.notfound.entity");
         // What sits on the entity stays there.
         (void)server.command("summon cow 9 -60 5 {Tags:[\"c\"],NoAI:1b,Passengers:[{id:\"chicken\",NoAI:1b},{id:\"armor_stand\"}]}");
         const auto riders = [&] {

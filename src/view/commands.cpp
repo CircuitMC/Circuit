@@ -10,6 +10,7 @@
 #include "fish_summon.hpp"
 #include "summon_arguments.hpp"
 #include "inventory_line.hpp"
+#include "../server/entity_selector.hpp"
 #include "../server/scheduled_summon.hpp"
 #include "../server/entity_data.hpp"
 #include "projectile_summon.hpp"
@@ -499,7 +500,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const auto choose_entity = [&] {
         if (root != "data" || args.size() < 4 || !scores_ || !config_.command_help ||
             !operation_commands(*config_.command_help) || bundle_.rules->id != portal_rules) return false;
-        const auto selector = [](std::string_view token) {
+        const auto selector = [&](std::string_view token) {
+            if (const auto id = server::selector::loose_uuid(token)) return !online_.contains({id->high, id->low});
             return (token.starts_with("@e") || token.starts_with("@n")) && !token.contains("type=player") &&
                    !token.contains("type=minecraft:player");
         };
