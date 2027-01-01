@@ -342,7 +342,9 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         // landing: concrete powder in water becomes concrete.
         set_block(ctx, cell, carried);
         remove(RemovalReason::despawned);
+        // Water at a side does the same (powder_lands).
         if (in_water) set_block(ctx, cell, concrete_of(ctx, carried));
+        else if (const auto wet = growth::live(ctx) ? growth::wet_concrete(ctx, cell, carried) : std::nullopt) set_block(ctx, cell, *wet);
         return;
     }
     const auto copy = *self;

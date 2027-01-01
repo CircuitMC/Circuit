@@ -14,6 +14,8 @@
 
 namespace circuit::gameplay::detail {
 namespace {
+bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
+
 constexpr std::size_t push_limit = 12;
 constexpr std::uint8_t move_ticks = 2;
 
@@ -254,6 +256,14 @@ bool extend(RuleContext& ctx, BlockPos pos, BlockState s) {
     // The structure's neighbor updates come before the base extends (a note
     // block beside the head plays first: block_event_order).
     edit.finish();
+    if (live(ctx)) {
+        // The base tells its neighbors before their shapes: dust on it breaks
+        // before the dust beside it lets go (base_order).
+        edit.write(pos, s.with_flag(true), false);
+        edit.finish();
+        notify_shapes(ctx, pos);
+        return true;
+    }
     edit.write(pos, s.with_flag(true));
     edit.finish();
     return true;
@@ -385,8 +395,6 @@ std::optional<Move> move_of(RuleContext& ctx, BlockPos pos) {
     return Move{carried, m.extending ? m.facing : contracts::opposite(m.facing), m.extending || !m.source,
                 std::min(1.0, static_cast<double>(be->progress) * step)};
 }
-
-bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
 
 // The arm of a retracting base: its head comes back into the base's cell
 // from the next one (arms_draw_back, push_head, carry_honey).
@@ -670,6 +678,9 @@ void tick_moving_piston(RuleContext& ctx, BlockPos pos) {
         return;
     }
     set_block(ctx, pos, arrived); // Removes the moving piston's block entity.
+    // The block itself is updated last: a gate that arrives beside power
+    // opens at once (piston_arrivals).
+    if (live(ctx)) notify_single(ctx, pos, pos);
 }
 
 } // namespace circuit::gameplay::detail

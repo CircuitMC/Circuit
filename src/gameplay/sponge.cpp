@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sponge.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <array>
@@ -36,7 +37,11 @@ bool drain(RuleContext& ctx, BlockPos pos) {
     }
     if (!waterlogged(state)) return false;
     const auto dry = with_water(state, false);
-    return dry && set_block(ctx, pos, *dry);
+    if (!dry || !set_block(ctx, pos, *dry)) return false;
+    // A block that could not stand any more breaks once its water is gone
+    // (drained_blocks).
+    if (growth::live(ctx) && needs_support(*dry) && ctx.block(pos) == *dry && !supported_at(ctx, pos, *dry)) destroy_block(ctx, pos);
+    return true;
 }
 
 bool absorb(RuleContext& ctx, BlockPos origin) {
