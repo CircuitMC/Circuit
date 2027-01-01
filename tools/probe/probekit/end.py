@@ -22,9 +22,13 @@ def saved(server):
 def portal(server):
     if pos := saved(server).get("ExitPortalLocation"):
         return pos
-    for y in range(100, 0, -1):
-        if encounter.passed(server.ask(END + f"execute if block 3 {y} 0 bedrock")):
-            return [0, y, 0]
+    server.patient = server.kind == "circuit"
+    try:
+        for y in range(100, 0, -1):
+            if encounter.passed(server.ask(END + f"execute if block 3 {y} 0 bedrock")):
+                return [0, y, 0]
+    finally:
+        server.patient = False
     raise ProbeError("no exit fountain")
 
 

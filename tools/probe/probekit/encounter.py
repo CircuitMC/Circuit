@@ -19,6 +19,7 @@ from .placing import TARGET, changed_cells
 from .server import offline_uuid
 
 MARK = "encounter-tick"
+PART = 10
 LOG = "storage watch:log"
 FRAME = f"{LOG} frames[-1]"
 PLAYER = ("UUID Pos Rotation Motion Health Fire HurtTime DeathTime active_effects Inventory SelectedItem "
@@ -273,6 +274,18 @@ class Watch:
 
     def take(self, ticks, chat=False):
         server = self.server
+        if server.kind == "circuit" and ticks > PART:
+            # One storage of Circuit holds 256 KiB. Read a long interval in parts, with two unseen ticks between them.
+            whole, done = {"frames": [], "views": {}}, 0
+            while done < ticks:
+                size = min(PART, ticks - done)
+                part = self.take(size, chat)
+                whole["frames"] += part["frames"]
+                for name, view in part["views"].items():
+                    events = whole["views"].setdefault(name, {"entity": view["entity"], "events": []})["events"]
+                    events += [[event[0] + done, *event[1:]] for event in view["events"]]
+                done += size
+            return whole
         if server.kind == "official":
             for client in self.players.values():
                 client.request(op="settle")
