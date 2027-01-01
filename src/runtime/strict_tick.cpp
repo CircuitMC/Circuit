@@ -214,6 +214,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             }
         } else if (contracts::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
+            if (block_interpreter.on_load)
+                (void)header.schedule.add({static_cast<std::int64_t>(header.time), true, "minecraft:load"}, true);
             gameplay::restart_weather(header.weather);
             for (auto& lv : levels) {
                 for (const auto& [id, e] : lv->by_id)
@@ -311,8 +313,9 @@ std::uint64_t StrictWorld::scheduled_functions() {
     end_units();
     const auto now = static_cast<std::int64_t>(header.time);
     // Without work left they stay due and come first in the next tick.
+    bool ticked = false;
     while (!function_budget.empty()) {
-        const auto entry = header.schedule.take_due(now);
+        const auto entry = BlockProgramState::next_function(header.schedule, block_interpreter, now, ticked);
         if (!entry) break;
         enter(DimensionId::overworld);
         root(Phase::block_ticks, index++);

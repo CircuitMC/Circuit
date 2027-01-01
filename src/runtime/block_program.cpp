@@ -24,6 +24,20 @@ void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSch
     (void)interpreter(source, memory);
 }
 
+std::optional<gameplay::FunctionSchedule::Entry> BlockProgramState::next_function(
+    gameplay::FunctionSchedule& schedule, const BlockInterpreter& interpreter, std::int64_t now, bool& ticked) {
+    const gameplay::FunctionSchedule::Entry always{now, true, "minecraft:tick"};
+    if (!ticked) {
+        const auto& waiting = schedule.entries();
+        const bool load = !waiting.empty() && waiting.front().due <= now && waiting.front().names("minecraft:load", true);
+        if (!load) {
+            ticked = true;
+            if (interpreter.on_tick) return always;
+        }
+    }
+    return schedule.take_due(now);
+}
+
 void BlockProgramState::run_command(const RunCommand& command) {
     if (!interpreter) throw std::logic_error("a running command requires the command interpreter");
     const auto* user = ctx.peek_player(command.player);

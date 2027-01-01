@@ -38,6 +38,11 @@ struct BlockProgramState {
                                                     contracts::EntityId vehicle);
     // One entry of the function schedule, due now.
     void run_function(contracts::BlockPos spawn, const gameplay::FunctionSchedule::Entry&);
+    // The next function of this tick, or none. The load functions go first,
+    // then those of every tick, then what /schedule made due. `ticked` says
+    // whether those of every tick had their turn.
+    [[nodiscard]] static std::optional<gameplay::FunctionSchedule::Entry> next_function(
+        gameplay::FunctionSchedule&, const BlockInterpreter&, std::int64_t now, bool& ticked);
     // A player's command, line by line. Nothing happens without the player.
     void run_command(const contracts::RunCommand&);
 private:

@@ -989,8 +989,15 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
 } // namespace
 
 runtime::BlockInterpreter command_interpreter(const ServerData& data) {
-    return [&data, codecs = Codecs{}](BlockSource& source, const CommandMemory& memory) mutable {
+    runtime::BlockInterpreter result = [&data, codecs = Codecs{}](BlockSource& source, const CommandMemory& memory) mutable {
         return invoke(data, source, memory, codecs);
     };
+    const auto used = [&](std::string_view tag) {
+        const auto* members = data.packs ? data.packs->tag("function", tag) : nullptr;
+        return members && !members->empty();
+    };
+    result.on_load = used("minecraft:load");
+    result.on_tick = used("minecraft:tick");
+    return result;
 }
 } // namespace circuit::server

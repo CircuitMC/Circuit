@@ -121,5 +121,11 @@ struct BlockSource {
     contracts::PlayerKey player{};
 };
 
-using BlockInterpreter = std::function<gameplay::command_cell::Reply(BlockSource&, const contracts::CommandMemory&)>;
+// Runs one command line. It also says which of the two function tags with a
+// meaning of their own have members: #minecraft:load runs when the levels
+// start, #minecraft:tick in every tick.
+struct BlockInterpreter : std::function<gameplay::command_cell::Reply(BlockSource&, const contracts::CommandMemory&)> {
+    using function::function;
+    bool on_load{}, on_tick{};
+};
 } // namespace circuit::runtime
