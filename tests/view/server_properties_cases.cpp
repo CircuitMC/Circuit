@@ -2,9 +2,12 @@
 #include "../../app/server_properties.hpp"
 #include "../../app/world.hpp"
 #include "../support/check.hpp"
+#include <circuit/auth/json.hpp>
+#include <circuit/protocol/nbt.hpp>
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -193,6 +196,60 @@ CIRCUIT_TEST("an oversized rewrite leaves the original server properties readabl
     require(!file.save(true, 9) && at.get() == original, "escaping the value would exceed the read limit");
     require(!file.values().flag("white-list") && !file.values().number("player-idle-timeout"),
             "the failed edit leaves both settings alone");
+}
+
+// Whether a tag is what a recording holds, {"type": ..., "value": ...}.
+bool same(const protocol::nbt::Tag& tag, const std::string& type, const auth::Json& value) {
+    using protocol::nbt::TagType;
+    if (type == "string") return tag.type() == TagType::string && tag.text() == value.as_string();
+    if (type == "byte") return tag.type() == TagType::byte_ && static_cast<double>(tag.integer()) == value.as_number();
+    if (type == "compound")
+        return tag.type() == TagType::compound && tag.keys().size() == value.members().size() &&
+               std::ranges::all_of(value.members(), [&](const auto& member) {
+                   const auto* part = tag.find(member.first);
+                   return part && same(*part, member.second.find("type")->as_string(), *member.second.find("value"));
+               });
+    if (type != "list" || tag.type() != TagType::list) return false;
+    const auto& parts = value.find("value")->items();
+    if (tag.items().size() != parts.size()) return false;
+    for (std::size_t i = 0; i < parts.size(); ++i)
+        if (!same(tag.items()[i], value.find("type")->as_string(), parts[i])) return false;
+    return true;
+}
+
+// What the official servers sent, for each way to write the prompt.
+CIRCUIT_TEST("resource pack prompts reach clients like those of the official servers") {
+    const auto read = [](const std::string& path) {
+        std::ifstream in(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    const auto tried = auth::Json::parse(read("tests/fixtures/probes/join/prompts.json"));
+    require(tried.has_value(), "the prompts that were tried");
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        std::istringstream recording(read("tests/fixtures/probes/join/prompts-" + version + ".jsonl"));
+        std::string line, faults;
+        std::size_t seen = 0;
+        std::getline(recording, line);
+        while (std::getline(recording, line)) {
+            const auto row = auth::Json::parse(line);
+            const auto name = row->find("case")->as_string();
+            app::Config::ClientPack pack;
+            pack.url = "https://example.invalid/offer.zip";
+            pack.prompt = tried->find(name)->as_string();
+            std::optional<net::ResourcePackOffer> offer;
+            try {
+                offer = pack.resolve(version == "1.21.4" ? 769 : 772);
+            } catch (const std::invalid_argument&) {}
+            auto sent = offer ? offer->component : std::nullopt;
+            if (offer && offer->prompt) sent = protocol::nbt::Tag::string(*offer->prompt);
+            const auto* expected = row->find("value")->items().at(0).items().at(1).find("promptMessage");
+            if (bool(sent) != bool(expected) ||
+                (sent && !same(*sent, expected->find("type")->as_string(), *expected->find("value")))) faults += "; " + name;
+            ++seen;
+        }
+        require(seen == tried->members().size(), version + ": every prompt was recorded");
+        require(faults.empty(), version + faults);
+    }
 }
 
 CIRCUIT_TEST("bad resource pack and link properties are left out one by one") {

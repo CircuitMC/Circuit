@@ -237,6 +237,42 @@ std::string Config::query_map() const {
     return name.empty() || name == "." || name == ".." ? "world" : name;
 }
 
+namespace {
+// Objects may have single quotes and bare names ({text:'x'}), as the official
+// servers read them in properties.
+std::string strict_json(std::string_view text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        if (c == '"' || c == '\'') {
+            out += '"';
+            for (++i; i < text.size() && text[i] != c; ++i) {
+                if (text[i] == '\\' && i + 1 < text.size()) {
+                    if (text[++i] != '\'') out += '\\';
+                } else if (text[i] == '"') out += '\\';
+                out += text[i];
+            }
+            if (i == text.size()) return std::string(text); // open
+            out += '"';
+            ++i;
+            continue;
+        }
+        const auto end = std::min(text.find_first_of(" \t{}[]:,\"'", i), text.size());
+        const auto word = text.substr(i, end - i);
+        if (word.empty()) {
+            out += c;
+            ++i;
+            continue;
+        }
+        const auto after = text.find_first_not_of(" \t", end);
+        if (after != text.npos && text[after] == ':') out.append("\"").append(word).append("\"");
+        else out += word;
+        i = end;
+    }
+    return out;
+}
+} // namespace
+
 std::optional<net::ResourcePackOffer> Config::ClientPack::resolve(std::int32_t protocol) const {
     const auto given = [](const auto& property) { return property && !property->empty(); };
     if (!given(url)) {
@@ -251,7 +287,8 @@ std::optional<net::ResourcePackOffer> Config::ClientPack::resolve(std::int32_t p
     std::optional<std::string> message;
     std::optional<protocol::nbt::Tag> form;
     if (given(prompt)) {
-        const auto component = Json::parse(*prompt);
+        auto component = Json::parse(*prompt);
+        if (!component && prompt->starts_with('{')) component = Json::parse(strict_json(*prompt));
         if (!component) throw std::invalid_argument("expected a JSON text component in resource-pack-prompt");
         if (component->kind() == Json::Kind::string) message = component->as_string();
         else if (component->kind() == Json::Kind::object && component->members().size() == 1) {
