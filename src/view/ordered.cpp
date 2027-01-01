@@ -2867,7 +2867,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 }
                 break;
             }
-            const bool snow = current_projection && destroyed && e.key.phase == Phase::block_ticks;
+            const bool snow = current_projection && destroyed &&
+                (e.key.phase == Phase::block_ticks || ignition::fallen_door(events, i));
             if (!snow && ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
             const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
             send(nearby(center, 64, level), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));

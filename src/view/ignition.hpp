@@ -3,6 +3,7 @@
 #include "../server/world_codec.hpp"
 #include <circuit/contracts/trace.hpp>
 #include <map>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -21,6 +22,14 @@ struct Groups {
 
 inline bool level_effect(const contracts::TraceRecord& e) {
     return e.kind == contracts::TraceKind::level_event && ((e.a == 2001 && e.c != 2 && e.c != 3) || e.a == 1503 || e.a == 1038);
+}
+
+// The halves of a door that falls to a creature. Their breaks follow its last crack.
+inline bool fallen_door(std::span<const contracts::TraceRecord> events, std::size_t i) {
+    const auto& key = events[i].key;
+    while (i-- && events[i].key.phase == key.phase && events[i].key.root == key.root)
+        if (events[i].kind == contracts::TraceKind::door_crack) return events[i].b == 11;
+    return false;
 }
 
 inline bool sound(const contracts::TraceRecord& e) {
