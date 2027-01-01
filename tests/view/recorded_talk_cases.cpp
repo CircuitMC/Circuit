@@ -137,6 +137,8 @@ CIRCUIT_TEST("functions load with their lines written in every way (1.21.4)") { 
 CIRCUIT_TEST("functions load with their lines written in every way (1.21.8)") { pack_talk("talk_lines-1.21.8", true, written_lines); }
 CIRCUIT_TEST("continued lines of functions make the recorded text (1.21.4)") { pack_talk("talk_joined-1.21.4", false, joined_lines); }
 CIRCUIT_TEST("continued lines of functions make the recorded text (1.21.8)") { pack_talk("talk_joined-1.21.8", true, joined_lines); }
+CIRCUIT_TEST("calls of missing, broken and empty functions leave what the official servers leave (1.21.4)") { pack_talk("talk_calls-1.21.4", false, {"talk_calls", {"lab"}}); }
+CIRCUIT_TEST("calls of missing, broken and empty functions leave what the official servers leave (1.21.8)") { pack_talk("talk_calls-1.21.8", true, {"talk_calls", {"lab"}}); }
 CIRCUIT_TEST("functions that call themselves run to the recorded limit (1.21.4)") { pack_talk("talk_recursion-1.21.4", false, recursive); }
 CIRCUIT_TEST("functions that call themselves run to the recorded limit (1.21.8)") { pack_talk("talk_recursion-1.21.8", true, recursive); }
 

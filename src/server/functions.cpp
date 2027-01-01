@@ -1804,15 +1804,17 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (args.size() < 2) return std::unexpected("expected one function name");
         const auto id = function_id(args[1], ids);
         // In talk_packs a missing function fails at execution, so both
-        // stores receive zero. Static pack dependencies still have to resolve.
+        // stores receive zero.
         if (!id && spoken && args.size() == 2 && bundle.rules && bundle.rules->id == portal_rules) {
             if (auto name = function_name(args[1])) {
                 step.action = CommandFailure{"arguments.function.unknown", {*name}};
                 return step;
             }
         }
-        // Dynamic names are resolved when the expanded instruction runs.
-        if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
+        // A line of a pack may call a function that does not exist. Only the
+        // call fails (tests/fixtures/commands/talk_joined-*.txt).
+        const bool later = expanded || (!error && bundle.rules && bundle.rules->id == portal_rules);
+        if (!id && (!later || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
             return std::unexpected("references an unknown function");
         step.action = id.value_or(ids.size());
         if (args.size() > 2) {
@@ -1911,17 +1913,18 @@ private:
     bool done{};
     std::string joined;
 
+    // A line ends with \n, \r\n or \r.
     std::optional<std::string_view> take() {
         if (done) return {};
         ++taken;
-        const auto end = rest.find('\n');
+        const auto end = rest.find_first_of("\r\n");
         auto text = rest.substr(0, end);
         done = end == rest.npos;
-        if (!done) rest.remove_prefix(end + 1);
-        constexpr std::string_view blank = " \t\v\f\r";
-        const auto first = text.find_first_not_of(blank);
-        if (first == text.npos) return std::string_view();
-        return text.substr(first, text.find_last_not_of(blank) - first + 1);
+        if (!done) rest.remove_prefix(end + (rest.substr(end).starts_with("\r\n") ? 2 : 1));
+        const auto blank = [](char c) { return static_cast<unsigned char>(c) <= ' '; };
+        while (!text.empty() && blank(text.front())) text.remove_prefix(1);
+        while (!text.empty() && blank(text.back())) text.remove_suffix(1);
+        return text;
     }
 };
 
@@ -6720,6 +6723,8 @@ std::expected<CommandReport, std::string> Functions::execute(
                              source.spoken && source.sender.allowed && !source.block_source);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
+    if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call >= index.programs.size() && words.front() == "function")
+        return std::unexpected("Invalid command (references an unknown function).");
     if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
         const auto& program = index.programs[*call];
         if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
