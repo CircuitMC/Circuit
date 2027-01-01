@@ -175,6 +175,14 @@ Tag saved_components(const Tag& given, std::uint16_t item, std::int32_t protocol
             if (n.integer() || gameplay::items::info(item)->max_damage == 0) out.set(key, n);
             continue;
         }
+        if (name == "custom_data" && value.type() == TagType::string) {
+            // It may also stand there as text.
+            auto parsed = snbt::read(value.text(), 0, protocol == 772);
+            if (parsed && parsed->end == value.text().size() && parsed->tag.type() == TagType::compound) {
+                if (!parsed->tag.keys().empty()) out.set(key, std::move(parsed->tag));
+                continue;
+            }
+        }
         auto bytes = type && name != "damage" ? component_argument(*type, value, *tables, *codec, context) : std::nullopt;
         if (!bytes) {
             out.set(key, value);
