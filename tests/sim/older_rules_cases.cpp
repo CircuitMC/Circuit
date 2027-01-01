@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What changed under the current rules only. The pinned values of the older
-// rule sets come from a build made before the change.
+// rule sets come from a build of 681aa646, the last state released before.
 #include "../support/check.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
@@ -22,12 +22,12 @@ const VersionBundle& rules_of(std::string_view rules) {
 }
 struct Pinned {
     std::string_view rules;
-    std::uint64_t recipes, sequences;
+    std::uint64_t recipes, sequences, menus, bare;
 };
 constexpr std::array pinned{
-    Pinned{first_rules, 0xb05962a2fbf50438ULL, 0x39fae2ceba21ac98ULL},
-    Pinned{identity_rules, 0x676e30d58f71ec05ULL, 0x68ea81cd891fb341ULL},
-    Pinned{player_rules, 0x676e30d58f71ec05ULL, 0xc855dd3c28779896ULL},
+    Pinned{first_rules, 0xb05962a2fbf50438ULL, 0x39fae2ceba21ac98ULL, 0x1, 0x1},
+    Pinned{identity_rules, 0x676e30d58f71ec05ULL, 0x68ea81cd891fb341ULL, 0x1, 0x1},
+    Pinned{player_rules, 0x676e30d58f71ec05ULL, 0xc855dd3c28779896ULL, 0x1, 0x1},
 };
 // All rule sets that gave another value, together.
 struct Changes {
@@ -60,12 +60,12 @@ struct Pair {
     std::unique_ptr<circuit::runtime::Engine> strict, oracle;
     Admissions admit;
 
-    explicit Pair(std::string_view rules, const WorldDump* state = nullptr) : bundle(rules_of(rules)) {
+    explicit Pair(std::string_view rules, const WorldDump* state = nullptr, std::shared_ptr<const GameData> data = packs()) : bundle(rules_of(rules)) {
         WorldDump fresh;
         fresh.next_entity_id = 1;
         if (persistent_rules(bundle.rules->id)) fresh.entity_namespace = circuit::entity::Uuid{27, 51};
         if (!state) state = &fresh;
-        options.data = packs();
+        options.data = std::move(data);
         strict = circuit::runtime::strict_engine_factory()(bundle, 7, options, state);
         oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, state);
     }
@@ -81,6 +81,33 @@ struct Pair {
         return state;
     }
 };
+
+// What the smithing table and the recipe book were not asked before.
+constexpr bool newer = true;
+std::shared_ptr<const GameData> workshop() {
+    auto data = std::make_shared<GameData>();
+    const auto one = [](std::string_view name) { return recipes::Ingredient{{item(name)}}; };
+    data->crafting = {{recipes::Recipe::Kind::shapeless, "test:b", 0, 0, {one("minecraft:pumpkin")}, {item("minecraft:pumpkin_seeds"), 4}},
+                      {recipes::Recipe::Kind::shaped, "test:c", 1, 2, {one("minecraft:sugar"), one("minecraft:sugar")}, {item("minecraft:stick"), 1}}};
+    recipes::Smithing trim;
+    trim.kind = recipes::Smithing::Kind::trim;
+    trim.id = "test:trim";
+    trim.template_item = one("minecraft:pumpkin");
+    trim.base = one("minecraft:iron_boots");
+    trim.addition = one("minecraft:sugar");
+    trim.pattern = "minecraft:coast";
+    data->smithing = {trim};
+    data->smithing_template = {item("minecraft:pumpkin")};
+    data->smithing_base = {item("minecraft:iron_boots")};
+    data->smithing_addition = {item("minecraft:sugar")};
+    data->trimmed = [](const ComponentPatch&, std::string_view material, std::string_view) { return std::optional(named(1, 1, material).components); };
+    if constexpr (newer) {
+        data->crafting.push_back({recipes::Recipe::Kind::shapeless, "test:a", 0, 0, {one("minecraft:stick")}, {item("minecraft:stone"), 1}});
+        data->late_crafting = 1;
+        data->trim_material = [](const ComponentPatch&) { return std::optional<std::string>("minecraft:iron"); };
+    }
+    return data;
+}
 
 // Who breaks blocks in a dimension: later rules want them to be there.
 PlayerKey miner(DimensionId level) { return {9, level == nether ? 10u : 9u}; }
@@ -109,6 +136,89 @@ CIRCUIT_TEST("only the current rules keep a grid that cannot hold the placed rec
             require(again.players == state.players && of_kind(p.strict->trace(), TraceKind::recipe_ghost).empty(), "nor does a second request");
         }
         changes.compare(rules, seen, &Pinned::recipes);
+    }
+    changes.done();
+}
+
+constexpr BlockPos bench{1, 64, 1}, smithy{2, 64, 1}, chest{3, 64, 1};
+ContainerClick click(std::optional<BlockPos> window, std::int16_t slot, std::uint8_t button = 0, std::uint8_t mode = 0) {
+    return {user, window, slot, button, mode, false, {8.5, 65, 8.5}, {}};
+}
+void furnish(Pair& p) {
+    p.step({SetGameRule{"randomTickSpeed", 0}});
+    if (has_player_rules(p.bundle.rules->id)) p.step({SetGameRule{"doMobSpawning", 0}});
+    arrive(p, overworld);
+    p.step({place(bench, registry_block("minecraft:crafting_table")), place(smithy, registry_block("minecraft:smithing_table")), place(chest, blocks::chest())});
+}
+
+CIRCUIT_TEST("only the current rules changed what the menus do with the packs") {
+    const auto pumpkin = item("minecraft:pumpkin"), sugar = item("minecraft:sugar");
+    Changes changes;
+    for (const auto rules : {first_rules, identity_rules, player_rules, portal_rules}) {
+        const bool now = rules == portal_rules;
+        Pair p(rules, nullptr, workshop());
+        furnish(p);
+        std::uint64_t seen{};
+        WorldDump state;
+        const auto step = [&](std::vector<CommandBody> input) {
+            state = p.step(std::move(input));
+            seen = seen * 31 + digest(state);
+        };
+        const auto tell = [&](bool as_now, std::string_view what) {
+            if (now && !as_now) changes.text += std::format(" the current rules: {};", what);
+        };
+        const auto self = [&]() -> const PlayerInventory& { return state.players.at(0); };
+        // The table's grid makes something, the recipe is forgotten, and the other grid changes.
+        step({SetGameRule{"doLimitedCrafting", 1}, KnowRecipes{user, {0}}, SetPlayerSlot{user, 36, {pumpkin, 2}}});
+        step({click(bench, 37), click(bench, 1)});
+        step({KnowRecipes{user, {0}, false}});
+        step({SetPlayerSlot{user, 1, {sugar, 1}}});
+        tell(!self().table[0].empty(), "the other grid keeps its result");
+        step({SetPlayerSlot{user, 1, {}}, SetGameRule{"doLimitedCrafting", 0}, CloseContainer{user, {8.5, 65, 8.5}, {}}});
+        // A recipe that older builds did not know.
+        step({SetPlayerSlot{user, 1, {item("minecraft:stick"), 1}}});
+        tell(!self().slots[0].empty(), "the later recipe is made");
+        step({SetPlayerSlot{user, 1, {}}, SetPlayerSlot{user, 40, {item("minecraft:stick"), 1}}});
+        if constexpr (newer) if (now) step({PlaceRecipe{user, std::nullopt, 0, 2}});
+        step({SetPlayerSlot{user, 1, {}}, SetPlayerSlot{user, 40, {}}});
+        // What lies in the grid comes back beside the slot that the request names first.
+        if (!now) step({SetPlayerSlot{user, 20, {sugar, 3}}, SetPlayerSlot{user, 37, {sugar, 3}}, SetPlayerSlot{user, 1, {sugar, 1}},
+                        PlaceRecipe{user, std::nullopt, 0, 0, false, 20}});
+        step({SetPlayerSlot{user, 20, {}}, SetPlayerSlot{user, 37, {}}, SetPlayerSlot{user, 1, {}}, SetPlayerSlot{user, 3, {}}});
+        // A material that the stack itself names.
+        step({SetPlayerSlot{user, 36, {pumpkin, 1}}, SetPlayerSlot{user, 37, {item("minecraft:iron_boots"), 1}}, SetPlayerSlot{user, 38, {sugar, 1}}});
+        step({click(smithy, 31, 0, 1), click(smithy, 32, 0, 1), click(smithy, 33, 0, 1)});
+        tell(!self().smith[3].empty(), "the stack names the material");
+        step({CloseContainer{user, {8.5, 65, 8.5}, {}}});
+        // A drag from the chest meets the small window on its way.
+        step({SetPlayerSlot{user, 9, {sugar, 9}}, click(chest, 27), click(chest, -999, 0, 5), click(chest, 50, 1, 5)});
+        step({click(std::nullopt, 9, 1, 5)});
+        tell(!self().drag_stage, "a drag ends in another window");
+        step({click(chest, 51, 1, 5), click(chest, -999, 2, 5)});
+        if (has_player_rules(p.bundle.rules->id)) {
+            step({click(chest, -999, 0, 5), click(chest, 50, 1, 5)});
+            step({PlayerUse{.player = user, .slot = 44, .pos = chest, .reach = 255}});
+            tell(!self().drag_stage, "a drag ends as a window opens");
+        }
+        changes.compare(rules, seen, &Pinned::menus);
+    }
+    changes.done();
+}
+
+CIRCUIT_TEST("only the current rules drop a preview that no packs explain") {
+    Changes changes;
+    for (const auto rules : {first_rules, identity_rules, player_rules, portal_rules}) {
+        Pair p(rules, nullptr, nullptr);
+        furnish(p);
+        std::uint64_t seen{};
+        for (const auto& input : std::initializer_list<CommandBody>{SetPlayerSlot{user, 0, {item("minecraft:stick"), 3}}, SetPlayerSlot{user, 1, {item("minecraft:sugar"), 2}},
+                                                                    click(std::nullopt, 1), click(std::nullopt, 9), click(std::nullopt, 0), click(std::nullopt, 10)}) {
+            const auto state = p.step({input});
+            seen = seen * 31 + digest(state);
+            if (rules == portal_rules && circuit::contracts::holds_alternative<ContainerClick>(input))
+                require(state.players.at(0).slots[0].empty() && state.players.at(0).slots[10].empty(), "the preview is gone");
+        }
+        changes.compare(rules, seen, &Pinned::bare);
     }
     changes.done();
 }

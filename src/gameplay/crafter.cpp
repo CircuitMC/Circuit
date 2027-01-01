@@ -89,7 +89,7 @@ void tick_crafter(RuleContext& ctx, BlockPos pos, BlockState s) {
         if (!disabled(*be, k)) grid[k] = be->slots[k];
     // The first recipe in id order, a special one too; a stack a special
     // recipe keeps (a banner copied) goes out with the result.
-    const auto [made, special] = grid_recipe(*data, {3, 3, grid}, -1, map_lookup(ctx));
+    const auto [made, special] = grid_recipe(*data, {3, 3, grid}, -1, map_lookup(ctx), ctx.bundle().rules->id == contracts::portal_rules);
     auto result = made ? made->result : special ? special->result : ItemStack{};
     if (result.empty()) return; // it fails
     // An extended map goes out as its new map, one id each (client/crafter_map).

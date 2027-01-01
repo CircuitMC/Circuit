@@ -521,7 +521,8 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
             }
             data.push_back(block->flag());
             if (config_.data && config_.data->game)
-                result = gameplay::crafted(*config_.data->game, {3, 3, grid}, [&](int map) { return engine.map(map); });
+                result = gameplay::crafted(*config_.data->game, {3, 3, grid}, [&](int map) { return engine.map(map); },
+                                           bundle_.rules->id == portal_rules);
             break;
         }
         default: break;
