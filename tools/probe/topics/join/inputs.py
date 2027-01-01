@@ -240,8 +240,11 @@ def run(context):
                     here[MARKS[unvar(fields)[1][:16]]] = unvar(fields)[0]
             return len(here) == len(MARKS)
 
-        for _ in range(10):
+        # Who stands still after joining is not shown what stands still, too.
+        for turn in range(10):
+            client.send("move_player_pos", f64(.5, -60, .7 if turn % 2 else .8) + b"\1")
             if client.wait(found, 3):
+                server.ask(f"tp {name} 0.5 -60 0.5")
                 break
             for command in marked:
                 server.ask(command)
