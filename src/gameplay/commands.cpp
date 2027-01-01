@@ -1483,7 +1483,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
             detail::shear(ctx, cut, actor);
             if (creative) return;
             auto& inventory = ctx.player(actor);
-            detail::criteria::wear_slot(ctx, inventory, slot);
+            // Shearing a sheep counts a broken pair, but no item use.
+            if (detail::criteria::wear_slot(ctx, inventory, slot) && inventory.slots[slot].empty())
+                statistics::item(ctx, inventory, statistics::broken, items::shears);
         };
     }
     const ItemStack milk{items::milk_bucket, 1};
@@ -1754,9 +1756,11 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!c.survival) return;
         auto& inv = ctx.player(c.player);
         auto& slot = inv.slots[c.slot];
-        if (!charge && (c.spared || (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)))) return;
         if (!charge) {
-            detail::criteria::wear_slot(ctx, inv, c.slot);
+            statistics::item(ctx, inv, statistics::used, items::flint_and_steel);
+            if (c.spared || (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream))) return;
+            if (detail::criteria::wear_slot(ctx, inv, c.slot) && slot.empty())
+                statistics::item(ctx, inv, statistics::broken, items::flint_and_steel);
             return;
         }
         if (--slot.count == 0) slot = {};
@@ -1771,13 +1775,16 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
     if (!c.sneaking && (!off_hand || contracts::has_player_rules(ctx.bundle().rules->id)) &&
         held.item == items::shears && (detail::shears_carve(clicked) || detail::full_hive(clicked)))
         return [&ctx, c, clicked] {
-            if (detail::shears_carve(clicked)) detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
-            else detail::harvest_hive(ctx, c.pos);
+            if (detail::shears_carve(clicked)) {
+                detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
+                if (c.survival) statistics::item(ctx, ctx.player(c.player), statistics::used, items::shears);
+            } else detail::harvest_hive(ctx, c.pos);
             if (!c.survival || c.spared) return;
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
             if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
-            detail::criteria::wear_slot(ctx, inv, c.slot);
+            if (detail::criteria::wear_slot(ctx, inv, c.slot) && slot.empty())
+                statistics::item(ctx, inv, statistics::broken, items::shears);
         };
     // These are interactions with the block, before the placement check.
     if (live) {
