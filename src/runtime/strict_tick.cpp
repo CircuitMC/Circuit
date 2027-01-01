@@ -77,11 +77,12 @@ void StrictLevel::update_activity(ChunkPos pos) {
     const auto* record = store.record(pos);
     const auto* data = store.payload(pos);
     const auto update = [pos](auto& columns, bool present) {
-        if (present) columns.insert(pos);
-        else columns.erase(pos);
+        if (present) return columns.insert(pos).second;
+        return columns.erase(pos) != 0;
     };
     update(entity_columns, data && gameplay::entity_ticking(record->simulation) && !data->entities.empty());
-    update(block_entity_columns, data && gameplay::block_ticking(record->simulation) && !data->block_entities.empty());
+    if (update(block_entity_columns, data && gameplay::block_ticking(record->simulation) && !data->block_entities.empty()))
+        block_order_stale = true;
 }
 
 void StrictWorld::suspend_pearls(PlayerKey key) {
@@ -898,13 +899,21 @@ void StrictWorld::accept_end_arrivals(std::vector<Presence>& later) {
 
 void StrictWorld::tick_block_entities() {
     auto& lv = active();
-    std::vector<std::pair<std::uint64_t, BlockPos>> order;
-    for (auto c : lv.block_entity_columns) {
-        auto* data = lv.store.payload(c);
-        if (!data || !lv.runs(c, header.time)) continue;
-        for (const auto& [pos, be] : data->block_entities) order.emplace_back(be->order, pos);
+    auto& order = lv.block_entity_order;
+    if (lv.block_order_stale) {
+        order.clear();
+        lv.block_order_stale = false;
+        for (auto c : lv.block_entity_columns) {
+            // A reloaded column resumes without another level change.
+            if (!lv.runs(c, header.time)) {
+                lv.block_order_stale = true;
+                continue;
+            }
+            for (const auto& [pos, be] : lv.store.payload(c)->block_entities)
+                order.emplace_back(be->order, pos);
+        }
+        std::ranges::sort(order);
     }
-    std::ranges::sort(order);
     // Those beyond the world border rest, each by its own position (both
     // official servers), while blocks and entities around them go on.
     const auto inside = border();

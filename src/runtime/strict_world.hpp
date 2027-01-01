@@ -71,6 +71,10 @@ struct StrictLevel {
     std::set<ChunkPos> raised;
     gameplay::RandomTickOrder random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;
+    // A turn can replace a later block entity. Keep the phase's original
+    // positions and root numbers until the next pass, never live pointers.
+    std::vector<std::pair<std::uint64_t, BlockPos>> block_entity_order;
+    bool block_order_stale{true};
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
     // Count suspended bodies too. Relocation and a return under a new ID

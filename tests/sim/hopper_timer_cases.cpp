@@ -89,6 +89,29 @@ CIRCUIT_TEST("hoppers draw from furnace and brewing stand bottom slots in order 
     }
 }
 
+CIRCUIT_TEST("replacing a hopper in a still ticking column reverses competition for the last slot") {
+    const BlockPos west{15, 0, 0}, chest{16, 0, 0}, east{17, 0, 0};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 1)});
+        std::vector<CommandBody> build{place(chest, blocks::chest()), place(east, blocks::hopper(Direction::west)),
+                                       place(west, blocks::hopper(Direction::east))};
+        for (std::uint8_t i = 0; i < 27; ++i) build.push_back(insert(chest, i, items::stone, i == 26 ? 63 : 64));
+        run.step(std::move(build));
+        auto state = run.step({insert(west, 0, items::stone, 1), insert(east, 0, items::stone, 1)});
+        const auto count = [&](BlockPos pos, std::size_t slot = 0) {
+            const auto* be = block_entity_at(state, pos);
+            require(be, "competition inventory present");
+            return be->slots.at(slot).count;
+        };
+        require(!count(east) && count(west) == 1 && count(chest, 26) == 64, "creation order beats column order");
+        run.step();
+        state = run.step({place(east, blocks::air()), place(east, blocks::hopper(Direction::west)),
+                          insert(east, 0, items::stone, 1), InsertItem{chest, 26, {items::stone, 63}, true}});
+        require(!count(west) && count(east) == 1 && count(chest, 26) == 64, "the replacement now goes last");
+    }
+}
+
 CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
     for (auto version : versions) {
         for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),
