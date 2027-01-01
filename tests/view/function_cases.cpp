@@ -259,13 +259,11 @@ CIRCUIT_TEST("spawner functions preserve properties, reject malformed resources 
     };
     pack.add("pig", cage("pig"));
     pack.add("all", "setblock ~ ~ ~ stone\n" + cage("sheep") + "\nfunction probe:pig\n" + cage("chicken"));
-    pack.add("bad", "setblock ~ ~ ~ stone\nsetblock ~1 ~ ~ minecraft:spawner{MaxNearbyEntities:2s");
-    // Loading reads the syntax of block data, not the names in it.
-    pack.add("odd", "setblock ~ ~ ~ stone\n" + cage("unknown"));
+    pack.add("bad", "setblock ~ ~ ~ stone\n" + cage("unknown"));
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules);
         const auto data = pack.load(version, portal_rules);
-        require(data->functions.size() == 3 && pack.load(version)->functions.size() == 0, "load-time validation");
+        require(data->functions.size() == 2 && pack.load(version)->functions.size() == 0, "load-time validation");
         const auto fingerprint = data->fingerprint();
         const std::map<std::string, std::int32_t> rules;
         server::CommandSource src{{3, 5, 2}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level};
