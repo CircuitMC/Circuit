@@ -136,11 +136,11 @@ double own_height(const Entity& rider, const Entity& carrier) {
     }
 }
 
-// `shape` is the rider's box with its feet at the origin. Most kinds let their
+// `shape` is the rider's box with its feet at the origin, null for a player. Most kinds let their
 // riders down on top of themselves.
-Vec3 exit_feet(RuleContext& ctx, const Entity& carrier, Vec3 from, const physics::Aabb& shape, float yaw, Exit exit) {
+Vec3 exit_feet(RuleContext& ctx, const Entity& carrier, Vec3 from, const physics::Aabb* shape, float yaw, Exit exit) {
     if (exit == Exit::carrier_gone) return {from.x, std::max(from.y, carrier.position.y), from.z};
-    if (carrier.is_vehicle()) return boats::exit_place(ctx, carrier, shape, yaw);
+    if (carrier.is_vehicle()) return boats::exit_place(ctx, carrier, shape ? *shape : player::body({}), yaw);
     if (mounts::rideable(carrier.kind)) return mounts::exit_place(ctx, carrier, shape);
     return {carrier.position.x, entity_box(carrier).max_y, carrier.position.z};
 }
@@ -276,7 +276,7 @@ void release(RuleContext& ctx, EntityId id, EntityId rider, Exit exit) {
     if (exit == Exit::stay || !body) return;
     const auto from = body->position;
     const auto shape = entity_box(*body).move(-from.x, -from.y, -from.z);
-    const auto feet = exit_feet(ctx, *ctx.peek_entity(id), from, shape, travel::yaw(*body), exit);
+    const auto feet = exit_feet(ctx, *ctx.peek_entity(id), from, &shape, travel::yaw(*body), exit);
     if (feet == from || !entity_level(ctx, feet.y) || !within_border(feet)) return;
     const auto src = chunk_of(block_of(from)), dst = chunk_of(block_of(feet));
     if (src != dst) ctx.record(TraceKind::entity_changed_chunk, block_of(feet), rider.value, pack_chunk(src), pack_chunk(dst));
@@ -293,7 +293,7 @@ void release(RuleContext& ctx, EntityId id, PlayerKey key, Exit exit) {
     auto& owner = *ctx.player(key).avatar;
     owner.vehicle = {};
     if (exit == Exit::stay || owner.living.dead || owner.dimension != ctx.dimension()) return;
-    owner.position = exit_feet(ctx, *ctx.peek_entity(id), owner.position, player::body({}), owner.yaw, exit);
+    owner.position = exit_feet(ctx, *ctx.peek_entity(id), owner.position, nullptr, owner.yaw, exit);
     owner.on_ground = false;
     owner.fall_distance = 0;
     ctx.relocate_player(key, owner.position);

@@ -64,7 +64,10 @@ bool passable(RuleContext& ctx, const physics::Aabb& box) {
     return true;
 }
 
-Vec3 exit_feet(RuleContext& ctx, const Entity& body, const physics::Aabb& shape = player::body({})) {
+// Without a shape it is a player who gets off. They go down on their knees
+// where they cannot stand: beside a pig only when neither side lets them
+// stand, beside a strider at once (vehicles/exits).
+Vec3 exit_feet(RuleContext& ctx, const Entity& body, const physics::Aabb* shape = nullptr) {
     if (body.kind == EntityKind::happy_ghast)
         return {body.position.x, body.position.y + 4., body.position.z};
     const auto box = entity_box(body);
@@ -73,7 +76,10 @@ Vec3 exit_feet(RuleContext& ctx, const Entity& body, const physics::Aabb& shape 
     const bool strider = body.kind == EntityKind::strider;
     const auto radius = pig || strider ? 1. : (static_cast<double>(ground_body(body).width) + .6f + 1.e-5f) / 2.;
     const auto origin = body.position;
+    std::vector<physics::Aabb> shapes{shape ? *shape : player::body({})}; // then crouching and crawling
+    if (!shape && (pig || strider)) for (const auto pose : {5, 3}) shapes.push_back(player::body({}, pose));
     constexpr std::array<float, 5> offsets{0, -22.5f, 22.5f, -45.f, 45.f};
+    for (std::size_t round = 0; round < (strider ? 1 : shapes.size()); ++round)
     for (std::size_t i = 0; i < (strider ? offsets.size() : 2); ++i) {
         const auto turn = strider ? offsets[i] : i ? -90.f : 90.f;
         const auto angle = ((pig ? std::round(yaw / 90.) * 90. : yaw) + turn) * std::numbers::pi / 180.;
@@ -98,15 +104,17 @@ Vec3 exit_feet(RuleContext& ctx, const Entity& body, const physics::Aabb& shape 
                 floor = std::max(floor, b.max_y);
             if (floor <= 0 || cell.y + floor > box.max_y + .75) continue;
             target.y = cell.y + floor;
-            if (strider && in_lava(ctx, shape.move(target))) continue;
-            if (passable(ctx, shape.move(target))) return target;
+            for (const auto& one : strider ? std::span(shapes) : std::span(shapes).subspan(round, 1)) {
+                if (strider && in_lava(ctx, one.move(target))) continue;
+                if (passable(ctx, one.move(target))) return target;
+            }
         }
     }
-    return origin;
+    return pig || strider ? Vec3{origin.x, box.max_y, origin.z} : origin;
 }
 } // namespace
 
-Vec3 exit_place(RuleContext& ctx, const Entity& body, const physics::Aabb& shape) { return exit_feet(ctx, body, shape); }
+Vec3 exit_place(RuleContext& ctx, const Entity& body, const physics::Aabb* shape) { return exit_feet(ctx, body, shape); }
 
 // The next rider moves up.
 void vacate(Entity& body, std::size_t seat) {
