@@ -123,7 +123,6 @@ bool fields(SpawnResident& c, const server::Wire& wire, const Tag& t) {
     const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
     if (!tables) return false;
     Reader reader{*tables, wire.components(), wire.component_context()};
-    c.can_pick_up = !c.infected;
     c.random_job = c.infected && wire.protocol() == 769 && !t.find("VillagerData");
     auto& h = c.history;
     return mob_summon::named_attributes(c, wire, t, [&](std::string_view k, const Tag& v) {
@@ -131,6 +130,8 @@ bool fields(SpawnResident& c, const server::Wire& wire, const Tag& t) {
         if (k == "Offers") return v.type() == TagType::compound && offers(v, c, reader);
         if (k == "Xp") return number(v, c.profile.data.xp);
         if (k == "Gossips") return gossip(v, h);
+        // A tagged villager defaults to false. A natural summon enables
+        // pickup during spawn preparation (d_villager and n_villager).
         if (k == "CanPickUpLoot") return mob_summon::flag(v, c.can_pick_up);
         if (c.infected) {
             if (k == "IsBaby") return mob_summon::flag(v, c.baby);
