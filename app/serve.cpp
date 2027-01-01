@@ -483,6 +483,9 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     auto next = Sessions::Clock::now();
     auto active = next;
     bool backlogged = false;
+    // The last tick, until the next one shows how long it waited.
+    std::optional<Sessions::Clock::time_point> tick_began;
+    Sessions::Clock::duration tick_work{};
     while (!server.stop_requested()) {
         using Clock = Sessions::Clock;
         // Wake the simulation owner, never a second game loop. An ordinary
@@ -565,6 +568,12 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
                 sessions.commit_prefix(group->admitted, group->receipt);
         }
         backlogged = !run && world.pending_commands() >= World::command_capacity / 2;
+        if (tick_began) {
+            const auto count = [](Clock::duration time) { return std::int64_t{duration_cast<std::chrono::nanoseconds>(time).count()}; };
+            const auto whole = work_start - *tick_began;
+            sessions.sample_tick({count(whole), count(tick_work), count(early_work), count(std::max(Clock::duration{}, whole - tick_work - early_work))}, *out);
+            tick_began.reset();
+        }
         sessions.publish(world.read_engine(), *out);
         sessions.apply_pack_request(*out, saving);
         // Publishing can retire a player. Sample after both phases, even while paused.
@@ -573,6 +582,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         if (run) {
             const auto elapsed = early_work + (Clock::now() - work_start);
             times.record(elapsed);
+            tick_began = work_start;
+            tick_work = elapsed - early_work;
             if (sprint) {
                 sprint_work += elapsed;
                 ++sprint_ticks;

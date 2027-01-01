@@ -146,6 +146,9 @@ public:
     enum class TickNotice { none, state, steps };
     // The owner updates this after a command or a counted step.
     void ticking(Ticking state, TickNotice notice, net::Outbox& out);
+    // How long the last tick took, in nanoseconds: in all, for the world, for
+    // what ran ahead of it, and waiting. Operators can ask for these samples.
+    void sample_tick(std::array<std::int64_t, 4> parts, net::Outbox& out);
 
     struct Player {
         net::ConnId id;
@@ -304,6 +307,13 @@ private:
     protocol::nbt::Tag display_name(const Player&, bool modern) const;
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
+    // An operator's choice in the game menu. False when it cannot be queued.
+    bool choose_difficulty(const Player&, std::uint8_t value, net::Outbox&);
+    // A packet outside ordinary play. Nothing when it is another kind, else
+    // the reason to close the connection, empty when there is none.
+    [[nodiscard]] std::optional<std::string> rare_packet(Player&, std::string_view name, protocol::Reader&, net::Outbox&,
+                                                         const runtime::Engine*);
+    [[nodiscard]] net::Bytes tag_answer(std::int32_t transaction, const protocol::nbt::Tag& record) const;
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void directory_command(const Player&, std::string_view text, net::Outbox&) const;
@@ -566,7 +576,7 @@ private:
         // Columns to send again, once a mismatch made this view unreliable.
         std::optional<std::set<contracts::ChunkKey>> stale{};
         std::uint64_t refreshed{};
-        bool portal_effect{}, transfer_slot{}, dismount{};
+        bool portal_effect{}, transfer_slot{}, dismount{}, sampling{};
         std::optional<protocol::Uuid> dragon_bar{};
         float dragon_progress{};
         std::optional<protocol::Uuid> raid_bar{};
@@ -1034,6 +1044,7 @@ private:
     std::optional<server::BlockPalette> palette_;
     Config config_;
     std::optional<std::uint8_t> difficulty_{config_.difficulty};
+    bool difficulty_locked_{}; // until the next start, as worlds do not save it yet
     contracts::CommandQueue& commands_;
     server::Wire wire_;
     net::Bytes server_data_{};

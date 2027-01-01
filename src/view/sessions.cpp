@@ -12,6 +12,7 @@
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "command_help.hpp"
+#include "../server/refusal.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
@@ -59,6 +60,10 @@ void arrival_weather(const server::Wire& wire, const Sessions::Player& p, const 
 }
 
 bool valid_position(Vec3 pos) { return within_border(pos) && std::abs(pos.y) <= 4096; }
+Vec3 nearest_valid(Vec3 pos) {
+    constexpr double edge = contracts::world_border - 1;
+    return {std::clamp(pos.x, -edge, edge), std::clamp(pos.y, -4096., 4096.), std::clamp(pos.z, -edge, edge)};
+}
 
 std::uint8_t camera_radius(int preference, std::uint8_t cap) {
     return static_cast<std::uint8_t>(std::clamp(preference, 2, static_cast<int>(cap)));
@@ -1429,18 +1434,30 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     const auto it = players_.find(event.from);
     if (it == players_.end()) return;
     auto& p = it->second;
-    auto malformed = [&] {
-        out.kick(event.from, "Malformed play packet");
+    namespace refusal = server::refusal;
+    const auto refused = [&](std::string_view reason) {
+        out.kick(event.from, reason);
         leave(event.from, out);
     };
     auto packet = protocol::open_packet(std::get<net::Bytes>(event.payload));
-    if (!packet || packet->id < 0) return malformed();
+    if (!packet || packet->id < 0) return refused(refusal::generic(refusal::unknown(packet ? packet->id : -1)));
     auto& fields = packet->fields;
+    const auto packet_name = wire_.ids().name(protocol::State::play, protocol::Bound::serverbound, packet->id);
+    if (!packet_name) return refused(refusal::generic(refusal::unknown(packet->id)));
+    const auto malformed = [&] { refused(refusal::generic(refusal::undecodable(*packet_name))); };
+    const auto oversized = [&] { refused(refusal::generic(refusal::oversized("play", *packet_name, fields.remaining()))); };
     if (packet->id == wire_.serverbound(protocol::State::play, "keep_alive")) {
         const auto reply = fields.i64();
-        if (!reply || fields.remaining()) return malformed();
+        if (!reply) return malformed();
+        if (fields.remaining()) return oversized();
         auto& client = clients_.at(event.from);
-        if (client.challenge == *reply && now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
+        // An answer to no question, or a wrong one, ends the connection.
+        if (client.challenge != *reply) return refused("translate:disconnect.timeout");
+        if (now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
+        return;
+    }
+    if (const auto fault = rare_packet(p, *packet_name, fields, out, engine)) {
+        if (!fault->empty()) refused(*fault);
         return;
     }
     if (config_.verified_only) {
@@ -1451,6 +1468,7 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
+        if (fields.remaining()) return oversized();
         if (!may_suggest(clients_.at(event.from), request->text.size()))
             return out.send(event.from, wire_.suggestions(request->transaction, 0, 0, {}));
         if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
@@ -1463,9 +1481,17 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     const auto allowance = work_allowance(turn);
     auto left = allowance;
     const auto size = fields.remaining();
-    const auto decoded = wire_.parse_play(packet->id, fields, &left);
+    auto decoded = wire_.parse_play(packet->id, fields, &left);
     spend_work(turn, allowance - left, size - fields.remaining());
     if (!decoded) return malformed();
+    // Only a stack whose components were refused ends the reading early.
+    const bool partial = *decoded && (std::visit([](const auto& value) {
+        using T = std::decay_t<decltype(value)>;
+        if constexpr (std::is_same_v<T, server::intent::CreativeSlot>) return !value.refused.empty();
+        else if constexpr (std::is_same_v<T, server::intent::ContainerClick>) return value.unknown;
+        else return false;
+    }, **decoded));
+    if (fields.remaining() && !partial) return oversized();
     if (!*decoded) return;
     const auto& intent = **decoded;
     if (std::holds_alternative<server::intent::Command>(intent) || std::holds_alternative<server::intent::Chat>(intent))
@@ -1473,7 +1499,6 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     // Legacy sessions must not forward entity uses to a custom dispatcher.
     if (std::holds_alternative<server::intent::Interact>(intent) && !avatars()) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
-        if (fields.remaining()) return malformed();
         // The first teleport is provisional until a same-tick handoff
         // observes the last move. Only the later correction can unlock play.
         if (clients_.at(event.from).awaiting_resume) return;
@@ -1509,16 +1534,21 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         p.chat_visibility = settings->chat_visibility;
         return;
     }
-    if (const auto* move = std::get_if<server::intent::Move>(&intent)) {
-        if (fields.remaining()) return malformed();
+    // A place that is no number ends the connection. One that is only far away
+    // is a step too fast, and the player returns to the last place.
+    const auto broken = [](Vec3 at, float yaw, float pitch) {
+        return std::isnan(at.x) || std::isnan(at.y) || std::isnan(at.z) || !std::isfinite(yaw) || !std::isfinite(pitch);
+    };
+    if (const auto* move = std::get_if<server::intent::MoveVehicle>(&intent);
+        move && broken(move->position, move->yaw, move->pitch))
+        return refused("translate:multiplayer.disconnect.invalid_vehicle_movement");
+    if (auto* move = std::get_if<server::intent::Move>(&**decoded)) {
+        const auto [yaw, pitch] = move->rotation.value_or(std::pair{0.f, 0.f});
+        if (broken(move->position.value_or(Vec3{}), yaw, pitch))
+            return refused("translate:multiplayer.disconnect.invalid_player_movement");
         if (p.awaiting_position) return;
-        if (move->position && !valid_position(*move->position)) return malformed();
+        if (move->position && !valid_position(*move->position)) move->position = nearest_valid(*move->position);
     }
-    if ((std::holds_alternative<server::intent::UseOn>(intent) || std::holds_alternative<server::intent::Use>(intent) ||
-         std::holds_alternative<server::intent::Dig>(intent) || std::holds_alternative<server::intent::HeldSlot>(intent)) &&
-        fields.remaining()) return malformed();
-    if (std::holds_alternative<server::intent::Command>(intent) &&
-        packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
     const auto* move = std::get_if<server::intent::Move>(&intent);
     if ((move && ((move->position && *move->position != p.position) ||
                   (move->rotation && *move->rotation != std::pair{p.yaw, p.pitch}))) || std::holds_alternative<server::intent::MoveVehicle>(intent) ||
