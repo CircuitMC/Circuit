@@ -411,10 +411,11 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     return {true, fresh, s.dead, before - s.health, absorbed, applied > 0 && type.armor ? 0.1f : 0.0f, wear, type.fire, stats, helmet};
 }
 
-void block(LivingState& s, std::int32_t protocol) {
-    if (protocol >= 772 || s.hurt_cooldown > 10) return;
+bool block(LivingState& s) {
+    if (s.hurt_cooldown > 10) return false;
     s.hurt_cooldown = 20;
     s.last_hurt = 0;
+    return true;
 }
 
 void begin_tick(LivingState& s) {
