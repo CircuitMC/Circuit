@@ -104,6 +104,9 @@ CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21
 CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.4)") { pack_talk("talk_found-1.21.4", false, {"", {}}); }
 CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.8)") { pack_talk("talk_found-1.21.8", true, {"", {}}); }
 
+CIRCUIT_TEST("faulty text components pass or are refused like on the official servers (1.21.4)") { pack_talk("talk_styles-1.21.4", false, {"", {}}); }
+CIRCUIT_TEST("faulty text components pass or are refused like on the official servers (1.21.8)") { pack_talk("talk_styles-1.21.8", true, {"", {}}); }
+
 CIRCUIT_TEST("item modify answers for players, creatures and chests like the official servers") {
     talk("talk_modify", "talk_modify/modify", [](Server&, const server::ServerData&, bool) {});
 }
