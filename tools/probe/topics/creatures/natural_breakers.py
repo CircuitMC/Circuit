@@ -51,7 +51,7 @@ def run(context):
             server.step()
             watch.sample(tick, {"walker": who, "alice": "alice"})
         return {"batches": batches, "kind": kind, "chosen": chosen, "paths": watch.paths, "events": watch.events,
-                "left": entity(server, who, "Pos Health CanBreakDoors"), "drops": entities(server, "@e[type=item]", "Item Pos")}
+                "left": entity(server, who, "Pos Health CanBreakDoors"), "drops": entities(server, "@e[type=item,x=8,y=-40,z=8,distance=..5]", "Item Pos")}
 
     for i in range(4):
         for mode in ("survival", "creative", "spectator"):

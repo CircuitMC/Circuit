@@ -56,9 +56,10 @@ def run(context):
             raise ProbeError("no initial reservation")
         server.load(320, 0, 335, 15)
         stage.setup(f"tp {who} 322.5 -60 4.5", "forceload remove 320 0")
+        result["leaving"] = []
         try:
             for _ in range(100):
-                server.step(5)
+                result["leaving"].extend(history(server, 5))
                 if not check(server, "loaded 322 -60 4") and not check(server, "entity " + who):
                     break
             else:

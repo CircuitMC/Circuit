@@ -1,6 +1,17 @@
 {
   "schema": "circuit-probe-capabilities-1",
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
+  "scenes": {
+    "Doors": ["creatures/closing", "creatures/breakers", "creatures/natural_breakers", "villages/raid_doors",
+              "creatures/door_routes"],
+    "Raids": ["villages/omens", "villages/waves", "villages/membership", "villages/hero_returns",
+              "villages/patrols", "villages/sieges"],
+    "Villagers": ["villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries",
+                  "villages/gossip", "villages/anger", "villages/cures"],
+    "Breeding": ["creatures/feeding", "creatures/parents", "creatures/conversions", "creatures/flashes"],
+    "Merchants": ["villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refills",
+                  "villages/refunds", "villages/caravan", "creatures/outfits", "creatures/displays"]
+  },
   "capabilities": {
     "tick_command": {
       "question": "Can the clock be frozen and stepped with /tick?",

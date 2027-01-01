@@ -36,6 +36,7 @@ def run(context):
         begin(0)
         server.rules(daylight_cycle=True)
         result = {"to night": history(server, 14000), "sleep": stage.take()}
+        stage.seen["bob"] = []
         stage.players["bob"] = server.join("bob", want=("advancements",))
         try:
             stage.setup("gamemode spectator bob", "tp bob 5.5 -60 4.5")

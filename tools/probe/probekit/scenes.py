@@ -105,6 +105,10 @@ class Scene(Stage):
         super().__init__(context, *names)
         self.setup("tick rate 1000")
 
+    def clear(self, *places, **options):
+        super().clear(*places, **options)
+        self.pending.clear()
+
     def item(self, stack):
         if not stack:
             return None
@@ -172,6 +176,7 @@ def journal(context, subjects, extra=()):
     context.server.pack("scene", {
         "function_tag:minecraft/tick.json": {"values": ["scene:gate"]},
         "function:scene/gate.mcfunction": "execute if score #on scene matches 1 run function scene:sample\n",
+        "function:scene/count.mcfunction": "execute store result storage scene:log n int 1 run data get storage scene:log rows\n",
         "function:scene/sample.mcfunction": "\n".join(sample) + "\n",
         "function:scene/write.mcfunction": "\n".join([
             "data modify storage scene:log rows append from storage scene:now state",
@@ -187,8 +192,10 @@ def history(server, ticks, batch=200):
     try:
         for start in range(0, ticks, batch):
             server.step(min(batch, ticks - start))
-            server.setup("execute store result storage scene:log n int 1 run data get storage scene:log rows")
+            server.setup("function scene:count")
             count = value(server.ask("data get storage scene:log n"))
+            if not isinstance(count, int) or not 0 <= count <= min(batch, ticks - start):
+                raise ProbeError(f"bad tick log count {count}")
             if count:
                 answers = server.answers([f"data get storage scene:log rows[{i}]" for i in range(count)], asking=True)
                 rows += [value(answer) for answer in answers]

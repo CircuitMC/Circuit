@@ -32,10 +32,10 @@ def run(context):
             subjects[name] = stage.summon("vindicator", 3.5, -40, z+.5, STRONG + f",CanJoinRaid:{flag}b")
         for _ in range(10):
             server.step(20)
-            if entity(server, subjects["raider"], MEMBER).get("RaidId"):
+            if (entity(server, subjects["raider"], MEMBER) or {}).get("RaidId"):
                 break
         before = {k: entity(server, v, MEMBER) for k, v in subjects.items()}
-        if before["raider"].get("RaidId") != wave["RaidId"] or before["control"].get("RaidId"):
+        if not all(before.values()) or before["raider"].get("RaidId") != wave["RaidId"] or before["control"].get("RaidId"):
             raise ProbeError(f"no confirmed recruitment contrast: {before}")
         viewer = stage.players["bob"]
         viewer.rows()

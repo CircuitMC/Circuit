@@ -44,6 +44,7 @@ def run(context):
         if kind != "hoglin":
             stage.setup(f"item replace entity {who} armor.head with iron_helmet",
                         f"item replace entity {who} weapon.mainhand with iron_sword")
+        stage.take()
         result = {"begin": entity(server, who, KEYS)}
         if wet:
             server.step(590)

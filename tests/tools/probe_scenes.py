@@ -16,14 +16,7 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = ("creatures/natural_breakers",
-          "villages/patrols", "villages/sieges",
-          "creatures/displays", "creatures/outfits", "creatures/conversions", "creatures/flashes",
-          "villages/omens", "villages/waves", "villages/membership", "villages/raid_doors",
-          "villages/cures",
-          "villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries", "villages/gossip", "villages/anger", "villages/hero_returns",
-          "villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refunds", "villages/refills", "villages/caravan",
-          "creatures/feeding", "creatures/parents", "creatures/closing", "creatures/breakers", "creatures/door_routes")
+SCENES = tuple(name for group in versions.catalogue()["scenes"].values() for name in group)
 
 
 @lru_cache
@@ -269,6 +262,15 @@ class Dry(server.Server):
 
 
 class SceneTests(unittest.TestCase):
+    def test_index(self):
+        self.assertEqual(set(versions.catalogue()["scenes"]), {"Doors", "Raids", "Villagers", "Breeding", "Merchants"})
+        self.assertEqual(len(SCENES), len(set(SCENES)))
+        catalogue = probes.load()
+        for name in SCENES:
+            probe = catalogue[name]
+            self.assertIn("entity_data", probe.requires)
+            self.assertIn(str(probe.seed), probe.module().__doc__)
+
     def test_scenes(self):
         catalogue = probes.load()
         for version in versions.load().values():

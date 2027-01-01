@@ -45,6 +45,35 @@ A recording is a file of JSON lines: a header with the probe, its revision, vers
 
 A test in `tests/tools/probe_tests.py` rejects a version number anywhere else in this directory.
 
+## Recording the survival scenes
+
+The `scenes` index in [capabilities.json](capabilities.json) groups the independent probes for doors,
+raids, villagers, breeding and merchants. Each script starts with the seed, repetitions and how to
+interpret the observations. A repetition is a new subject or group within that world. The estimated
+minutes apply to one version. With both jar variables and `CIRCUIT_PROBE_NODE_MODULES` set, for example
+
+```sh
+nice -n 10 python3 tools/probe/probe.py run creatures/closing --server official \
+    --work "$CIRCUIT_WORK/probe" --recordings "$CIRCUIT_WORK/recordings"
+```
+
+Omit `--version` to record every described release. For Circuit use `--server circuit --circuit PATH`.
+The experimental stock census uses its own fresh world. Missing structure destinations on the flat
+map leave map offers unresolved. Retain an unsuccessful attempt in the sample. Check its prerequisites
+before interpreting it, particularly actual village claims, raid membership and column absence.
+
+The tick functions record changes before movement, with game time and time of day. Unchanged fields
+hold until the next row within a continuous observation. Client events stay in packet order per viewer.
+Compare random trials by outcome counts and timing, allowing for different UUIDs, entity numbers and
+startup ticks. The dry check runs without a server or protocol modules
+
+```sh
+nice -n 10 python3 -B tests/tools/probe_tests.py SceneTests
+```
+
+It walks the recorded command trees and exercises reply parsing. Only recording can establish registry
+acceptance, actual timings and gameplay.
+
 ## Writing a probe
 
 The JSON file names the ledger `families`, what the probe `needs` (`console`, `ticks`, `client`), the capabilities it `requires`, its usual `minutes`, `seed` and `samples`. `world`, `rules` and `feature_packs` prepare the server. `tolerance` allows a numeric difference; the default is none.
