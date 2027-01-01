@@ -136,6 +136,39 @@ CIRCUIT_TEST("workstation anvil feedback distinguishes a refused repair, a creat
     }
 }
 
+CIRCUIT_TEST("two viewers take one stack and close both halves of a broken trapped chest") {
+    constexpr PlayerKey other{5, 12};
+    const auto beside = bench.relative(Direction::east);
+    const auto open = [](PlayerKey who, BlockPos pos) {
+        return PlayerUse{who, 36, pos, Direction::south, Direction::north, Direction::north, false, true, 3, 3};
+    };
+    constexpr Vec3 eyes{3.5, 3, 3.5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Workshop w(version, portal_rules);
+        const auto viewers = [&](BlockPos pos) {
+            return w.strict->block_entity(DimensionId::overworld, pos).value().value().viewers;
+        };
+        w.step({place(bench, blocks::chest(Direction::south, blocks::ChestType::right, true)),
+                place(beside, blocks::chest(Direction::south, blocks::ChestType::left, true)),
+                insert(bench, 0, items::diamond, 9), PlayerPresence{maker, {3.5, 2, 3.5}}, PlayerMode{maker, 0},
+                PlayerPresence{other, {4.5, 2, 3.5}}, PlayerMode{other, 0}});
+        w.step({open(maker, bench), open(other, beside)});
+        for (int i = 0; i < 5; ++i) w.step({});
+        require(viewers(bench).size() == 2 && viewers(beside).size() == 2, "both players survived the recheck on both halves");
+        w.step({ContainerClick{maker, bench, 0, 0, 0, false, eyes, {}}, ContainerClick{other, beside, 0, 0, 1, false, eyes, {}}});
+        require(w.state().cursor == ItemStack{items::diamond, 9} &&
+                std::ranges::all_of(w.strict->player(other)->slots, &ItemStack::empty), "only the first click took the stack");
+        std::vector<CommandBody> full;
+        for (std::uint8_t i = 9; i <= 44; ++i) full.emplace_back(SetPlayerSlot{maker, i, {items::dirt, 64}});
+        w.step(std::move(full));
+        w.step({place(bench, blocks::air()), CloseContainer{maker, eyes, {}, false, bench}});
+        require(viewers(beside) == std::vector<PlayerKey>{other}, "the closed window no longer powers the surviving half");
+        w.step({CloseContainer{other, eyes, {}, false, beside}});
+        require(viewers(beside).empty() && w.state().cursor.empty() && count_items(w.strict->dump(), items::diamond) == 9,
+                "no viewer left and the full inventory dropped the stack once");
+    }
+}
+
 CIRCUIT_TEST("end a drag only over slots of the open menu") {
     const auto click = [](std::optional<BlockPos> menu, std::int16_t slot, std::uint8_t mode = 0, std::uint8_t button = 0) {
         return ContainerClick{maker, menu, slot, button, mode, false, {}, {}};

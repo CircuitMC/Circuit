@@ -14,7 +14,7 @@
     "client/enderchest"
   ],
   "deviations": [
-    "the open and close sounds and the game events sculk sensors hear are not modeled",
-    "ender inventories are not carried through Anvil import and export (player data is not)"
+    "open and close sounds and the corresponding sculk vibrations require v15",
+    "carrying ender inventories through Anvil player files requires v15 and a matching entity namespace"
   ]
 }
