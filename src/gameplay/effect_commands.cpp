@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "effect_commands.hpp"
+#include "focus.hpp"
+#include "internal.hpp"
 #include "player_internal.hpp"
 #include <circuit/gameplay/game_data.hpp>
 #include <format>
@@ -32,8 +34,15 @@ void equipped(const GameData& data, const Actor& who, F f) {
 void queue(RuleContext& ctx, const enchantments::Script& script, int level, const Actor& owner, const Actor& target) {
     auto* waiting = ctx.effect_commands();
     if (!waiting) return;
-    const std::function<float()> draw = [&] { return ctx.random_float(); };
-    for (auto& line : script(level, owner.uuid(), draw)) {
+    const auto id = owner.uuid();
+    enchantments::ScriptCall call{level, id, "player", 0.6f, 1.8f, [&] { return ctx.random_float(); }};
+    if (target.body) {
+        const auto box = entity_box(*target.body);
+        call.category = focus::monster(*target.body) ? "hostile" : "neutral";
+        call.width = static_cast<float>(box.max_x - box.min_x);
+        call.height = static_cast<float>(box.max_y - box.min_y);
+    }
+    for (auto& line : script(call)) {
         if (waiting->size() >= limit) return;
         waiting->push_back({std::format("execute as {} at @s run {}", target.uuid(), line), ctx.dimension(), contracts::block_of(target.at())});
     }

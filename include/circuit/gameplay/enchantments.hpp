@@ -192,9 +192,15 @@ struct WindBurst {
 };
 
 // What an enchantment does that Circuit carries out with commands: the
-// affected entity runs them at its place. `owner` is the identifier of the
-// entity with the item.
-using Script = std::function<std::vector<std::string>(std::int32_t level, std::string_view owner, const std::function<float()>& draw)>;
+// affected entity runs them at its place.
+struct ScriptCall {
+    std::int32_t level{};
+    std::string_view owner;    // identifier of the entity with the item
+    std::string_view category; // of the sounds of the affected entity
+    float width{}, height{};   // of the affected entity
+    std::function<float()> draw;
+};
+using Script = std::function<std::vector<std::string>(const ScriptCall&)>;
 struct AttackScript {
     Party enchanted{}, affected{};
     Script script;
