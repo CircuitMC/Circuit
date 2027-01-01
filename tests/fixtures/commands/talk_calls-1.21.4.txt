@@ -1,0 +1,667 @@
+# commands/talk_calls, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# calls
+~ scoreboard objectives add c dummy
+~ summon armor_stand 1 -60 4 {Tags:["s1"]}
+~ summon armor_stand 2 -60 4 {Tags:["s2"]}
+~ summon armor_stand 3 -60 4 {Tags:["s3"]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_missing"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_missing"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_store
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:if_store"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_store
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:if_store"]}],text:""}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_plain
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_plain"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_plain
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_plain"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_plain_not
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_plain_not"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_plain_not
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_plain_not"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_returns
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:if_returns"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_returns
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:if_returns"]}],text:""}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_fails
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:if_fails"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_fails
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:if_fails"]}],text:""}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_tag
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_tag"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_tag
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_tag"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_macro
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_macro"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_macro
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_macro"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_broken
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_broken"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_broken
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_broken"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:if_empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_empty"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:if_empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:if_empty"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:unless_empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:unless_empty"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:unless_empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:unless_empty"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:args_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:args_missing"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:args_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:args_missing"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:with_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:with_missing"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:with_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:with_missing"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:with_none
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:with_none"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:with_none
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:with_none"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:with_path
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:with_path"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:with_path
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:with_path"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_missing"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_missing"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_bare
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_bare"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_bare
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_bare"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_bad
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_bad"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_bad
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_bad"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_return
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_return"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_return
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_return"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_return_ok
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:macro_return_ok"]}
+< {translate:"commands.function.result",with:[{"":"lab:macro_return_ok"},{"":0}]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_return_ok
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:macro_return_ok"]}
+< {translate:"commands.function.result",with:[{"":"lab:macro_return_ok"},{"":0}]}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_store"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{color:"gold",text:"0"},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_store"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:macro_store_ok
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_store_ok"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:macro_store_ok
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_store_ok"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:schedule_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:schedule_missing"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:schedule_missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:schedule_missing"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:plain_args
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:plain_args"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:plain_args
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:plain_args"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_args
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_args"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_args
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_args"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_bare
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_bare"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_bare
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_bare"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_store"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{color:"gold",text:"5"},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_store"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_return
+= 1 5
+< {translate:"commands.function.scheduled.single",with:["lab:tag_return"]}
+< {translate:"commands.function.result",with:[{"":"lab:tag_return"},{"":5}]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_return
+= 1 5
+< {translate:"commands.function.scheduled.single",with:["lab:tag_return"]}
+< {translate:"commands.function.result",with:[{"":"lab:tag_return"},{"":5}]}
+> scoreboard players get #r c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":5},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_empty"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_empty
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_empty"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_empty_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_empty_store"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{color:"gold",text:"0"},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_empty_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_empty_store"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:tag_empty_return
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_empty_return"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:tag_empty_return
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tag_empty_return"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:plain_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:plain_store"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:plain_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:plain_store"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:plain_return
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:plain_return"]}
+< {translate:"commands.function.result",with:[{"":"lab:plain_return"},{"":0}]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:plain_return
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:plain_return"]}
+< {translate:"commands.function.result",with:[{"":"lab:plain_return"},{"":0}]}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:fails_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:fails_store"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"w"},{"":": "},{color:"gold",text:"0"},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:fails_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:fails_store"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:two_stores
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two_stores"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:two_stores
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:two_stores"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:many_return
+= 1 1
+< {translate:"commands.function.scheduled.single",with:["lab:many_return"]}
+< {translate:"commands.function.result",with:[{"":"lab:many_return"},{"":1}]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:many_return
+= 1 2
+< {translate:"commands.function.scheduled.single",with:["lab:many_return"]}
+< {translate:"commands.function.result",with:[{"":"lab:many_return"},{"":2}]}
+> scoreboard players get #r c
+= 1 2
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:return_none
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:return_none"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"after"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:return_none
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:return_none"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:return_skip
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:return_skip"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"after"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:return_skip
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:return_skip"]}
+> scoreboard players get #r c
+= 0 0
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["c","#r"]}],text:""}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:return_run
+= 1 1
+< {translate:"commands.function.scheduled.single",with:["lab:return_run"]}
+< {translate:"commands.function.result",with:[{"":"lab:return_run"},{"":1}]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"q"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:return_run
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:return_run"]}
+< {translate:"commands.function.result",with:[{"":"lab:return_run"},{"":0}]}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+~ scoreboard players set #n c 0
+> function lab:return_run_fail
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:return_run_fail"]}
+< {translate:"commands.function.result",with:[{"":"lab:return_run_fail"},{"":0}]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result score #r c run function lab:return_run_fail
+= 0 0
+< {translate:"commands.function.scheduled.single",with:["lab:return_run_fail"]}
+< {translate:"commands.function.result",with:[{"":"lab:return_run_fail"},{"":0}]}
+> scoreboard players get #r c
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"#r"},{"":0},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+~ scoreboard players reset #r c
+> scoreboard players get @e[tag=s1,limit=1] c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{hoverEvent:{action:"show_text",contents:"fca786aa-3645-4e83-9f03-ab0b1ba84bcb"},insertion:U,translate:"entity.minecraft.armor_stand"},{"":5},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+> scoreboard players get @e[tag=s2,limit=1] c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{hoverEvent:{action:"show_text",contents:"0d85823c-3a0e-4a70-b715-c43ddfdfc7fa"},insertion:U,translate:"entity.minecraft.armor_stand"},{"":5},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
+> scoreboard players get @e[tag=s3,limit=1] c
+= 1 5
+< {translate:"commands.scoreboard.players.get.success",with:[{hoverEvent:{action:"show_text",contents:"3a86cf9e-afc6-4ed3-b23e-e3c21995300a"},insertion:U,translate:"entity.minecraft.armor_stand"},{"":5},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"c"},text:"c"}]}]}
