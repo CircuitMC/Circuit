@@ -1,0 +1,125 @@
+{
+ "schema": "circuit-probe-1",
+ "title": "Numbers and truth values as arguments of a translation, alone and mixed",
+ "families": [
+  "V03",
+  "V04"
+ ],
+ "needs": [
+  "client"
+ ],
+ "requires": [],
+ "minutes": 2,
+ "seed": 0,
+ "samples": 1,
+ "world": {
+  "load": [
+   -16,
+   -16,
+   16,
+   16
+  ]
+ },
+ "rules": {
+  "mob_spawning": false,
+  "spawn_chunk_radius": 0,
+  "daylight_cycle": false,
+  "weather_cycle": false
+ },
+ "defaults": {},
+ "cases": [
+  {
+   "name": "json",
+   "lines": [
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1,2]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1,2,300]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[300]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[300,400]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[70000]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[70000,80000]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[5000000000]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[5000000000,6000000000]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1.5]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1.5,2.5]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[0.1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[0.1,0.2]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1.5,0.1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[true]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[true,false]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[true,1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1,2.5]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[\"a\",1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[\"a\",\"b\",true]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[{\"text\":\"d\"},1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[{\"text\":\"d\",\"color\":\"red\"},1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[{\"text\":\"d\"},{\"text\":\"e\"}]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[{\"text\":\"d\",\"bold\":true},{\"text\":\"e\"}]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1,{\"text\":\"d\",\"color\":\"red\"}]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[-1]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[-129]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1e3]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[1.0]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[2147483648]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[null]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[[1,2]]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[[\"a\",1]]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[{\"translate\":\"b\",\"with\":[1]}]}",
+    "> tellraw @a {\"translate\":\"a\",\"with\":[{\"text\":5}]}"
+   ]
+  },
+  {
+   "name": "snbt",
+   "lines": [
+    "> tellraw @a {translate:\"a\",with:[1b]}",
+    "> tellraw @a {translate:\"a\",with:[1b,2b]}",
+    "> tellraw @a {translate:\"a\",with:[1b,2]}",
+    "> tellraw @a {translate:\"a\",with:[1s]}",
+    "> tellraw @a {translate:\"a\",with:[1L]}",
+    "> tellraw @a {translate:\"a\",with:[1L,2L]}",
+    "> tellraw @a {translate:\"a\",with:[1.5f]}",
+    "> tellraw @a {translate:\"a\",with:[1.5f,2.5]}",
+    "> tellraw @a {translate:\"a\",with:[1.5d]}",
+    "> tellraw @a {translate:\"a\",with:[I;1,2]}",
+    "> tellraw @a {translate:\"a\",with:[B;1b,2b]}",
+    "> tellraw @a {translate:\"a\",with:[L;1L]}",
+    "> tellraw @a {translate:\"a\",with:[true,2b]}",
+    "> tellraw @a {translate:\"a\",with:[\"a\",[1,2]]}",
+    "> tellraw @a {translate:\"a\",with:[{a:1}]}",
+    "> tellraw @a {translate:\"a\",with:['a',1b]}"
+   ]
+  },
+  {
+   "name": "elsewhere",
+   "lines": [
+    "> title @a title {\"translate\":\"a\",\"with\":[1,2]}",
+    "> title @a actionbar {\"translate\":\"a\",\"with\":[1,\"b\"]}",
+    "> bossbar add a:b {\"translate\":\"a\",\"with\":[1,2]}",
+    "> bossbar get a:b max",
+    "> bossbar list",
+    "> team add t {\"translate\":\"a\",\"with\":[1,2]}",
+    "> team list t",
+    "> scoreboard objectives add o dummy {\"translate\":\"a\",\"with\":[1,2.5]}",
+    "> scoreboard objectives list",
+    "> give @s stone[custom_name='{\"translate\":\"a\",\"with\":[1,2]}']",
+    "> data get entity @s Inventory[0]",
+    "~ clear @s",
+    "> give @s stone[custom_name={translate:\"a\",with:[1,2]}]",
+    "> data get entity @s Inventory[0]",
+    "~ clear @s",
+    "> give @s stone[lore=['{\"translate\":\"a\",\"with\":[1,\"b\"]}']]",
+    "> data get entity @s Inventory[0]",
+    "~ clear @s",
+    "> give @s stone[lore=[{translate:\"a\",with:[1,\"b\"]}]]",
+    "> data get entity @s Inventory[0]",
+    "~ clear @s",
+    "> give @s written_book[written_book_content={title:\"t\",author:\"a\",pages:['{\"translate\":\"a\",\"with\":[1,2]}']}]",
+    "> data get entity @s Inventory[0]",
+    "~ clear @s",
+    "> give @s written_book[written_book_content={title:\"t\",author:\"a\",pages:[{translate:\"a\",with:[1,2]}]}]",
+    "> data get entity @s Inventory[0]",
+    "~ clear @s"
+   ]
+  }
+ ]
+}

@@ -180,6 +180,7 @@
         "~ scoreboard objectives add n dummy",
         "~ scoreboard players set @s n 2",
         "~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "~ time set 18000",
         "~ summon zombie 9 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"],HandItems:[{id:\"minecraft:stick\",count:1},{}]}",
         "~ team join red @e[type=pig]"
       ]
