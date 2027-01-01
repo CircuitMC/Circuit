@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Outgoing transfer, destination opt-in, brand and unknown payloads",
+  "families": ["V04", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {}
+}

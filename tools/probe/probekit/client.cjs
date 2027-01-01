@@ -38,9 +38,14 @@ const client = mc.createClient({
 // Hold login start for replacement timing, or the final configuration acknowledgement
 // while admission policy changes. Only the latter switches encoder before release.
 let release
-if (start.hold || start.selection || start.pack || start.deferSelection) {
+if (start.hold || start.selection || start.pack || start.deferSelection || start.transfer) {
   const send = client.write.bind(client)
   client.write = (packet, params) => {
+    if (start.transfer && packet === 'set_protocol') {
+      const handshake = { ...params, nextState: 3 }
+      write('tx', packet, handshake)
+      return send(packet, handshake)
+    }
     if ((start.selection || start.deferSelection) && ['select_known_packs', 'known_packs'].includes(packet)) {
       if (start.deferSelection) return write('status', 'waiting', packet)
       write('tx', 'select_known_packs', start.selection)

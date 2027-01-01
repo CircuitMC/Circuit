@@ -363,7 +363,7 @@ class CircuitServer(Server):
             self.world.mkdir(exist_ok=True)
             (self.world / "ops.json").write_text(operators(self.settings), encoding="utf-8")
         for key in ("difficulty", "view-distance", "simulation-distance", "hardcore", "enable-command-block", "max-players",
-                    "spawn-monsters",
+                    "spawn-monsters", "accepts-transfers",
                     "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level",
                     "enable-query", "query.port", "hide-online-players", "require-resource-pack"):
             if key in wanted:

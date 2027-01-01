@@ -178,6 +178,8 @@ class Client:
         return 0
 
     def timeline(self, packets):
+        if self.transfer:
+            return [[10, "tx", "set_protocol", {"nextState": 3}]]
         if self.pending:
             return [[10, "status", "waiting", "select_known_packs"]]
         return [[10, "rx", "keep_alive", {}], [20, "tx", "select_known_packs", self.selection],
@@ -232,6 +234,7 @@ class Console:
     def join(self, name="ProbeOp", **options):
         client = Client(self, name)
         client.held = options.get("hold", False)
+        client.transfer = options.get("transfer", False)
         client.pending = options.get("defer_selection", False)
         client.selection = options.get("selection", b"").hex()
         self.clients.append(client)
@@ -445,7 +448,8 @@ class Dry(unittest.TestCase):
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(context)
-                    with patch.object(listing, "status", return_value="00"), patch.object(listing, "query", return_value=[]), \
+                    with patch.object(server, "free_port", return_value=25566), \
+                            patch.object(listing, "status", return_value="00"), patch.object(listing, "query", return_value=[]), \
                             patch.object(rcon, "Rcon", side_effect=ProbeError("refused")):
                         # remote imports the connection class when the script is loaded.
                         if name == "admin/remote":

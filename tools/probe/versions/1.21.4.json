@@ -52,6 +52,7 @@
     },
     "configuration_input": {"finish_configuration": 3, "select_known_packs": 7, "resource_pack": 6},
     "play_input": {
+      "custom_payload": 20,
       "place_recipe": 37,
       "rename_item": 46,
       "jigsaw_generate": 25,

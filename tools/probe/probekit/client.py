@@ -38,7 +38,7 @@ def simple(value):
 
 class Client:
     def __init__(self, server, name, modules, want=(), timeout=120, timed=False, heartbeat=None, refusal=False,
-                 hold=False, selection=None, pack=None, defer_selection=False):
+                 hold=False, selection=None, pack=None, defer_selection=False, transfer=False):
         if not modules:
             raise ProbeError("a protocol client needs --modules or CIRCUIT_PROBE_NODE_MODULES")
         self.server, self.name, self.at, self.sequence = server, name, 0, 0
@@ -48,6 +48,8 @@ class Client:
                  "quiet": [packet for packet in QUIET if packet not in want], "timed": timed, "heartbeat": heartbeat}
         if timed:
             start["origin"] = server.client_origin
+        if transfer:
+            start["transfer"] = True
         if hold:
             start.update(hold="login_start" if hold == "login" else "finish_configuration",
                          finish=server.version.name("configuration_input", "finish_configuration"))
