@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "animal_attacker.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/ruin_resident.hpp>
 #include "zombie.hpp"
@@ -184,6 +185,7 @@ bool submerged_drowned(RuleContext& ctx, const Entity& body) {
 }
 
 void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, std::uint32_t source) {
+    const vibration::HarmWatch watch(ctx, id);
     auto& active = *ctx.entity(id);
     const auto& before = active.undead();
     if (!before.health || (before.protected_hit() && points <= before.activity.last_hit)) return;

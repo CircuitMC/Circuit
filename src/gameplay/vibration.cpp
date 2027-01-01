@@ -154,18 +154,33 @@ void avoided(RuleContext& ctx, Vec3 at, PlayerKey player) {
         return;
     }
 }
+namespace {
+// What is left of a creature: nothing of one that is gone, no value for what has no health.
+std::optional<float> health_of(const Entity* body) {
+    if (!body) return 0.f;
+    if (body->fish_family()) return body->fish().health;
+    if (body->undead_family()) return body->undead().health;
+    if (body->has_ground_body()) return body->hostile_mob().health;
+    if (body->kind == EntityKind::endermite) return body->endermite().health;
+    if (animal_species(body->kind)) return body->animal_health();
+    return {};
+}
+} // namespace
+
 void harmed(RuleContext& ctx, contracts::EntityId id, Vec3 feet, PlayerKey source) {
-    const auto* body = ctx.peek_entity(id);
-    const auto health = [&]() -> std::optional<float> {
-        if (!body) return 0.f;
-        if (body->fish_family()) return body->fish().health;
-        if (body->undead_family()) return body->undead().health;
-        if (body->has_ground_body()) return body->hostile_mob().health;
-        if (body->kind == EntityKind::endermite) return body->endermite().health;
-        if (animal_species(body->kind)) return body->animal_health();
-        return {};
-    }();
+    const auto health = health_of(ctx.peek_entity(id));
     player_event(ctx, health && *health <= 0 ? Event::entity_die : Event::entity_damage, feet, source);
+}
+
+HarmWatch::HarmWatch(RuleContext& ctx, contracts::EntityId id) : ctx_(ctx), id_(id) {
+    const auto* body = ctx.peek_entity(id);
+    if (!body || ctx.bundle().rules->id != contracts::portal_rules) return;
+    feet_ = body->position;
+    before_ = health_of(body);
+}
+
+HarmWatch::~HarmWatch() {
+    if (before_ && *before_ > 0 && health_of(ctx_.peek_entity(id_)).value_or(*before_) < *before_) harmed(ctx_, id_, feet_);
 }
 
 } // namespace circuit::gameplay::vibration

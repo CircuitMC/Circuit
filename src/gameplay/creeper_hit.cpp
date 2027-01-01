@@ -10,6 +10,7 @@
 #include "stand.hpp"
 #include "creature_targets.hpp"
 #include "creeper_hit.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/items.hpp>
 #include "mount.hpp"
 #include <circuit/gameplay/equipment.hpp>
@@ -471,6 +472,7 @@ bool hit_hostile_mob(RuleContext& ctx, const Entity& target, const Entity& proje
 
 void expose_hostile_mob(RuleContext& ctx, EntityId id, TraceKind kind, float amount, std::uint32_t source,
                         const Entity* beam) {
+    const vibration::HarmWatch watch(ctx, id);
     const auto& actor = *ctx.peek_entity(id);
     const auto& c = actor.hostile_mob();
     if (!c.health || c.invulnerable ||

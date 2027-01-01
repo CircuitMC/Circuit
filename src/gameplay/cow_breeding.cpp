@@ -12,6 +12,7 @@
 #include "raid.hpp"
 #include "splash.hpp"
 #include "cart.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -2226,6 +2227,7 @@ void check_cauldron(RuleContext& ctx, EntityId id, contracts::Vec3 opening) {
 
 namespace {
 void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool heat, std::uint32_t source = 0) {
+    const vibration::HarmWatch watch(ctx, id);
     if (heat) {
         const auto& list = ctx.peek_entity(id)->animal_effects();
         static const auto immune = effects::id("fire_resistance").value();
