@@ -157,8 +157,9 @@ Decorator ground(State replacement) {
         };
         for (auto base : bases) {
             if (base.y != bases.front().y) break;
-            for (int dx : {-1, 2})
-                for (int dz : {-1, 2}) patch(shift(base, dx, 0, dz));
+            // The second patch is east of the first in tree_spruce_four.
+            for (int i : {-1, 2})
+                for (int j : {-1, 2}) patch(g.view.growth ? shift(base, j, 0, i) : shift(base, i, 0, j));
             for (int i = 0; i < 5; ++i) {
                 const int n = g.rng.below(64), dx = n % 8, dz = n / 8;
                 if (!dx || dx == 7 || !dz || dz == 7) patch(shift(base, dx - 3, 0, dz - 3));

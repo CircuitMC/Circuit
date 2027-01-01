@@ -96,7 +96,7 @@ void fork(Growth& g) {
     }
     // In tree_acacia the second fork carries rows of radius 2 and 1,
     // one less than the main crown. Only sapling growth was recorded.
-    if (last) g.tip(*last, g.view.growing_tree && g.tree.cap.kind == Form::acacia ? -1 : 0);
+    if (last) g.tip(*last, g.view.growth && g.tree.cap.kind == Form::acacia ? -1 : 0);
 }
 
 void dark(Growth& g) {
@@ -106,8 +106,9 @@ void dark(Growth& g) {
     auto center = g.base;
     for (int y = 0; y < g.height; ++y) {
         if (y >= turn && length-- > 0) center = center.relative(direction);
-        for (int x = 0; x <= 1; ++x)
-            for (int z = 0; z <= 1; ++z) g.log(shift(center, x, y, z));
+        // Dark and pale saplings fill each trunk layer west to east first.
+        for (int i = 0; i <= 1; ++i)
+            for (int j = 0; j <= 1; ++j) g.log(g.view.growth ? shift(center, j, y, i) : shift(center, i, y, j));
     }
     g.tip(up(center, g.height - 1), 0, true);
     for (int x = -1; x <= 2; ++x)

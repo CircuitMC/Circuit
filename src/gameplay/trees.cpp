@@ -187,11 +187,14 @@ std::vector<std::pair<BlockPos, BlockPos>> outer_faces(const std::vector<GrownBl
 bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree) {
     const auto* generator = ctx.generator();
     if (!generator) return false;
+    // Huge fungi and mushrooms keep the write order too, but update
+    // shapes as each block goes in, without a tree's numbering pass.
+    const bool huge = id.ends_with("_mushroom") || id.ends_with("_fungus_planted");
     const GenerationWindow window{[&](contracts::ChunkPos chunk) { return ctx.chunk_generation(chunk).has_value(); },
                                   [&](BlockPos p) {
                                       // Outside the build height there is room; `ctx.block` reads as unloaded there.
                                       return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
-                                  }, [&](BlockPos p) { return ctx.biome_at(p); }, 0, tree};
+                                  }, [&](BlockPos p) { return ctx.biome_at(p); }, 0, tree || huge};
     auto made = ctx.random_draws([&](LevelRandom& random) {
         return generator->feature(ctx.dimension(), "minecraft:" + std::string(id), pos, window, random);
     });

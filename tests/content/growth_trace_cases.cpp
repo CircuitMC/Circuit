@@ -83,15 +83,17 @@ CIRCUIT_TEST("blocks lose their support as in the official recordings, with thei
     compare("1.21.4", "java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4");
 }
 
-// What a recording leaves: every cell it changes as it stands after the last
-// tick, in place of the single changes. The official servers write a tree's
-// leaves with a passing distance and settle them in block ticks; Circuit
-// writes the final one at once.
-evidence::Fixture settled(evidence::Fixture f) {
+// Check every cell again after the last tick. For trees also replay the
+// writes, including the first distances and the ticks that settle them.
+evidence::Fixture settled(evidence::Fixture f, bool ordered = false) {
     std::map<std::tuple<int, int, int>, evidence::Observed> last;
     for (const auto& c : f.recorded_changes) last[{c.pos.x, c.pos.y, c.pos.z}].value = c.after;
-    f.recorded_changes.clear();
-    f.changes = evidence::ChangeMode::none;
+    if (ordered) {
+        require(f.changes == evidence::ChangeMode::ordered && f.observe_rng, "ordered tree writes and draws");
+    } else {
+        f.recorded_changes.clear();
+        f.changes = evidence::ChangeMode::none;
+    }
     for (const auto& [cell, state] : last)
         f.block_probes.push_back({f.ticks, {std::get<0>(cell), std::get<1>(cell), std::get<2>(cell)}, state, 0});
     return f;
@@ -141,7 +143,7 @@ void compare_features(const char* release, const char* bundle_id, const char* va
     std::size_t compared = 0;
     std::string failures;
     for (const auto& entry : sorted_entries({fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/growth_features" / release})) {
-        auto trace = settled(read_fixture(entry.path()));
+        auto trace = settled(read_fixture(entry.path()), entry.path().filename().string().starts_with("tree_"));
         const auto biome = take_biome(trace);
         require(!trace.rng.empty() && !trace.block_probes.empty(), "a recording that draws and changes blocks");
         for (const bool reference : {false, true}) {

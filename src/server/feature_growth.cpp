@@ -87,14 +87,16 @@ std::optional<gameplay::GeneratedPlacement> grow(
         return static_cast<Slot>(known - names.begin());
     };
     Window view(local, source, [&](Site p) { return local.materials.add(read(p), true); }, std::move(climate));
-    view.growing_tree = growing_tree;
+    gameplay::GeneratedPlacement result;
+    if (growing_tree) view.growth = &result.blocks;
     Stream stream{};
     stream.level = &random;
     if (!feature.action(view, at, stream)) return {};
     const Names logs(feature.logs.begin(), feature.logs.end());
-    // The last write to a cell counts, in the order of those writes.
+    // A tree in the simulation keeps the original writes, including a
+    // second kind of azalea leaf or a root over moss carpet. The level
+    // numbers the leaves itself. Other placements keep one state per cell.
     const auto edits = view.finish();
-    gameplay::GeneratedPlacement result;
     std::vector<Key> leaves;
     for (std::size_t i = 0; i < edits.tiles.size(); ++i) {
         const auto base = contracts::chunk_origin({source.x + static_cast<int>(i % 3) - 1, source.z + static_cast<int>(i / 3) - 1},
@@ -104,9 +106,10 @@ std::optional<gameplay::GeneratedPlacement> grow(
         for (const auto& change : std::views::reverse(edits.tiles[i])) {
             if (!seen.insert(change.cell).second) continue;
             const auto p = site(change.cell);
+            if (local.materials[change.state].leaves) leaves.push_back(key(p));
+            if (growing_tree) continue;
             auto& block = result.blocks.emplace_back(p, local.materials[change.state].block);
             if (change.object()) block.object = edits.objects.at(change.detail - 2);
-            if (local.materials[change.state].leaves) leaves.push_back(key(p));
         }
         for (const auto& change : edits.tiles[i]) {
             const bool of_block = change.detail == Change::turn, now = change.detail == Change::spring;
@@ -116,14 +119,17 @@ std::optional<gameplay::GeneratedPlacement> grow(
                                     !of_block});
         }
     }
-    std::ranges::reverse(result.blocks);
+    // Keep the same loaded-column checks around the crown in both modes.
     const auto distance = distances(view, leaves, logs);
-    for (auto& block : result.blocks) {
-        const auto it = distance.find(key(block.pos));
-        if (it == distance.end()) continue;
-        const auto slot = view.get(block.pos);
-        if (const auto states = local.materials.distance.find(slot); states != local.materials.distance.end())
-            block.state = local.materials[states->second[static_cast<std::size_t>(it->second)]].block;
+    if (!growing_tree) {
+        std::ranges::reverse(result.blocks);
+        for (auto& block : result.blocks) {
+            const auto it = distance.find(key(block.pos));
+            if (it == distance.end()) continue;
+            const auto slot = view.get(block.pos);
+            if (const auto states = local.materials.distance.find(slot); states != local.materials.distance.end())
+                block.state = local.materials[states->second[static_cast<std::size_t>(it->second)]].block;
+        }
     }
     for (const auto& body : edits.residents) {
         auto actor = *body;
