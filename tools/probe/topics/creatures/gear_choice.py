@@ -11,7 +11,7 @@ HELD = ("", "wooden_sword", "golden_sword", "stone_sword", "iron_sword", "diamon
         "iron_axe", "diamond_axe", "iron_pickaxe", "wooden_hoe", "mace", "stick", "shield")
 OFFERED = (*HELD[1:], "netherite_sword", "golden_axe", "iron_shovel", "fishing_rod", "egg", "turtle_egg", "torch",
            "rotten_flesh", "totem_of_undying", "carved_pumpkin", "white_banner", "gold_ingot", "glow_ink_sac", "ink_sac", "elytra",
-           "saddle", "arrow", "bone")
+           "saddle", "iron_horse_armor", "white_carpet")
 WORN = ("", "leather_helmet", "golden_helmet", "chainmail_helmet", "iron_helmet", "diamond_helmet", "netherite_helmet",
         "turtle_helmet", "carved_pumpkin", "skeleton_skull")
 MADE = ("", "[damage=100]", "[damage=20]", "[enchantments={unbreaking:1}]", "[enchantments={unbreaking:3}]",

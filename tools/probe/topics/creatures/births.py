@@ -138,7 +138,7 @@ def run(context, places=False):
     def natural(kind, level, ticks):
         """A platform of the biome of this kind alone, in the dark. What is born leaves within the turn."""
         s.setup(f"?difficulty {level}", f"time set {64 * 24000 + 18000}", f"?fillbiome -16 -60 -16 31 -56 31 field:{kind}",
-                "gamemode creative alice", "tp alice 50.5 -50 8.5", "setblock 50 -51 8 glass")
+                "gamemode creative alice", "tp alice 50.5 -50 8.5", "?setblock 50 -51 8 glass")
         alice.look(0, 0)
         s.step(10)
         s.rules(mob_spawning=True)
@@ -153,7 +153,7 @@ def run(context, places=False):
         return traits(found)
 
     def caged(kind, level, pulses):
-        s.setup(f"?difficulty {level}", f"time set {64 * 24000 + 18000}", "tp alice 4.5 -52 4.5", "setblock 4 -53 4 glass",
+        s.setup(f"?difficulty {level}", f"time set {64 * 24000 + 18000}", "tp alice 4.5 -52 4.5", "?setblock 4 -53 4 glass",
                 "?setblock 4 -60 4 air",
                 f'setblock 4 -60 4 spawner{{SpawnData:{{entity:{{id:"minecraft:{kind}"}},custom_spawn_rules:'
                 '{block_light_limit:[0,15],sky_light_limit:[0,15]}},Delay:0s,MinSpawnDelay:1s,MaxSpawnDelay:1s,'
