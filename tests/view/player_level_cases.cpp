@@ -193,6 +193,38 @@ CIRCUIT_TEST("a cold cross-level point loads before a single respawn and survive
     }
 }
 
+CIRCUIT_TEST("a forced point on a charged anchor waits for the landing column across the chunk edge") {
+    constexpr BlockPos target{8, 81, 0}, north{8, 80, -1};
+    const auto charged = registry_block("respawn_anchor", {{"charges", "2"}});
+    const auto used = registry_block("respawn_anchor", {{"charges", "1"}});
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.queue.admit(ticket(7, {}, 0), underworld).value();
+        h.tick();
+        h.queue.admit(place(target, charged), underworld).value();
+        h.queue.admit(place(north, blocks::stone()), underworld).value();
+        h.queue.admit(SetPlayerSpawn{player, target, 0}, underworld).value();
+        h.tick();
+        h.queue.admit(RemoveTicket{7}, underworld).value();
+        h.queue.admit(ticket(8, {0, 2}, 0), underworld).value();
+        h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+        require(h.engine->block(underworld, target) == charged && !h.engine->block(underworld, north),
+                "only the anchor column is in reach");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        require(h.engine->player(player)->avatar->living.dead && h.engine->block(underworld, target) == charged &&
+                h.engine->block(underworld, north) == blocks::stone(), "load before spending a charge");
+        h.tick();
+        const auto a = h.engine->player(player)->avatar.value();
+        require(!a.living.dead && a.dimension == underworld && a.position == Vec3{8.5, 81, -.5} &&
+                h.engine->block(underworld, target) == used, "one reply and one charge for the north landing");
+        h.confirm(2);
+        h.tick();
+        home(h, underworld);
+    }
+}
+
 CIRCUIT_TEST("cross-level respawn restores stable Overworld rain and thunder") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host seed(version, portal_rules);
