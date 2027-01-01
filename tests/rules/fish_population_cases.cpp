@@ -2,11 +2,70 @@
 #include "../../src/gameplay/fish_population.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include "rule_stub.hpp"
 #include <array>
 
 namespace {
 using namespace circuit::test;
 using namespace circuit::gameplay::spawning;
+
+struct Tank final : rules::RuleStub {
+    using Category = BiomePopulation::Category;
+    explicit Tank(const VersionBundle& bundle) : RuleStub(bundle) {
+        table.pools[static_cast<unsigned>(Category::underground)] =
+            {{{"minecraft:glow_squid", EntityKind::glow_squid, 1, 4, 4}}, 1};
+        table.pools[static_cast<unsigned>(Category::fish)] =
+            {{{"minecraft:tropical_fish", EntityKind::tropical_fish, 1, 4, 4}}, 1};
+    }
+    BiomePopulation table;
+    BiomePopulation::Pool empty;
+    LevelRandom random{32};
+    std::vector<Entity> bodies;
+    Tick now() const override { return 1; }
+    LevelRandom& level_random() override { return random; }
+    std::vector<Presence> presences() override { return {{{1, 1}, {.5, -60., .5}}}; }
+    std::int32_t game_rule(std::string_view key) override { return key == "doMobSpawning"; }
+    std::string_view biome_at(BlockPos) const override { return "minecraft:lush_caves"; }
+    const BiomePopulation* biome_population(std::string_view) const noexcept override { return &table; }
+    const BiomePopulation::Pool* structure_population(BlockPos p, Category category) override {
+        if (category == Category::underground && p.x >= 40) return &empty;
+        if (category == Category::fish && p.x < 40) return &empty;
+        return nullptr;
+    }
+    std::optional<Generation> chunk_generation(ChunkPos) override { return Generation{1}; }
+    std::optional<std::int32_t> column_top(std::int32_t, std::int32_t) override { return -57; }
+    BlockState load_block(BlockPos p) override { return p.y <= -57 ? blocks::water_source() : blocks::air(); }
+    std::uint8_t light(BlockPos) override { return 0; }
+    bool spawn_light_ready(ChunkPos) const override { return true; }
+    std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override { return {}; }
+    bool can_spawn_linked(unsigned) const override { return true; }
+    EntityId spawn_entity(const Entity& body) override {
+        auto& added = bodies.emplace_back(body);
+        added.assign_spawn_id({bodies.size()});
+        return added.id;
+    }
+    const Entity* peek_entity(EntityId id) override { return &bodies.at(id.value - 1); }
+    std::uint32_t record(TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::uint64_t) override { return 0; }
+};
+
+CIRCUIT_TEST("empty structure pools suppress only their own schools within the piece") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Tank tank(**BundleRegistry::select_for_replay(game, portal_rules));
+        for (int i = 0; i < 32; ++i) spawn_fish(tank, {0, -60, 0}, 0, {{2, 0}});
+        bool squid{}, fish{};
+        for (const auto& body : tank.bodies) {
+            if (body.kind == EntityKind::glow_squid) {
+                require(body.position.x < 40., "underground water creatures excluded on the right");
+                squid = true;
+            } else {
+                require(body.kind == EntityKind::tropical_fish && body.position.x >= 40.,
+                        "water ambient creatures excluded on the left");
+                fish = true;
+            }
+        }
+        require(squid && fish, "omitted categories keep the biome pool on both sides");
+    }
+}
 
 CIRCUIT_TEST("fish spawning admits the generator sea band and a tropical cave exception") {
     const auto sea = fish_habitat("minecraft:cold_ocean");

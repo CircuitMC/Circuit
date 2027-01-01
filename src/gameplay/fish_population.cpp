@@ -75,6 +75,12 @@ bool water(RuleContext& ctx, BlockPos p) {
 
 using Category = BiomePopulation::Category;
 
+const BiomePopulation::Pool* population(RuleContext& ctx, BlockPos site, Category category,
+                                        const BiomePopulation* biome) {
+    if (const auto* pool = ctx.structure_population(site, category)) return pool;
+    return biome ? &biome->pool(category) : nullptr;
+}
+
 std::string_view substrate(BlockState s) {
     const auto state = physics::registry_state_of(s);
     const auto block = state ? registry::block_of(*state) : std::nullopt;
@@ -135,16 +141,15 @@ void wild_school(RuleContext& ctx, BlockPos spawn, int sea, std::span<const Pres
             if (!std::ranges::binary_search(ticking, owner) || !cap.open(owner) ||
                 !natural_range(ctx, players, spawn, feet) || !nearest_player(players, feet, 128.)) continue;
             const auto* table = ctx.biome_population(ctx.biome_at(site));
-            if (!table) continue;
-            const auto& pool = table->pool(category);
-            if (!pool.total) continue;
+            const auto* pool = population(ctx, site, category, table);
+            if (!pool || !pool->total) continue;
             if (!species) {
-                const auto* selected = choose(ctx, pool);
+                const auto* selected = choose(ctx, *pool);
                 if (!selected || !selected->kind || habitat(*selected->kind) != category) break;
                 species = selected->kind;
                 attempts = group_attempts(ctx, *selected);
             }
-            if (!pool.permits(*species) || !aquatic_site(ctx, site, category, sea)) continue;
+            if (!pool->permits(*species) || !aquatic_site(ctx, site, category, sea)) continue;
             if (category == Category::ambient && ctx.light(site) > ctx.random_int(4)) continue;
             const auto* shape = entity_descriptor(*species);
             const auto box = physics::box_at(feet, shape->width, shape->height);
@@ -196,18 +201,17 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
         const auto biome = ctx.biome_at(site);
         const auto habitat = fish_habitat(biome);
         const auto* table = ctx.biome_population(biome);
-        if (table) {
-            const auto& pool = table->pool(BiomePopulation::Category::fish);
-            if (!pool.total) continue;
+        if (const auto* pool = population(ctx, site, Category::fish, table)) {
+            if (!pool->total) continue;
             if (!kind) {
-                const auto* selected = choose(ctx, pool);
+                const auto* selected = choose(ctx, *pool);
                 if (!selected || !selected->kind || fish_species(*selected->kind) == contracts::FishSpecies::none)
                     return true;
                 kind = selected->kind;
                 attempts = group_attempts(ctx, *selected);
             }
             const bool cave = *kind == EntityKind::tropical_fish && habitat.cave;
-            if (!pool.permits(*kind) || (!cave && (site.y > sea || site.y + 13 < sea))) continue;
+            if (!pool->permits(*kind) || (!cave && (site.y > sea || site.y + 13 < sea))) continue;
         } else {
             if (!habitat.admits(site.y, sea)) continue;
             if (!kind) {
