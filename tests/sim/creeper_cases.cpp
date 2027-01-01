@@ -926,7 +926,9 @@ CIRCUIT_TEST("gliding lowers the target of a creeper blast and clears an overhea
         f.open(flying);
         const auto after = f.step();
         const auto& bodies = after.overworld().entities;
-        require(bodies.front().area_cloud().victims.empty() &&
+        // The creeper itself stands in the cloud; the player lies below it.
+        const auto& victims = bodies.front().area_cloud().victims;
+        require(std::ranges::none_of(victims, [](const auto& v) { return v.player; }) &&
                 std::ranges::count(bodies, EntityKind::wind_charge, &Entity::kind) == 1, "both clear the low body");
         const auto log = f.strict->events();
         const auto push = std::ranges::find(log, TraceKind::player_blast, &TraceRecord::kind);

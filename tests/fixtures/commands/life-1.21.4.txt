@@ -82,9 +82,9 @@
 > summon lightning_bolt 3 -60 3
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.lightning_bolt"},type:"minecraft:lightning_bolt"}},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
 . 10
-- execute if entity @e[type=witch]
+> execute if entity @e[type=witch]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- tag @e[type=witch,limit=1] list
+> tag @e[type=witch,limit=1] list
 < {translate:"commands.tag.list.single.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.witch"},type:"minecraft:witch"}},insertion:U,translate:"entity.minecraft.witch"},{"":2},{extra:[{color:"green",text:"t1"},{color:"gray",text:", "},{color:"green",text:"t2"}],text:""}]}
 ~ kill @e[type=!player]
 . 25

@@ -34,8 +34,8 @@ Each mechanic counts once, as does each resource name. One placement test can co
 | Village groups with differences / groups checked | 0 / 6 | 0 / 6 |
 | Named village differences | 0 | 0 |
 | Command roots declared | 83 | 86 |
-| Command exchanges matching under normal replay rules | 4600 | 4674 |
-| Command exchanges marked different | 247 | 263 |
+| Command exchanges matching under normal replay rules | 4602 | 4676 |
+| Command exchanges marked different | 245 | 261 |
 | Additional stored results that differ | 1 | 1 |
 | Exchanges masking digits, time or coordinates | 156 | 156 |
 | Commands run without comparison | 396 | 400 |
@@ -92,7 +92,7 @@ The [tree comparison](../tests/content/growth_trace_cases.cpp) allows 27 extra l
 | `/damage` | 8 | 8 |
 | `/data` | 58 | 66 |
 | `/debug` | 21 | 21 |
-| `/execute` | 51 | 54 |
+| `/execute` | 50 | 53 |
 | `/fill` | 2 | 3 |
 | `/function` | 2 | 2 |
 | `/item` | 13 | 16 |
@@ -109,7 +109,7 @@ The [tree comparison](../tests/content/growth_trace_cases.cpp) allows 27 extra l
 | `/setblock` | 1 | 2 |
 | `/spreadplayers` | 2 | 2 |
 | `/summon` | 26 | 24 |
-| `/tag` | 4 | 3 |
+| `/tag` | 3 | 2 |
 | `/team` | 3 | 3 |
 | `/tell` | 1 | 1 |
 | `/tellraw` | 7 | 8 |

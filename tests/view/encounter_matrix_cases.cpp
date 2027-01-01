@@ -78,13 +78,13 @@ CIRCUIT_TEST("creatures turn into others, silent, riding and named") {
             std::string kind, tag;
             EntityKind into;
         };
-        // The timers leave enough turns to mount first. The last three keep
+        // The timers leave enough turns to mount first. The last two keep
         // their kind in the lightning.
         const std::vector<Change> changes{
             {"piglin", "TimeInOverworld:270", EntityKind::zombified_piglin}, {"piglin_brute", "TimeInOverworld:270", EntityKind::zombified_piglin},
             {"hoglin", "TimeInOverworld:270", EntityKind::zoglin}, {"zombie", "", EntityKind::drowned}, {"husk", "", EntityKind::zombie},
             {"skeleton", "", EntityKind::stray}, {"zombie_villager", "ConversionTime:30", EntityKind::villager},
-            {"pig", "", EntityKind::zombified_piglin}, {"villager", "", EntityKind::villager}, {"mooshroom", "", EntityKind::mooshroom},
+            {"pig", "", EntityKind::zombified_piglin}, {"villager", "", EntityKind::witch}, {"mooshroom", "", EntityKind::mooshroom},
             {"creeper", "", EntityKind::creeper}};
         const std::vector<std::string> extras{"", "Silent:1b", "CustomName:\"A\""};
         std::size_t turn = m.version == releases[0] ? 0 : 1;

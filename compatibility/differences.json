@@ -5,8 +5,8 @@
       "sha256": "d2bac635c49ecf762125749e206e822d3ef9529a8c35e1fe08a9413e27d9a6bd"
     },
     "commands": {
-      "count": 247,
-      "sha256": "9b4504fe5d30d80a205d46109fc94a8199c87b39b9814a0157c727c93bd9ed3a"
+      "count": 245,
+      "sha256": "73bb9ee065a573c460458d964bb50adfad4bc69cddb3a3723e922986e4fc4fdd"
     },
     "stores": {
       "count": 1,
@@ -43,8 +43,8 @@
       "sha256": "b24efff5bb058f045d10a2f86235cfaa1e1c70611bf707273eea024d8d544b10"
     },
     "commands": {
-      "count": 263,
-      "sha256": "83d078774c60a308b8edbda77db0ad5cd31d1b5d66a2b366915d63ab30ea0757"
+      "count": 261,
+      "sha256": "2e3ad9eb4670d13e7cc6d8a55dddcfd42ada96d0c75cbc6db13a4d41af2c8938"
     },
     "stores": {
       "count": 1,
