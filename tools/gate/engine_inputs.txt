@@ -361,6 +361,7 @@ machine push_slime_a plain 5 1.21.8 1.21.4
 machine push_slime_b plain 5 1.21.8 1.21.4
 machine rail_ends plain 3 1.21.8 1.21.4
 machine random_cells_a plain 4 1.21.8 1.21.4
+machine random_cells_b plain 4 1.21.8 1.21.4
 machine sensor_breaks plain 5 1.21.8 1.21.4
 machine sensor_hears plain 6 1.21.8 1.21.4
 machine shaken_loose plain 3 1.21.8 1.21.4
