@@ -370,6 +370,11 @@ class Player {
   async station (name) {
     let found = this.bot.findBlock({ matching: this.bot.registry.blocksByName[name].id, maxDistance: 5 })
     if (!found) {
+      if (!this.item(name)) {
+        const log = this.item(/_log$/)
+        if (name === 'crafting_table' && this.count(/_planks$/) < 4 && log) await this.craft(log.name.replace('_log', '_planks'), 4)
+        await this.craft(name)
+      }
       let p = this.spot()
       if (!p) { p = this.feet.offset(1, 1, 0); await this.dig(p) }
       if (!await this.place(name, p)) throw new Error(`${this.name} cannot place ${name} at ${p}`)
