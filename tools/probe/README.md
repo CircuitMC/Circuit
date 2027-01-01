@@ -103,6 +103,51 @@ Otherwise put `run(context)` in `<probe>.py`, and `prepare(context)` if somethin
 - `probekit/talk.py` runs conversations: commands an operator sends in the chat and every message, component for component, with the success and result `execute store` gets. Such a probe is data only; its script imports `run` and `prepare`.
 - Return names, not registry numbers: `context.reports.names("item")` maps them. The official server generates that report from its own jar.
 
+## Recording survival encounters
+
+Each of these probes starts in its own world. The Python file beside its definition gives
+the controls, repetitions and interpretation. The seed fixes the world. Choices made by
+entities and loot can still change between copies. The minutes in the definitions are
+estimates per release, including the planned restarts.
+
+| Question | Probe IDs |
+| --- | --- |
+| First fight, leaving during death, interrupted ritual, repeat rewards | `end/fight`, `end/ritual` |
+| Returns, gateways, cities, shulkers, crystals and fruit | `end/portals`, `end/ship`, `end/shulkers`, `end/chorus` |
+| Wither creation, bars, kills, armor, skulls and terrain | `creatures/wither_charge`, `creatures/wither_combat`, `creatures/wet_skull` |
+| Chamber registration, vaults, conversion, arena combat, spawners and farm variants | `trials/chamber`, `trials/omens`, `trials/combat`, `trials/cages` |
+| Heart and guardian, resin, harvests, flowers and growth | `creatures/creaking`, `blocks/pale_garden` |
+| Explosions, credit, transformations and storms | `creatures/blast_drops`, `creatures/blast_credit`, `creatures/lightning`, `worlds/storms` |
+| Which of the neighboring columns was loaded during an action | `worlds/borders` |
+
+From the repository root with the jar and client variables above, this records one scene on
+both releases. Substitute any ID in the table. Use a fresh recordings directory to retain
+an earlier draw.
+
+```bash
+nice -n 10 python3 tools/probe/probe.py run end/fight --server official --retries 0 \
+    --work "$CIRCUIT_WORK/probe" --recordings "$CIRCUIT_WORK/recordings"
+```
+
+`probekit/encounter.py` writes a world sample before each tick and one at the end of an
+interval. Use `frames[i].time` to align intervals, particularly after a restart. In
+`views.<player>.events`, index zero precedes the first tick announcement. Index one
+follows the first announcement, and so on. Player actions can be processed while the
+world is frozen. Natural storms instead log each newly observed bolt during a sprint.
+The official run reads command storage from a flushed save. Some questions also use
+region files, scheduled block ticks and level data. A missing prerequisite can leave a
+case failed or unsupported on Circuit.
+
+Check the initial state, held stack, tracked bodies, loading flags and actual hits before
+interpreting a negative result. A random phase that never occurred remains open. Compare
+identities **within** a run and counts across repetitions. UUIDs, packet IDs, absolute time
+and random draws can make a raw comparison differ even when the behavior agrees.
+
+`nice -n 10 python3 tests/tools/probe_tests.py Encounters` runs the scripts against
+simulated clients without opening a socket. The dry checks verify command paths against
+the recorded tree digests and exercise readouts with saved chunks and recorded replies.
+Only a live run checks pack loading, interactions, game timing and the interpretation of NBT.
+
 ## Adding a version
 
 1. Copy the description of the nearest version to `versions/<version>.json`. Correct `version`, `protocol`, `data_version`, `java_major`, `pack_formats`, `server_sha1`, `jar_variable`, `client_version` and `feature_packs`. Set `manifest` and `circuit_bundle` to `null` until Circuit has them.

@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Natural strike sites, exposed and competing rods and skeleton horse equipment",
+  "families": ["V06", "V26", "V27"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 9,
+  "seed": 52,
+  "samples": 1,
+  "players": ["alice"],
+  "world": {"load": [-16, -16, 47, 47], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

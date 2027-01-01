@@ -2,52 +2,120 @@
   "schema": "circuit-probe-capabilities-1",
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "scenes": {
-    "Doors": ["creatures/closing", "creatures/door_controls", "creatures/breakers", "creatures/natural_breakers", "villages/raid_doors",
-              "creatures/door_routes"],
-    "Raids": ["villages/omens", "villages/waves", "villages/membership", "villages/hero_returns",
-              "villages/patrols", "villages/sieges"],
-    "Villagers": ["villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries",
-                  "villages/gossip", "villages/anger", "villages/cures"],
-    "Breeding": ["creatures/feeding", "creatures/parents", "creatures/conversions", "creatures/flashes"],
-    "Merchants": ["villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refills",
-                  "villages/refunds", "villages/caravan", "creatures/outfits", "creatures/displays"]
+    "Doors": [
+      "creatures/closing",
+      "creatures/door_controls",
+      "creatures/breakers",
+      "creatures/natural_breakers",
+      "villages/raid_doors",
+      "creatures/door_routes"
+    ],
+    "Raids": [
+      "villages/omens",
+      "villages/waves",
+      "villages/membership",
+      "villages/hero_returns",
+      "villages/patrols",
+      "villages/sieges"
+    ],
+    "Villagers": [
+      "villages/worksites",
+      "villages/bells",
+      "villages/bedtime",
+      "villages/pantries",
+      "villages/gossip",
+      "villages/anger",
+      "villages/cures"
+    ],
+    "Breeding": [
+      "creatures/feeding",
+      "creatures/parents",
+      "creatures/conversions",
+      "creatures/flashes"
+    ],
+    "Merchants": [
+      "villages/stock",
+      "villages/stock_rebalance",
+      "villages/promotions",
+      "villages/refills",
+      "villages/refunds",
+      "villages/caravan",
+      "creatures/outfits",
+      "creatures/displays"
+    ]
   },
   "capabilities": {
     "tick_command": {
       "question": "Can the clock be frozen and stepped with /tick?",
-      "detect": {"command": "tick query", "accepted": true, "refused": false}
+      "detect": {
+        "command": "tick query",
+        "accepted": true,
+        "refused": false
+      }
     },
     "entity_data": {
       "question": "Can a scene ask for one field of a selected creature?",
-      "detect": {"command": "data get entity @e[limit=1] UUID", "accepted": true, "refused": false}
+      "detect": {
+        "command": "data get entity @e[limit=1] UUID",
+        "accepted": true,
+        "refused": false
+      }
     },
     "storage_log": {
       "question": "Can a tick function store observations in command storage?",
-      "detect": {"command": "data get storage scene:log", "accepted": true, "refused": false}
+      "detect": {
+        "command": "data get storage scene:log",
+        "accepted": true,
+        "refused": false
+      }
     },
     "inline_predicates": {
       "question": "Does `execute if predicate` take a predicate written in the command?",
-      "detect": {"command": "execute if predicate {condition:\"minecraft:all_of\",terms:[]}", "accepted": true, "refused": false}
+      "detect": {
+        "command": "execute if predicate {condition:\"minecraft:all_of\",terms:[]}",
+        "accepted": true,
+        "refused": false
+      }
     },
     "entity_component_predicates": {
       "question": "Do entity predicates test components of the entity?",
-      "detect": {"command": "execute if predicate {condition:\"minecraft:entity_properties\",entity:\"this\",predicate:{components:\"x\"}}", "accepted": false, "refused": true}
+      "detect": {
+        "command": "execute if predicate {condition:\"minecraft:entity_properties\",entity:\"this\",predicate:{components:\"x\"}}",
+        "accepted": false,
+        "refused": true
+      }
     },
     "split_potion_entities": {
       "question": "Are thrown splash and lingering potions two entity types?",
-      "detect": {"command": "summon minecraft:splash_potion 0 300 0", "accepted": true, "refused": false}
+      "detect": {
+        "command": "summon minecraft:splash_potion 0 300 0",
+        "accepted": true,
+        "refused": false
+      }
     },
     "happy_ghast": {
       "question": "Does the happy ghast exist?",
-      "detect": {"command": "summon minecraft:happy_ghast 0 300 0", "accepted": true, "refused": false}
+      "detect": {
+        "command": "summon minecraft:happy_ghast 0 300 0",
+        "accepted": true,
+        "refused": false
+      }
     },
     "test_blocks": {
       "question": "Do test blocks and test instance blocks exist?",
-      "detect": {"command": "setblock 0 300 0 minecraft:test_block", "accepted": true, "refused": false}
+      "detect": {
+        "command": "setblock 0 300 0 minecraft:test_block",
+        "accepted": true,
+        "refused": false
+      }
     },
     "strict_placement": {
       "question": "Do setblock and fill take `strict`, which leaves neighbors and contents alone?",
-      "detect": {"command": "setblock 0 300 0 stone strict", "accepted": true, "refused": false}
+      "detect": {
+        "command": "setblock 0 300 0 stone strict",
+        "accepted": true,
+        "refused": false
+      }
     },
     "player_loaded_packet": {
       "question": "Does the client announce with a packet of its own that its world is ready?",
@@ -63,28 +131,64 @@
     },
     "tooltip_display_component": {
       "question": "Does the tooltip_display component say which components a tooltip hides?",
-      "detect": {"command": "give @a stone[tooltip_display={hide_tooltip:true}]", "accepted": true, "refused": false}
+      "detect": {
+        "command": "give @a stone[tooltip_display={hide_tooltip:true}]",
+        "accepted": true,
+        "refused": false
+      }
+    },
+    "spring_plants": {
+      "question": "Are leaf litter, bushes and dry grasses present?",
+      "manual": "Check leaf_litter, bush, short_dry_grass and tall_dry_grass in the block report."
+    },
+    "farm_variants": {
+      "question": "Do chickens, cows and pigs have biome variants and variant item components?",
+      "manual": "Check the synchronized variant registries and the recorded variant spawn egg stacks."
+    },
+    "heart_phases": {
+      "question": "Does a creaking heart have creaking_heart_state instead of active?",
+      "manual": "Read the properties of creaking_heart in the block state report."
     }
   },
   "forms": {
     "text_component": {
       "question": "How is a text component written in a command and in entity data?",
-      "values": ["json_string", "snbt"],
-      "detect": {"command": "tellraw @a {text:\"x\",bold:1b}", "accepted": "snbt", "refused": "json_string"}
+      "values": [
+        "json_string",
+        "snbt"
+      ],
+      "detect": {
+        "command": "tellraw @a {text:\"x\",bold:1b}",
+        "accepted": "snbt",
+        "refused": "json_string"
+      }
     },
     "item": {
       "question": "Do items carry components or a tag?",
-      "values": ["tag", "components"],
-      "detect": {"command": "give @a minecraft:stick[minecraft:damage=1]", "accepted": "components", "refused": "tag"}
+      "values": [
+        "tag",
+        "components"
+      ],
+      "detect": {
+        "command": "give @a minecraft:stick[minecraft:damage=1]",
+        "accepted": "components",
+        "refused": "tag"
+      }
     },
     "sneaking": {
       "question": "Does the client start to sneak with an action of its entity or with the keys it holds?",
-      "values": ["entity_action", "player_input"],
+      "values": [
+        "entity_action",
+        "player_input"
+      ],
       "manual": "The protocol library's definition of entity_action: whether it has start_sneaking."
     },
     "window_click_carried": {
       "question": "How does a click tell the server what the cursor holds: as an item or as an optional hash?",
-      "values": ["item", "optional_hash"],
+      "values": [
+        "item",
+        "optional_hash"
+      ],
       "manual": "The protocol library's definition of window_click."
     }
   },
@@ -92,17 +196,58 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "immediate_respawn", "keep_inventory", "disable_raids", "forgive_dead_players", "universal_anger", "portal_delay", "command_blocks_changed"]
+      "keys": [
+        "mob_spawning",
+        "daylight_cycle",
+        "weather_cycle",
+        "random_tick_speed",
+        "spawn_chunk_radius",
+        "mob_griefing",
+        "fire_tick",
+        "tile_drops",
+        "mob_loot",
+        "patrol_spawning",
+        "trader_spawning",
+        "insomnia",
+        "command_chain_length",
+        "immediate_respawn",
+        "keep_inventory",
+        "disable_raids",
+        "forgive_dead_players",
+        "universal_anger",
+        "portal_delay",
+        "command_blocks_changed",
+        "mob_decay",
+        "block_decay",
+        "natural_regeneration"
+      ]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",
       "detect_each": "summon {} 0 300 0",
-      "keys": ["thrown_splash_potion", "thrown_lingering_potion"]
+      "keys": [
+        "thrown_splash_potion",
+        "thrown_lingering_potion"
+      ]
     },
     "pack_folder": {
       "question": "Folders of a data pack.",
       "manual": "The generated data of the server, or a pack with one function that is then called.",
-      "keys": ["function", "function_tag", "predicate", "loot_table", "item_modifier", "advancement", "recipe", "block_tag", "structure", "worldgen/configured_feature", "worldgen/placed_feature", "worldgen/structure", "worldgen/template_pool"]
+      "keys": [
+        "function",
+        "function_tag",
+        "predicate",
+        "loot_table",
+        "item_modifier",
+        "advancement",
+        "recipe",
+        "block_tag",
+        "structure",
+        "worldgen/configured_feature",
+        "worldgen/placed_feature",
+        "worldgen/structure",
+        "worldgen/template_pool"
+      ]
     }
   },
   "paths": {

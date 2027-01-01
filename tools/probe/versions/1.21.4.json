@@ -53,7 +53,10 @@
       "keep_inventory": "keepInventory",
       "disable_raids": "disableRaids",
       "forgive_dead_players": "forgiveDeadPlayers",
-      "universal_anger": "universalAnger"
+      "universal_anger": "universalAnger",
+      "mob_decay": "mobExplosionDropDecay",
+      "block_decay": "blockExplosionDropDecay",
+      "natural_regeneration": "naturalRegeneration"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:potion",
@@ -88,6 +91,9 @@
     "player_loaded_packet": true,
     "equipment_field": false,
     "sheared_equipment_trigger": false,
-    "tooltip_display_component": false
+    "tooltip_display_component": false,
+    "spring_plants": false,
+    "farm_variants": false,
+    "heart_phases": false
   }
 }

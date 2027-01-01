@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Wither skull drag, shooter resolution and portal travel across a column unload",
+  "families": ["V17", "V21", "V29"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 53,
+  "samples": 1,
+  "players": ["alice"],
+  "world": {"load": [-16, -48, 31, 31]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

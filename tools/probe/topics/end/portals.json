@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Mounted exits, credits, respawn anchor charges and paired outer gateways",
+  "families": ["V29", "V21"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 56,
+  "samples": 1,
+  "players": ["alice", "bob"],
+  "world": {"properties": {"generate-structures": true}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

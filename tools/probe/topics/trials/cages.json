@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Explicit spawns, weighted choices, moving cages and farm variants",
+  "families": ["V27", "V26", "V29"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 49,
+  "samples": 1,
+  "players": ["alice", "bob"],
+  "world": {"load": [-16, -16, 47, 47], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

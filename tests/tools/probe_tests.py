@@ -24,6 +24,8 @@ sys.path.insert(0, str(TOOL))
 from probekit import ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
 from probekit.rcon import Rcon
 from probe_scenes import SceneTests
+from probekit import encounter, snbt
+from probe_commands import Commands, dry
 
 # Answers like the console of an official server. `crash` ends it, `trace` prints a stack trace.
 CONSOLE = r'''#!/usr/bin/env python3
@@ -199,6 +201,174 @@ class Definitions(Work):
     def test_revision_follows_the_files(self):
         first = self.probe({"ask": ["seed"], "cases": [{"name": "a"}]}).revision
         self.assertNotEqual(first, self.probe({"ask": ["seed"], "cases": [{"name": "b"}]}).revision)
+
+
+class Encounters(Work):
+    def test_shots(self):
+        for version in versions.load().values():
+            tree = Commands(version)
+            with self.assertRaises(AssertionError):
+                tree.check("execute as @e[type=cow] run setblock 0 1 stone")
+            with self.assertRaises(AssertionError):
+                tree.check("summon no_such_creature 0 1 0")
+            with self.assertRaises(AssertionError):
+                tree.check("setblock 0 1 0 piston[facing=sideways]")
+            with self.assertRaises(AssertionError):
+                tree.check("place feature minecraft:missing_tree 0 1 0")
+            with self.assertRaises(AssertionError):
+                tree.check("execute if entity @e[distance=near]")
+            with self.assertRaises(AssertionError):
+                tree.check("give alice ominous_bottle[ominous_bottle_amplifier=5]")
+            with self.assertRaises(AssertionError):
+                tree.check("execute if block 0 1 2 stone run")
+            self.assertEqual(len(dry(probes.load()["creatures/lightning"], version, tree)), 16)
+
+    def test_blasts(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["creatures/blast_drops"], version, tree)), 192)
+            self.assertEqual(len(dry(known["creatures/blast_credit"], version, tree, spawns=["fireball"])), 112)
+
+    def test_wither(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["creatures/wither_charge"], version, tree, {"wither": [{}]})), 34)
+            self.assertEqual(len(dry(known["creatures/wither_combat"], version, tree, spawns=["wither"])), 88)
+
+    def test_cages(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            count = 70 + 2 * (3 * (1 + 8 + 1) + (3 if version.can("farm_variants") else 1))
+            self.assertEqual(len(dry(known["trials/cages"], version, tree, spawns=["cow", "pig", "chicken"])), count)
+
+    def test_trials(self):
+        from unittest.mock import patch
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["trials/omens"], version, tree, {"zombie": [{}], "cooldown": 1})), 32)
+            self.assertEqual(len(dry(known["trials/combat"], version, tree, spawns=["bogged"])), 49)
+            world = type("World", (), {"world": ROOT / "tests/fixtures/anvil" / str(version), "setup": lambda *_: None})
+            devices = encounter.devices(world, "trial_spawner", "vault")
+            vault = next(d for d in devices if d["id"] == "minecraft:vault")
+            devices.append(dict(vault, config={"key_item": {"id": "minecraft:ominous_trial_key"}}))
+            with patch.object(encounter, "devices", return_value=devices):
+                def frame(t, ticks):
+                    return {"cage": {"registered_players": [[1, 2, 3, 4]]},
+                            "vault": {"server_data": {"items_to_eject": [{}] * (2 if ticks == 16 else 1)}}}
+                self.assertEqual(len(dry(known["trials/chamber"], version, tree, frame)), 9)
+
+    def test_end(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0}], "area_effect_cloud": [{}],
+                     "end_crystal": [{"beam_target": [40, 70, 0]}] * 4}
+            for topic, cases in (("fight", 4), ("ritual", 6)):
+                self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
+
+    def test_garden(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            frame = {"heart": {"creaking": [1, 2, 3, 4]}}
+            self.assertEqual(len(dry(known["creatures/creaking"], version, tree, frame, spawns=["creaking"])), 9)
+            count = 132 if version.can("spring_plants") else 60
+            self.assertEqual(len(dry(known["blocks/pale_garden"], version, tree)), count)
+
+    def test_storms_and_skulls(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["worlds/storms"], version, tree)), 72)
+            self.assertEqual(len(dry(known["creatures/wet_skull"], version, tree)), 8)
+
+    def test_borders(self):
+        for version in versions.load().values():
+            count = 66 if version.can("spring_plants") else 62
+            self.assertEqual(len(dry(probes.load()["worlds/borders"], version, Commands(version))), count)
+
+    def test_outer_islands(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["end/shulkers"], version, tree)), 134)
+            self.assertEqual(len(dry(known["end/chorus"], version, tree)), 134)
+            self.assertEqual(len(known["end/chorus"].module().layout("dense")[0]), 381)
+
+    def test_end_travel(self):
+        from unittest.mock import patch
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            frame = {"item_frame": [{"Item": {"id": "minecraft:elytra"}, "Pos": [5, 90, 5], "UUID": [1, 2, 3, 4]}]}
+            distances = {"origin": 96, "east": 0, "south": 135}
+            with patch.object(nbt, "read", return_value={"data": {"contents": {"city": {"ranges": distances}}}}):
+                self.assertEqual(len(dry(known["end/ship"], version, tree, frame, spawns=["item_frame"])), 1)
+            gates = {side: {"exit_portal": [x, 80, 0]} for side, x in (("east", 1024), ("west", -1024))}
+            self.assertEqual(len(dry(known["end/portals"], version, tree, gates)), 8)
+
+    def test_readouts(self):
+        for version in versions.load().values():
+            root = ROOT / "tests/fixtures"
+            world = type("World", (), {"world": root / "anvil" / str(version)})
+            chunks = list(encounter.chunks(world))
+            kinds = {e["id"] for chunk in chunks for e in chunk.get("block_entities", [])}
+            self.assertLessEqual({"minecraft:vault", "minecraft:trial_spawner", "minecraft:creaking_heart"}, kinds)
+            entities = [e["id"] for chunk in encounter.chunks(world, "DIM1", "entities") for e in chunk["Entities"]]
+            self.assertIn("minecraft:end_crystal", entities)
+            self.assertIn("DragonFight", nbt.read(world.world / "level.dat")["Data"])
+            path = world.world / version.path("command_storage").format(namespace="ev")
+            self.assertIn("one", nbt.read(path)["data"]["contents"])
+            self.assertIn("wither_skull", encounter.damage_types(version).values())
+            lines = (root / f"probes/loot/kept_data-{version}.jsonl").read_text().splitlines()
+            rows = [json.loads(line)["value"] for line in lines[1:]]
+            self.assertEqual({encounter.passed(row["bees"]) for row in rows if "bees" in row}, {True, False})
+            chest = next(row["before"][0] for row in rows if row["before"] and snbt.read(row["before"][0]).get("Items"))
+            self.assertIn("Items", snbt.answer(["Block has the following block data: " + chest]))
+            lines = (root / f"commands/sdata-{version}.txt").read_text().splitlines()
+            index = lines.index("> data get entity @e[tag=a11,limit=1] UUID")
+            reply = snbt.read(lines[index + 1].removeprefix("< "))
+            self.assertEqual(reply["translate"], "commands.data.entity.query")
+            line = server.render(reply, {reply["translate"]: "%s has the following entity data: %s"})
+            self.assertEqual(snbt.answer([line]), [1, 2, 3, 4])
+        for lines in ([], ["Unknown command"], ["No entity was found"], ["That position is not loaded"]):
+            with self.assertRaises(ProbeError):
+                encounter.passed(lines)
+
+    def test_tick_delimiters(self):
+        class Client:
+            name, entity = "alice", 5
+
+            def rows(self):
+                return [("rx", "damage_event", {"entityId": 5}), ("rx", "system_chat", {"content": encounter.MARK}),
+                        ("rx", "spawn_entity", {"type": 1}), ("rx", "entity_destroy", {"entityIds": [8]})]
+        watch = encounter.Watch.__new__(encounter.Watch)
+        watch.kinds = {1: "witch"}
+        events = watch.packets(Client(), 1, False)["events"]
+        self.assertEqual([e[0] for e in events], [0, 1, 1])
+        self.assertEqual(events[1][2]["type"], "witch")
+        with self.assertRaises(ProbeError):
+            watch.packets(Client(), 2, False)
+
+    def test_wait_for_interior(self):
+        class Map:
+            steps = 0
+
+            def answers(self, commands, asking):
+                self.commands = commands
+                return [["Test failed" if " 0 64 0" in cmd and not self.steps else "Test passed"] for cmd in commands]
+
+            def step(self, ticks):
+                self.steps += ticks
+
+        world = Map()
+        encounter.loaded(world, "the_end", -1, -1, 16, 16)
+        self.assertEqual(world.commands, ["execute in the_end if loaded 0 64 0"])
+        self.assertEqual(world.steps, 20)
 
 
 class Recordings(Work):

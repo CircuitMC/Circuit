@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A natural End ship, its framed elytra and sentries across reload",
+  "families": ["V29", "V26"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 9,
+  "seed": 57,
+  "samples": 1,
+  "players": ["alice", "bob"],
+  "world": {"properties": {"generate-structures": true, "view-distance": 7, "simulation-distance": 7}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

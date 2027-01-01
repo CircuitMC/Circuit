@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Late registration and vault history in a structure placed by the server",
+  "families": ["V29"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 9,
+  "seed": 46,
+  "samples": 1,
+  "players": ["alice", "bob"],
+  "world": {"load": [-128, -128, 127, 127], "flat": {"layers": [{"height": 1, "block": "minecraft:bedrock"}, {"height": 127, "block": "minecraft:stone"}], "biome": "minecraft:plains", "features": false, "lakes": false, "structure_overrides": []}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}
