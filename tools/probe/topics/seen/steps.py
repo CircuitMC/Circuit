@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Alice walks along a strip of each kind of block, a quarter of a block per move, and bob hears her.
-Then a function pushes one creature of each kind along planks. A row lists the sounds in order with
+Then a command block pushes one creature of each kind along planks. A row lists the sounds in order with
 their category, place, volume and pitch. On planks a creature without a step sound of its own plays
 `block.wood.step`.
 """
@@ -30,17 +30,12 @@ CREATURES = ("allay armadillo axolotl bat bee blaze bogged breeze camel cat cave
              "zombified_piglin happy_ghast armor_stand").split()
 
 
-def prepare(context):
-    context.server.pack("push", {
-        "function_tag:minecraft/tick.json": {"values": ["push:tick"]},
-        "function:push/tick.mcfunction": "execute as @e[tag=pushed] run data merge entity @s {Motion:[0.25d,-0.1d,0.0d],Rotation:[-90f,0f]}\n"})
-
-
 def run(context):
     server = context.server
     packets = Packets(context.reports)
     sounds = context.reports.names("sound_event")
-    server.setup("fill -3 -61 -3 40 -61 20 stone", "difficulty normal")
+    server.setup("fill -3 -61 -3 40 -61 20 stone", "difficulty normal",
+                 '?setblock 0 -62 -3 repeating_command_block{auto:1b,Command:"execute as @e[tag=pushed] run data merge entity @s {Motion:[0.25d,-0.1d,0.0d],Rotation:[-90f,0f]}"}')
     alice, bob = (Bare(server, packets, name) for name in ("alice", "bob"))
     server.clients += [alice, bob]
     server.setup("?tp bob 8.5 -60 12.5", "?gamemode creative bob", "?gamemode creative alice", "?effect give alice fire_resistance infinite")
@@ -129,8 +124,7 @@ def run(context):
     at(8.5, -50)
     for kind in CREATURES:
         begin = len(bob.rows)
-        if server.ask(f'summon {kind} 0.5 -60 2.5 {{Tags:["pushed"],Silent:0b,Invulnerable:1b}}')[0].startswith(("Unknown", "Can't", "Unable")):
-            continue
+        server.setup(f'?summon {kind} 0.5 -60 2.5 {{Tags:["pushed"],Invulnerable:1b}}')
         time.sleep(3)
         bob.fence()
         rows = heard(begin)

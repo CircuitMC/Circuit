@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Bob watches. A score that a function raises every tick stands on the sidebar, so each packet can be
+"""Bob watches. A score that a command block raises every tick stands on the sidebar, so each packet can be
 given its tick. `still` stands untouched, `carried` is moved a hundredth of a block by a command in
 every tick. A row of a kind has how often each packet came, the distances between two of them in
 ticks, the ticks of the full positions and the first ten packets. Alice is the player who moves.
@@ -18,16 +18,12 @@ KINDS = {"pig": "NoAI:1b", "zombie": "NoAI:1b", "villager": "NoAI:1b", "bat": "N
          "evoker_fangs": "", "trident": "NoGravity:1b", "llama_spit": "NoGravity:1b"}
 
 
-def prepare(context):
-    context.server.pack("beat", {
-        "function_tag:minecraft/tick.json": {"values": ["beat:tick"]},
-        "function:beat/tick.mcfunction": "scoreboard players add now beat 1\nexecute as @e[tag=carried] at @s run tp @s ~0.01 ~ ~\n"})
-
-
 def run(context):
     server = context.server
     packets = Packets(context.reports)
-    server.setup("fill -3 -61 -3 20 -61 40 stone", "scoreboard objectives add beat dummy", "scoreboard objectives setdisplay sidebar beat")
+    server.setup("fill -3 -61 -3 20 -61 40 stone", "scoreboard objectives add beat dummy", "scoreboard objectives setdisplay sidebar beat",
+                 '?setblock 0 -62 -3 repeating_command_block{auto:1b,Command:"scoreboard players add now beat 1"}',
+                 '?setblock 1 -62 -3 repeating_command_block{auto:1b,Command:"execute as @e[tag=carried] at @s run tp @s ~0.01 ~ ~"}')
     alice, bob = (Bare(server, packets, name) for name in ("alice", "bob"))
     server.clients += [alice, bob]
     server.setup("?tp alice 0.5 -60 0.5", "?tp bob 8.5 -60 20.5")
@@ -101,7 +97,7 @@ def run(context):
         begin = len(bob.rows)
         for n, (kind, extra) in enumerate(KINDS.items()):
             tag = f'Tags:["{mode}"],UUID:[I;0,0,0,{n + 1}]' + ("," + extra if extra else "")
-            server.ask(f"summon {kind} {1 + 2 * (n % 2)}.5 -60 {5 + 1.25 * n} {{{tag}}}")
+            server.setup(f"?summon {kind} {1 + 2 * (n % 2)}.5 -60 {5 + 1.25 * n} {{{tag}}}")
         time.sleep(1)
         bob.fence()
         for _, name, fields in bob.rows[begin:]:

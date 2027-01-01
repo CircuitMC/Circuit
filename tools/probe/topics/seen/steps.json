@@ -7,6 +7,6 @@
   "minutes": 8,
   "seed": 0,
   "samples": 1,
-  "world": {"load": [0, 0, 47, 47], "operators": {"alice": 4}, "properties": {"view-distance": 3, "simulation-distance": 3, "spawn-monsters": true, "allow-flight": true, "difficulty": "normal"}},
+  "world": {"load": [0, 0, 47, 47], "operators": {"alice": 4}, "properties": {"view-distance": 3, "simulation-distance": 3, "spawn-monsters": true, "allow-flight": true, "enable-command-block": true, "difficulty": "normal"}},
   "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_radius": 0}
 }
