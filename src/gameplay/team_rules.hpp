@@ -32,15 +32,17 @@ inline bool protected_player(RuleContext& ctx, PlayerKey owner, PlayerKey other)
 
 // Each participant may veto the contact. Unassigned entities are not allies.
 // The names mislead: pushOtherTeams keeps to allies, pushOwnTeam to the
-// others (creatures/crowding on both releases).
+// others (creatures/team_table on both releases). Rule sets before v15 took
+// them at their word.
 template<class Left, class Right>
 inline bool collides(RuleContext& ctx, Left first, Right second) {
     const auto* a = side(ctx, first);
     const auto* b = side(ctx, second);
     const bool allies = a && a == b;
-    const auto allows = [allies](const Scoreboard::Team* team) {
+    const bool reversed = ctx.bundle().rules->id == contracts::portal_rules;
+    const auto allows = [allies, reversed](const Scoreboard::Team* team) {
         if (!team || !team->collision) return true;
-        return team->collision == (allies ? 2 : 3);
+        return team->collision == (allies == reversed ? 2 : 3);
     };
     return allows(a) && allows(b);
 }

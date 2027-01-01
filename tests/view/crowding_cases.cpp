@@ -139,5 +139,61 @@ CIRCUIT_TEST("creatures that share space push each other as recorded") {
         require(bodies > 500, std::format("only {} bodies compared; refused:{}", bodies, names));
     }
 }
+
+CIRCUIT_TEST("the collision rule of a team decides who is pushed and who counts in a crowd") {
+    for (const auto* version : releases) {
+        struct Row {
+            std::string what, rule, first, second, seen;
+        };
+        std::vector<Row> rows;
+        std::ifstream file(std::format("{}/tests/fixtures/behavior/team_table-{}.txt", CIRCUIT_SOURCE_DIR, std::string_view(version).substr(5)));
+        for (std::string line; std::getline(file, line);) {
+            if (line.starts_with('#')) continue;
+            std::istringstream in(line);
+            auto& r = rows.emplace_back();
+            in >> r.what >> r.rule >> r.first >> r.second >> r.seen;
+        }
+        require(rows.size() == 32, "the recorded table");
+        std::string wrong;
+        for (const auto& r : rows) {
+            Scene h(version, 3);
+            const bool crowd = r.what == "hurt";
+            h.tick({SetDayTime{18000}, SetGameRule{"maxEntityCramming", crowd ? 4 : 0}, ticket(100, {}, 4)});
+            for (int i = 0; i < 3; ++i) h.tick();
+            int place = 0;
+            for (const auto* team : {"red", "blue"}) h.program({40 + place++, 4, 40}, std::format("team add {}", team));
+            if (r.rule != "always") h.program({40 + place++, 4, 40}, "team modify red collisionRule " + r.rule);
+            const int count = crowd ? 6 : 2;
+            for (int i = 0; i < count; ++i)
+                h.command(std::format("summon zombie {} -60 {} {{NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"b{}\"]}}", i == 1 && !crowd ? .7 : .5, .5, i));
+            h.tick();
+            std::vector<EntityId> ids;
+            (void)h.engine->visit_loaded_entities(level, [&](const Entity& e) { if (e.kind == EntityKind::zombie) ids.push_back(e.id); });
+            std::ranges::sort(ids);
+            require(static_cast<int>(ids.size()) == count, std::format("{} bodies", ids.size()));
+            for (int i = 0; i < count; ++i)
+                if (const auto& team = (crowd ? i % 2 == 1 : i == 0) ? r.first : r.second; team != "none")
+                    h.program({40 + place++, 4, 40}, std::format("team join {} @e[tag=b{}]", team, i));
+            h.rewrite([&](WorldDump& state) {
+                for (auto& e : state.level(level).entities)
+                    if (std::ranges::contains(ids, e.id)) {
+                        e.position = {std::ranges::find(ids, e.id) - ids.begin() == 1 && !crowd ? .7 : .5, -60, .5};
+                        e.velocity = {};
+                        e.undead().health = 20;
+                    }
+            });
+            std::string seen(crowd ? 6 : 1, '0');
+            for (int turn = 0; turn < (crowd ? 100 : 3); ++turn) {
+                h.tick();
+                for (std::size_t i = 0; i < ids.size(); ++i) {
+                    const auto e = h.engine->entity(level, ids[i]);
+                    if (crowd ? !e || e->undead().health < 20 : e && std::abs(e->velocity.x) + std::abs(e->velocity.z) > 1e-3) seen[crowd ? i : 0] = '1';
+                }
+            }
+            if (seen != r.seen) wrong += std::format("\n  {} {} {} {} {}: {} instead of {}", version, r.what, r.rule, r.first, r.second, seen, r.seen);
+        }
+        require(wrong.empty(), wrong);
+    }
+}
 } // namespace
 } // namespace circuit::test::scene
