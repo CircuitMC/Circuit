@@ -163,6 +163,24 @@ The skeletons `item_hopper_pickup`, `item_piston_push`, `item_water_current` and
 
 **Recording on the target version.** The reference harness records version 2 on both releases. It names stages from its hooks into the level tick: the chunk tick counts as `random_ticks`, and work between the instrumented stages is `other`. Chunk status changes are `chunks`. It observes entities added to the level inside the area, removals with the target version's reason, the order of entity ticks, and stack changes at stage boundaries. It counts the raw draws of the overworld's level random, which it seeds with 0 when the run starts, and it restarts the entity id counter at tick 0, so that runs repeat and ids (which some entity behavior reads) match Circuit's, which start at 1. From harness 0.10.0 it also sets the game time at tick 0, so that at the end of tick t it is t + 2, as in Circuit's runs (daylight detectors update when it is a multiple of 20); traces of earlier harnesses do not depend on it. It observes entities when they are added to the level, and, from harness 0.7.0, when a chunk loads an entity it saved, which it recognizes by its UUID. Chunks near the world origin are spawn chunks on the official servers; scenarios about chunk levels stay away from them (`unload_reload` and `item_chunk_edge` use x ≥ 320). Every trace is recorded twice on fresh worlds; the two recordings must be identical.
 
+## Health in trace records
+
+Circuit's own trace records (`TraceRecord`, not the fixture text above) carry the health of a creature in two forms. Both are defined in `include/circuit/contracts/animal_health.hpp` and `animal_strike.hpp`.
+
+**One value.** The field is 64 bits wide.
+
+| Health | Field |
+| --- | --- |
+| A whole number from 0 to the ordinary limit of the kind | The number itself |
+| Any other value below that limit | Bit 32 set, and the 32-bit float in the low half |
+| Above that limit, up to 1024 | Bit 32 set, and the 32-bit float with its sign bit (bit 31) set in the low half |
+
+The ordinary limit is the greatest health of the kind without attributes, for example 20 for a zombie, 16 for a spider and 10 for a cow. Only a saved attribute can raise health above it. No creature has negative health, so the sign is free to say this. Records of a spider, skeleton or other hostile creature falling keep their flags above bit 32 in every form.
+
+**A strike.** The high half holds the 32-bit float before the strike and the low half the one after it. The sign bit of the first value (bit 63) is set exactly when that health was above the ordinary limit. The value after the strike never has a sign.
+
+A reader rejects a sign on a health within the limit, a health above the limit without the sign, and anything above 1024. The one exception is older than the sign: a slime can carry the health of its former size (at most 16, or exactly 20) without it. Records without raised health have the same bits as before the sign was introduced.
+
 ## Workflow
 
 ```bash

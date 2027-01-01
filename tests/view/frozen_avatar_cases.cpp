@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../support/engine_under_test.hpp"
+#include "../../src/view/command_help.hpp"
 #include <circuit/gameplay/food.hpp>
 #include <algorithm>
 
@@ -27,8 +28,10 @@ struct PausedPlayers : Host {
     }
 
     explicit PausedPlayers(const char* version) : PausedPlayers(version, make_data(version)) {}
-    PausedPlayers(const char* version, std::shared_ptr<server::ServerData> data)
-        : Host(version, portal_rules, nullptr, 0, true, data, false, 2, false, engine_under_test()),
+    PausedPlayers(const char* version, std::shared_ptr<server::ServerData> data,
+                  std::shared_ptr<const view::CommandHelp> help = {})
+        : Host(version, portal_rules, nullptr, 0, true, data, false, 2, false, engine_under_test(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, std::move(help)),
           definitions(std::move(data)) {
         join();
         const auto connection = network.connect(bundle.protocol);
@@ -117,6 +120,43 @@ CIRCUIT_TEST("frozen statistics requests report a private baseline and one delta
         require(next.get(custom, "minecraft:play_time") == first.get(custom, "minecraft:play_time") + 1 &&
                 request() == std::vector<Bytes>{h.wire.statistics(next, first)} && request() == empty,
                 "a frozen clock update is visible exactly once before the next world step");
+    }
+}
+
+CIRCUIT_TEST("questions about a player are answered in every turn of a frozen world") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto menu = view::operator_menu(bundle, 2, true, true, {.attributes = true, .items = true, .data = true, .player_data = true});
+        PausedPlayers h(version, PausedPlayers::make_data(version), menu.help);
+        const auto ask = [&](std::string_view text) {
+            h.command(text);
+            h.sessions.process(h.network, h.out, *h.closed);
+            h.out.flush();
+            const auto lines = h.selected({h.packet("system_chat")});
+            require(lines.size() == 1, "one answer to one question");
+            return std::string(reinterpret_cast<const char*>(lines.front().data()), lines.front().size());
+        };
+        const auto answered = [&](std::string_view when) {
+            require(ask("attribute @s max_health get").contains("commands.attribute.value.get.success"), when);
+            require(ask("data get entity @s foodLevel").contains("commands.data.entity.query"), when);
+            require(ask("data get entity @s Pos").contains("commands.data.entity.query"), when);
+            require(ask("data get entity @s SelectedItem").contains("commands.data.entity.query"), when);
+        };
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::totem_of_undying, 1}}});
+        h.pause();
+        answered("before the first turn");
+        for (int turn = 0; turn < 3; ++turn) {
+            const auto batch = h.requests();
+            h.sessions.commit_prefix(batch, h.engine->apply_command_prefix(batch));
+            h.publish();
+            answered("between two turns");
+        }
+        // Another player's step does not hide the one that was asked about.
+        h.queue.admit(PlayerMove{PausedPlayers::observer, {1, 0, 1}}).value();
+        answered("while somebody else moves");
+        (void)h.queue.drain();
+        h.queue.admit(PlayerMove{player, {1, 0, 1}}).value();
+        require(!ask("data get entity @s Pos").contains("commands.data.entity.query"), "a waiting step withholds the place");
     }
 }
 

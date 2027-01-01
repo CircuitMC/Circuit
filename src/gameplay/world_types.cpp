@@ -876,6 +876,14 @@ std::string text(const Entity& e) {
                               link->fence ? pos_text(*link->fence) : link->holder.text(),
                               link->home ? pos_text(*link->home) : "-", link->missing, link->fence_age);
     }
+    for (const auto& a : fields.attributes.entries()) {
+        result += std::format(" {}={}[", contracts::attribute_name(a.key), a.base ? std::format("{}", *a.base) : "own");
+        for (const auto& m : a.modifiers)
+            result += std::format("{}{}:{}:{}", &m == a.modifiers.data() ? "" : " ", m.derived ? "~" + m.id : m.id,
+                                  m.amount, std::to_underlying(m.operation));
+        result += ']';
+    }
+    if (fields.raised_health) result += std::format(" raised_health={}", fields.raised_health);
     if (e.undead_family() && e.undead().has_extra_flags()) {
         const auto& body = e.undead();
         result += std::format(" silent={} glowing={} invulnerable={}", body.silent, body.glowing, body.invulnerable);
@@ -1971,6 +1979,25 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(link->fence.has_value()); if (link->fence) h.add(*link->fence);
                 h.add(link->home.has_value()); if (link->home) h.add(*link->home);
                 h.add(link->missing); h.add(link->fence_age);
+            }
+            if (!fields.attributes.empty()) {
+                const auto text = [&](std::string_view id) {
+                    h.add(id.size());
+                    for (const char c : id) h.add(static_cast<unsigned char>(c));
+                };
+                h.add(0x6174747269627574ULL);
+                h.add(std::bit_cast<std::uint32_t>(fields.raised_health));
+                h.add(fields.attributes.entries().size());
+                for (const auto& a : fields.attributes.entries()) {
+                    h.add(std::to_underlying(a.key)); h.add(a.base.has_value());
+                    if (a.base) h.add(std::bit_cast<std::uint64_t>(*a.base));
+                    h.add(a.modifiers.size());
+                    for (const auto& m : a.modifiers) {
+                        text(m.id);
+                        h.add(std::bit_cast<std::uint64_t>(m.amount));
+                        h.add(std::to_underlying(m.operation) | (m.derived ? 4U : 0U));
+                    }
+                }
             }
             if (e.village_family() || e.kind == EntityKind::wandering_trader) add_village(h, e.resident());
             if (e.kind == EntityKind::wandering_trader) h.add(e.mob().equipped().drink);
@@ -3283,6 +3310,15 @@ struct Entity::Extra {
     }
     std::variant<Retained, Animal> value;
     std::optional<Leash> leash{};
+    contracts::SavedAttributes attributes{};
+    // Livestock counts its wounds down from the limit of the kind. Health
+    // beyond it, which only an attribute allows, stands here.
+    float raised_health{};
+    // Whether the record would be missed if it were dropped.
+    [[nodiscard]] bool idle() const {
+        const auto* data = std::get_if<Animal>(&value);
+        return data && *data == Animal{} && !leash && attributes.empty() && !raised_health;
+    }
 };
 
 const Leash* Entity::leash() const noexcept {
@@ -3296,12 +3332,63 @@ bool Entity::set_leash(std::optional<Leash> value) {
     if (value && leash() && *leash() == *value) return true;
     auto next = extra_ ? std::make_shared<Extra>(*extra_) : std::make_shared<Extra>(Extra::Animal{});
     next->leash = value;
-    if (!value && std::holds_alternative<Extra::Animal>(next->value) &&
-        animal_effects().empty() && !animal_fractions().present() && !animal_attacker().present() &&
-        !animal_effect_profile().present() && !animal_traits().present() && !animal_display().present() &&
-        !ground_roam()) extra_.reset();
+    if (next->idle()) extra_.reset();
     else extra_ = std::move(next);
     return true;
+}
+
+const contracts::SavedAttributes& Entity::saved_attributes() const noexcept {
+    static const contracts::SavedAttributes none;
+    return extra_ ? extra_->attributes : none;
+}
+
+bool Entity::set_saved_attributes(contracts::SavedAttributes value) {
+    if (!value.empty() && (!matches_kind() || !living_body())) return false;
+    if (value == saved_attributes()) return true;
+    auto next = extra_ ? std::make_shared<Extra>(*extra_) : std::make_shared<Extra>(Extra::Animal{});
+    next->attributes = std::move(value);
+    // Health that only the earlier list allowed falls to the new limit.
+    if (!saved_attributes().empty() && matches_kind()) {
+        const auto own = own_health();
+        const auto most = std::max(own, static_cast<float>(next->attributes.value(contracts::AttributeKey::max_health, own)));
+        if (next->raised_health > most) next->raised_health = most > own ? most : 0.f;
+        auto* hp = undead_family() ? &undead().health : has_ground_body() ? &hostile_mob().health :
+                   fish_family() ? &fish().health : kind == EntityKind::endermite ? &endermite().health : nullptr;
+        if (hp && *hp > most && *hp <= maximum_health()) *hp = most;
+    }
+    if (next->idle()) extra_.reset();
+    else extra_ = std::move(next);
+    return true;
+}
+
+float Entity::raised_health() const noexcept { return extra_ ? extra_->raised_health : 0.f; }
+
+bool Entity::valid_raised_health(float hp) const noexcept {
+    if (hp == 0.f) return !std::signbit(hp);
+    return matches_kind() && animal_species(kind) && hp > own_health() && hp <= maximum_health() &&
+           !animal().injury.damage && !animal().injury.death_time && !animal_fractions().remaining;
+}
+
+bool Entity::set_raised_health(float hp) {
+    if (!valid_raised_health(hp)) return false;
+    if (hp == raised_health()) return true;
+    auto next = std::make_shared<Extra>(*extra_);
+    next->raised_health = hp;
+    if (next->idle()) extra_.reset();
+    else extra_ = std::move(next);
+    return true;
+}
+
+float Entity::own_health() const noexcept {
+    if (undead_family()) return contracts::skeleton_max_health(skeleton_species(kind));
+    if (ground_mob_profile(kind)) return ground_body(*this).health;
+    if (fish_family()) return 3.f;
+    if (kind == EntityKind::endermite) return 8.f;
+    return static_cast<float>(AnimalInjury::maximum(kind));
+}
+
+float Entity::maximum_health() const noexcept {
+    return static_cast<float>(attribute(contracts::AttributeKey::max_health, own_health()));
 }
 
 std::optional<contracts::PlayerKey> Entity::item_owner() const noexcept {
@@ -3412,10 +3499,10 @@ void Entity::install_animal_extra(AnimalFractions fractions, std::vector<effects
                                   AnimalAttacker attacker, AnimalEffectProfile profile, AnimalTraits traits,
                                   const AnimalName& display, std::optional<GroundRoam> roam) {
     if (list.empty() && !fractions.present() && !attacker.present() && !profile.present() && !traits.present() &&
-        !display.present() && !roam && !leash())
+        !display.present() && !roam && !leash() && saved_attributes().empty() && !raised_health())
         extra_.reset();
     else extra_ = std::make_shared<Extra>(Extra::Animal{std::move(list), fractions, attacker, profile, traits, display, roam},
-                                          extra_ ? extra_->leash : std::nullopt);
+                                          extra_ ? extra_->leash : std::nullopt, saved_attributes(), raised_health());
 }
 
 std::optional<GroundRoam> Entity::ground_roam() const noexcept {
@@ -3609,6 +3696,7 @@ AnimalFractions Entity::animal_fractions() const noexcept {
 
 float Entity::animal_health() const noexcept {
     if (!animal_species(kind) || !matches_kind()) return 0;
+    if (const auto hp = raised_health()) return hp;
     if (const auto hp = animal_fractions().remaining) return hp;
     return static_cast<float>(AnimalInjury::maximum(kind)) - animal().injury.damage;
 }
@@ -3645,6 +3733,8 @@ bool Entity::set_splash_effects(std::vector<effects::Effect> list) {
 bool Entity::set_animal_health(float hp, float last) {
     if (!animal_species(kind) || !matches_kind()) return false;
     const float limit = static_cast<float>(AnimalInjury::maximum(kind));
+    const auto raised = hp > limit && hp <= maximum_health() ? hp : 0.f;
+    if (raised) hp = limit;
     if (!bounded(hp, limit) || !bounded(last, limit)) return false;
     auto wound = animal().injury;
     wound.damage = injury_code(limit, hp);
@@ -3652,9 +3742,10 @@ bool Entity::set_animal_health(float hp, float last) {
     wound.recovered = wound.healing_required();
     AnimalFractions f{hp == std::floor(hp) ? 0.f : hp, last == std::floor(last) ? 0.f : last};
     if (!f.valid(kind, wound) || (last && wound.landed)) return false;
+    if (raised_health() && !set_raised_health(0.f)) return false;
     if (f != animal_fractions()) keep_animal_extra(f, animal_effects());
     animal().injury = wound;
-    return true;
+    return !raised || set_raised_health(raised);
 }
 
 bool Entity::set_animal_extra(AnimalFractions f, std::vector<effects::Effect> list) {
@@ -4640,6 +4731,7 @@ bool Entity::operator==(const Entity& b) const {
         && ((!extra_ && !b.extra_) || (saved_stack() == b.saved_stack() && projectile_tags() == b.projectile_tags() &&
                                         arrow_data() == b.arrow_data() && arrow_damage() == b.arrow_damage() &&
                                         Extra::creature(*this) == Extra::creature(b) &&
+                                        saved_attributes() == b.saved_attributes() && raised_health() == b.raised_health() &&
                                         ((!leash() && !b.leash()) || (leash() && b.leash() && *leash() == *b.leash()))));
 }
 
@@ -4647,6 +4739,8 @@ EntityFields Entity::fields() const {
     if (!matches_kind()) throw std::invalid_argument("entity payload kind");
     EntityFields f;
     if (const auto* link = leash()) f.leash = *link;
+    f.attributes = saved_attributes();
+    f.raised_health = raised_health();
     f.stack = saved_stack();
     if (has_separate_tag_slot(kind)) f.projectile_tags = projectile_tags();
     if (kind == EntityKind::arrow) {
@@ -4834,6 +4928,11 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if (k != EntityKind::arrow && f.spectral_duration != 200) return false;
     if (k != EntityKind::minecart && std::bit_cast<std::uint32_t>(f.cart_pitch)) return false;
     Entity next(k);
+    // The attributes come first: a payload can hold the health that they allow.
+    // A limit without a base of its own is checked with the whole entity.
+    if (!f.attributes.empty() && !next.set_saved_attributes(f.attributes)) return false;
+    const auto raised = f.attributes.find(contracts::AttributeKey::max_health) ?
+        static_cast<float>(f.attributes.value(contracts::AttributeKey::max_health, 1024.)) : 0.f;
     switch (k) {
     case EntityKind::item:
         if (!f.item_portal.valid() || !next.set_item_owner(f.item_owner) || !next.set_item_thrower(f.item_thrower))
@@ -4855,7 +4954,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
         if ((f.player_snowball || f.throwable_mob != entity::Uuid{}) && entity_payload_fault(next)) return false;
         break;
     case EntityKind::cod: case EntityKind::salmon: case EntityKind::tropical_fish: case EntityKind::pufferfish:
-        if (!f.fish || f.fish_type != fish_species(k) || !f.fish->valid(f.fish_type) ||
+        if (!f.fish || f.fish_type != fish_species(k) || !sound_body(*f.fish, raised, [&](const auto& m) { return m.valid(f.fish_type); }) ||
             f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.fish() = *f.fish;
         if (!next.set_splash_effects(f.splash_effects)) return false;
@@ -4919,19 +5018,19 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::ravager: case EntityKind::vex: case EntityKind::illusioner:
     case EntityKind::villager: case EntityKind::witch: case EntityKind::cat: case EntityKind::breeze:
     case EntityKind::slime: case EntityKind::magma_cube:
-        if (f.mob_type != k || !f.mob || !f.mob->valid(k) || f.stack != ItemStack{} ||
+        if (f.mob_type != k || !f.mob || !sound_body(*f.mob, raised, [&](const auto& m) { return m.valid(k); }) || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.mob() = *f.mob;
         if (!next.set_splash_effects(f.splash_effects)) return false;
         break;
     case EntityKind::spider: case EntityKind::cave_spider:
-        if (f.spider_type != k || !f.spider || !f.spider->valid(k) || f.stack != ItemStack{} ||
+        if (f.spider_type != k || !f.spider || !sound_body(*f.spider, raised, [&](const auto& m) { return m.valid(k); }) || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.spider() = *f.spider;
         if (!next.set_splash_effects(f.splash_effects)) return false;
         break;
     case EntityKind::creeper:
-        if (!f.creeper || !f.creeper->valid() || f.stack != ItemStack{} ||
+        if (!f.creeper || !sound_body(*f.creeper, raised, [](const auto& m) { return m.valid(); }) || f.stack != ItemStack{} ||
             std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.creeper() = *f.creeper;
         if (!next.set_splash_effects(f.splash_effects)) return false;
@@ -5068,6 +5167,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if (!f.projectile_tags.values().empty() &&
         (!has_separate_tag_slot(k) || !next.set_projectile_tags(f.projectile_tags))) return false;
     if (f.leash && ((uuid != entity::Uuid{} && uuid == f.leash->holder) || !next.set_leash(f.leash))) return false;
+    if (f.raised_health != 0.f && !next.set_raised_health(f.raised_health)) return false;
     auto projected = next.fields();
     if (f.stack.empty()) projected.stack = f.stack;
     if (projected != f) return false;
@@ -5077,7 +5177,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
         next.extra_ = std::make_shared<Extra>(Extra::Retained{
             k == EntityKind::item ? ItemStack{} : f.stack,
             k == EntityKind::boat ? 0.0 : f.last_dy,
-            k == EntityKind::minecart || k == EntityKind::boat ? 0.0f : f.yaw, f.item_owner, f.projectile_tags, f.arrow_data, f.arrow_damage, f.item_thrower}, f.leash);
+            k == EntityKind::minecart || k == EntityKind::boat ? 0.0f : f.yaw, f.item_owner, f.projectile_tags, f.arrow_data, f.arrow_damage, f.item_thrower}, f.leash, f.attributes, f.raised_health);
     }
     kind = k;
     payload_ = std::move(next.payload_);
@@ -5502,6 +5602,9 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (const auto* link = e.leash(); link &&
         (!e.leash_body() || !link->valid() || (e.uuid != entity::Uuid{} && e.uuid == link->holder)))
         return "invalid leash";
+    if (!e.saved_attributes().empty() && !e.living_body()) return "attributes on a lifeless entity";
+    if (!e.valid_raised_health(e.raised_health())) return "health above the limit";
+    const auto raised = e.saved_attributes().find(contracts::AttributeKey::max_health) ? e.maximum_health() : 0.f;
     if (e.has_ground_body()) {
         const auto& m = e.hostile_mob();
         if (m.spawn_guard && (e.kind != EntityKind::skeleton_horse || m.spawn_guard > 50 ||
@@ -5666,7 +5769,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         if (!std::isfinite(e.minecart().yaw) || std::abs(e.minecart().yaw) >= 360.0f) return "minecart yaw";
         break;
     case EntityKind::cod: case EntityKind::salmon: case EntityKind::tropical_fish: case EntityKind::pufferfish:
-        if (!e.fish().valid(fish_species(e.kind))) return "invalid fish fields";
+        if (!sound_body(e.fish(), raised, [&](const auto& m) { return m.valid(fish_species(e.kind)); })) return "invalid fish fields";
         // Schools choose the oldest eligible member. References always
         // point down the insertion order, so cycles cannot be restored.
         if (const auto id = e.fish().activity.leader.value; id && id >= e.id.value)
@@ -5720,13 +5823,13 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::ravager: case EntityKind::vex: case EntityKind::illusioner:
     case EntityKind::villager: case EntityKind::witch: case EntityKind::cat: case EntityKind::breeze:
     case EntityKind::slime: case EntityKind::magma_cube:
-        if (e.slime_family() && e.mob().health > e.mob().slime.maximum() &&
+        if (e.slime_family() && e.mob().health > std::max(e.mob().slime.maximum(), raised) &&
             (e.tick_count || e.mob().hurt_time || e.mob().player_credit || e.mob().death_time))
             return "stale initial slime health";
-        if (equine(e.kind) && e.mob().health > e.mob().equipped().profile.maximum(ground_species(e.kind)) &&
+        if (equine(e.kind) && e.mob().health > std::max(e.mob().equipped().profile.maximum(ground_species(e.kind)), raised) &&
             (e.tick_count || e.mob().hurt_time || e.mob().player_credit || e.mob().death_time))
             return "stale initial horse health";
-        if (!e.mob().valid(e.kind) || (e.mob().victim != entity::Uuid{} && e.mob().victim == e.uuid) ||
+        if (!sound_body(e.mob(), raised, [&](const auto& m) { return m.valid(e.kind); }) || (e.mob().victim != entity::Uuid{} && e.mob().victim == e.uuid) ||
             (e.jockey().value && e.jockey() == e.id) ||
             (llama_kind(e.kind) && e.mob().equipped().spit_delay && e.mob().equipped().spit_target == e.uuid))
             return "invalid ground mob fields";
@@ -5734,12 +5837,12 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             return "invalid mob motion";
         break;
     case EntityKind::spider: case EntityKind::cave_spider:
-        if (!e.spider().valid(e.kind)) return "invalid spider fields";
+        if (!sound_body(e.spider(), raised, [&](const auto& m) { return m.valid(e.kind); })) return "invalid spider fields";
         if (!valid_velocity(e.velocity) || !std::isfinite(e.fall_distance) || e.fall_distance < 0)
             return "invalid spider motion";
         break;
     case EntityKind::creeper:
-        if (!e.creeper().valid()) return "invalid creeper fields";
+        if (!sound_body(e.creeper(), raised, [](const auto& m) { return m.valid(); })) return "invalid creeper fields";
         if (!valid_velocity(e.velocity) || !std::isfinite(e.fall_distance) || e.fall_distance < 0)
             return "invalid creeper motion";
         break;
@@ -5811,7 +5914,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::wither_skeleton:
     case EntityKind::skeleton: case EntityKind::stray: case EntityKind::bogged: {
         const auto& s = e.skeleton();
-        const auto maximum = e.kind == EntityKind::bogged ? 16.f : 20.f;
+        const auto maximum = std::max(e.own_health(), raised);
         if (!std::isfinite(s.yaw) || !std::isfinite(s.head_yaw) || !(std::abs(s.pitch) <= 90.f))
             return "skeleton rotation";
         if (!(s.health >= 0.f && s.health <= maximum) || std::signbit(s.health) ||
@@ -5850,13 +5953,14 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             return "drowned conversion clock";
         if (!std::isfinite(z.yaw) || !std::isfinite(z.head_yaw) || !(std::abs(z.pitch) <= 90.f))
             return "zombie rotation";
-        if (!(z.health >= 0.f && z.health <= 20.f) || std::signbit(z.health) ||
+        const auto maximum = std::max(20.f, raised);
+        if (!(z.health >= 0.f && z.health <= maximum) || std::signbit(z.health) ||
             z.hurt_time > 10 || z.death_time >= 20 || (z.death_time && z.health > 0.f) ||
             (z.restored_hurt && (z.restored_hurt > 10 || z.hurt_time || !z.health)))
             return "zombie injury";
         if (z.player_credit > player_credit_ticks || (z.player_credit && !z.health)) return "zombie player credit";
         if (z.in_water_time < -1 || z.conversion_time < -1) return "zombie water clock";
-        if (!z.activity.valid(20.f, z.hurt_time)) return "zombie activity";
+        if (!z.activity.valid(maximum, z.hurt_time)) return "zombie activity";
         if ((z.throw_delay || z.sight_ticks) &&
             (e.kind != EntityKind::drowned || z.no_ai || !z.health || !z.activity.hunting() ||
              z.throw_delay > 40 || z.sight_ticks > 5 || (z.sight_ticks && z.activity.unseen) ||
@@ -5871,10 +5975,11 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         if (!m.valid_traits(m.traits)) return "endermite traits";
         if (!std::isfinite(m.yaw) || !std::isfinite(m.head_yaw) || !(std::abs(m.pitch) <= 90.f))
             return "endermite rotation";
-        if (!(m.health >= 0.f && m.health <= 8.f) || std::signbit(m.health) ||
+        const auto maximum = std::max(8.f, raised);
+        if (!(m.health >= 0.f && m.health <= maximum) || std::signbit(m.health) ||
             m.hurt_time > 10 || m.death_time >= 20 || (m.death_time && m.health > 0.f))
             return "endermite injury";
-        if (!m.activity.valid(8.f, m.hurt_time)) return "endermite activity";
+        if (!m.activity.valid(maximum, m.hurt_time)) return "endermite activity";
         break;
     }
     case EntityKind::splash: {

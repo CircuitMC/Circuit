@@ -24,8 +24,9 @@ bool companion(const Entity& e, PlayerKey owner) {
 
 double resistance(const Entity& body) {
     if (body.undead_family()) return zombie_combat(body).knockback_resistance;
-    if (!body.has_ground_body()) return 0;
-    double scale = ground_mob_profile(body.kind)->knockback_resistance;
+    if (!body.has_ground_body()) return push_resistance(body);
+    const double own = ground_mob_profile(body.kind)->knockback_resistance;
+    double scale = own;
     if (equipped_kind(body.kind)) {
         const auto& gear = body.mob().equipped().profile.gear;
         for (unsigned i = 2; i < 6; ++i) {
@@ -34,7 +35,8 @@ double resistance(const Entity& body) {
                 scale += piece->knockback_resistance;
         }
     }
-    return std::min(1., scale);
+    return std::min(1., body.attribute(contracts::AttributeKey::knockback_resistance, own,
+                                       {{scale - own, contracts::AttributeOperation::add_value}}));
 }
 
 void shockwave(RuleContext& ctx, PlayerKey actor, Target victim, bool heavy) {

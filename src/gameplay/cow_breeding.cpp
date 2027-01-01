@@ -412,7 +412,15 @@ void publish_animal_extra(Entity& out, const Entity& source) {
             : out.set_splash_effects(source.animal_effects());
         if (!ok) throw std::logic_error("invalid animal health or effect transfer");
     }
+    if (out.raised_health() != source.raised_health() && !out.set_raised_health(source.raised_health()))
+        throw std::logic_error("invalid raised animal health");
     detail::remember_impact(out, source.animal_effect_profile().high_hit);
+}
+
+std::optional<float> saved_speed(const Entity& body) {
+    if (body.saved_attributes().empty()) return {};
+    return static_cast<float>(body.attribute(contracts::AttributeKey::movement_speed,
+                                             ground_speed(*animal_species(body.kind))));
 }
 
 // Share the hidden-level
@@ -422,7 +430,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
     auto list = body.animal_effects();
     auto& p = body.animal();
     auto& wound = p.injury;
-    const auto limit = static_cast<float>(AnimalInjury::maximum(body.kind));
+    const auto limit = body.own_health(), most = body.maximum_health();
     for (auto it = list.begin(); it != list.end();) {
         const auto& top = it->levels.front();
         const auto time = top.duration == effects::infinite
@@ -437,7 +445,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
                 (it->id == 19 || (it->id == 18 && hp > 1)) ? 1.f : 0.f;
             const float prior = wound.hurt_time ? detail::prior_impact(body) : 0.f;
             if (heal) {
-                if (hp < limit) apply_health(body, std::min(limit, hp + heal), body.animal_last_hit());
+                if (hp < most) apply_health(body, std::min(most, hp + heal), body.animal_last_hit());
             } else if (harm > prior && (prior || !wound.hurt_time)) {
                 const auto source = it->id == 19 ? contracts::animal_arrow_event::wither :
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
@@ -960,7 +968,12 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
                        zombie ? body.zombie_family() && body.zombie().baby :
                        !mite && !fish && !unarmored && body.animal().timers.age < 0;
     const auto species = animal_species(body.kind).value_or(contracts::AnimalSpecies{});
-    contracts::AnimalStrike event{body.id, species, young, hp, hp, flags, body.position};
+    contracts::AnimalStrike event{body.id, species, young, hp, hp, flags, body.position, false};
+    if (!body.saved_attributes().empty()) {
+        const auto ground = ground_species(body.kind);
+        event.raised = hp > (zombie || body.kind == EntityKind::creeper ? 20.f : body.slime_family() || ground == contracts::GroundSpecies{}
+            ? body.own_health() : contracts::ground_max_health(ground));
+    }
     if (body.kind == EntityKind::drowned) event.flags |= hit::drowned;
     if (body.kind == EntityKind::zombie_villager)
         event.flags |= hit::ground_flags(ground_species(body.kind), body.undead().silent);
@@ -1042,8 +1055,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
     event.flags |= static_cast<std::uint64_t>(damage::damage_indicators(event.before - event.after)) << 32;
     if (!event.after) event.flags |= hit::killed;
     const auto yaw = actor.yaw * std::numbers::pi / 180;
-    const double scale = zombie ? 1. - detail::zombie_combat(body).knockback_resistance :
-                         unarmored ? 1. - ground_mob_profile(body.kind)->knockback_resistance : 1.;
+    const double scale = 1. - detail::push_resistance(body);
     const auto push = [&](double force, double x, double z) {
         const auto v = body.velocity;
         const auto next = damage::knock({v.x, v.y, v.z}, force * scale, x, z, body.on_ground);
@@ -1954,7 +1966,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     const CowMotion motion{feet, self.velocity, self.on_ground, next.activity.yaw, waypoint,
                            AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                      self.contact.frost_modifier ? self.frozen_ticks : 0),
-                           self.animal().no_gravity, self.contact.drag};
+                           self.animal().no_gravity, self.contact.drag, saved_speed(self)};
     const auto move = follow_food(terrain, motion, goal, input, species);
     if (!move || rough || !has_walking_floor(terrain, move->position, species)) {
         const float factor = self.kind == EntityKind::cow ? 1.25f : self.kind == EntityKind::pig ? 1.2f :
@@ -2136,7 +2148,7 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
     const CowMotion body{self.position, self.velocity, self.on_ground, steering.yaw, steering.waypoint,
                          AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                    self.contact.frost_modifier ? self.frozen_ticks : 0),
-                         self.animal().no_gravity, self.contact.drag};
+                         self.animal().no_gravity, self.contact.drag, saved_speed(self)};
     const auto input = bundle.protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
     const auto move = plan_cow_approach(terrain, pose(self), peers, body, prior, turn, input);
     if (!move) {
@@ -2576,8 +2588,7 @@ void raiders::hit(RuleContext& ctx, const Entity& actor, const Entity& victim, f
 void nether::strike_creature(RuleContext& ctx, const Entity& actor, const Entity& victim, float damage) {
     const auto id = victim.id;
     const auto dx = victim.position.x - actor.position.x, dz = victim.position.z - actor.position.z;
-    const double resistance = victim.undead_family() ? zombie_combat(victim).knockback_resistance :
-        victim.has_ground_body() ? ground_mob_profile(victim.kind)->knockback_resistance : 0.;
+    const double resistance = push_resistance(victim);
     if (!animal::hit_projectile(ctx, actor, id, victim.position, damage, {}, nullptr)) return;
     const auto force = toss(ctx, actor.id, dx, dz, resistance);
     if (auto* target = ctx.entity(id)) {
@@ -2591,8 +2602,7 @@ void wardens::strike_creature(RuleContext& ctx, const Entity& actor, const Entit
     const bool sonic = sonic_impact(actor);
     const float amount = sonic ? 10.f : melee_strength(ctx, actor, 30.f);
     const auto id = victim.id;
-    const double scale = victim.undead_family() ? 1. - zombie_combat(victim).knockback_resistance :
-        victim.has_ground_body() ? 1. - ground_mob_profile(victim.kind)->knockback_resistance : 1.;
+    const double scale = 1. - push_resistance(victim);
     // The common hit resolves the normal hurt impulse and any lethal
     // drops. Reacquire by identity before applying the second impulse.
     if (!animal::hit_projectile(ctx, actor, id, victim.position, amount, {}, nullptr) || scale <= 0.) return;

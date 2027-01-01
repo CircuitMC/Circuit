@@ -159,7 +159,7 @@ void tick_undead_effects(RuleContext& ctx, EntityId id) {
                               contracts::animal_arrow_event::instant_damage);
             else if (it->id == 6) {
                 auto& hp = actor.undead().health;
-                hp = std::min(contracts::skeleton_max_health(skeleton_species(actor.kind)), hp + 4.f * scale);
+                hp = std::min(actor.maximum_health(), hp + 4.f * scale);
             } else if (it->id == 19 && actor.kind != EntityKind::wither_skeleton)
                 expose_zombie(ctx, id, TraceKind::animal_magic_hurt, 1.f, contracts::animal_arrow_event::wither);
         }
@@ -338,12 +338,17 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     if (z.health) daylight(ctx, e);
     const bool archer = e.skeleton_family();
     const auto scale = !archer && e.zombie().baby ? .5f : 1.f;
-    const auto follow = (archer ? 16. : 35.) * (1. + z.loadout.get().follow_bonus.value_or(0.));
+    using Key = contracts::AttributeKey;
+    const auto follow = e.attribute(Key::follow_range, archer ? 16. : 35.,
+        {{z.loadout.get().follow_bonus.value_or(0.), contracts::AttributeOperation::add_multiplied_base}});
     if (piglin && z.health && !z.no_ai) e.piglin().angry_speed = !e.zombie().baby && e.piglin().anger_time > 0;
     const auto bonus = piglin && e.piglin().angry_speed ? .05 : 0.;
+    const auto speed = e.attribute(Key::movement_speed, archer ? .25f : .23f,
+        {{bonus, contracts::AttributeOperation::add_value},
+         {!archer && e.zombie().baby ? .5 : 0., contracts::AttributeOperation::add_multiplied_base}});
     const auto& dimensions = *entity_descriptor(kind);
     const HostileProfile profile{static_cast<float>(dimensions.width) * scale, static_cast<float>(dimensions.height) * scale,
-                                 archer ? .25f : static_cast<float>(e.zombie().speed() + bonus),
+                                 static_cast<float>(speed),
                                  archer ? *entity_eye_height(e) : e.zombie().eyes(),
                                  std::clamp(follow, 0., 2048.), zombie_combat(e).damage,
                                  z.no_ai, z.no_gravity, z.persistent ||
