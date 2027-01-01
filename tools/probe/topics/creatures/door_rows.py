@@ -4,7 +4,8 @@ height and its x. Two or three doors that open before the first one closes show 
 villager keeps several in mind. In the other lanes something happens five ticks after the
 door opened: compare with the plain lane, where the door closes about 23 ticks after it.
 Closing without a villager near the door, or none at all, are the results to look for. A
-lane whose door never opened says nothing. Seed 383, two trials, then two with an unload.
+lane whose door never opened says nothing. Seed 383, two trials of each
+set of lanes, then two with an unload.
 """
 from probekit.corridor import STRONG, Watch, corridor, door
 from probekit.scenes import Scene, check, unload
@@ -12,6 +13,16 @@ from probekit.scenes import Scene, check, unload
 # The doors of a lane by their x. The bed is at the east end unless it says so.
 LANES = {"plain": (8,), "pair": (6, 8), "three": (6, 8, 10), "abutting": (7, 8), "double": (8,), "bed": (8,),
          "broken": (8,), "shut": (8,), "powered": (8,), "killed": (8,), "fright": (8,), "occupied": (8,)}
+
+
+# A door that is open from the start, by hand or by power; two villagers one after the other,
+# the first or the second of them with the nearer bed; and doors at growing distances from
+# the bed, which a villager reaches before it would have closed them.
+OTHERS = {"ajar": (8,), "lit": (8,), "near_first": (8,), "near_second": (8,), "abutting_bed": (7, 8),
+          "bed_2": (8,), "bed_4": (8,), "bed_5": (8,), "pair_bed": (6, 8)}
+BEDS = {"bed": 11, "near_first": 12, "abutting_bed": 11, "bed_2": 10, "bed_4": 12, "bed_5": 13, "pair_bed": 10}
+# The bed of a second villager two blocks behind.
+SECOND = {"near_first": 14, "near_second": 12}
 
 
 def run(context):
@@ -31,20 +42,29 @@ def run(context):
             if name == "double":
                 corridor(server, z+1)
                 stage.setup(f"fill 2 -40 {z} 14 -38 {z+1} air", f"fill 8 -38 {z} 8 -38 {z+1} stone")
-            home = 11 if name == "bed" else 14
-            stage.setup(f"setblock {home-1} -40 {z} red_bed[part=foot,facing=east]",
-                        f"?setblock {home} -40 {z} red_bed[part=head,facing=east]")
-            for x in LANES[name]:
+            for home in sorted({BEDS.get(name, 14), SECOND.get(name, BEDS.get(name, 14))}):
+                stage.setup(f"?setblock {home-1} -40 {z} red_bed[part=foot,facing=east]",
+                            f"?setblock {home} -40 {z} red_bed[part=head,facing=east]")
+            for x in {**LANES, **OTHERS}[name]:
                 door(server, z, x=x)
             if name == "double":
                 for y, half in ((-40, "lower"), (-39, "upper")):
                     stage.setup(f"?setblock 8 {y} {z+1} oak_door[half={half},facing=east,hinge=right,open=false]")
+            if name == "lit":
+                stage.setup(f"setblock 8 -41 {z} redstone_block")
+            elif name == "ajar":
+                for y, half in ((-40, "lower"), (-39, "upper")):
+                    stage.setup(f"?setblock 8 {y} {z} oak_door[half={half},facing=east,hinge=left,open=true]")
         server.step(3)
         viewer.rows()
         watch = Watch(context, viewer, every_x=True)
         for name, z in lanes.items():
-            subjects[name] = stage.summon("villager", 3.5, -40, z+.5, STRONG +
-                f',Brain:{{memories:{{"minecraft:home":{{value:{{pos:[I;{11 if name == "bed" else 14},-40,{z}],dimension:"minecraft:overworld"}}}}}}}}')
+            def walker(x, home):
+                return stage.summon("villager", x, -40, z+.5, STRONG +
+                    f',Brain:{{memories:{{"minecraft:home":{{value:{{pos:[I;{home},-40,{z}],dimension:"minecraft:overworld"}}}}}}}}')
+            subjects[name] = walker(4.5 if name in SECOND else 3.5, BEDS.get(name, 14))
+            if name in SECOND:
+                subjects[name + " second"] = walker(2.5, SECOND[name])
         if "occupied" in lanes:
             subjects["occupant"] = stage.summon("villager", 8.5, -40, lanes["occupied"]+.5, "NoAI:1b," + STRONG)
         opened, done, absence = {}, [], None
@@ -82,5 +102,7 @@ def run(context):
 
     for n in range(2):
         context.case(f"all lanes trial {n}", lambda: trial(tuple(LANES)))
+    for n in range(2):
+        context.case(f"other lanes trial {n}", lambda: trial(tuple(OTHERS)))
     for n in range(2):
         context.case(f"an unload while the door is open trial {n}", lambda: trial(("plain", "pair"), away=True))
