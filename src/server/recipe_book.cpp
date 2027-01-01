@@ -125,7 +125,8 @@ public:
         const auto* id = j->string("id");
         if (!id) throw Bad{};
         SlotDisplay out{.kind = SlotDisplay::Kind::item_stack, .stack = {item(*id), 1}};
-        if (const auto* count = j->find("count"); count && count->kind() == Json::Kind::number)
+        // The compiler falls back to one in the same way.
+        if (const auto* count = j->find("count"); count && count->kind() == Json::Kind::number && count->as_number() >= 1 && count->as_number() < 100)
             out.stack.count = static_cast<std::uint8_t>(count->as_number());
         // Of result components, suspicious stews' effects (the only ones the
         // official packs give) are shown; others are left out.

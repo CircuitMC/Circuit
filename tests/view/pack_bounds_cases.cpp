@@ -178,7 +178,8 @@ CIRCUIT_TEST("the recipe book shows no recipe that cannot be made") {
         const auto data = server::load_server_data(bundle, {{}, {pack.root}}).value();
         std::string names;
         for (const auto& [id, at] : data.recipe_book->by_id) names += id + " ";
-        require(names == "lab:good ", "recipes in the book: " + names);
+        // A count out of bounds counts as one.
+        require(names == "lab:count lab:good lab:slow ", "recipes in the book: " + names);
     }
 }
 
