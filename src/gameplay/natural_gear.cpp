@@ -48,9 +48,13 @@ float special_difficulty(RuleContext& ctx, contracts::Vec3 at) {
     return std::clamp((raw - 2.f) * .5f, 0.f, 1.f);
 }
 
+namespace {
+bool enchants(const GameData* data) { return data && !data->table_enchantments.empty() && data->with_enchantments; }
+} // namespace
+
 void enchant_born(RuleContext& ctx, LevelRandom& level, std::span<contracts::ItemStack> gear, float special) {
     const auto* data = ctx.data();
-    if (special <= 0.f || !data || data->table_enchantments.empty() || !data->with_enchantments) return;
+    if (special <= 0.f || !enchants(data)) return;
     RewardRandom random{level};
     for (std::size_t slot = 0; slot < std::min<std::size_t>(gear.size(), 6); ++slot) {
         auto& item = gear[slot];
@@ -60,6 +64,10 @@ void enchant_born(RuleContext& ctx, LevelRandom& level, std::span<contracts::Ite
             throw std::logic_error("cannot enchant natural gear");
     }
     level = random.level;
+}
+
+void enchant_born(RuleContext& ctx, LevelRandom& level, std::span<contracts::ItemStack> gear, contracts::Vec3 at) {
+    if (enchants(ctx.data())) enchant_born(ctx, level, gear, special_difficulty(ctx, at));
 }
 
 void bless_spider(RuleContext& ctx, Entity& body) {

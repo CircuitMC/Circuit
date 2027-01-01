@@ -175,4 +175,38 @@ CIRCUIT_TEST("a wounded zombie calls help on Hard where its kind could be born")
         require(dying >= 30 && killed >= 30, std::format("the last wound and /kill call as well: {} and {} of 40", dying, killed));
     }
 }
+
+// An undead creature nobody watches leaves with one chance in 800 a turn once
+// it was idle for 600. Under water it turns after 900. Both official releases
+// were recorded with the first of the two (tests/fixtures/commands/life-*).
+CIRCUIT_TEST("an unwatched husk in a puddle leaves or turns, whichever comes first") {
+    for (const auto game : games) {
+        rt::EngineOptions flat;
+        flat.overworld_floor_y = 63;
+        Scene scene(game, 7, flat);
+        auto state = scene.step();
+        std::vector<CommandBody> water;
+        for (int i = 0; i < 60; ++i) {
+            const BlockPos at{-24 + i % 10 * 4, 64, -10 + i / 10 * 4};
+            auto& e = put(state, EntityKind::husk, {at.x + .5, 64., at.z + .5}, 1000 + i * 7919);
+            e.undead().persistent = e.undead().no_gravity = false;
+            e.undead().activity.idle_ticks = 90;
+            water.push_back(place(at, blocks::water_source()));
+            water.push_back(place({at.x, 65, at.z}, blocks::water_source()));
+        }
+        scene.open(state);
+        scene.step(std::move(water));
+        scene.with_player();
+        const auto count = [&](EntityKind kind) {
+            const auto now = scene.strict->dump();
+            return std::ranges::count(now.level(level).entities, kind, &Entity::kind);
+        };
+        for (int i = 0; i < 500; ++i) scene.step();
+        require(count(EntityKind::husk) == 60, "none leaves before 600 idle turns");
+        for (int i = 0; i < 420; ++i) scene.step();
+        const auto turned = count(EntityKind::zombie);
+        // 392 turns at risk leave 37 of 60 on average, 3.8 to either side.
+        require(!count(EntityKind::husk) && turned > 24 && turned < 50, std::format("{} of 60 turned", turned));
+    }
+}
 } // namespace

@@ -30,11 +30,11 @@ bool charge(Entity& body, std::string_view id) {
 void call_reinforcements(RuleContext& ctx, EntityId id, bool attacked, Aim before, contracts::PlayerKey by) {
     const auto* caller = ctx.peek_entity(id);
     if (!caller || !caller->zombie_family() || caller->kind == EntityKind::drowned ||
-        ctx.difficulty() != 3 || ctx.bundle().rules->id != contracts::portal_rules || !ctx.game_rule("doMobSpawning")) return;
+        ctx.bundle().rules->id != contracts::portal_rules) return;
     const auto now = aim_of(*caller), aim = by != contracts::PlayerKey{} ? Aim{by} : now ? now : before;
     if (!attacked && !aim) return;
     const auto chance = caller->attribute(AttributeKey::spawn_reinforcements, caller->undead().loadout.get().reinforcements.value_or(0.));
-    if (chance <= 0.) return;
+    if (chance <= 0. || ctx.difficulty() != 3 || !ctx.game_rule("doMobSpawning")) return;
     auto random = own_random(*caller);
     const bool called = random.next_float() < chance;
     const auto feet = contracts::block_of(caller->position);

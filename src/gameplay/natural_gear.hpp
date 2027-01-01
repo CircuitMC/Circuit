@@ -11,6 +11,7 @@ namespace circuit::gameplay::detail {
 // Enchants some of the pieces that a creature is born with: the weapon in the
 // first slot and the armor in the third to the sixth.
 void enchant_born(RuleContext&, LevelRandom&, std::span<contracts::ItemStack> gear, float special);
+void enchant_born(RuleContext&, LevelRandom&, std::span<contracts::ItemStack> gear, contracts::Vec3 at);
 
 // On Hard some spiders are born with an effect that never ends.
 void bless_spider(RuleContext&, Entity&);
