@@ -108,7 +108,16 @@ class Player {
 
   async help (why, ...lines) {
     this.helped[why] = (this.helped[why] || 0) + 1
-    for (const line of lines) await this.command(line)
+    for (const line of lines) {
+      if (!line.startsWith('give ')) { await this.command(line); continue }
+      for (let n = 0; n < 5; n++) {
+        const said = await this.command(line, /./, 20000).catch(String)
+        if (/^Gave /.test(said)) break
+        note(this.name, 'asked', line, 'and heard', said)
+        await sleep(500)
+      }
+      await sleep(150)
+    }
   }
 
   async move (x, y, z, dimension) {
