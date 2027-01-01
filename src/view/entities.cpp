@@ -377,6 +377,7 @@ void EntityView::unsubscribe(ConnId id, Target target) {
     it->second.erase(id);
     if (it->second.empty()) {
         forget_projectile(target);
+        tracks_.erase(target);
         frames_.erase(target);
         subscribers_.erase(it);
     }
@@ -561,6 +562,64 @@ void EntityView::forget_projectile(Target target) {
     if (it == arrow_starts_.end()) return;
     arrow_updates_[it->second % arrow_interval].erase(target);
     arrow_starts_.erase(it);
+}
+
+EntityView::Track* EntityView::follow(Target target, const Entity& e) {
+    // The turns of each kind, as recorded (seen/cadence). Lit TNT changes
+    // its data in every tick and is told with it.
+    const unsigned interval = !portal_view_ || !shared_last_ ? 0
+        : e.kind == EntityKind::item || e.kind == EntityKind::experience_orb ? 20
+        : e.kind == EntityKind::primed_tnt || e.kind == EntityKind::item_display || e.kind == EntityKind::block_display ||
+          e.kind == EntityKind::text_display ? 1
+        : e.kind == EntityKind::interaction ? 3 : 0;
+    if (!interval) return nullptr;
+    Trail::Pose pose{e.position, 0, 0, 0, e.on_ground, e.velocity};
+    if (e.kind == EntityKind::item) pose.yaw = std::fmod(e.item().rotation.yaw, 360.f);
+    else if (e.exhibition()) {
+        pose.yaw = e.exhibit().object.yaw;
+        pose.pitch = e.exhibit().object.pitch;
+    }
+    auto it = tracks_.find(target);
+    if (it != tracks_.end() && it->second.identity != e.uuid) it = tracks_.erase(it), it = tracks_.end();
+    if (it == tracks_.end())
+        it = tracks_.emplace(target, Track{Trail(pose), pose, e.uuid, e.velocity, publication_, interval}).first;
+    auto& track = it->second;
+    track.pose = pose;
+    if (!track.stirred) stirred_.push_back(target);
+    track.stirred = true;
+    return &track;
+}
+
+void EntityView::tell_tracks(net::Outbox& out) {
+    std::vector<ConnId> audience;
+    std::erase_if(stirred_, [&](Target target) {
+        const auto it = tracks_.find(target);
+        if (it == tracks_.end()) return true;
+        auto& track = it->second;
+        // The bundle of the first tick holds the start.
+        if (publication_ == track.start || (publication_ - track.start) % track.interval) return false;
+        track.stirred = false;
+        const auto viewers = subscribers_.find(target);
+        if (viewers == subscribers_.end()) return true;
+        audience.clear();
+        std::int32_t number{};
+        for (const auto peer : viewers->second)
+            if (const auto shown = network_id(peer, target)) {
+                audience.push_back(peer);
+                number = *shown;
+            }
+        if (audience.empty()) {
+            track.trail.restart(track.pose);
+            return true;
+        }
+        if (changed_speed(track.pose.speed, track.told)) {
+            out.send(audience, out.share(wire_.entity_motion(number, track.pose.speed)));
+            track.told = track.pose.speed;
+        }
+        const auto update = track.trail.advance(wire_, number, track.pose, 1);
+        if (!update.move.empty()) out.send(audience, out.share(update.move));
+        return true;
+    });
 }
 
 template<class Projectile>
@@ -2219,8 +2278,9 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (e.kind == EntityKind::marker) return;
             const auto viewer = observer.id;
             const auto& d = e.exhibit().object;
+            const auto* track = follow({observer.camera.dimension, e.id}, e);
             if (c.visible && c.position != e.position) {
-                out.send(viewer, wire_.entity_position(c.number, e.position, d.yaw, d.pitch, e.on_ground));
+                if (!track) out.send(viewer, wire_.entity_position(c.number, e.position, d.yaw, d.pitch, e.on_ground));
                 c.position = e.position;
                 c.grounded = e.on_ground;
             }
@@ -2249,7 +2309,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             auto data = wire_.exhibit_metadata(c.number,key,d,stack,block_id);
             const auto delimiter = packet(wire_,"bundle_delimiter").take();
             out.send(viewer,delimiter);
-            out.send(viewer,wire_.spawn_entity(c.number,display_uuid(e),type,e.position,d.pitch,d.yaw,0,0,e.velocity));
+            out.send(viewer,wire_.spawn_entity(c.number,display_uuid(e),type,track ? track->trail.base() : e.position,
+                                               d.pitch,d.yaw,0,0,e.velocity));
             if (!data.empty()) out.send(viewer,data);
             out.send(viewer,delimiter);
             if (born && family) {
@@ -2428,6 +2489,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool moving = walking || (pig && e.animal().pig.read().rider != PlayerKey{}) || (portal_view_ && species &&
                                     e.animal().activity.origin == gameplay::animal::BreedOrigin::born);
     bool sent_angles = spawn;
+    const auto* track = follow({observer.camera.dimension, e.id}, e);
+    const auto place = track ? track->trail.base() : e.position;
     if (spawn) {
         if (!c.number) {
             const Target target{observer.camera.dimension, e.id};
@@ -2473,9 +2536,9 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         if (e.kind == EntityKind::experience_orb) {
             if (bundled) out.send(to, packet(wire_, "bundle_delimiter").bytes());
             if (bundled && wire_.orbs_are_entities())
-                out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, 0, e.velocity));
+                out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, place, 0, 0, 0, 0, e.velocity));
             else
-                out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, e.position, e.orb().experience));
+                out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, place, e.orb().experience));
             if (bundled && !wire_.orbs_are_entities()) out.send(to, wire_.entity_motion(c.number, e.velocity));
         } else {
             std::int32_t data = 0;
@@ -2494,7 +2557,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             const auto yaw = walking ? c.walk->yaw : hatched ? e.animal().activity.yaw
                            : bundled && e.kind == EntityKind::item ? std::fmod(e.item().rotation.yaw, 360.f) : 0.f;
             const auto head = walking ? c.walk->head : offspring_head.value_or(0.f);
-            out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, traits.pitch,
+            out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, place, traits.pitch,
                                             traits.body_yaw(yaw), traits.body_yaw(head), data, e.velocity));
         }
         observer.visible.emplace(c.number, e.id);
@@ -2531,7 +2594,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             walk.head = 0;
             walk.tick = e.last_tick;
         }
-    } else if (!displaced && (e.position != c.position || e.on_ground != c.grounded)) {
+    } else if (!track && !displaced && (e.position != c.position || e.on_ground != c.grounded)) {
         // Growth may move the feet vertically. Quantize both positions
         // before subtraction, including half units at negative heights.
         const auto unit = [](double y) { return std::floor(y * 4096 + 0.5); };
@@ -3072,6 +3135,7 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         }
     }
 
+    if (!stirred_.empty()) tell_tracks(out);
     if (portal_view_)
         for (auto& [_, observer] : observers_)
         {

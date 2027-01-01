@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include "trail.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/trident.hpp>
@@ -378,6 +379,22 @@ private:
     void move_throw(net::ConnId, Candidate&, const ThrownItemView&, net::Outbox&);
     void move_throws(net::Outbox&);
     void forget_projectile(Target target);
+    // Loose items, orbs, lit TNT and displays. All their viewers share one
+    // trail, so a packet is encoded once for a crowd.
+    struct Track {
+        Trail trail;
+        Trail::Pose pose;
+        entity::Uuid identity;
+        contracts::Vec3 told{}; // the last velocity the viewers got
+        std::uint64_t start;
+        unsigned interval;
+        bool stirred{}; // waits in stirred_ for its turn
+    };
+    std::map<Target, Track> tracks_;
+    std::vector<Target> stirred_;
+    // Takes note of the present place. None for kinds with an own display.
+    Track* follow(Target, const gameplay::Entity&);
+    void tell_tracks(net::Outbox&);
     static constexpr std::size_t arrow_interval = 20;
     std::map<Target, std::uint64_t> arrow_starts_;
     std::array<std::set<Target>, arrow_interval> arrow_updates_;
