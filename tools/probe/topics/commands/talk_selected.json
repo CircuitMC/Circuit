@@ -1,0 +1,355 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Predicates of a pack in selectors, in execute and in functions, with broken ones and unknown names",
+  "families": [
+    "V04",
+    "V30"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "defaults": {
+    "packs": {
+      "lab": {
+        "predicate:lab/type.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "type": [
+              "minecraft:zombie",
+              "minecraft:pig"
+            ]
+          }
+        },
+        "predicate:lab/hand.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "equipment": {
+              "mainhand": {
+                "items": "minecraft:stick"
+              }
+            }
+          }
+        },
+        "predicate:lab/not_hand.json": {
+          "condition": "minecraft:inverted",
+          "term": {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "equipment": {
+                "mainhand": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "predicate:lab/ground.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "flags": {
+              "is_on_ground": true
+            }
+          }
+        },
+        "predicate:lab/never.json": {
+          "condition": "minecraft:killed_by_player"
+        },
+        "predicate:lab/always.json": {
+          "condition": "minecraft:random_chance",
+          "chance": 1
+        },
+        "predicate:lab/near.json": {
+          "condition": "minecraft:location_check",
+          "predicate": {
+            "block": {
+              "blocks": "minecraft:grass_block"
+            }
+          },
+          "offsetY": -1
+        },
+        "predicate:lab/nested_ref.json": {
+          "condition": "minecraft:reference",
+          "name": "lab:hand"
+        },
+        "predicate:lab/ref_missing.json": {
+          "condition": "minecraft:reference",
+          "name": "lab:nope"
+        },
+        "predicate:lab/ref_loop.json": {
+          "condition": "minecraft:reference",
+          "name": "lab:ref_loop"
+        },
+        "predicate:lab/list.json": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "equipment": {
+                "mainhand": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          },
+          {
+            "condition": "minecraft:random_chance",
+            "chance": 1
+          }
+        ],
+        "predicate:lab/empty_list.json": [],
+        "predicate:lab/odd.json": {
+          "condition": "minecraft:random_chance",
+          "chance": 1,
+          "odd": 1
+        },
+        "predicate:lab/scores.json": {
+          "condition": "minecraft:entity_scores",
+          "entity": "this",
+          "scores": {
+            "n": {
+              "min": 1
+            }
+          }
+        },
+        "predicate:lab/tool.json": {
+          "condition": "minecraft:match_tool",
+          "predicate": {}
+        },
+        "predicate:lab/broken.json": {
+          "condition": "minecraft:nope"
+        },
+        "predicate:lab/bad_field.json": {
+          "condition": "minecraft:random_chance",
+          "chance": "x"
+        },
+        "predicate:lab/team.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "team": "red"
+          }
+        },
+        "predicate:lab/attacker.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "attacker",
+          "predicate": {}
+        },
+        "predicate:lab/nbt.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "nbt": "{Tags:[\"x\"]}"
+          }
+        },
+        "predicate:lab/block.json": {
+          "condition": "minecraft:block_state_property",
+          "block": "minecraft:stone"
+        },
+        "function:lab/ask.mcfunction": "execute if predicate lab:hand run say hand\nexecute unless predicate lab:hand run say no hand\n"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "setting",
+      "lines": [
+        "~ gamemode survival @s",
+        "~ team add red",
+        "~ scoreboard objectives add n dummy",
+        "~ scoreboard players set @s n 2",
+        "~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "~ summon zombie 9 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"],HandItems:[{id:\"minecraft:stick\",count:1},{}]}",
+        "~ team join red @e[type=pig]"
+      ]
+    },
+    {
+      "name": "of others",
+      "lines": [
+        "> execute if entity @e[tag=x,predicate=lab:type]",
+        "> execute if entity @e[tag=x,predicate=!lab:type]",
+        "> execute if entity @e[tag=x,predicate=lab:hand]",
+        "> execute if entity @e[tag=x,predicate=!lab:hand]",
+        "> execute if entity @e[tag=x,predicate=lab:not_hand]",
+        "> execute if entity @e[tag=x,predicate=!lab:not_hand]",
+        "> execute if entity @e[tag=x,predicate=lab:ground]",
+        "> execute if entity @e[tag=x,predicate=!lab:ground]",
+        "> execute if entity @e[tag=x,predicate=lab:never]",
+        "> execute if entity @e[tag=x,predicate=!lab:never]",
+        "> execute if entity @e[tag=x,predicate=lab:always]",
+        "> execute if entity @e[tag=x,predicate=!lab:always]",
+        "> execute if entity @e[tag=x,predicate=lab:near]",
+        "> execute if entity @e[tag=x,predicate=!lab:near]",
+        "> execute if entity @e[tag=x,predicate=lab:nested_ref]",
+        "> execute if entity @e[tag=x,predicate=!lab:nested_ref]",
+        "> execute if entity @e[tag=x,predicate=lab:ref_missing]",
+        "> execute if entity @e[tag=x,predicate=!lab:ref_missing]",
+        "> execute if entity @e[tag=x,predicate=lab:ref_loop]",
+        "> execute if entity @e[tag=x,predicate=!lab:ref_loop]",
+        "> execute if entity @e[tag=x,predicate=lab:list]",
+        "> execute if entity @e[tag=x,predicate=!lab:list]",
+        "> execute if entity @e[tag=x,predicate=lab:empty_list]",
+        "> execute if entity @e[tag=x,predicate=!lab:empty_list]",
+        "> execute if entity @e[tag=x,predicate=lab:odd]",
+        "> execute if entity @e[tag=x,predicate=!lab:odd]",
+        "> execute if entity @e[tag=x,predicate=lab:scores]",
+        "> execute if entity @e[tag=x,predicate=!lab:scores]",
+        "> execute if entity @e[tag=x,predicate=lab:tool]",
+        "> execute if entity @e[tag=x,predicate=!lab:tool]",
+        "> execute if entity @e[tag=x,predicate=lab:broken]",
+        "> execute if entity @e[tag=x,predicate=!lab:broken]",
+        "> execute if entity @e[tag=x,predicate=lab:bad_field]",
+        "> execute if entity @e[tag=x,predicate=!lab:bad_field]",
+        "> execute if entity @e[tag=x,predicate=lab:team]",
+        "> execute if entity @e[tag=x,predicate=!lab:team]",
+        "> execute if entity @e[tag=x,predicate=lab:attacker]",
+        "> execute if entity @e[tag=x,predicate=!lab:attacker]",
+        "> execute if entity @e[tag=x,predicate=lab:nbt]",
+        "> execute if entity @e[tag=x,predicate=!lab:nbt]",
+        "> execute if entity @e[tag=x,predicate=lab:block]",
+        "> execute if entity @e[tag=x,predicate=!lab:block]"
+      ]
+    },
+    {
+      "name": "of oneself",
+      "lines": [
+        "> execute if predicate lab:type",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:type",
+        "> execute if entity @s[predicate=!lab:type]",
+        "> execute if predicate lab:hand",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:hand",
+        "> execute if entity @s[predicate=!lab:hand]",
+        "> execute if predicate lab:not_hand",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:not_hand",
+        "> execute if entity @s[predicate=!lab:not_hand]",
+        "> execute if predicate lab:ground",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:ground",
+        "> execute if entity @s[predicate=!lab:ground]",
+        "> execute if predicate lab:never",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:never",
+        "> execute if entity @s[predicate=!lab:never]",
+        "> execute if predicate lab:always",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:always",
+        "> execute if entity @s[predicate=!lab:always]",
+        "> execute if predicate lab:near",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:near",
+        "> execute if entity @s[predicate=!lab:near]",
+        "> execute if predicate lab:nested_ref",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:nested_ref",
+        "> execute if entity @s[predicate=!lab:nested_ref]",
+        "> execute if predicate lab:ref_missing",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:ref_missing",
+        "> execute if entity @s[predicate=!lab:ref_missing]",
+        "> execute if predicate lab:ref_loop",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:ref_loop",
+        "> execute if entity @s[predicate=!lab:ref_loop]",
+        "> execute if predicate lab:list",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:list",
+        "> execute if entity @s[predicate=!lab:list]",
+        "> execute if predicate lab:empty_list",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:empty_list",
+        "> execute if entity @s[predicate=!lab:empty_list]",
+        "> execute if predicate lab:odd",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:odd",
+        "> execute if entity @s[predicate=!lab:odd]",
+        "> execute if predicate lab:scores",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:scores",
+        "> execute if entity @s[predicate=!lab:scores]",
+        "> execute if predicate lab:tool",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:tool",
+        "> execute if entity @s[predicate=!lab:tool]",
+        "> execute if predicate lab:broken",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:broken",
+        "> execute if entity @s[predicate=!lab:broken]",
+        "> execute if predicate lab:bad_field",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:bad_field",
+        "> execute if entity @s[predicate=!lab:bad_field]",
+        "> execute if predicate lab:team",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:team",
+        "> execute if entity @s[predicate=!lab:team]",
+        "> execute if predicate lab:attacker",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:attacker",
+        "> execute if entity @s[predicate=!lab:attacker]",
+        "> execute if predicate lab:nbt",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:nbt",
+        "> execute if entity @s[predicate=!lab:nbt]",
+        "> execute if predicate lab:block",
+        "> execute as @e[type=zombie,tag=x] at @s if predicate lab:block",
+        "> execute if entity @s[predicate=!lab:block]"
+      ]
+    },
+    {
+      "name": "names",
+      "lines": [
+        "> execute if predicate lab:nope",
+        "> execute if entity @s[predicate=lab:nope]",
+        "> execute if entity @s[predicate=!lab:nope]",
+        "> execute if predicate nope",
+        "> execute if predicate LAB:x",
+        "> execute if entity @s[predicate=]",
+        "> execute if entity @s[predicate=Bad!]",
+        "> execute if entity @s[predicate=lab:always,predicate=lab:list]",
+        "> execute if entity @e[tag=x,predicate=lab:hand,predicate=!lab:hand]",
+        "> execute as @e[tag=x,predicate=lab:hand] run say me",
+        "> function lab:ask",
+        "~ give @s stick",
+        "> function lab:ask",
+        "> kill @e[predicate=lab:hand,type=zombie]"
+      ]
+    },
+    {
+      "name": "lore",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with stick",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"@s\"}],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"@s\"}],\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"score\":{\"name\":\"@s\",\"objective\":\"n\"}}],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"score\":{\"name\":\"@s\",\"objective\":\"n\"}}],\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"text\":\"a\"},{\"selector\":\"@s\"}],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"text\":\"a\"},{\"selector\":\"@s\"}],\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"nbt\":\"Pos\",\"entity\":\"@s\"}],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"nbt\":\"Pos\",\"entity\":\"@s\"}],\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"@e[tag=nobody]\"}],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"@e[tag=nobody]\"}],\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"bad[\"}],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"bad[\"}],\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"},\"entity\":\"attacker\"}",
+        "> data get entity @s SelectedItem.components",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"},\"entity\":\"odd\"}"
+      ]
+    }
+  ]
+}

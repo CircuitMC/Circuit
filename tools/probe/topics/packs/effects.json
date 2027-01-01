@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What the enchantments of a data pack do: every value effect on attacks, armor, knockback and wear, every entity effect each tick, after attacks and on a changed place",
+  "families": ["V04", "V03"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 16, 16]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}
