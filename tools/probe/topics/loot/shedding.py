@@ -28,11 +28,11 @@ def run(context):
                       '{Tags:["subject"],Age:-24000,MainGene:"weak",HiddenGene:"weak",'
                       'attributes:[{id:"minecraft:movement_speed",base:0}]}' for i in range(8)))
         s.setup(f"random reset * {salt} false false")
-        log = field.measure(context, 4 if kind == "armadillo" else 500, viewers=(bob,), subject=True)
-        return {**log, "sequences": field.sequences(context)}
+        return field.measure(context, 4 if kind == "armadillo" else 500, viewers=(bob,), subject=True)
 
     for loot in (True, False):
         s.rules(mob_loot=loot)
         for kind in ("armadillo", "panda"):
             for salt in range(128):
-                context.case(f"{kind}, loot {loot}, salt {salt}", lambda: trial(kind, salt))
+                name = f"{kind}, loot {loot}, salt {salt}"
+                field.with_sequences(context, name, lambda: trial(kind, salt))

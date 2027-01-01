@@ -30,10 +30,11 @@ def run(context):
         alice.use_on(2, -60, 0)
         alice.request(op="settle")
         log = field.measure(context, 130, viewers=(alice,), subject=True)
-        return {**log, "sequences": field.sequences(context), "inventory": field.data(s, "entity alice Inventory")}
+        return {**log, "inventory": field.data(s, "entity alice Inventory")}
 
     for loot in (True, False):
         s.rules(mob_loot=loot)
         for sitting in (0, 1):
             for salt in range(128):
-                context.case(f"loot {loot}, sitting {sitting}, salt {salt}", lambda: night(sitting, salt))
+                name = f"loot {loot}, sitting {sitting}, salt {salt}"
+                field.with_sequences(context, name, lambda: night(sitting, salt))

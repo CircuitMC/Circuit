@@ -18,8 +18,8 @@ def run(context):
     s.join("alice")
     bob = s.join("bob")
     s.setup("tick rate 500", "time set midnight", "gamemode spectator bob", "tp bob 4 -57 4",
-            "tag alice add subject", "tag alice add player", "gamerule naturalRegeneration false",
-            "gamerule doFireTick false", "spawnpoint alice 0 -60 0", "gamerule doImmediateRespawn true")
+            "tag alice add subject", "tag alice add player", "spawnpoint alice 0 -60 0")
+    s.rules(natural_regeneration=False, fire_tick=False, immediate_respawn=True)
     still = 'Tags:["subject","caster"],attributes:[{id:"minecraft:movement_speed",base:0}]'
 
     def one(actor, distance, health, effect, enemy="alice"):

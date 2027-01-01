@@ -21,10 +21,10 @@ def run(context):
     def test(x, z, y, day, lit=False):
         s.setup("forceload remove all", f"time set {day}")
         s.load(x - 64, z - 16, x + 31, z + 31)
-        s.setup(f"?fill {x-16} 38 {z} {x+15} 74 {z+15} air", f"setblock {x-48} {y-1} {z+8} glass",
-                f"tp alice {x-48}.5 {y} {z+8}.5", f"fill {x-16} {y-1} {z} {x+15} {y-1} {z+15} stone")
+        s.setup(f"?fill {x-16} 38 {z} {x+15} 74 {z+15} air", f"?setblock {x-48} {y-1} {z+8} glass",
+                f"tp alice {x-47.5} {y} {z+8.5}", f"fill {x-16} {y-1} {z} {x+15} {y-1} {z+15} stone")
         if y >= 50:
-            s.setup(f"fillbiome {x-16} 46 {z} {x+15} 74 {z+15} swamp")
+            s.setup(f"?fillbiome {x-16} 46 {z} {x+15} 74 {z+15} swamp")
         if lit:
             s.setup(f"fill {x-16} {y+4} {z} {x+15} {y+4} {z+15} light[level=15]")
         alice.look(0, 0)

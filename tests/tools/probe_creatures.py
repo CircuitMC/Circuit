@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Dry run the creature scripts, including every generated pack function, without processes or sockets."""
+from functools import cache
 import json
 from pathlib import Path
 import re
@@ -11,6 +12,32 @@ from probekit import ProbeError, courses, field, nbt, probes, runner, server, sn
 from probekit.stage import Stage
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+@cache
+def evidence(version):
+    registry = (FIXTURES / f"registries/java-{version}.txt").read_text().splitlines()
+    names = {key: set(entries) for line in registry if line.startswith("registry ")
+             for _, key, *entries in [line.split()]}
+    names["rules"] = next(set(line.split()[1:]) for line in registry if line.startswith("game_rules "))
+    names["suggestions"] = {line[2:] for line in (FIXTURES / f"commands/suggestions-{version}.txt").read_text().splitlines()
+                            if line.startswith("+ ")}
+    names["mobs"] = {row["case"] for row in map(json.loads, (FIXTURES / f"probes/creatures/leads-{version}.jsonl").read_text().splitlines())
+                     if "case" in row}
+    replies = (FIXTURES / f"commands/sdata-{version}.txt").read_text()
+    names["mobs"].update(re.findall(r"^> summon (\w+) ", replies, re.M))
+    names["blocks"] = {line.split("[")[0].split()[0] for line in (FIXTURES / f"maps/colors-{version}.txt").read_text().splitlines()
+                       if line.startswith("minecraft:")}
+    # Air and bubble columns are absent from the map experiment. The older collision report is a delta.
+    for path in (FIXTURES / "collision").glob("collision-*.tsv"):
+        names["blocks"].update(line.split()[0] for line in path.read_text().splitlines()
+                               if line.startswith(("minecraft:air\t", "minecraft:bubble_column\t")))
+    return names
+
+
+@cache
+def first_animals():
+    return probes.load()["worlds/first_animals"].module().settings(False)
 
 
 class Commands:
@@ -54,6 +81,7 @@ class Commands:
 
     def __init__(self, version):
         self.version = version
+        self.names = evidence(str(version))
         self.roots = {(int(level), root) for line in (FIXTURES / f"commands/tree-{version}.txt").read_text().splitlines()
                       if not line.startswith("#") for level, root, digest in [line.split()]}
         self.seen = set()
@@ -70,10 +98,29 @@ class Commands:
         if root in ("fill", "fillbiome"):
             x, y, z, u, v, w = map(int, args.split()[:6])
             assert (abs(u - x) + 1) * (abs(v - y) + 1) * (abs(w - z) + 1) <= 32768, command
-        if root == "summon" and " {" in command:
-            assert isinstance(snbt.read(command[command.index(" {") + 1:]), dict)
+        if root == "forceload" and len(args.split()) == 5:
+            x, z, u, w = (int(n) // 16 for n in args.split()[1:])
+            assert (abs(x - u) + 1) * (abs(z - w) + 1) <= 256, command
+        if root == "summon":
+            assert args.split()[0] in self.names["mobs"], command
+        if root in ("summon", "setblock") or (root == "data" and args.startswith("merge ")):
+            if "{" in command:
+                tag = snbt.read(command[command.index("{"):])
+                assert isinstance(tag, dict)
+                if "sound_variant" in tag:
+                    assert tag["sound_variant"] in self.names["minecraft:wolf_sound_variant"], command
+        if root in ("fill", "setblock"):
+            block = args.split()[6 if root == "fill" else 3]
+            assert "minecraft:" + re.split(r"[\[{]", block)[0] in self.names["blocks"], command
+        if root == "fillbiome":
+            assert "minecraft:" + args.split()[-1] in self.names["minecraft:worldgen/biome"], command
+        if root == "damage":
+            assert "minecraft:" + args.split()[2] in self.names["minecraft:damage_type"], command
+        if root == "scoreboard" and args.startswith("objectives add rest "):
+            assert args.split()[-1] in self.names["suggestions"], command
         if root == "gamerule":
             assert args.split()[0] in self.version.names["rule"].values(), command
+            assert args.split()[0] in self.names["rules"], command
 
 
 class DryServer(server.Server):
@@ -83,7 +130,7 @@ class DryServer(server.Server):
         self.version, self.commands, self.now, self.turns = version, Commands(version), 0, 0
         self.cases, self.functions = [], set()
         self.clients = []
-        self.started, self.events = None, False
+        self.started, self.events, self.rate = None, False, 20
 
     def start(self):
         pass
@@ -94,10 +141,11 @@ class DryServer(server.Server):
     def join(self, name, **kwargs):
         def rows():
             if not self.events:
-                return []
+                return [["rx", "statistics", {"entries": [{"categoryId": 0, "statisticId": 0, "value": self.now}]}],
+                        ["rx", "respawn", {}]]
             return ([["rx", "system_chat", {"content": field.MARK}]] * self.turns +
-                    [["rx", "entity_status", {"entityStatus": 21}], ["rx", "hurt_animation", {"entityId": 1}],
-                     ["rx", "sound_effect", {"sound": 1, "soundCategory": 0, "volume": 1, "pitch": 1}]])
+                    [["rx", "entity_status", {"entityStatus": 21}], ["rx", "hurt_animation", {"entityId": 1}]] +
+                    [["rx", "sound_effect", {"sound": i, "soundCategory": 0, "volume": 1, "pitch": 1}] for i in (1, 2, 3)])
         viewer = SimpleNamespace(name=name, entity=1, rows=rows)
         viewer.quit = viewer.look = viewer.request = viewer.send = viewer.use_on = lambda *_, **kwargs: None
         self.clients.append(viewer)
@@ -105,6 +153,12 @@ class DryServer(server.Server):
 
     def pack(self, name, files):
         for path, content in files.items():
+            if ":" in path:
+                self.version.name("pack_folder", path.partition(":")[0])
+            if "/worldgen/noise_settings/" in path:
+                reference = first_animals()
+                assert content.keys() == reference.keys()
+                assert content["noise_router"].keys() == reference["noise_router"].keys()
             if path.endswith(".mcfunction"):
                 self.functions.add(path)
                 self.events |= field.MARK in content
@@ -114,6 +168,8 @@ class DryServer(server.Server):
     def answers(self, commands, **kwargs):
         for line in commands:
             self.commands.check(line)
+            if line.startswith("tick rate "):
+                self.rate = int(line.split()[-1])
             if line.startswith("data modify storage field:log running"):
                 self.started = self.now
             if line == "data remove storage field:log running":
@@ -161,13 +217,17 @@ class CreatureTopics(unittest.TestCase):
                 with self.subTest(name=name, version=version):
                     s = DryServer(version)
                     s.world = FIXTURES / "anvil" / str(version)
-                    ctx = probes.Context(probe, version, s, s, SimpleNamespace(names=lambda key: {1: "creeper.primed evoker.prepare_attack warden.sonic_charge"}))
+                    tables = {"stat_type": {0: "custom"}, "custom_stat": {0: "time_since_rest"},
+                              "sound_event": {1: "entity.creeper.primed", 2: "entity.evoker.prepare_attack",
+                                              3: "entity.warden.sonic_charge"}, "entity_type": {1: "item"}}
+                    ctx = probes.Context(probe, version, s, s, SimpleNamespace(names=tables.__getitem__))
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(ctx)
                     with patch.object(field, "read_log", s.log), patch.object(Stage, "id", lambda *_: 12):
                         runner.execute(module, ctx)
                     self.assertTrue(s.cases)
+                    self.assertLess(s.now / s.rate, probe.data["minutes"] * 60)
                     for command, _ in s.commands.seen:
                         if command.startswith("function "):
                             self.assertIn(command.replace(" ", ":").replace("field:", "field/") + ".mcfunction", s.functions)
@@ -199,3 +259,37 @@ class CreatureTopics(unittest.TestCase):
                 self.assertEqual(field.passed(SimpleNamespace(ask=lambda cmd: value[key]), "entity @e"), expected)
         with self.assertRaises(ProbeError):
             field.passed(SimpleNamespace(ask=lambda cmd: []), "entity @e")
+
+    def test_recorded_data(self):
+        # The conversations saved components. Render their actual styled SNBT with the
+        # same English prefixes that snbt.answer consumes in the older console probes.
+        texts = {"commands.data.storage.query": "Storage %s has the following contents: %s",
+                 "commands.data.entity.query": "%s has the following entity data: %s"}
+        for version in versions.load():
+            for scene, source, expected in (("sdata", "entity", 14), ("snbt", "storage", {"a": 1})):
+                lines = (FIXTURES / f"commands/{scene}-{version}.txt").read_text().splitlines()
+                component = next(line[2:] for line in lines if line.startswith(f'< {{translate:"commands.data.{source}.query"'))
+                reply = server.render(snbt.read(component), texts)
+                self.assertEqual(field.data(SimpleNamespace(ask=lambda _: [reply]), source), expected)
+            rows = (FIXTURES / f"probes/progress/statistics-{version}.jsonl").read_text().splitlines()
+            grew = next(row["value"]["grew"] for row in map(json.loads, rows) if row.get("case") == "forty ticks")
+            self.assertEqual(grew["custom/time_since_rest"], grew["custom/play_time"])
+        with self.assertRaises(ProbeError):
+            field.data(SimpleNamespace(ask=lambda _: ["Found no elements matching n"]), "storage field:draw n")
+
+    def test_observation_guards(self):
+        s = DryServer(next(iter(versions.load().values())))
+        ctx = SimpleNamespace(server=s, reports=SimpleNamespace(names=lambda _: {}))
+        with patch.object(field, "read_log", s.log):
+            self.assertEqual(field.measure(ctx, 3, until=lambda _: False, stride=2)["triggered"], False)
+            self.assertEqual(field.measure(ctx, 3, until=lambda _: True, stride=2)["ticks"], 2)
+        player = {"t": s.now, "Tags": ["player", "subject"]}
+        for frames, rows in ((2, [player]), (1, [player]), (1, [])):
+            with patch.object(field, "read_log", lambda *_: {"t": s.now, "frames": frames, "rows": rows}):
+                with self.assertRaises(ProbeError):
+                    field.measure(ctx, 1, subject=True)
+        with self.assertRaises(ProbeError):
+            field.packets(ctx, [], ticks=1)
+        self.assertEqual(field.packets(ctx, [["rx", "system_chat", {"content": field.MARK}],
+                                             ["rx", "entity_status", {"entityStatus": 21}]], 1),
+                         [[1, "entity_status", {"entityStatus": 21}]])

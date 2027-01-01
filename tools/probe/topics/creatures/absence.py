@@ -15,7 +15,8 @@ def prepare(context):
 def run(context):
     s = context.server
     alice = s.join("alice")
-    s.setup("tick rate 500", "gamemode creative alice", "tp alice 0.5 -55 0.5", "time set midnight",
+    s.setup("tick rate 500", "?gamemode survival alice", "setblock 0 -56 0 glass", "tp alice 0.5 -55 0.5",
+            "time set midnight", "effect give alice resistance infinite 4 true", "effect give alice saturation infinite 0 true",
             "fill 124 -59 -3 132 -53 3 glass hollow", "fill 125 -58 -2 131 -54 2 water",
             "setblock 129 -60 8 oak_fence")
     s.step(5)
@@ -24,7 +25,7 @@ def run(context):
         s.setup("tp alice 0.5 -55 0.5")
         field.clear(s)
         s.setup(f'summon {kind} {distance}.5 -55 0.5 {{Tags:["subject"]{extra}}}')
-        return field.measure(context, 20, subject=True)
+        return {"player": field.data(s, "entity alice Pos"), **field.measure(context, 20, subject=True)}
 
     def far(treatment):
         field.clear(s)

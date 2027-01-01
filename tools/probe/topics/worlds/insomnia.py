@@ -4,7 +4,7 @@ then give each condition 19200 turns (at least eight nominal check intervals). E
 falsify the lower bound. Compare later rate by roof, altitude, weather and mode. Check whether a
 dimension visit or death clears the statistic and whether the next night tracks the change.
 """
-from probekit import field, population
+from probekit import field, population, ProbeError
 
 
 def prepare(context):
@@ -16,15 +16,28 @@ def run(context):
     s = context.server
     alice = s.join("alice")
     s.setup("tick rate 1000", "time set 1554000", "scoreboard objectives add rest minecraft.custom:minecraft.time_since_rest",
-            "spawnpoint alice 0 80 0", "gamerule doImmediateRespawn true", "gamemode survival alice",
+            "spawnpoint alice 0 80 0", "?gamemode survival alice",
             "effect give alice resistance infinite 4 true", "effect give alice saturation infinite 0 true")
+    s.rules(immediate_respawn=True)
+    categories = context.reports.names("stat_type")
+    custom = context.reports.names("custom_stat")
+    last = None
 
     def rest():
-        s.setup("execute store result storage field:draw n int 1 run scoreboard players get alice rest")
-        return field.data(s, "storage field:draw n")
+        # As in progress/statistics the server can send just the changed counters.
+        nonlocal last
+        alice.send("client_command", actionId="request_stats")
+        for way, packet, data in alice.rows():
+            if way == "rx" and packet == "statistics":
+                for entry in data["entries"]:
+                    if categories[entry["categoryId"]] == "custom" and custom[entry["statisticId"]] == "time_since_rest":
+                        last = entry["value"]
+        if last is None:
+            raise ProbeError("no time since rest statistic")
+        return last
 
     def night(y=80, mode="survival", cover=False, storm=False, ticks=19200):
-        s.setup("?kill @e[type=phantom]", "?fill -4 -60 -4 4 128 4 air", f"setblock 0 {y-1} 0 glass",
+        s.setup("?kill @e[type=phantom]", "?fill -4 -60 -4 4 128 4 air", f"?setblock 0 {y-1} 0 glass",
                 f"?gamemode {mode} alice", f"tp alice 0.5 {y} 0.5", "weather thunder" if storm else "weather clear",
                 "time set 1542000" if storm else "time set 1554000")
         if cover:
@@ -57,8 +70,12 @@ def run(context):
     def death():
         before = rest()
         s.setup("kill alice")
-        s.step(30)
-        alice.request(op="settle")
+        for _ in range(20):
+            s.step(10)
+            if any(packet == "respawn" for way, packet, _ in alice.rows() if way == "rx"):
+                break
+        else:
+            raise ProbeError("no respawn after death")
         return {"before": before, "respawn": night()}
 
     alice.request(op="respawn", value=True)

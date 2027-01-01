@@ -176,6 +176,21 @@ def interact(client, target):
     client.request(op="settle")
 
 
+def with_sequences(context, name, trial):
+    """Do not lose the scene when saved cursors are unavailable, or read a previous trial's cursors."""
+    observed = False
+
+    def run():
+        nonlocal observed
+        value = trial()
+        observed = True
+        return value
+
+    context.case(name, run)
+    if observed:
+        context.case(name + " streams", lambda: sequences(context))
+
+
 def sequences(context):
     """Which named streams actually ran after random reset *, including an empty selection."""
     s = context.server

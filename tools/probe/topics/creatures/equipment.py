@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Seed 2718, eight fresh waves at each difficulty, fixed day 64 midnight and a short occupancy window.
+"""Seed 2718, eight waves at each difficulty, fixed day 64 midnight in previously uninhabited areas.
 First sightings give natural gear, enchants, flags and explicit drop chances (missing means omitted).
 Compare wells by slot, pickup flag and griefing. A changed slot with guaranteed drop chance implicates
 pickup, gear only after credited deaths implicates loot. Forced pickup controls occupy the last two
-wells. Empty wells and Peaceful are counts too. The clock and wave bracket small inhabited-time drift.
+wells. Empty wells and Peaceful are counts too. Compare the same birth turn across waves to match
+inhabited time. Birth turn zero exposes an already populated area.
 """
 from probekit import field
 
@@ -16,25 +17,29 @@ def prepare(context):
 
 def run(context):
     s = context.server
-    s.join("alice")
-    s.setup("tick rate 500", "time set 1554000", "gamemode survival alice", "tp alice 0.5 -60 0.5",
-            "effect give alice resistance infinite 4 true", "fill -1 -61 -1 1 -57 1 glass hollow")
-    s.step(10)
-    # A raised glass box with a separate cell per mob. Loose gear cannot merge across wells.
-    cells = [(x + .5, z + .5) for x in range(5, 21, 2) for z in range(1, 9, 2)]
-    s.setup("fill 4 -51 0 20 -47 8 glass", *(f"fill {int(x)} -50 {int(z)} {int(x)} -48 {int(z)} air" for x, z in cells))
+    alice = s.join("alice")
+    s.setup("tick rate 500", "time set 1554000", "?gamemode survival alice", "effect give alice resistance infinite 4 true")
 
-    def wave(level, number):
+    def wave(level, number, centre):
         grief = bool(number % 2)
         s.rules(mob_spawning=False, mob_griefing=grief)
         field.clear(s)
-        s.setup(f"?difficulty {level}")
+        s.setup(f"?difficulty {level}", "forceload remove all")
+        s.load(centre - 16, -16, centre + 31, 31)
+        # A raised glass box with a separate cell per mob. Loose gear cannot merge across wells.
+        cells = [(centre + x + .5, z + .5) for x in range(5, 21, 2) for z in range(1, 9, 2)]
+        s.setup(f"fill {centre-1} -61 -1 {centre+1} -57 1 glass hollow",
+                f"fill {centre+4} -51 0 {centre+20} -47 8 glass",
+                *(f"fill {int(x)} -50 {int(z)} {int(x)} -48 {int(z)} air" for x, z in cells),
+                f"tp alice {centre+.5} -60 0.5")
+        alice.look(0, 0)
+        s.step(10)
         start = s.game_time()
         s.rules(mob_spawning=True)
         first = field.measure(context, 180)
         s.rules(mob_spawning=False)
         if level == "peaceful":
-            return {"first": first}
+            return {"centre": centre, "first": first}
         commands = ["?kill @e[type=item]"]
         for i, (x, z) in enumerate(cells):
             kind = ("zombie", "skeleton")[i % 2]
@@ -60,8 +65,8 @@ def run(context):
         for part in (first, before, after, drops):
             for row in part["rows"]:
                 row["id"] = ids.setdefault(tuple(row.pop("UUID")), len(ids))
-        return {"start": start, "grief": grief, "first": first, "offers": before, "after": after, "drops": drops}
+        return {"centre": centre, "start": start, "grief": grief, "first": first, "offers": before, "after": after, "drops": drops}
 
-    for level in ("peaceful", "easy", "normal", "hard"):
+    for i, level in enumerate(("peaceful", "easy", "normal", "hard")):
         for number in range(8):
-            context.case(f"{level} wave {number}", lambda: wave(level, number))
+            context.case(f"{level} wave {number}", lambda: wave(level, number, 1024 + (8 * i + number) * 512))

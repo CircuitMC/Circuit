@@ -40,7 +40,8 @@ def load(server, dimension, x, z, width, depth):
 def noise(top, block, sea, nether=False):
     """The constant-density test terrain of worlds/first_animals with an adjustable water line."""
     zero = ("barrier", "fluid_level_floodedness", "fluid_level_spread", "lava", "temperature", "vegetation",
-            "continents", "erosion", "depth", "ridges", "initial_density_without_jaggedness", "vein_toggle", "vein_gap")
+            "continents", "erosion", "depth", "ridges", "initial_density_without_jaggedness", "vein_toggle",
+            "vein_ridged", "vein_gap")
     density = {"type": "minecraft:y_clamped_gradient", "from_y": top - 32, "to_y": top + 32, "from_value": 1, "to_value": -1}
     return {"disable_mob_generation": nether, "aquifers_enabled": False, "ore_veins_enabled": False,
             "legacy_random_source": False, "sea_level": sea,

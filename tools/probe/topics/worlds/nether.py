@@ -39,10 +39,12 @@ def run(context):
     def site(x, biome, floor, level):
         population.load(s, DIMENSION, x - 48, -16, 6, 4)
         # Place light four blocks above the feet so the light blocks cannot take up standing room.
-        s.setup(prefix + f"setblock {x-30} 62 10 glass", prefix + f"tp alice {x-30}.5 63 10.5",
-                prefix + f"fill {x} 60 2 {x+18} 70 20 air",
-                prefix + f"fillbiome {x} 60 2 {x+18} 70 20 {biome}",
-                prefix + f"fill {x} 61 2 {x+18} 62 20 {floor}")
+        s.setup("?" + prefix + f"setblock {x-30} 62 10 glass", prefix + f"tp alice {x-29.5} 63 10.5",
+                "?" + prefix + f"fill {x} 60 2 {x+18} 70 20 air",
+                "?" + prefix + f"fillbiome {x} 60 2 {x+18} 70 20 {biome}")
+        if floor == "lava":
+            s.setup(prefix + f"fill {x-1} 60 1 {x+19} 62 21 glass")
+        s.setup(prefix + f"fill {x} 61 2 {x+18} 62 20 {floor}")
         if level:
             s.setup(prefix + f"fill {x} 67 2 {x+18} 67 20 light[level={level+4}]")
         alice.look(0, 0)
