@@ -4,6 +4,8 @@
 // pig that a command moves in every tick, and single teleports.
 #include "../../src/view/trail.hpp"
 #include "../support/check.hpp"
+#include <circuit/protocol/framing.hpp>
+#include <array>
 #include <vector>
 
 namespace circuit::test {
@@ -29,7 +31,7 @@ struct Watched {
 
 CIRCUIT_TEST("a moving body is told in the turns of its kind and in full after 401 updates") {
     for (int protocol : {769, 772}) {
-        for (const auto [interval, ticks, moves, syncs] : {std::array{1, 1300, 1297, 3}, std::array{3, 1300, 433, 1}, std::array{2, 560, 280, 0}}) {
+        for (const auto& [interval, ticks, moves, syncs] : {std::array{1, 1300, 1297, 3}, std::array{3, 1300, 433, 1}, std::array{2, 560, 280, 0}}) {
             Watched seen(protocol);
             Trail::Pose pose{{.5, -60, .5}};
             Trail trail(pose);
@@ -52,7 +54,7 @@ CIRCUIT_TEST("a body at rest moves by nothing once in sixty ticks") {
 }
 
 CIRCUIT_TEST("a short way fits a relative packet up to the last unit below eight blocks") {
-    for (const auto [way, full] : {std::pair{7.9997, false}, std::pair{7.9999, true}, std::pair{8., true}, std::pair{-8., false}}) {
+    for (const auto& [way, full] : {std::pair{7.9997, false}, std::pair{7.9999, true}, std::pair{8., true}, std::pair{-8., false}}) {
         server::Wire wire(772, {});
         Watched seen(772);
         Trail::Pose pose{{0, -60, .5}, 0, 0, 0, true};
