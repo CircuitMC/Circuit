@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_attributes.hpp"
 #include "anvil_schedule.hpp"
 #include "anvil_tags.hpp"
 #include "anvil_experiment.hpp"
@@ -4713,7 +4714,8 @@ private:
                         unsupported("entity " + id);
                         return {};
                     }
-                    if (auto animal = read_animal(content_, marker->body(record), body)) {
+                    const auto whole = [&](const Tag& tag) { return own_attributes::read(tag, *species, bundle_, body); };
+                    if (auto animal = read_animal(content_, marker->body(record), whole)) {
                         if (marker->settings.active()) animal->locator.edit() = std::move(marker->settings);
                         if (!animal->supports_locator(bundle_)) {
                             unsupported("unsupported locator on " + id);
@@ -6726,6 +6728,7 @@ private:
         for (const auto* e : entities) {
             if (nested.contains(e->id)) continue;
             const auto publish = [&](Tag data) {
+                if (!own_attributes::write(data, *e)) ++refused_["attribute without a base"];
                 write_leash(data, *e, bundle_);
                 locator::write(data, e->locator.read());
                 if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));
