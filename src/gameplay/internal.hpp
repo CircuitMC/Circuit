@@ -45,7 +45,7 @@ void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optiona
 // Reactions to a state set at `pos` (every change, `previous` was there before)
 // and to the removal of a block of another type.
 void create_contents(RuleContext& ctx, BlockPos pos, BlockState written);
-void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous);
+void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous, bool by_player = false);
 void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause);
 void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from);
@@ -326,7 +326,7 @@ bool washed_away(BlockType t) noexcept;
 
 // ---- rails (rail.cpp) ----
 // A rail appeared (placed, set or moved in): its shape and its neighbors'.
-void rail_placed(RuleContext& ctx, BlockPos pos);
+void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item);
 // A neighbor update from a block `cause`.
 void check_rail(RuleContext& ctx, BlockPos pos, BlockState cause);
 void rail_removed(RuleContext& ctx, BlockPos pos, BlockState previous);

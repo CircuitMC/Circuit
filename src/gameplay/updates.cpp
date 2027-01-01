@@ -123,7 +123,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     if (replaced) create_contents(ctx, pos, next);
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
-    on_placed(ctx, pos, next, prev);
+    on_placed(ctx, pos, next, prev, builder != contracts::PlayerKey{});
     notify_neighbors(ctx, pos, std::nullopt, prev);
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
         (replaced || !vibration::sensor(next))) {
@@ -420,7 +420,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     }
 }
 
-void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous) {
+void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState previous, bool by_player) {
     const bool fresh = previous.type() != state.type();
     const bool moved_in = previous.is(BlockType::moving_piston);
     switch (state.type()) {
@@ -461,7 +461,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         break;
     // A rail of another block or moved in takes its shape.
     case BlockType::rail:
-        if (!same_block(previous, state)) rail_placed(ctx, pos);
+        if (!same_block(previous, state)) rail_placed(ctx, pos, by_player && state.flag());
         break;
     case BlockType::other:
         if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(state)) {

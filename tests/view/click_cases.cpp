@@ -583,7 +583,7 @@ std::set<std::string> left_out(const Click& c) {
     if (c.name.ends_with("arrow above") || c.name.starts_with("oak_pressure_plate on short_grass, armor_stand")) return {"heard", "witness"}; // it was held in the air
     if (c.name.contains(" on short_grass")) {
         // These states follow from the surroundings here (docs/SIMULATION.md).
-        for (const auto* one : {"chest{type:", "crafter{triggered:", "scaffolding{distance:", "hopper{enabled:", "powered_rail{powered:", "creaking_heart{"})
+        for (const auto* one : {"chest{type:", "crafter{triggered:", "scaffolding{distance:", "hopper{enabled:", "creaking_heart{"})
             if (c.name.starts_with(one)) return {"cells", "heard", "witness", "data"};
     }
     if (c.item.starts_with("vault")) return {"data"}; // when it saw the player
