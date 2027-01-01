@@ -40,7 +40,7 @@ def run(context):
     def entity(kind, at="10.5 -60 9.5", tags=""):
         """Summons one entity and returns what the client calls it."""
         alice.rows()
-        s.setup(f"summon {kind} {at} {{NoAI:1b,Silent:0b{',' + tags if tags else ''}}}")
+        s.setup(f"summon {kind} {at} {{NoAI:1b{',' + tags if tags else ''}}}")
         time.sleep(.5)
         seen = [p["entityId"] for way, packet, p in alice.rows() if packet == "spawn_entity"]
         return seen[-1]
@@ -88,6 +88,13 @@ def run(context):
             if item in ("oak_boat",):
                 alice.use(135, 60)
         case(f"{item} on {block}", act, f"setblock 7 -60 9 {block}", hold=item)
+    # The same away from the wool under the yard, which dampens what stands on it.
+    for item, block in (("minecart", "rail"), ("oak_boat", "stone"), ("firework_rocket", "stone"), ("armor_stand", "stone")):
+        def bare(item=item):
+            alice.use_on(11, -60, 9, 1)
+            if item == "oak_boat":
+                alice.use(-90, 35)
+        case(f"{item} on {block} over stone", bare, f"setblock 11 -60 9 {block}", hold=item)
     case("string between hooks", on(9, -61, 8), "setblock 6 -60 8 stone", "setblock 11 -60 8 stone", "setblock 7 -60 8 tripwire_hook[facing=east]",
          "setblock 10 -60 8 tripwire_hook[facing=west]", "setblock 8 -60 8 tripwire", hold="string")
     case("string broken", lambda: s.setup("setblock 8 -60 8 air destroy"), "setblock 6 -60 8 stone", "setblock 11 -60 8 stone",
