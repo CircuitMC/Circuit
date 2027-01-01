@@ -118,6 +118,7 @@ public:
     std::optional<ColumnStructures> structure_index(ChunkKey key) const override { return engine_->structure_index(key); }
     const StructureProgram* structure_program(DimensionId level) const override { return engine_->structure_program(level); }
     const StructureOrigins& structure_origins(DimensionId level) const override { return engine_->structure_origins(level); }
+    void find_place(DimensionId level, gameplay::places::Search& search) const override { engine_->find_place(level, search); }
     std::optional<ColumnSnapshot> column(ChunkKey key) const override { return engine_->column(key); }
     std::optional<ColumnSnapshot> column_light(ChunkKey key) const override { return engine_->column_light(key); }
     std::optional<std::uint32_t> generation(ChunkKey key) const override { return engine_->generation(key); }
