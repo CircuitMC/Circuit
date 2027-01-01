@@ -21,9 +21,10 @@ def run(context):
 
     def push(block, crouch):
         up = block == "slime_block"
-        s.clear(f"setblock 14 -60 8 sticky_piston[facing={'up' if up else 'east'}]",
-                f"setblock {14 if up else 15} {-59 if up else -60} 8 {block}")
-        x, y = {"stone": (16.31, -60), "honey_block": (15.75, -59.0625), "slime_block": (14.5, -58)}[block]
+        base = 13 if block == "stone" else 14
+        s.clear(f"setblock {base} -60 8 sticky_piston[facing={'up' if up else 'east'}]",
+                f"setblock {base if up else base + 1} {-59 if up else -60} 8 {block}")
+        x, y = {"stone": (15.31, -60), "honey_block": (15.75, -59.0625), "slime_block": (14.5, -58)}[block]
         s.setup(f"tp alice {x} {y} 8.5")
         s.alice.rows()
         s.alice.sneak(crouch)
@@ -34,7 +35,7 @@ def run(context):
         try:
             for t in range(13):
                 if t in (1, 7):
-                    s.setup(f"setblock 13 -60 8 {'redstone_block' if t == 1 else 'air'}")
+                    s.setup(f"setblock {base - 1} -60 8 {'redstone_block' if t == 1 else 'air'}")
                 if t:
                     s.step()
                 log.append([t, s.fields("entity alice", "Pos", "Motion", "OnGround"), s.watch(*MOTION)])

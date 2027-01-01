@@ -70,21 +70,23 @@ def run(context):
                 state = f"{crop}[age={age}{',facing=north' if side else ''}]"
                 top = [f"?setblock 8 -59 8 pitcher_crop[age={age},half=upper]"] if crop == "pitcher_crop" and age >= 3 else []
 
-                def one(salt, support):
+                def one(salt, part):
                     s.setup("?fill 8 -61 7 8 -59 8 air", f"setblock {body} {ground}", f"setblock 8 -60 8 {state}",
                             *top, "?kill @e[type=item]", sequence(crop, salt), record_draw(crop))
                     s.require(f"block 8 -60 8 {state}")
                     untouched = s.data("storage lab:draw next")
                     s.setup(sequence(crop, salt))
-                    pos = base if support else (8, -60, 8)
+                    if top:
+                        s.require(f"block 8 -59 8 pitcher_crop[age={age},half=upper]")
+                    pos = base if part == "support" else (8, -59 if part == "upper" else -60, 8)
                     s.alice.batch(dig(s.alice, 0, *pos), dig(s.alice, 2, *pos))
                     s.alice.request(op="settle")
                     s.step()
                     s.setup(record_draw(crop))
-                    return {"air": s.blocks("8 -60 8 air", f"{body} air"), "items": s.items(),
+                    return {"air": s.blocks("8 -60 8 air", f"{body} air", "8 -59 8 air"), "items": s.items(),
                             "draws": [untouched, s.data("storage lab:draw next")]}
 
-                for support in (False, True):
-                    label = f"{state} {'support' if support else 'direct'} {'plain' if tool == plain else 'fortune'}"
-                    context.case(label, lambda: [one(i, support) for i in range(16 if age == last else 8)])
+                for part in ("direct", "support", "upper") if top else ("direct", "support"):
+                    label = f"{state} {part} {'plain' if tool == plain else 'fortune'}"
+                    context.case(label, lambda: [one(i, part) for i in range(16 if age == last else 8)])
                 s.flush()

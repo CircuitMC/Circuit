@@ -149,10 +149,21 @@ def run(context):
                 player.look(0, 0)
             out["departure"] = s.watch(*cracks)
             s.setup("tick rate 200")
-            out["left after"] = unloaded(8)
-            s.step(30)
+            # A block read could reload the very column being tested. Keep observing the
+            # hand and cracks even while no block answer is available.
+            out["away"] = []
+            for tick in range(231):
+                loaded = s.check("loaded 8 -60 8")
+                if not loaded:
+                    out.setdefault("left after", tick)
+                air = s.check("block 8 -60 8 air") if loaded else None
+                changes(out["away"], tick, [air, s.fields("entity alice", "Pos", "Inventory"), s.watch(*cracks)])
+                if "left after" in out and tick >= out["left after"] + 30:
+                    break
+                s.step()
+            else:
+                raise ProbeError("machine column did not leave in time")
             s.require("loaded 1600 -60 1600")
-            out["away"] = s.fields("entity alice", "Pos", "Inventory")
             server.load(-16, -16, 31, 31)
             s.setup("tp alice 8.5 -60 11.5", "tp bob 8.5 -57 14.5")
             for player in s.players:

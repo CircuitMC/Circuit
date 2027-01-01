@@ -126,15 +126,24 @@ def run(context):
         if torch:
             s.setup("setblock 8 -59 8 torch")
         s.step(3)
-        s.require(f"block {TARGET} {block.split('{')[0]}")
         if water != "dry":
             s.step(40)  # recover air from the preceding immersion
         enter(pool(water))
         s.require(f"block {TARGET} {block.split('{')[0]}")
         table = block.split("{")[0]
-        s.setup(sequence(table, 5), record_draw(table))
-        untouched = s.data("storage lab:draw next")
-        s.setup(sequence(table, 5))
+        tables = [table, "torch"] if torch else [table]
+
+        def draws():
+            result = {}
+            for name in tables:
+                s.setup(record_draw(name))
+                result[name] = s.data("storage lab:draw next")
+            return result
+
+        resets = [sequence(name, 5) for name in tables]
+        s.setup(*resets)
+        untouched = draws()
+        s.setup(*resets)
 
         def begin():
             s.alice.batch(dig(s.alice, 0), dig(s.alice, 2))
@@ -152,10 +161,9 @@ def run(context):
         if interrupt:
             travel(s, s.alice, "overworld", "8.5 -60 11.5")
             s.setup("?gamemode survival alice")
-        s.setup(record_draw(table))
         out.update(target=s.blocks(f"{TARGET} air", f"{TARGET} {table}", f"{TARGET} water"),
                    inventory=s.data("entity alice Inventory"),
-                   drops=s.items(), draws=[untouched, s.data("storage lab:draw next")])
+                   drops=s.items(), draws=[untouched, draws()])
         s.alice.batch(dig(s.alice, 1))
         s.alice.request(op="settle")
         return out
@@ -173,7 +181,7 @@ def run(context):
                              lambda: mine("stone", "diamond_pickaxe", 120 if fatigue else 45, kind, helmet, fatigue))
 
     chest = 'chest{Items:[{Slot:3b,id:"minecraft:apple",count:5}]}'
-    for drops, full in ((True, False), (False, False), (False, True)):
+    for drops, full in ((True, False), (True, True), (False, False), (False, True)):
         for block, tool, torch in (("stone", "iron_pickaxe", False), ("stone", "iron_pickaxe", True),
                                    (chest, "iron_axe", False)):
             context.case(f"{block.split('{')[0]} torch {torch} drops {drops} full {full}",
