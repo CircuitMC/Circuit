@@ -193,9 +193,10 @@ public:
         // A registry block's saved block entity goes with it.
         if (has_block_entity(s.type()) || (s.is(BlockType::other) && ctx_.peek_block_entity(p))) ctx_.remove_block_entity(p);
         write(p, blocks::air(), false);
-        // It takes its signal along before anything moves (random_cells_b).
+        // On 1.21.4 it takes its signal along before anything moves, on 1.21.8
+        // once the moving blocks stand (random_cells_b).
         if (live(ctx_)) {
-            on_removed(ctx_, p, s);
+            if (signal_first()) on_removed(ctx_, p, s);
             destroyed_.emplace_back(p, s);
         }
         if (!vibration::dampens(s)) vibration::block(ctx_, vibration::Event::block_destroy, p); // sensor_machines
@@ -246,7 +247,14 @@ public:
         for (auto p : structure.moved)
             if (!occupied.contains(p)) vacated.push_back(p);
         const auto left = hash_order(vacated, structure.moved.size());
-        for (auto p : left) write(p, blocks::air(), !live(ctx_));
+        for (auto p : left) {
+            write(p, blocks::air(), !live(ctx_));
+            // A shining observer tells the block behind it as it leaves (random_cells_b).
+            if (const auto shone = observers_.find(p); shone != observers_.end()) {
+                update_front(ctx_, p, contracts::opposite(shone->second.facing()), shone->second);
+                observers_.erase(shone);
+            }
+        }
         // The cells left behind are all empty when the first is heard (left_cells).
         if (live(ctx_))
             for (auto p : left) notify_shapes(ctx_, p);
@@ -255,7 +263,10 @@ public:
         for (auto p : placed_) on_placed(ctx_, p, ctx_.block(p), blocks::moving_piston(Direction::down, false));
         // Dust that climbed to a destroyed wire lets go before any neighbor
         // update (random_cells_b).
-        for (const auto& [p, s] : destroyed_) indirect_shapes(ctx_, p, s);
+        for (const auto& [p, s] : destroyed_) {
+            if (!signal_first()) on_removed(ctx_, p, s);
+            indirect_shapes(ctx_, p, s);
+        }
         destroyed_.clear();
         for (auto p : changed_) {
             // A shining observer that leaves tells the block behind it (random machines).
@@ -269,6 +280,8 @@ public:
     }
 
 private:
+    [[nodiscard]] bool signal_first() const { return ctx_.bundle().protocol == 769; }
+
     RuleContext& ctx_;
     std::set<BlockPos> touched_;
     std::vector<BlockPos> changed_;

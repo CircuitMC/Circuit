@@ -135,7 +135,6 @@ CIRCUIT_TEST("a sensor hears what an item does to a block as on the official ser
             rig.step({place(ear, rig.block("sculk_sensor"))});
             rig.step();
             PlayerUse use{hand, hotbar_first, target, Direction::up, Direction::north, Direction::north, false, true, 3, 3};
-            use.place_item = items::by_name(std::string("minecraft:").append(item)).value();
             use.cursor_y = 1;
             rig.step({use});
             for (int n = 0; n < 8; ++n) rig.step();
