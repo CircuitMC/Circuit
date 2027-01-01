@@ -2250,10 +2250,10 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
 }
 
 // The sequences that seedless containers advanced so far in one command.
-using Revealed = std::map<std::pair<DimensionId, std::string>, gameplay::RandomSequence>;
+using Revealed = std::map<std::string, gameplay::RandomSequence>;
 
 // Fill a sealed container as its first use will. False without its table.
-bool reveal(const CommandSource& source, gameplay::BlockEntity& box, DimensionId level, Revealed& revealed) {
+bool reveal(const CommandSource& source, gameplay::BlockEntity& box, Revealed& revealed) {
     using namespace gameplay;
     const auto* data = source.inventory_data;
     if (!box.valid_loot() || !can_open_loot(data, box.loot)) return false;
@@ -2263,12 +2263,12 @@ bool reveal(const CommandSource& source, gameplay::BlockEntity& box, DimensionId
     }
     const auto key = detail::shared_sequence(data, box.loot);
     if (key.empty()) return false; // the level's own stream is not readable here
-    const auto known = revealed.find({level, key});
+    const auto known = revealed.find(key);
     RewardRandom draws;
-    draws.named = known != revealed.end() ? known->second : source.engine.random_sequence(level, key, sequence_id_hash(key));
+    draws.named = known != revealed.end() ? known->second : source.engine.random_sequence(key, sequence_id_hash(key));
     if (!draws.named) return false;
     box.slots = detail::reward_contents(data, box.loot, box.slots.size(), draws);
-    revealed.insert_or_assign({level, key}, *draws.named);
+    revealed.insert_or_assign(key, *draws.named);
     return true;
 }
 
@@ -2675,7 +2675,7 @@ struct Plan {
             project_opening(*box, frame.level, at);
             if (std::cmp_less(test.range.first, box->slots.size())) {
                 if (box->loot) {
-                    if (!reveal(source, *box, frame.level, revealed))
+                    if (!reveal(source, *box, revealed))
                         return std::unexpected("The sealed inventory needs its loot table.");
                     opened.emplace(std::pair{frame.level, at}, box->slots);
                     changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
@@ -4850,7 +4850,7 @@ struct Plan {
         }
         project_opening(*box, frame.level, at);
         if (box->loot) {
-            if (!reveal(source, *box, frame.level, revealed))
+            if (!reveal(source, *box, revealed))
                 return std::unexpected("The sealed inventory needs its loot table.");
             if (!destination) {
                 changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
@@ -6490,7 +6490,7 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
     std::optional<ResolveLoot> opens;
     if (contents->loot && !destination) {
         Revealed draws;
-        if (!reveal(source, *contents, source.level, draws)) return std::unexpected(Error{});
+        if (!reveal(source, *contents, draws)) return std::unexpected(Error{});
         opens = ResolveLoot{at, contents->loot.seed};
     }
     return ContainerSlot{at, std::move(contents->slots[slot]), opens};

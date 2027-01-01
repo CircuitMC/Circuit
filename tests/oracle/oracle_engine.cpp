@@ -105,10 +105,10 @@ public:
             for (const auto& [name, state] : l->sequences) names.push_back(name);
         return names;
     }
-    std::optional<gameplay::RandomSequence> random_sequence(contracts::DimensionId level, const std::string& id,
+    std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
                                                             const gameplay::SequenceIdHash& hash) const override {
         require_complete();
-        if (const auto* l = find_level(after_, level))
+        if (const auto* l = find_level(after_, contracts::DimensionId::overworld))
             for (const auto& [name, state] : l->sequences) if (name == id) return state;
         return gameplay::RandomSequence::create(sequence_seed_, hash, after_.sequence_settings);
     }

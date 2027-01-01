@@ -76,6 +76,43 @@ CIRCUIT_TEST("seedless containers draw from the sequence of their table in the o
     }
 }
 
+// structloot/levels: the overworld, the Nether and the End draw in turn from
+// one sequence, and a reset in one of them counts for all.
+CIRCUIT_TEST("all dimensions draw from one sequence of a loot table") {
+    Pack pack;
+    pack.write("data/p/loot_table/pair.json",
+               R"({"type":"minecraft:chest","random_sequence":"p:pair","pools":[{"rolls":1,"entries":[{"type":"minecraft:item",)"
+               R"("name":"minecraft:stick","functions":[{"function":"minecraft:set_count","count":{"type":"minecraft:uniform","min":1,"max":60}}]}]}]})");
+    constexpr BlockPos place{4, 70, 4};
+    constexpr DimensionId turns[]{DimensionId::overworld, DimensionId::the_nether, DimensionId::the_end};
+    constexpr std::string_view names[]{"overworld", "the_nether", "the_end"};
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        m.step({ticket(13, {}, 1)}, DimensionId::the_nether);
+        m.step({ticket(14, {}, 1)}, DimensionId::the_end);
+        m.step();
+        const auto drawn = [&](const std::vector<std::size_t>& order, std::size_t reset) {
+            m.step({m.run(std::format("execute in {} run random reset p:pair 11 false false", names[reset]))});
+            std::vector<std::vector<ItemStack>> found;
+            for (const auto at : order) {
+                m.step({m.run(std::format("execute in {} run setblock 4 70 4 air", names[at]))});
+                m.step({m.run(std::format("execute in {} run setblock 4 70 4 chest{{LootTable:\"p:pair\"}}", names[at]))});
+                const auto after = m.step({m.run(std::format("execute in {} if items block 4 70 4 container.* *", names[at]))});
+                const auto* box = block_entity_at(after, place, turns[at]);
+                require(box && !box->loot, std::format("{} {} is opened", version, names[at]));
+                found.push_back(box->slots);
+                for (const auto level : {DimensionId::the_nether, DimensionId::the_end})
+                    require(after.level(level).sequences.empty(), "no sequence of its own");
+            }
+            return found;
+        };
+        const auto alone = drawn({0, 0, 0}, 0);
+        require(alone[0] != alone[1] && alone[1] != alone[2], "three different openings");
+        require(drawn({0, 1, 2}, 1) == alone && drawn({2, 1, 0}, 2) == alone, std::format("{}: one sequence for all", version));
+        m.kept("shared sequence", 1);
+    }
+}
+
 CIRCUIT_TEST("a command places every kind of container with its items or its loot table") {
     Pack pack;
     pack.write("data/p/loot_table/pair.json", R"({"type":"minecraft:chest","pools":[]})");

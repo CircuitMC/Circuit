@@ -173,9 +173,9 @@ public:
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
     void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
-    [[nodiscard]] gameplay::RandomSequence sequence_of(DimensionId dimension, const std::string& id,
-                                                       const gameplay::SequenceIdHash& hash) const {
-        const auto& streams = level(dimension).sequences;
+    [[nodiscard]] gameplay::RandomSequence sequence_of(const std::string& id, const gameplay::SequenceIdHash& hash) const {
+        // Every dimension draws from the one set of the server (structloot/levels).
+        const auto& streams = level(DimensionId::overworld).sequences;
         if (const auto it = streams.find(id); it != streams.end()) return it->second;
         return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
     }
@@ -522,9 +522,7 @@ private:
     std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
-        const auto& streams = active().sequences;
-        if (const auto it = streams.find(id); it != streams.end()) return it->second;
-        return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
+        return sequence_of(id, hash);
     }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
     Sequences sequences() noexcept override {

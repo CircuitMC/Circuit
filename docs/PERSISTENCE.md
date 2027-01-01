@@ -932,6 +932,7 @@ Versions 1–52 remain readable under the historical rules.
 - versions before 26 have no difficulty: the world is peaceful until the server sets the configured one at its start;
 - versions before 25 have no fall distances: every entity starts its count again;
 - versions before 24 have no random sequences: each loot table's starts when it is first used, with the default settings;
+- all dimensions draw from the sequences stored with the overworld. Earlier builds also stored loot sequences with the Nether and the End. Those are kept but no longer read, so such a table continues from the overworld's state or starts anew;
 - versions before 23 have no minecart yaw (0, not flipped);
 - versions before 22 have no redstone torch turn-offs;
 - versions before 21 have no piston pushes: no entity was pushed in the tick;

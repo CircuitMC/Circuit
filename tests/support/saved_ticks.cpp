@@ -133,8 +133,8 @@ public:
     }
     std::optional<PlayerInventory> player(PlayerKey key) const override { return engine_->player(key); }
     std::vector<std::string> sequence_names() const override { return engine_->sequence_names(); }
-    std::optional<RandomSequence> random_sequence(DimensionId level, const std::string& id, const SequenceIdHash& hash) const override {
-        return engine_->random_sequence(level, id, hash);
+    std::optional<RandomSequence> random_sequence(const std::string& id, const SequenceIdHash& hash) const override {
+        return engine_->random_sequence(id, hash);
     }
     std::vector<std::string> scheduled_functions() const override { return engine_->scheduled_functions(); }
     std::span<const Criterion> criteria() const override { return engine_->criteria(); }
