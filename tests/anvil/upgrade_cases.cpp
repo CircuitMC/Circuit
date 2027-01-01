@@ -55,6 +55,66 @@ CIRCUIT_TEST("saved data of 1.21.4 takes the form that 1.21.8 gives it") {
         require(at(raid, {key}) == at(same, {key}), key);
 }
 
+Tag record(std::initializer_list<std::pair<const char*, Tag>> fields) {
+    auto out = Tag::compound();
+    for (const auto& [name, value] : fields) out.set(name, value);
+    return out;
+}
+Tag list(Tag entry) {
+    auto out = Tag::list(entry.type());
+    out.push(std::move(entry));
+    return out;
+}
+Tag word(const char* text) { return Tag::string(text); }
+
+CIRCUIT_TEST("a creaking heart of 1.21.4 keeps its state as 1.21.8 names it") {
+    const auto heart = [](const char* active) {
+        return record({{"Name", word("minecraft:creaking_heart")}, {"Properties", record({{"active", word(active)}, {"axis", word("y")}})}});
+    };
+    for (const auto& [active, state] : {std::pair{"false", "uprooted"}, std::pair{"true", "awake"}}) {
+        const auto chunk = upgrade::raise(
+            record({{"DataVersion", Tag::int_(4189)}, {"sections", list(record({{"block_states", record({{"palette", list(heart(active))}})}}))}}),
+            upgrade::Record::chunk);
+        const auto& held = at(at(chunk, {"sections"}).items().at(0), {"block_states", "palette"}).items().at(0);
+        require(at(held, {"Properties", "creaking_heart_state"}).text() == state, "the state in a chunk");
+        require(!at(held, {"Properties"}).find("active") && at(held, {"Properties", "axis"}).text() == "y", "the other properties");
+        const auto entities = upgrade::raise(
+            record({{"Entities", list(record({{"id", word("minecraft:block_display")}, {"block_state", heart(active)}}))}}),
+            upgrade::Record::entities);
+        require(at(at(entities, {"Entities"}).items().at(0), {"block_state", "Properties", "creaking_heart_state"}).text() == state,
+                "the state in a display");
+    }
+}
+
+CIRCUIT_TEST("records that commands wrote into items of 1.21.4 open as the official 1.21.8 server opens them") {
+    const auto stack = [](const char* id, Tag components) {
+        return record({{"id", word(id)}, {"count", Tag::int_(1)}, {"components", std::move(components)}});
+    };
+    const auto opened = [](Tag block) {
+        const auto chunk = upgrade::raise(record({{"block_entities", list(std::move(block))}}), upgrade::Record::chunk);
+        return at(chunk, {"block_entities"}).items().at(0);
+    };
+    const auto chest = [&](Tag item) {
+        return at(opened(record({{"id", word("minecraft:chest")}, {"Items", list(std::move(item))}})), {"Items"}).items().at(0);
+    };
+    require(at(chest(stack("minecraft:pig_spawn_egg", record({{"minecraft:entity_data", record({{"id", word("pig")}})}}))),
+               {"components", "minecraft:entity_data", "id"}).text() == "minecraft:pig", "a creature without a namespace");
+    const auto picture = chest(stack("minecraft:painting",
+        record({{"minecraft:entity_data", record({{"id", word("painting")}, {"variant", word("kebab")}})},
+                {"minecraft:hide_additional_tooltip", Tag::compound()}})));
+    require(at(picture, {"components", "minecraft:painting/variant"}).text() == "kebab", "the picture");
+    require(at(picture, {"components", "minecraft:tooltip_display", "hidden_components"}).items().at(0).text() == "minecraft:painting/variant",
+            "the picture stays hidden");
+    require(!chest(stack("minecraft:painting", record({{"minecraft:entity_data", record({{"id", word("painting")}})}}))).find("components"),
+            "a painting without a picture is a plain one");
+    const auto spawner = opened(record({{"id", word("minecraft:mob_spawner")},
+        {"SpawnData", record({{"entity", record({{"id", word("minecraft:potion")}, {"Item", record({{"id", word("lingering_potion")}})}})}})}}));
+    require(at(spawner, {"SpawnData", "entity", "id"}).text() == "minecraft:lingering_potion", "the kind of a thrown potion");
+    const auto vault = opened(record({{"id", word("minecraft:vault")},
+        {"config", record({{"key_item", stack("minecraft:stone", record({{"minecraft:custom_name", word("\"k\"")}}))}})}}));
+    require(at(vault, {"config", "key_item", "components", "minecraft:custom_name"}).text() == "k", "the name of a key");
+}
+
 CIRCUIT_TEST("a world of 1.21.4 imports as 1.21.8 without a loss for its age") {
     const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
     if (!jar) return;

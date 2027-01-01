@@ -268,6 +268,14 @@ Tag components(const Tag& saved, std::string_view id) {
     inner("minecraft:dyed_color", "rgb");
     inner("minecraft:jukebox_playable", "song");
     for (const auto* name : {"minecraft:unbreakable", "minecraft:trim"}) inner(name, "");
+    // The picture is a component of its own before the hidden ones are named.
+    if (id == "minecraft:painting")
+        if (auto* data = out.find("minecraft:entity_data"); compound(data)) {
+            Fields parts(*data);
+            if (auto variant = parts.take("variant")) out.put("minecraft:painting/variant", std::move(*variant));
+            parts.take("id");
+            keep(out, "minecraft:entity_data", std::move(parts).tag());
+        }
     const auto additional = out.take("minecraft:hide_additional_tooltip");
     const auto everything = out.take("minecraft:hide_tooltip");
     if (additional)
@@ -315,15 +323,6 @@ Tag components(const Tag& saved, std::string_view id) {
         });
     });
     if (id.ends_with("_bucket")) bucket(out, id);
-    if (id == "minecraft:painting")
-        if (auto* data = out.find("minecraft:entity_data"); compound(data)) {
-            Fields parts(*data);
-            if (auto variant = parts.take("variant")) {
-                out.put("minecraft:painting/variant", std::move(*variant));
-                parts.take("id");
-                keep(out, "minecraft:entity_data", std::move(parts).tag());
-            }
-        }
     return std::move(out).tag();
 }
 
@@ -440,9 +439,46 @@ Tag text(const Tag& json) {
     return parsed ? component(*parsed) : json;
 }
 
+// Commands may leave the namespace out.
+void full_name(Fields& out) {
+    out.edit("id", [](const Tag& id) {
+        if (id.type() != TagType::string || id.text().empty() || id.text().contains(':')) return id;
+        return Tag::string("minecraft:" + std::string(id.text()));
+    });
+}
+
+// The state of a creaking heart was a flag (official 1.21.8).
+Tag block_state(const Tag& saved) {
+    if (saved.type() != TagType::compound) return saved;
+    const auto* name = saved.find("Name");
+    if (!name || name->type() != TagType::string || local(name->text()) != "creaking_heart") return saved;
+    Fields out(saved);
+    out.edit("Properties", [](const Tag& held) {
+        if (held.type() != TagType::compound) return held;
+        Fields parts(held);
+        if (const auto active = parts.take("active"); active && active->type() == TagType::string)
+            parts.put("creaking_heart_state", Tag::string(active->text() == "true" ? "awake" : "uprooted"));
+        return std::move(parts).tag();
+    });
+    return std::move(out).tag();
+}
+
+Tag section(const Tag& saved) {
+    if (saved.type() != TagType::compound) return saved;
+    Fields out(saved);
+    out.edit("block_states", [](const Tag& cells) {
+        if (cells.type() != TagType::compound) return cells;
+        Fields parts(cells);
+        parts.edit("palette", [](const Tag& list) { return each(list, block_state); });
+        return std::move(parts).tag();
+    });
+    return std::move(out).tag();
+}
+
 Tag item(const Tag& stack) {
     if (stack.type() != TagType::compound) return stack;
     Fields out(stack);
+    full_name(out);
     const auto id = std::string(name_of(stack));
     out.edit("components", [&](const Tag& saved) { return components(saved, id); });
     if (const auto* kept = out.find("components"); compound(kept) && kept->keys().empty()) out.take("components");
@@ -452,6 +488,7 @@ Tag item(const Tag& stack) {
 Tag entity(const Tag& saved) {
     if (saved.type() != TagType::compound) return saved;
     Fields out(saved);
+    full_name(out);
     const auto kind = std::string(local(name_of(saved)));
     if (const auto fallen = out.take("FallDistance")) out.put("fall_distance", Tag::double_(fallen->real()));
     out.edit("CustomName", text);
@@ -477,6 +514,8 @@ Tag entity(const Tag& saved) {
         out.rename("Size", "size");
     } else if (kind == "area_effect_cloud") {
         out.rename("Particle", "custom_particle");
+    } else if (kind == "block_display") {
+        out.edit("block_state", block_state);
     } else if (kind == "text_display") {
         out.edit("text", text);
     } else if (kind == "command_block_minecart") {
@@ -487,7 +526,7 @@ Tag entity(const Tag& saved) {
         out.edit("TileEntityData", [](const Tag& data) { return block_entity(data); });
     } else if (kind == "potion") {
         const auto* stack = out.find("Item");
-        const bool lingering = compound(stack) && name_of(*stack) == "minecraft:lingering_potion";
+        const bool lingering = compound(stack) && local(name_of(*stack)) == "lingering_potion";
         out.put("id", Tag::string(lingering ? "minecraft:lingering_potion" : "minecraft:splash_potion"));
     }
     return std::move(out).tag();
@@ -496,6 +535,7 @@ Tag entity(const Tag& saved) {
 Tag block_entity(const Tag& saved) {
     if (saved.type() != TagType::compound) return saved;
     Fields out(saved);
+    full_name(out);
     const auto kind = std::string(local(name_of(saved)));
     out.edit("CustomName", text);
     out.edit("custom_name", text);
@@ -506,6 +546,13 @@ Tag block_entity(const Tag& saved) {
     if (kind == "sign" || kind == "hanging_sign")
         for (const auto* name : {"front_text", "back_text"}) out.edit(name, sign_text);
     if (kind == "mob_spawner") spawner(out);
+    if (kind == "vault")
+        out.edit("config", [](const Tag& data) {
+            if (data.type() != TagType::compound) return data;
+            Fields parts(data);
+            flag_item(parts, "key_item");
+            return std::move(parts).tag();
+        });
     // The creatures of its two configurations stay as they were (official 1.21.8).
     if (kind == "trial_spawner") out.edit("spawn_data", spawn_data);
     out.edit("bees", [](const Tag& list) {
@@ -674,6 +721,7 @@ Tag raise(const Tag& root, Record kind, std::string_view file) {
     switch (kind) {
     case Record::level: out.edit("Data", level); break;
     case Record::chunk:
+        out.edit("sections", [](const Tag& list) { return each(list, section); });
         out.edit("block_entities", [](const Tag& list) { return each(list, block_entity); });
         out.edit("entities", [](const Tag& list) { return each(list, entity); });
         break;
