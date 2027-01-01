@@ -243,8 +243,12 @@ public:
     }
     void finish() {
         for (auto p : placed_) on_placed(ctx_, p, ctx_.block(p), blocks::moving_piston(Direction::down, false));
-        // Dust that climbed to a destroyed wire lets go before any neighbor update (piston_fronts).
-        for (const auto& [p, s] : destroyed_) indirect_shapes(ctx_, p, s);
+        // A destroyed block takes its signal along, then dust that climbed to
+        // a wire lets go, before any neighbor update (piston_fronts).
+        for (const auto& [p, s] : destroyed_) {
+            on_removed(ctx_, p, s);
+            indirect_shapes(ctx_, p, s);
+        }
         destroyed_.clear();
         for (auto p : changed_) {
             // A shining observer that leaves tells the block behind it (piston_gates).

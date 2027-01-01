@@ -97,6 +97,7 @@ void tick(RuleContext& ctx, BlockPos pos, BlockState state) {
     if (!be || !be->sensor || !be->sensor->pending) return;
     auto record = *be->sensor;
     auto& motion = *record.pending;
+    bool starts = false;
     if (!motion.delay) {
         if (motion.tick >= ctx.now()) return;
         motion.tick = 0;
@@ -104,10 +105,14 @@ void tick(RuleContext& ctx, BlockPos pos, BlockState state) {
         const auto& source = motion.signal.origin;
         ctx.record(TraceKind::vibration_source, pos, double_bits(source.x), double_bits(source.y), double_bits(source.z));
         ctx.record(TraceKind::vibration_travel, pos, state.raw(), motion.delay, frequency(motion.signal.event));
+        starts = ctx.bundle().rules->id == contracts::portal_rules;
     }
     if (motion.delay > 1) {
         --motion.delay;
         ctx.block_entity(pos)->sensor = SensorRecord(std::move(record));
+        // A comparator beside it hears of the wave that sets out, and breaks
+        // if nothing bears it (loose_comparators).
+        if (starts) detail::container_changed(ctx, pos);
         return;
     }
     const auto signal = motion.signal;
