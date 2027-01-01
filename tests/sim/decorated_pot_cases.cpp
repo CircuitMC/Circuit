@@ -119,10 +119,11 @@ CIRCUIT_TEST("interrupted brushing decays by two and an unsupported brushable bl
 }
 
 struct PotLoot final : RewardTable {
+    std::uint8_t diamonds{2};
     const std::string& sequence() const noexcept override { static const std::string name{"lab:pot"}; return name; }
     SequenceIdHash sequence_hash() const noexcept override { return {}; }
     std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom&, const RewardContext& env) const override {
-        if (env.position == pot) return std::vector<ItemStack>{{items::diamond, 2}};
+        if (env.position == pot) return std::vector<ItemStack>{{items::diamond, diamonds}};
         return std::vector<ItemStack>{{items::apple, 1}};
     }
 };
@@ -143,6 +144,35 @@ CIRCUIT_TEST("a sealed pot checks insertion against the loot at its location") {
         require(!after.loot && after.slots[0] == ItemStack{items::diamond, static_cast<std::uint8_t>(held == items::apple ? 2 : 3)},
                 "only matching loot grows");
         require(hand == (held == items::apple ? ItemStack{items::apple, 1} : ItemStack{}), "only matching items are spent");
+    }
+}
+
+CIRCUIT_TEST("breaking a sealed pot reserves enough drops for the loot at its location") {
+    for (auto version : versions) for (unsigned room : {1u, 2u}) {
+        Pots m(version);
+        auto data = std::make_shared<GameData>();
+        auto table = std::make_shared<PotLoot>();
+        table->diamonds = 11; // A spill can split off as few as ten items.
+        data->reward_tables["lab:pot"] = table;
+        m.options.data = data;
+        auto state = m.strict->dump();
+        state.next_entity_id = UINT64_MAX - room;
+        state.level(m.level).block_entities.at(0).second.loot = {DeferredLoot::Table::named, 5, "lab:pot"};
+        m.open(state);
+        m.step({PlayerMode{user, 1}, PlayerBreak{user, pot, false}});
+        const auto rejected = of_kind(m.strict->events(), TraceKind::command_rejected);
+        if (room == 1) {
+            require(rejected.size() == 1 && rejected.front().b == std::to_underlying(ErrorCode::counter_overflow) &&
+                    m.at() == state.level(m.level).block_entities.at(0).second && m.drops().empty(), "pot still sealed");
+        } else {
+            require(rejected.empty() && m.strict->block(m.level, pot) == blocks::air(), "enough room to break the pot");
+            unsigned total{};
+            for (const auto& stack : m.drops()) {
+                require(stack.item == items::diamond, "only the treasure spills");
+                total += stack.count;
+            }
+            require(total == 11, "all diamonds accounted for");
+        }
     }
 }
 
