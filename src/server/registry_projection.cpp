@@ -164,6 +164,8 @@ struct Projection {
             }
             ++used;
             if (field.kind == Kind::omitted) continue;
+            // The official servers leave out a default that a pack spells out.
+            if (field.name == "death_message_type" && value->kind() == Value::string && value->as_string() == "default") continue;
             auto tag = field.list ? sequence(*value, field.kind) : project(*value, field.kind);
             if (!tag) return std::unexpected(std::format("{}: {}", field.name, tag.error()));
             out.set(std::string(field.name), std::move(*tag));
@@ -438,7 +440,7 @@ Result project_pack_entry(std::int32_t version, std::string_view registry, std::
 
 std::expected<PackRegistries, std::string> project_pack_registries(
     std::int32_t version, const data::DataPacks& packs, std::span<const RegistryEntries> registries,
-    std::span<const std::byte> dialogs, bool extended) {
+    std::span<const std::byte> dialogs, std::span<const std::byte> own_dialogs) {
     const Wire wire(version);
     PackRegistries out{packs.fingerprint(), {registries.begin(), registries.end()}, {}, {}};
     std::size_t total = 0;
@@ -456,7 +458,7 @@ std::expected<PackRegistries, std::string> project_pack_registries(
             return std::unexpected(std::format("{}: no definitions", registry.registry));
         if (registry.registry == "minecraft:dialog") {
             const protocol::Bytes packet(dialogs.begin(), dialogs.end());
-            if (!keep(out.full, packet) || !keep(out.shared, extended ? packet : wire.registry_data(registry.registry, registry.entries)))
+            if (!keep(out.full, packet) || !keep(out.shared, protocol::Bytes(own_dialogs.begin(), own_dialogs.end())))
                 return std::unexpected("dialog configuration budget exceeded");
             continue;
         }

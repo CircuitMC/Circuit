@@ -448,6 +448,8 @@ bool remember_holders(ItemFilter& filter, const ComponentCodec& codec, const Com
     const auto value = codec.to_save(type, bytes, context);
     if (!value) return false;
     const auto remember = [&](std::string_view registry, const Tag* name) {
+        // A definition written in its place names nothing that could change.
+        if (name && name->type() == TagType::compound) return true;
         if (!name || name->type() != TagType::string || !context.id_of) return false;
         const auto id = context.id_of(registry, name->text());
         if (!id) return false;
@@ -476,8 +478,10 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const Co
     const auto parts = patch.added();
     const auto part = std::ranges::find(parts, test.type, &ComponentPatch::Added::type);
     if (part == parts.end() && item_metadata::accepts(key)) {
-        if (test.kind == ComponentTest::presence) return item_metadata::has_default(stack.item, key, codec.protocol());
-        const auto value = item_metadata::default_value(stack.item, key, codec.protocol());
+        if (test.kind == ComponentTest::presence)
+            return item_metadata::has_default(stack.item, key, codec.protocol()) || item_defaults::present(stack.item, key, codec.protocol());
+        auto value = item_metadata::default_value(stack.item, key, codec.protocol());
+        if (!value) value = item_defaults::value(stack.item, key, codec, context);
         return value && test.kind == ComponentTest::exact &&
                (item_metadata::has_actions(key) ? item_consumption::matches(codec, test.type, *value, test.value)
                                                 : test.value == *value);

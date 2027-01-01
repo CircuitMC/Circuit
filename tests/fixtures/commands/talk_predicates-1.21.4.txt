@@ -304,7 +304,8 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @s at @s if predicate {"condition":"minecraft:entity_scores","entity":"this","scores":{"o":{"min":1,"max":{"type":"minecraft:uniform","min":1,"max":3}}}}
-= 0 0
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 # a place
 ~ time set 6000
 ~ setblock 2 -60 2 oak_log[axis=x]
@@ -410,7 +411,8 @@
 ~ setblock 3 -60 2 air
 # a dressed zombie
 ~ time set 18000
-~ summon zombie 8 -60 8 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["x","a"],IsBaby:1b,HandItems:[{id:"minecraft:stick",count:1},{id:"minecraft:stick",count:2}],active_effects:[{id:"minecraft:speed",amplifier:1,duration:25,ambient:1b,show_particles:0b}],Team:"red"}
+~ summon zombie 8 -60 8 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["x","a"],IsBaby:1b,HandItems:[{id:"minecraft:stick",count:1},{id:"minecraft:stick",count:2}],active_effects:[{id:"minecraft:speed",amplifier:1,duration:25,ambient:1b,show_particles:0b}]}
+~ team join red @e[tag=x]
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_on_ground":true}}}
 = 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_on_fire":true}}}
@@ -569,7 +571,7 @@
 ~ kill @e[tag=x]
 . 2
 # a sheep
-~ summon sheep 8 -60 8 {Sheared:1b,Color:14b,NoAI:1b,Silent:1b,Tags:["x"]}
+~ summon sheep 8 -60 8 {Sheared:1b,Color:14b,NoAI:1b,Tags:["x"]}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:slime","size":{"min":1}}}}
 = 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:lightning","blocks_set_on_fire":{"min":1},"entity_struck":{"type":"minecraft:pig"}}}}

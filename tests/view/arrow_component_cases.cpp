@@ -168,8 +168,8 @@ CIRCUIT_TEST("arrow components reject malformed or unsupported data before effec
                     bad({tipped_arrow, 1, 0, arrow_component(codec, "potion_contents", {0, 0, 1, 33, 0, 80, 0, 1, 1, 0, 0})}),
                 "unknown preset or unverified trial omen tint");
         if (version == 772)
-            require(bad({tipped_arrow, 1, 0, arrow_component(codec, "potion_duration_scale", {0x3f, 0x80, 0, 0})}),
-                    "an explicit duration scale is not silently replaced");
+            require(server::arrow_effects(codec, {tipped_arrow, 1, 0, arrow_component(codec, "potion_duration_scale", {0x3f, 0x80, 0, 0})}).value()
+                        .effects.empty(), "a duration scale alone brings no effect");
     }
 }
 

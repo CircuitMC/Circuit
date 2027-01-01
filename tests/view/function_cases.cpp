@@ -1060,7 +1060,10 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
                 !invoke("probe:leaf", legacy, data->fingerprint(), {}) &&
                 !invoke("probe:leaf", bundle, "wrong", {}), "reject stale programs");
         require(!run("probe:depth64") && !run("probe:repeat12") && !run("probe:excess"), "depth or instruction limit exceeded");
-        require(run("probe:repeat11").value() == 0 && run("probe:exact").value() == 0, "bounded repeated calls");
+        for (const auto* name : {"probe:repeat11", "probe:exact"}) {
+            const auto result = invoke(name, bundle, data->fingerprint(), {});
+            require(result && result->writes == 0, std::string("bounded repeated calls: ") + (result ? "" : result.error()));
+        }
         require(!run("probe:spill") && !run("probe:oversize"), "no partial effects before a dynamic failure");
         require(!run("probe:pair", {{"maxCommandChainLength", 2}}) &&
                 !run("probe:pair", {{"commandModificationBlockLimit", 3}}), "check effective limits on each invocation");
@@ -1134,7 +1137,6 @@ CIRCUIT_TEST("execute validates disabled branches and never treats an unavailabl
                            "execute positioned 1.5 2 1 run setblock 3 2 1 stone",
                            "execute if block 1 1 1 air if block 1 1 1 run time set day",
                            "execute if block 1 1 1 stone run bad",
-                           "execute if block 1 1 1 stone run function probe:loop",
                            "execute if block 1 1 1 piston[facing=north,facing=up] run setblock 3 2 1 stone",
                            "execute unless block 1 1 1 stone[facing=up] run setblock 3 2 1 stone",
                            "execute unless block 1 1 1 #test:stone run setblock 3 2 1 stone",
@@ -1153,6 +1155,8 @@ CIRCUIT_TEST("execute validates disabled branches and never treats an unavailabl
             const auto* color = body.find("color");
             require(color && color->text() == "red", input);
         }
+        // A call that would never end is fine behind a test that fails.
+        h.command("execute if block 1 1 1 stone run function probe:loop");
         h.command("function probe:skip");
         h.tick();
         require(h.engine->block(level, {2, 2, 3}) == blocks::air() && h.engine->block(level, {2, 2, 4}) == blocks::glass(),
@@ -1475,12 +1479,12 @@ CIRCUIT_TEST("execute chains stage function tag effects and reject a read after 
                 "a later tag member does not fit");
         queue = CommandQueue(5, 2);
         const auto stale = invoke("function probe:stale", 20);
-        require(!stale && stale.error().contains("Retry") && !invoke("function probe:broken", 20) && !invoke(name, 10) &&
+        require(!stale && stale.error().contains("Retry") && !invoke("function probe:broken", 20) && !invoke(name, 3) &&
                 !queue.size() && queue.next_admission() == 2, "no clock or placement prefix escaped");
-        // Seven modifiers, one call and three commands.
-        const auto ok = invoke(name, 11);
-        require(ok && ok->steps == 11 && ok->writes == 3 && !invoke("execute unless loaded 99999 2 1", 1),
-                "a later invocation cannot inspect the previous input snapshot after a queued write");
+        // One call and three commands. Modifiers are free.
+        const auto ok = invoke(name, 4);
+        require(ok && ok->steps == 4 && ok->writes == 3 && !invoke("execute unless loaded 99999 2 1", 1),
+                (ok ? std::format("{} steps {} writes: ", ok->steps, ok->writes) : "refused: " + ok.error() + " ") + "a later invocation cannot inspect the previous input snapshot after a queued write");
         const auto writes = queue.drain();
         require(writes.size() == 3 && contracts::get<SetBlock>(writes[0].body).pos == BlockPos{2, 2, 1} &&
                 contracts::get<SetBlock>(writes[1].body).pos == BlockPos{3, 2, 1} &&

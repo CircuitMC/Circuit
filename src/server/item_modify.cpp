@@ -28,8 +28,10 @@ constexpr std::array<std::string_view, 40> loot_functions{
     "toggle_tooltips"};
 
 // The text of a definition in the form that the packs use. Flags are the only
-// bytes in it. The numbers in components keep their type.
-std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, std::string_view field = {}, bool typed = false) {
+// bytes in it. The numbers in components keep their type, and
+// in custom data also an Int, which a pack would make as small as it fits.
+std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, std::string_view field = {}, bool typed = false,
+                                     bool whole = false) {
     using enum protocol::nbt::TagType;
     const auto kept = [](std::string text) { return "{\"" + json_escape(text::typed_number) + "\":\"" + text + "\"}"; };
     if (typed) {
@@ -41,6 +43,7 @@ std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, 
         switch (tag.type()) {
         case byte_: return kept(std::to_string(tag.integer()) + "b");
         case short_: return kept(std::to_string(tag.integer()) + "s");
+        case int_: if (whole) return kept(std::to_string(tag.integer())); break;
         case long_: return kept(std::to_string(tag.integer()) + "L");
         case float_: if (std::isfinite(tag.real())) return kept(std::format("{}f", static_cast<float>(tag.real()))); break;
         case double_: if (std::isfinite(tag.real())) return kept(std::format("{}d", tag.real())); break;
@@ -65,7 +68,8 @@ std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, 
             const auto name = named ? std::string_view(tag.keys()[i]) : std::string_view{};
             // Texts take a flag as true or false.
             const auto words = name.ends_with("custom_name") || name.ends_with("item_name") || name.ends_with("lore");
-            const auto value = pack_text(tag.items()[i], flags, name, (typed && !words) || (flags && named && name == "components"));
+            const auto value = pack_text(tag.items()[i], flags, name, (typed && !words) || (flags && named && name == "components"),
+                                         whole || (typed && name.ends_with("custom_data")));
             if (!value) return {};
             if (i) out += ',';
             if (named) out += '"' + json_escape(name) + "\":";

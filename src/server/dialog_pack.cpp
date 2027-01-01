@@ -76,6 +76,7 @@ std::expected<void, std::string> Pack::compile(const data::DataPacks& packs, con
     if (!source || names.size() != source->size() || core.size() != names.size())
         return std::unexpected("incomplete dialog registry");
     RegistryData data{key, {}};
+    std::vector<std::pair<std::string_view, std::optional<protocol::nbt::Tag>>> known;
     std::size_t input = 0, nodes = 1u << 16;
     for (std::size_t i = 0; i < names.size(); ++i) {
         const auto& name = names[i];
@@ -86,11 +87,13 @@ std::expected<void, std::string> Pack::compile(const data::DataPacks& packs, con
         // filters out an optional menu tag. Extensions resolve all references.
         auto tag = core[i] ? project_registry_entry(772, key, name, json) : project(registry, json, nodes);
         if (!tag) return std::unexpected(std::format("{}: {}: {}", key, name, tag.error()));
+        known.emplace_back(name, core[i] ? std::nullopt : std::optional(*tag));
         data.entries.emplace_back(name, std::move(*tag));
     }
     try {
         const Wire wire(772);
         packet = wire.registry_data(key, data.entries);
+        shared = wire.registry_data(key, known);
         if (packet.size() > max_packet || (group && wire.update_tags({*group}).size() > max_packet))
             return std::unexpected("dialog configuration budget exceeded");
     } catch (const std::length_error& error) {

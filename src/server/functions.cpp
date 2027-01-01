@@ -2182,6 +2182,21 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             program.lines.emplace_back(text);
         }
     }
+    // A function with an error does not exist for the tags either: it takes
+    // the tags that require it with it.
+    for (const auto& [name, i] : index->ids) {
+        auto& program = index->programs[i];
+        if (!program.tag || !program.error.empty()) continue;
+        for (const auto& step : program.steps) {
+            const auto& member = index->programs[std::get<std::size_t>(step.action)];
+            if (!member.forbidden || packs.optional_call(std::string_view(name).substr(1), member.name)) continue;
+            program.error = std::format("requires {}, which holds an error", member.name);
+            program.forbidden = true;
+            program.steps.clear();
+            program.lines.clear();
+            break;
+        }
+    }
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
         if (!program.error.empty())

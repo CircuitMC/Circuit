@@ -774,7 +774,8 @@ bool text_769(const Tag& text, unsigned depth) {
     if (depth > 32) return false;
     if (text.type() == TagType::string) return true;
     if (text.type() != TagType::compound ||
-        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) != 1) return false;
+        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) + bool(text.find("selector")) +
+        bool(text.find("score")) + bool(text.find("nbt")) != 1) return false;
     if ((text.find("fallback") || text.find("with")) && !text.find("translate")) return false;
     for (std::size_t i = 0; i < text.keys().size(); ++i) {
         const auto& key = text.keys()[i];
@@ -782,6 +783,18 @@ bool text_769(const Tag& text, unsigned depth) {
         if (text_string(key) && value.type() == TagType::string) continue;
         if (text_flag(key) && value.type() == TagType::byte_ && (value.integer() == 0 || value.integer() == 1)) continue;
         if (key == "shadow_color" && value.type() == TagType::int_) continue;
+        // Parts that nobody has resolved yet.
+        if ((key == "selector" || key == "nbt") && value.type() == TagType::string) continue;
+        if (text.find("nbt")) {
+            if ((key == "block" || key == "entity" || key == "storage") && value.type() == TagType::string) continue;
+            if (key == "interpret" && value.type() == TagType::byte_) continue;
+        }
+        if (key == "separator" && (text.find("selector") || text.find("nbt")) && text_769(value, depth + 1)) continue;
+        if (key == "score" && value.type() == TagType::compound && value.keys().size() == 2) {
+            const auto* name = value.find("name");
+            const auto* objective = value.find("objective");
+            if (name && objective && name->type() == TagType::string && objective->type() == TagType::string) continue;
+        }
         if (key == "clickEvent" || key == "hoverEvent") {
             if (!event_769(value, key == "clickEvent", depth)) return false;
         } else if (key == "with" && text_numbers::array(value)) {

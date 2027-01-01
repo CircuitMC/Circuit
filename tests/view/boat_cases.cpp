@@ -526,7 +526,7 @@ CIRCUIT_TEST("a command that moves a ridden body of any kind tells its angles") 
             h.tick();
             h.tick({SummonEntity{std::string("minecraft:") + kind, {2.5, 0., 2.5}, {}}});
             const auto& list = h.engine->dump().level(level).entities;
-            require(list.size() == 1, std::string("born: ") + kind);
+            require(list.size() == 1, std::format("born: {} {}", list.size(), kind));
             const auto body = list.at(0);
             const BoundActor mount{body.id, body.uuid.high, body.uuid.low, level};
             const auto order = [&](WorldOperation operation) {

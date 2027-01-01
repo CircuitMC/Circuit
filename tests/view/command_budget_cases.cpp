@@ -115,7 +115,8 @@ CIRCUIT_TEST("a function calls itself thousands of times and its results arrive"
     pack.add("sum", "scoreboard players remove a o 1\nexecute if score a o matches ..0 run return 5\n"
                     "execute store result score c o run function p:sum\nscoreboard players add c o 1\nreturn 7");
     pack.add("deep", "scoreboard players remove a o 1\nexecute if score a o matches 1.. run return run function p:deep\nreturn 9");
-    pack.write("data/p/tags/function/both.json", R"({"values":["p:deep","p:deep"]})");
+    pack.add("again", "return run function p:deep");
+    pack.write("data/p/tags/function/both.json", R"({"values":["p:deep","p:again"]})");
     pack.add("call", "execute store result score d o run function #p:both");
     for (const auto version : versions) {
         Machine m(version, pack);
@@ -128,7 +129,7 @@ CIRCUIT_TEST("a function calls itself thousands of times and its results arrive"
         state = with(6000, "execute store result score d o run function p:deep");
         require(score(state, "a") == 0 && score(state, "d") == 9, "a returned call passes its result on");
         state = with(50, "function p:call");
-        require(score(state, "a") == -1 && score(state, "d") == 18, "a tag adds the results up");
+        require(score(state, "a") == -1 && score(state, "d") == 18, std::format("a tag adds the results up: {} {}", score(state, "a"), score(state, "d")));
         m.kept("recursion");
     }
 }

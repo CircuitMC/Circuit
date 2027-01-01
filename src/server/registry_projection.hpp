@@ -41,9 +41,10 @@ struct PackRegistries {
     std::vector<RegistryEntries> ids;
     std::vector<protocol::Bytes> shared, full; // unframed, in configuration order
 };
-// `dialogs` is the packet of the dialog registry, `extended` whether a pack changed it.
+// `dialogs` is the packet of the dialog registry, `own_dialogs` the one for a
+// client that knows those of the game.
 std::expected<PackRegistries, std::string> project_pack_registries(
     std::int32_t protocol, const data::DataPacks& packs, std::span<const RegistryEntries> registries,
-    std::span<const std::byte> dialogs, bool extended);
+    std::span<const std::byte> dialogs, std::span<const std::byte> own_dialogs);
 
 } // namespace circuit::server

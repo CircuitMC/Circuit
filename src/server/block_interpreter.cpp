@@ -1085,7 +1085,11 @@ runtime::BlockInterpreter command_interpreter(const ServerData& data) {
     };
     const auto members = [&](const std::string& tag) {
         const auto* list = data.packs ? data.packs->ordered_tag("function", tag) : nullptr;
-        return list && data.functions.lines("#" + tag) ? *list : std::vector<std::string>{};
+        std::vector<std::string> result;
+        // The tag is gone when a member that it requires holds an error.
+        if (list && data.functions.lines("#" + tag))
+            std::ranges::copy_if(*list, std::back_inserter(result), [&](const std::string& name) { return data.functions.lines(name) != nullptr; });
+        return result;
     };
     result.on_load = members("minecraft:load");
     result.on_tick = members("minecraft:tick");

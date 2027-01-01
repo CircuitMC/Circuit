@@ -896,8 +896,12 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             return refuse(std::format("{} tag #{} exceeds nesting depth", key.first, key.second));
         std::set<std::string> entries;
         std::vector<std::string> ordered;
-        const auto add = [&](const std::string& id) {
-            if (entries.insert(id).second) ordered.push_back(id);
+        std::set<std::string, std::less<>> weak;
+        const auto add = [&](const std::string& id, bool required) {
+            if (entries.insert(id).second) {
+                ordered.push_back(id);
+                if (!required) weak.insert(id);
+            } else if (required) weak.erase(id);
         };
         std::string missing;
         const auto lacks = [&](const TagValue& v, std::string_view id) {
@@ -925,7 +929,8 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                         return refuse(std::format("{} tag #{} exceeds nesting budget", key.first, key.second));
                     limit.visits -= nested.size();
                 }
-                for (const auto& id : nested) add(id);
+                const bool calls = key.first == "function";
+                for (const auto& id : nested) add(id, v.required && !(calls && out.optional_call(sub_key.second, id)));
             } else {
                 const auto id = with_namespace(v.id);
                 // An entry of its own, e.g. an enchantment. Biomes are known from elsewhere.
@@ -936,7 +941,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 // filter. Resolve against the final stack while the tag
                 // still distinguishes optional from required members.
                 const bool present = key.first != "dialog" || (dialogs && dialogs->contains(id));
-                if (known && *known && present) add(id);
+                if (known && *known && present) add(id, v.required);
                 else if (v.required && fixed) lacks(v, id);
                 else if (v.required)
                     return refuse(std::format("tag #{} of {} lists {}, which the registry does not have", key.second, key.first, id));
@@ -956,6 +961,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             limit.depth.emplace(key.second, depth);
         }
         resolving.erase(key);
+        if (key.first == "function" && !weak.empty()) out.optional_calls_[key.second] = std::move(weak);
         in_order[key] = std::move(ordered);
         return &(resolved[key] = std::vector<std::string>(entries.begin(), entries.end()));
     };
@@ -1030,6 +1036,11 @@ const std::vector<std::string>* DataPacks::ordered_tag(std::string_view registry
     if (r == ordered_tags_.end()) return nullptr;
     const auto t = r->second.find(with_namespace(name));
     return t == r->second.end() ? nullptr : &t->second;
+}
+
+bool DataPacks::optional_call(std::string_view tag, std::string_view function) const {
+    const auto found = optional_calls_.find(tag);
+    return found != optional_calls_.end() && found->second.contains(function);
 }
 
 const std::map<std::string, std::string>& DataPacks::external_files(const std::string& kind) const {

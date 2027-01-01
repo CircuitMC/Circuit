@@ -11,6 +11,7 @@ struct Pack {
     std::vector<std::string> names;
     std::vector<bool> core;
     protocol::Bytes packet;
+    protocol::Bytes shared; // the same for a client that knows the game's own pack
     std::optional<NumberedTags> group;
     std::string fingerprint;
     bool extended{};

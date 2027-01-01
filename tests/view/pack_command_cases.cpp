@@ -249,7 +249,7 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
                 if (packet == replace) require(settings_count == 1, "book settings precede the replacement list");
                 seen.insert(packet);
             }
-            require(settings_count == success, "send settings once on a successful pack change");
+            require(settings_count == success, std::format("send settings once on a successful pack change, not {} times", settings_count));
             host.receive(client);
             require(prepared == before + success, line);
             for (auto packet : {"update_tags", "update_recipes", "recipe_book_add", "update_advancements", "commands"})

@@ -99,6 +99,9 @@ public:
     [[nodiscard]] const std::vector<std::string>* tag(std::string_view registry, std::string_view name) const;
     // The same entries in the order the tag files list them (each at its first place).
     [[nodiscard]] const std::vector<std::string>* ordered_tag(std::string_view registry, std::string_view name) const;
+    // Members of a function tag that every entry names as optional. The
+    // tag survives when such a function turns out to hold an error.
+    [[nodiscard]] bool optional_call(std::string_view tag, std::string_view function) const;
     // Include missing tags (which can select a default) and distinguish
     // membership tests from choices by position in the declaration.
     struct TagRead {
@@ -162,6 +165,7 @@ private:
     std::string fingerprint_{"none"};
     std::map<std::string, std::map<std::string, std::vector<std::string>>> tags_;
     std::map<std::string, std::map<std::string, std::vector<std::string>>> ordered_tags_;
+    std::map<std::string, std::set<std::string, std::less<>>, std::less<>> optional_calls_;
     std::map<std::string, std::map<std::string, std::string>> resources_;
     std::map<std::string, std::map<std::string, std::string>> external_files_;
     std::map<std::string, std::set<std::string, std::less<>>, std::less<>> external_ids_;

@@ -1205,7 +1205,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         if (packs->has_vanilla() && (!options.packs.empty() || !options.numbered.empty())) {
             auto sent = project_pack_registries(bundle.protocol, *packs, out.registries,
                 out.dialogs ? std::span<const std::byte>(out.dialogs->packet) : std::span<const std::byte>{},
-                out.dialogs && out.dialogs->extended);
+                out.dialogs ? std::span<const std::byte>(out.dialogs->shared) : std::span<const std::byte>{});
             if (sent) out.pack_registries = std::make_shared<const PackRegistries>(std::move(*sent));
             else {
                 // Without definitions only the game's own entries can be sent.
