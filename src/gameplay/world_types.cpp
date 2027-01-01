@@ -5310,6 +5310,7 @@ bool Entity::supports_cart(const contracts::VersionBundle& bundle) const {
     if (!c) return true;
     if (!bundle.rules || bundle.rules->id != contracts::portal_rules ||
         (bundle.protocol != 769 && bundle.protocol != 772) || !c->valid() ||
+        (c->cage && !c->cage->fits(bundle.protocol)) ||
         (!c->name.empty() && c->name.protocol() != bundle.protocol)) return false;
     if (const auto* program = std::get_if<contracts::CommandCart>(&c->device);
         program && !command_cell::valid_memory(*program->program, bundle.protocol)) return false;

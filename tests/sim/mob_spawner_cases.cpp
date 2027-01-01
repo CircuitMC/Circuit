@@ -103,6 +103,37 @@ CIRCUIT_TEST("cat cages require bright grass but do not require hostile difficul
     }
 }
 
+CIRCUIT_TEST("a strider cage can place its creature in the lava itself") {
+    // Pin the feet to the lava layer of the recorded Nether field.
+    // A successful attempt one block higher would only test air.
+    constexpr auto nether = DimensionId::the_nether;
+    constexpr BlockPos pos{8, 65, 8};
+    constexpr Vec3 feet{10.5, 64., 8.5};
+    const PlayerPresence near{user.player, {8.5, 64., 2.5}};
+    for (auto game : versions) for (bool covered : {false, true}) {
+        Rack w(game, nether);
+        auto set = configure(EntityKind::strider, pos);
+        circuit::contracts::cage_plan::Plan plan;
+        plan.current.creature.id = "minecraft:strider";
+        plan.current.creature.position = feet;
+        set.plan = circuit::contracts::cage_plan::Record(std::move(plan));
+        std::vector<CommandBody> input{near, place({10, 63, 8}, blocks::stone()), place({10, 64, 8}, lava_source())};
+        if (covered) {
+            input.push_back(place({10, 65, 8}, lava_source()));
+            input.push_back(place({10, 66, 8}, blocks::stone()));
+        }
+        input.push_back(set);
+        const auto result = w.step(std::move(input));
+        const auto& actors = result.level(nether).entities;
+        const auto* box = block_entity_at(result, pos, nether);
+        require(box && box->spawner && actors.size() == (covered ? 0u : 1u) &&
+                box->spawner->delay == (covered ? 0 : 40),
+                "the first cell above the lava must be air");
+        if (!covered) require(actors.front().kind == EntityKind::strider && actors.front().position == feet,
+                              "born in lava on peaceful");
+    }
+}
+
 CIRCUIT_TEST("mob spawners count only the exact target whose bounds enter the inflated cage") {
     for (auto game : versions) {
         Rack w(game, surface);

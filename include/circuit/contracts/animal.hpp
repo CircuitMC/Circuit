@@ -95,6 +95,9 @@ struct PassiveSpawner {
           activation_range(reach), spawn_range(radius) {}
 
     [[nodiscard]] constexpr bool extended() const noexcept { return mob != SpawnerMob::none; }
+    [[nodiscard]] constexpr bool fits(std::int32_t protocol) const noexcept {
+        return mob != SpawnerMob::happy_ghast || protocol == 772;
+    }
     [[nodiscard]] constexpr bool spider() const noexcept {
         return mob == SpawnerMob::spider || mob == SpawnerMob::cave_spider;
     }

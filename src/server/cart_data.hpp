@@ -84,7 +84,7 @@ inline std::optional<Cage> cage(const Tag& tag, int protocol) {
     }
     auto probe = c;
     if (!probe.code()) probe.species = contracts::AnimalSpecies::pig;
-    if (!probe.valid()) return {};
+    if (!probe.valid() || !probe.fits(protocol)) return {};
     return c;
 }
 

@@ -113,7 +113,7 @@ bool monster_floor(BlockState state, std::string_view release) {
 }
 
 bool spawn_space(RuleContext& ctx, const physics::Aabb& box, bool wet,
-                 std::span<const std::uint32_t> avoided) {
+                 std::span<const std::uint32_t> avoided, bool allow_lava) {
     const auto shape = ctx.world();
     if (box.min_y < shape.min_y || box.max_y > shape.min_y + shape.height) return false;
     const auto release = ctx.bundle().schema.content_release;
@@ -131,7 +131,8 @@ bool spawn_space(RuleContext& ctx, const physics::Aabb& box, bool wet,
                         if (const auto block = registry::block_of(*raw);
                             block && std::ranges::binary_search(avoided, *block)) return false;
                 }
-                if (y + 1 > box.min_y && (is_lava(cell) || (!wet && detail::holds_water_fluid(cell)))) return false;
+                if (y + 1 > box.min_y && ((!allow_lava && is_lava(cell)) || (!wet && detail::holds_water_fluid(cell))))
+                    return false;
                 for (const auto& b : physics::collision_boxes(cell, release))
                     if (box.intersects({x + b.min_x, y + b.min_y, z + b.min_z,
                                         x + b.max_x, y + b.max_y, z + b.max_z})) return false;
