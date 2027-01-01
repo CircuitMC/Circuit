@@ -62,6 +62,7 @@ The next scenes speak the protocol directly (`probekit/bare.py`), which needs th
 | `join/inputs` | The answer to some 180 unusual packets each from an operator and another player, and to damaged frames | 5 |
 | `seen/particles` | Every particle with options, as bytes, and the errors of missing or wrong options | 3 |
 | `seen/sessions seen/rare` | Every packet of an ordinary session of two players, and when the rarest packets come | 4, 3 |
+| `seen/locks` | The lock of the difficulty across restarts with the same and another difficulty in the properties | 2 |
 
 ## Reading the evidence
 
