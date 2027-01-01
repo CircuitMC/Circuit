@@ -383,8 +383,15 @@ class CircuitServer(Server):
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"builtin-pack={pack}\n" for pack in self.builtin)
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")
+        # The prompt and the hash go through a file like the official one: its reader, too, goes on without a broken value.
+        offered = {key: wanted[key] for key in ("resource-pack", "resource-pack-id", "resource-pack-prompt", "resource-pack-sha1") if key in wanted}
+        official = []
+        if "resource-pack-prompt" in offered or "resource-pack-sha1" in offered:
+            file = self.directory / "server.properties"
+            file.write_text("".join(f"{key}={value}\n" for key, value in offered.items()), encoding="utf-8")
+            official = ["--properties", str(file)]
         try:
-            self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle,
+            self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle, *official,
                          "--world", str(self.world), "--config", str(config)], r"^Serving ", 300)
         except ProbeError:
             # It says so when it does not accept a world or a data pack; a crash says nothing of the kind.
