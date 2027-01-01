@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Storm ramps, dimension changes, saved timers and the next natural transition",
+  "families": ["V06", "V07", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2, "simulation-distance": 3}},
+  "rules": {"mob_spawning": false, "weather_cycle": true, "random_tick_speed": 0}
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Delayed mining and sign edits under changed authority, bucket use at spawn",
+  "families": ["V31", "V11", "V12"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "operators": {}, "properties":{"spawn-protection": 5}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

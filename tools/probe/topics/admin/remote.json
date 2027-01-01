@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Loopback RCON replies, large Unicode output and operator broadcasts",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {}
+}

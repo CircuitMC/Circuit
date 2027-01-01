@@ -45,6 +45,12 @@ def offline_uuid(name):
     return str(uuid.UUID(bytes=bytes(raw)))
 
 
+def operators(settings):
+    levels = {OPERATOR: 4, **settings.get("operators", {})}
+    return json.dumps([{"uuid": offline_uuid(name), "name": name, "level": level, "bypassesPlayerLimit": False}
+                       for name, level in levels.items()])
+
+
 def file_hash(path, kind="sha256"):
     digest = hashlib.new(kind)
     with open(path, "rb") as handle:
@@ -73,12 +79,16 @@ class Server:
     def __init__(self, version, work, world=None, seed=0, port=None, modules=None):
         self.version, self.seed, self.modules = version, seed, modules
         self.settings = dict(world or {})
+        # Several probes restart with different properties. Keep the definition reusable.
+        if "properties" in self.settings:
+            self.settings["properties"] = dict(self.settings["properties"])
         self.port = port or free_port()
         self.directory = Path(work).resolve()
         if self.directory.exists():
             raise ProbeError(f"{self.directory} already exists")
         self.directory.mkdir(parents=True)
         self.world = self.directory / "world"
+        self.client_origin = time.time_ns() // 1_000_000
         self.process, self.lines, self.marks, self.clients = None, [], 0, []
         self.changed = threading.Condition()
 
@@ -267,8 +277,7 @@ class OfficialServer(Server):
         write("eula.txt", "eula=true\n")
         plain = lambda value: str(value).lower() if isinstance(value, bool) else value
         write("server.properties", "".join(f"{key}={plain(value)}\n" for key, value in self.properties().items()))
-        write("ops.json", json.dumps([{"uuid": offline_uuid(OPERATOR), "name": OPERATOR, "level": 4,
-                                       "bypassesPlayerLimit": False}]))
+        write("ops.json", operators(self.settings))
         self.cache.mkdir(parents=True, exist_ok=True)
         self.launch([self.java, f"-Xmx{self.memory}", f"-DbundlerRepoDir={self.cache / self.identity}", "-jar",
                      str(self.jar), "nogui"], r"\]: Done \(", 900)
@@ -326,7 +335,6 @@ class CircuitServer(Server):
 
     def __init__(self, version, work, binary, jar, builtin=None, **options):
         super().__init__(version, work, **options)
-        self.builtin = builtin
         self.binary, self.jar = Path(binary).resolve(), jar
         self.builtin = builtin
         if version.circuit_bundle is None:
@@ -340,6 +348,7 @@ class CircuitServer(Server):
         self.errors = message_pattern(self.language)
 
     def start(self):
+        self.operator = None
         flat = self.settings.get("flat", FLAT)
         wanted = self.settings.get("properties", {})
         lines = {
@@ -351,18 +360,20 @@ class CircuitServer(Server):
         }
         if self.builtin:
             lines["builtin-pack"] = self.builtin
-        if "difficulty" in wanted:
-            lines["difficulty"] = wanted["difficulty"]
-        if "allow-flight" in wanted:
-            lines["allow-flight"] = str(wanted["allow-flight"]).lower()
-        for key in ("difficulty", "spawn-monsters", "spawn-water-ambient", "experimental-passive-spawning", "generate-structures"):
+        if "operators" in self.settings:
+            # Local commands give everyone level four and disable spawn protection.
+            lines["allow-local-commands"] = "false"
+            self.world.mkdir(exist_ok=True)
+            (self.world / "ops.json").write_text(operators(self.settings), encoding="utf-8")
+        for key in ("difficulty", "view-distance", "simulation-distance", "allow-nether", "allow-flight", "hardcore", "enable-command-block", "max-players",
+                    "spawn-monsters", "spawn-water-ambient", "experimental-passive-spawning", "generate-structures", "accepts-transfers",
+                    "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level",
+                    "enable-query", "query.port", "hide-online-players", "require-resource-pack"):
             if key in wanted:
                 lines[key] = str(wanted[key]).lower()
-        for key in ("difficulty", "view-distance", "simulation-distance", "allow-nether"):
+        for key in ("resource-pack", "resource-pack-id", "bug-report-link"):
             if key in wanted:
-                lines[key] = str(wanted[key]).lower()
-        if self.builtin:
-            lines["builtin-pack"] = self.builtin
+                lines[key] = wanted[key]
         if wanted.get("level-type") == "minecraft:normal":
             reports = self.version.jar_variable.replace("VANILLA_JAR", "BIOME_REPORTS")
             if not os.environ.get(reports):
@@ -438,18 +449,26 @@ class CircuitServer(Server):
         """Chat overtakes what an earlier packet does to the world. So first the client's packets have to be
         handled, then two ticks have to pass."""
         early = f"{mark.removesuffix('-end')}-early"
-        client.send("chat_command", command=f"say {early}")
+        sender = client
+        if "operators" in self.settings and client is not self.operator:
+            client.request(op="settle")
+            sender = self._operator()
+        sender.send("chat_command", command=f"say {early}")
         client.until(early)
         if not self.frozen:
             self._reach(self.game_time() + 2, 60)
-        client.send("chat_command", command=f"say {mark}")
+        sender.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
         if self.builtin:
             raise Unsupported("Circuit cannot combine external packs with a built-in experiment")
+        root = self.directory / "packs" / name
+        if root in self.packs:
+            write_pack(root, name, self.version, files)
+            return
         if self.process:
             raise Unsupported("a data pack installed while the server runs")
-        self.packs.append(write_pack(self.directory / "packs" / name, name, self.version, files))
+        self.packs.append(write_pack(root, name, self.version, files))
 
     def reload(self):
         raise Unsupported("reload")

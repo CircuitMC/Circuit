@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Two-minute tab latency and keep-alives in play and during known pack selection",
+  "families": ["V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {"mob_spawning": false}
+}

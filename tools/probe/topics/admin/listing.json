@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Status icon, Query basic and full status, consent and hidden names",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {}
+}

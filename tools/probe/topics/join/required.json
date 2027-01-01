@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Timeouts and refusal text while waiting for a required resource pack",
+  "families": ["V04", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2, "resource-pack": "https://example.invalid/offer.zip", "resource-pack-id": "00000007-0000-0000-0000-000000000001", "require-resource-pack": true, "bug-report-link": "https://example.invalid/report"}},
+  "rules": {}
+}

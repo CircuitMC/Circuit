@@ -61,9 +61,6 @@ class Settings:
         if len(packs) > 1 or any(pack not in version.feature_packs for pack in packs):
             raise Unsupported("Circuit needs one known built-in experiment")
         return CircuitServer(version, directory, self.circuit, jar, builtin=packs[0] if packs else None, **options)
-        if len(packs) > 1:
-            raise Unsupported("Circuit accepts one built-in experiment per world")
-        return CircuitServer(version, directory, self.circuit, jar, builtin=next(iter(packs), None), **options)
 
 
 def describe(probe, version, kind):

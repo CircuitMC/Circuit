@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Player orientation and adjacent power in all three command block modes",
+  "families": ["V31", "V14"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 15, 15], "properties":{"enable-command-block": true}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

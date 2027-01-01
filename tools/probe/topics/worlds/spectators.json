@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Lone spectator tickets, delivered columns and hardcore respawn",
+  "families": ["V05", "V22", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"hardcore": true, "view-distance": 2}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0}
+}

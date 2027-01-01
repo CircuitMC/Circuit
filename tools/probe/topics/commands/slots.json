@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which player slot horse.3 addresses and how storage fractions round",
+  "families": ["V25", "V30", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Natural night spawns and equipment in newly visited columns by difficulty and day",
+  "families": ["V27", "V23", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 5, "simulation-distance": 5, "spawn-monsters": true}},
+  "rules": {"daylight_cycle": false, "weather_cycle": false, "spawn_chunk_radius": 0, "mob_loot": false, "random_tick_speed": 0}
+}

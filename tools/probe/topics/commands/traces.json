@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Nested debug function trace files and messages at permission level three",
+  "families": ["V30", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 15, 15], "operators": {}, "properties":{"op-permission-level": 3}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

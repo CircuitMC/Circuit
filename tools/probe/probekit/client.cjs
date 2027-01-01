@@ -12,6 +12,8 @@ const start = JSON.parse(process.argv[2])
 const out = fs.openSync(start.record, 'w')
 const quiet = new Set(start.quiet)
 let n = 0
+const epoch = process.hrtime.bigint()
+const offset = start.timed ? Date.now() - start.origin : 0
 let entity = null
 let place = null
 let respawn = false
@@ -23,13 +25,39 @@ const plain = (key, value) => {
   if (value && value.type === 'Buffer' && Array.isArray(value.data)) return 'hex:' + Buffer.from(value.data).toString('hex')
   return value
 }
-const write = (kind, packet, params) => fs.writeSync(out, JSON.stringify([++n, kind, packet, params], plain) + '\n')
+const stamp = () => start.timed ? offset + Number((process.hrtime.bigint() - epoch) / 1000000n) : ++n
+const write = (kind, packet, params) => fs.writeSync(out, JSON.stringify([stamp(), kind, packet, params], plain) + '\n')
 const reply = (record) => process.stdout.write(JSON.stringify(record, plain) + '\n')
 
 const client = mc.createClient({
   host: start.host, port: start.port, username: start.name, version: start.version,
-  auth: 'offline', hideErrors: true, checkTimeoutInterval: 900000
+  auth: 'offline', hideErrors: true, checkTimeoutInterval: 900000,
+  ...(start.heartbeat ? { keepAlive: false } : {})
 })
+
+// Hold login start for replacement timing, or the final configuration acknowledgement
+// while admission policy changes. Only the latter switches encoder before release.
+let release
+if (start.hold || start.selection || start.pack || start.deferSelection || start.transfer) {
+  const send = client.write.bind(client)
+  client.write = (packet, params) => {
+    if (start.transfer && packet === 'set_protocol') {
+      const handshake = { ...params, nextState: 3 }
+      write('tx', packet, handshake)
+      return send(packet, handshake)
+    }
+    if ((start.selection || start.deferSelection) && ['select_known_packs', 'known_packs'].includes(packet)) {
+      if (start.deferSelection) return write('status', 'waiting', packet)
+      write('tx', 'select_known_packs', start.selection)
+      return client.writeRaw(Buffer.from(start.selection, 'hex'))
+    }
+    if (start.pack && packet.includes('resource_pack')) return
+    if (packet !== start.hold) return send(packet, params)
+    release = packet === 'login_start' ? () => send(packet, params) : () => client.writeRaw(Buffer.from([start.finish]))
+    write('status', 'held', packet)
+    reply({ ok: 'held' })
+  }
+}
 
 client.on('packet', (params, meta) => {
   const play = meta.state === 'play'
@@ -47,6 +75,25 @@ client.on('packet', (params, meta) => {
     return
   }
   if (!quiet.has(meta.name)) write('rx', (play ? '' : meta.state + ':') + meta.name, params)
+  if (start.pack && meta.name.includes('resource_pack') && !/remove|pop/.test(meta.name)) {
+    for (const packet of start.pack) {
+      write('tx', 'resource_pack', packet)
+      client.writeRaw(Buffer.from(packet, 'hex'))
+    }
+  }
+  if (start.heartbeat && meta.name === 'keep_alive') {
+    const { delay, mode } = start.heartbeat
+    if (mode === 'missing') return
+    const answer = () => {
+      const fields = mode === 'wrong' ? { [Object.keys(params)[0]]: 0n } : params
+      write('tx', 'keep_alive', fields)
+      client.write('keep_alive', fields)
+    }
+    setTimeout(() => {
+      answer()
+      if (mode === 'duplicate') answer()
+    }, delay)
+  }
 })
 client.on('login', () => {
   if (joined) return
@@ -78,6 +125,11 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
         write('tx', packet, params)
         client.write(packet, params)
       }
+    } else if (request.op === 'release' && release) {
+      write('tx', start.hold, {})
+      release()
+      release = undefined
+      return // the reply is joined or end
     } else if (request.op === 'raw') {
       client.writeRaw(Buffer.from(request.hex, 'hex'))
     } else if (request.op === 'settle') { // a question that the game thread answers after everything sent before it

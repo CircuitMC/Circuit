@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Who counts for sleep and what interrupts the last two turns",
+  "families": ["V22", "V31"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties":{"function-permission-level": 3}},
+  "rules": {"mob_spawning": false, "daylight_cycle": true, "weather_cycle": true, "random_tick_speed": 0}
+}

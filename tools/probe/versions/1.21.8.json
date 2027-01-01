@@ -32,7 +32,8 @@
     "item": "components",
     "enchantments": "direct",
     "sneaking": "player_input",
-    "window_click_carried": "optional_hash"
+    "window_click_carried": "optional_hash",
+    "turtle_nest": "vector"
   },
   "names": {
     "rule": {
@@ -99,6 +100,21 @@
       "move": "21",
       "paddle": "22",
       "input": "2a"
+    },
+    "configuration_input": {
+      "finish_configuration": 3,
+      "select_known_packs": 7,
+      "resource_pack": 6
+    },
+    "play_input": {
+      "custom_payload": 21,
+      "place_recipe": 38,
+      "rename_item": 47,
+      "jigsaw_generate": 26,
+      "custom_click_action": 65,
+      "sign_update": 59,
+      "client_information": 13,
+      "player_abilities": 39
     }
   },
   "capabilities": {
@@ -123,6 +139,11 @@
     "painting_variant_component": true,
     "wolf_voices": true,
     "saddle_slot": true,
-    "dried_ghast": true
+    "dried_ghast": true,
+    "game_tests": true,
+    "waypoints": true,
+    "dialogs": true,
+    "datapack_create": true,
+    "trim_provider": true
   }
 }

@@ -18,6 +18,10 @@ python3 tools/probe/probe.py table --format markdown                           #
 Select probes by id, `--topic`, `--family` or `--version`. The tool needs Python 3.12, Java for official servers, and Node with `minecraft-protocol` for clients. You supply the jars. The tool checks their SHA-1, downloads nothing, and keeps jars, worlds, logs, reports and recordings out of the repository. Recordings go to `.local/probe` or `CIRCUIT_PROBE_RECORDINGS`.
 
 The [survival recording guide](SCENES.md) lists independent commands, durations and controls for travel, vehicles, chunks, ghasts, experiment packs and structure loot.
+The [player scene guide](PLAYER_SCENES.md) gives recording commands, sampling plans and
+remaining evidence gaps for screens, scores, world rules, viewers, joins, chat, administration,
+command blocks and commands. The `scenes` table in `capabilities.json` groups those probes
+for the Python dry run. Each probe still selects versions through its own `requires` list.
 
 ## Results
 

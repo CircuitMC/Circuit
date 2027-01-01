@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Late viewers of beams, tongues and Wither targets, followed by target removal",
+  "families": ["V32", "V26"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 175, 15], "properties":{"view-distance": 2}},
+  "rules": {"mob_spawning": false, "mob_griefing": false, "mob_loot": false, "daylight_cycle": false}
+}
