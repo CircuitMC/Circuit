@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import Path
+import json
 import re
 
 
@@ -113,6 +114,11 @@ def exchanges(root, release):
 
     # A separately checked store discrepancy has no '-' prefix in the recording.
     source = (root / "tests/view/command_exchange.hpp").read_text()
+    # The two C++ lists contain quoted command strings, including escaped SNBT.
+    exact = {}
+    for topic, label in (("life", "witch_replies"), ("irep", "loot_replies")):
+        commands = section(source, label + r'\[\]\{(.*?)\};', topic + " replies now compared")
+        exact[f"{topic}-{release}"] = set(json.loads("[" + commands + "]"))
     exception = re.search(r'bool open_roll = (.*?);\s*if \(gap \|\| open_roll\)', source, re.S)
     extra = None
     if exception and f'"clone2-{release}"' in exception[1]:
@@ -136,7 +142,8 @@ def exchanges(root, release):
                 continue
             command = line[2:].partition(" ")[2] if line[0] == "%" else line[2:]
             key = command.split()[0].removeprefix("minecraft:")
-            if line.startswith(("-", "%-")):
+            compared = line.startswith("- ") and command in exact.get(name, ())
+            if line.startswith(("-", "%-")) and not compared:
                 marked.append(f"{name}:{number} {line}")
                 if key == "loot" and "minecraft:blocks/" in command:
                     block_loot.append(marked[-1])

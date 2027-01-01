@@ -42,7 +42,19 @@ CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release
         const auto written = anvil::write_block_data(bundle, {}, block, *read);
         require(written && *written->find("SpawnData")->find("custom_spawn_rules") == limits,
                 "both the values and their tag types survive export");
-        saved.set("SpawnData", circuit::server::spawner_candidate(read->plan->current));
+        // Build the previous Circuit format independently of the current
+        // writer. Even a constant used to carry both endpoints.
+        const auto range = [](int low, int high) {
+            auto tag = Tag::compound();
+            tag.set("min_inclusive", Tag::int_(low));
+            tag.set("max_inclusive", Tag::int_(high));
+            return tag;
+        };
+        auto old = Tag::compound();
+        old.set("block_light_limit", range(3, 3));
+        old.set("sky_light_limit", range(0, 7));
+        data.set("custom_spawn_rules", std::move(old));
+        saved.set("SpawnData", std::move(data));
         require(anvil::read_block_data(bundle, {}, block, saved) == read, "older Circuit compound limits still load");
         saved.set("Delay", Tag::int_(50));
         require(!anvil::read_block_data(bundle, {}, block, saved), "the clock still requires shorts");

@@ -247,7 +247,10 @@ CIRCUIT_TEST("a witch keeps both tags of the villager struck by lightning") {
         f.open(state);
         f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}});
         require(of_kind(f.trace, TraceKind::resident_conversion).empty(), "no cure or infection");
-        for (int tick = 0; tick < 10; ++tick) state = f.saved_step();
+        for (int tick = 0; tick < 10; ++tick) {
+            state = f.saved_step();
+            require(of_kind(f.trace, TraceKind::resident_conversion).empty(), "no cure or infection");
+        }
         const auto& bodies = state.overworld().entities;
         require(std::ranges::count(bodies, EntityKind::witch, &Entity::kind) == 1 &&
                 std::ranges::none_of(bodies, [](const Entity& e) { return e.kind == EntityKind::villager; }), game);

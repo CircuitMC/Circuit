@@ -12,6 +12,7 @@
 #include "../../src/view/command_help.hpp"
 #include "../../src/view/suggestions.hpp"
 #include <circuit/gameplay/scoreboard.hpp>
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <map>
@@ -400,17 +401,28 @@ inline void replay(Server& server, const std::string& name) {
     std::string failures;
     int compared{}, failed{}, ordinal{};
     std::optional<long long> clock[2];
+    // The recorded replacements, follow-up modification and legacy hand
+    // readback now require exact replies despite the original gap marks.
+    constexpr std::string_view loot_replies[]{
+        "loot replace entity @e[tag=z] weapon loot minecraft:gameplay/sniffer_digging",
+        "loot replace entity @e[tag=z] weapon loot minecraft:blocks/dirt",
+        "loot replace entity @e[tag=c] container.0 5 loot minecraft:blocks/stone",
+        "item modify entity @e[tag=z] weapon {function:\"set_count\",count:7}",
+        "data get entity @e[tag=z,limit=1] HandItems"
+    };
+    // Both life recordings mark these as differences. Require the recorded
+    // replies now that lightning converts the villager with its tags.
+    constexpr std::string_view witch_replies[]{
+        "execute if entity @e[type=witch]", "tag @e[type=witch,limit=1] list"
+    };
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
         const auto text = lines[i].substr(2);
-        // Keep the recorder's original gap marks. These exchanges now
-        // require exact agreement with the recorded replies, including the
-        // follow-up modification and the legacy hand readback.
         const bool loot_reply = (name == "irep-1.21.4" || name == "irep-1.21.8") &&
-            (text.starts_with("loot replace entity ") ||
-             text == "item modify entity @e[tag=z] weapon {function:\"set_count\",count:7}" ||
-             text == "data get entity @e[tag=z,limit=1] HandItems");
-        const bool gap = !loot_reply && (kind == '-' || lines[i].starts_with("%-"));
+                                std::ranges::contains(loot_replies, text);
+        const bool converted = (name == "life-1.21.4" || name == "life-1.21.8") &&
+                               std::ranges::contains(witch_replies, text);
+        const bool gap = (kind == '-' && !loot_reply && !converted) || lines[i].starts_with("%-");
         ++i;
         if (kind == '$') {
             require(bool(server.edit_pack), "fixture requires editable packs");

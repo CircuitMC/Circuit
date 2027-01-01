@@ -686,7 +686,7 @@ void set_blocks(const char* release) {
         return text;
     };
     const auto& tables = *protocol::ContentTables::for_protocol(h.bundle.protocol);
-    std::size_t compared{}, wrong{};
+    std::size_t compared{}, wrong{}, hearts{};
     std::string report;
     for (const auto& [scene, cells] : scenery)
         for (std::uint16_t i = 0; i < gameplay::registry::block_count(); ++i) {
@@ -717,6 +717,14 @@ void set_blocks(const char* release) {
             h.out.flush();
             const auto found = wanted.find({scene, name});
             const auto want = found == wanted.end() ? told(BlockState::registered(block.default_state)) : found->second.first;
+            if (name == "creaking_heart") {
+                // setting.txt omits defaults. Check the release's state independently
+                // against the upright heart in placement/placement-*.txt.
+                require(want == (h.bundle.protocol == 769 ? "creaking_heart[active=false,axis=y,natural=false]"
+                                                          : "creaking_heart[axis=y,creaking_heart_state=uprooted,natural=false]"),
+                        "the heart default for this release");
+                ++hearts;
+            }
             const auto differences = [&] {
                 std::string bad;
                 const auto state = [&](BlockPos by) { return told(h.engine->block(level, scenes::offset(target, by)).value()); };
@@ -739,6 +747,7 @@ void set_blocks(const char* release) {
             if (!bad.empty()) ++wrong, report += std::format("\n{} {} {}{}", release, name, scene, bad);
         }
     require(compared > 0, "blocks to set");
+    if (!std::getenv("CIRCUIT_CLICK")) require(hearts == scenery.size(), "one creaking heart per setblock scene");
     require(!wrong, std::format("{} of {} blocks differ{}", wrong, compared, report));
 }
 CIRCUIT_TEST("/setblock joins every block to its neighbors as on the official 1.21.4 server") { set_blocks("1.21.4"); }
