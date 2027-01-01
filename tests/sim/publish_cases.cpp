@@ -129,6 +129,40 @@ CIRCUIT_TEST("publishing a hopper clock retains independent slots and the start 
     publish(7, 0, blocks::air()); // audit the retained image
 }
 
+CIRCUIT_TEST("scheduled ticks and torch history keep their live order without saving permutations") {
+    ColumnStore store({-64, 384});
+    store.set_levels({}, {31, 31}, 1, [] {});
+    for (int x = 0; x < 3; ++x)
+        store.schedule(TickList::block, {{x, 0, 1}, BlockType::repeater, 80, 0, static_cast<std::uint64_t>(x)});
+    auto& data = *store.payload({});
+    data.turn_offs = {{{1, 1, 1}, 1}, {{2, 1, 1}, 1}};
+    store.track(1, true);
+    const auto publish = [&](Tick now, bool dirty) {
+        Published out;
+        store.publish(now, out);
+        require(out.dirty.columns.size() == (dirty ? 1u : 0u), "only a change of contents needs saving");
+        Published idle;
+        store.publish(now + 1, idle); // the audit checks the exact stored order
+        require(idle.dirty.columns.empty(), "the image is current");
+    };
+    store.touch({});
+    std::swap(data.ticks[0][1], data.ticks[0][2]); // the head and drain order stay the same
+    std::ranges::reverse(data.turn_offs);
+    publish(2, false);
+    store.touch({});
+    data.turn_offs.front().second = 4;
+    publish(4, true);
+    store.touch({});
+    data.ticks[0][1].due = 81;
+    publish(6, true);
+    store.schedule(TickList::fluid, {{4, 0, 1}, BlockType::water, 90, 0, 3});
+    std::ranges::reverse(data.turn_offs);
+    publish(8, true);
+    const auto drained = store.drain(TickList::block, 80, 3);
+    require(drained.size() == 2 && drained[0].suborder == 0 && drained[1].suborder == 1, "the live heap drains in order");
+    publish(80, true);
+}
+
 CIRCUIT_TEST("an unloaded column changed before its dirty mark is refused by the audit") {
     const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
     const auto before = furnished(bundle, false);

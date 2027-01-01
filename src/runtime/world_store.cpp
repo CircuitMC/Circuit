@@ -903,19 +903,20 @@ std::vector<const gameplay::Entity*> sorted_entities(const ColumnStore::Entities
     return out;
 }
 
-// A heap can hold the same ticks in another order.
-bool same_ticks(std::vector<ScheduledTick> a, std::vector<ScheduledTick> b) {
-    if (a == b) return true;
-    if (a.size() != b.size()) return false;
-    std::ranges::sort(a, gameplay::tick_before);
-    std::ranges::sort(b, gameplay::tick_before);
-    return a == b;
-}
-
-bool same_turn_offs(gameplay::TurnOffs a, gameplay::TurnOffs b) {
-    std::ranges::sort(a);
-    std::ranges::sort(b);
-    return a == b;
+// Heap order and the order of torch turn-offs are immaterial to a save.
+// Only sort when a permutation could keep the column clean. The audit
+// still needs the live order in the image, even for a dirty column.
+template <class T, class Less>
+void reconcile_order(std::vector<T>& image, const std::vector<T>& live, Less less, bool& dirty) {
+    if (image == live) return;
+    if (image.size() != live.size()) dirty = true;
+    if (!dirty) {
+        auto sorted = live;
+        std::ranges::sort(sorted, less);
+        std::ranges::sort(image, less);
+        dirty = image != sorted;
+    }
+    image = live;
 }
 } // namespace
 
@@ -1138,14 +1139,9 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
     const auto& rest = data ? *data : none;
     for (std::size_t i = 0; i < rest.ticks.size(); ++i) {
         out.work.records += std::max(rest.ticks[i].size(), image.ticks[i].size());
-        if (image.ticks[i] == rest.ticks[i]) continue;
-        dirty |= !same_ticks(image.ticks[i], rest.ticks[i]);
-        image.ticks[i] = rest.ticks[i];
+        reconcile_order(image.ticks[i], rest.ticks[i], gameplay::tick_before, dirty);
     }
-    if (image.turn_offs != rest.turn_offs) {
-        dirty |= !same_turn_offs(image.turn_offs, rest.turn_offs);
-        image.turn_offs = rest.turn_offs;
-    }
+    reconcile_order(image.turn_offs, rest.turn_offs, std::ranges::less{}, dirty);
 
     if (dirty) out.dirty.columns.push_back({dimension_, pos});
     // Most timer and inventory changes need no separate start-of-tick
