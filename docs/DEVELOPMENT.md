@@ -231,6 +231,8 @@ The real client needs a display. In development it logs in with an offline name;
 
 Both clients use the official server and client under the Minecraft EULA. Like the trace harness, they stay outside this repository.
 
+[Campaigns](../tools/campaign/README.md) play through a real server with protocol clients: from the first tree to the dragon and the wither, a crowd in three dimensions, and farms over several days. Each ends with a judgement of the world, memory, tick times and faults. `campaign.py run short` takes about a minute.
+
 ## Source and documentation boundaries
 
 Commit ordinary source, tests, build files, license material, and public guides normally. The [roadmap](../TODO.md) gives the order of the restructuring.

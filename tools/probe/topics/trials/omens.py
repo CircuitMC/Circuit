@@ -30,7 +30,7 @@ def run(context):
 
     def one(level, cooldown, low):
         watch.clear("?data remove storage watch:log sweep", "?effect clear alice", "?clear alice",
-                    "effect give alice resistance infinite 4 true", "tp alice 8.5 -60 11.5",
+                    "?effect give alice resistance infinite 4 true", "tp alice 8.5 -60 11.5",
                     "?fill 1 -60 1 15 -52 15 air", "?fill 1 -61 1 15 -61 15 stone",
                     f"fill 1 {-57 if low else -52} 1 15 {-57 if low else -52} 15 stone",
                     f"setblock 8 -60 8 {CAGE}")

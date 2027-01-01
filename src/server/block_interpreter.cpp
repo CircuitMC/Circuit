@@ -54,11 +54,12 @@ using protocol::nbt::Tag;
 // bounded by the active level and the already loaded columns.
 class ScheduledReads final : public runtime::Engine {
     gameplay::RuleContext& ctx;
+    bool early;
     [[noreturn]] static void invalid() { throw std::logic_error("non-query operation during block command"); }
 public:
-    explicit ScheduledReads(gameplay::RuleContext& source) : ctx(source) {}
+    ScheduledReads(gameplay::RuleContext& source, bool early) : ctx(source), early(early) {}
     void advance(const std::vector<Command>&) override { invalid(); }
-    Tick time() const override { return ctx.now(); }
+    Tick time() const override { return ctx.now() - early; }
     const std::vector<TraceRecord>& trace() const override { invalid(); }
     gameplay::WorldDump dump() const override { invalid(); }
     runtime::Globals globals() const override { invalid(); }
@@ -633,7 +634,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     };
     const bool metered = from.script || command.contains("function");
     if (metered && !from.script && source.work.empty()) return exhausted(0, false);
-    ScheduledReads engine(world);
+    ScheduledReads engine(world, source.early);
     CommandQueue queue;
     const Roster roster(world);
     std::optional<CallFrame> user;
@@ -654,6 +655,8 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             }
             if (!names.empty()) {
                 report(view::command_feedback::function_schedule(names));
+                // The call counts as a command of its own, for a tag the call of each member.
+                if (!from.script && !name.starts_with('#') && script.steps) --script.steps;
                 // Only a returned value counts as a success.
                 const auto result = script.run(*lines, from.start);
                 if (script.cut) return exhausted(result && result->success);
@@ -993,8 +996,15 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
 } // namespace
 
 runtime::BlockInterpreter command_interpreter(const ServerData& data) {
-    return [&data, codecs = Codecs{}](BlockSource& source, const CommandMemory& memory) mutable {
+    runtime::BlockInterpreter result = [&data, codecs = Codecs{}](BlockSource& source, const CommandMemory& memory) mutable {
         return invoke(data, source, memory, codecs);
     };
+    const auto members = [&](const std::string& tag) {
+        const auto* list = data.packs ? data.packs->ordered_tag("function", tag) : nullptr;
+        return list && data.functions.lines("#" + tag) ? *list : std::vector<std::string>{};
+    };
+    result.on_load = members("minecraft:load");
+    result.on_tick = members("minecraft:tick");
+    return result;
 }
 } // namespace circuit::server

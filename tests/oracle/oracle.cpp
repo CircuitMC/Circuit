@@ -1319,6 +1319,8 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             }
         } else if (contracts::holds_alternative<contracts::LevelsStarted>(c.body)) {
             started_ = time_ - 1;
+            if (!interpreter_.on_load.empty())
+                (void)schedule_.add({static_cast<std::int64_t>(time_) - 1, true, "minecraft:load"}, true);
             restart_weather(weather_);
             for (auto& level : levels_)
                 for (auto& entry : level.entities) {
@@ -1445,6 +1447,14 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->command_program().run_command(command);
     }
     // Functions that find no work left in this tick wait for the next one.
+    if (!function_budget_.empty()) {
+        for (const auto& entry : runtime::detail::BlockProgramState::early_functions(schedule_, interpreter_, static_cast<std::int64_t>(time_))) {
+            if (function_budget_.empty()) break;
+            ctx_->use_level(DimensionId::overworld);
+            ctx_->begin_root(Phase::block_ticks, functions++);
+            ctx_->command_program().run_function(shared_spawn(), entry, true);
+        }
+    }
     while (!function_budget_.empty()) {
         const auto entry = schedule_.take_due(static_cast<std::int64_t>(time_));
         if (!entry) break;

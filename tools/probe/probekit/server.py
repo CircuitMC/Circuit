@@ -73,6 +73,12 @@ def _end_with_parent():
         pass
 
 
+def core(version):
+    """The answer of a client that knows the core pack of its release."""
+    words = [b"minecraft", b"core", version.client_version.encode()]
+    return bytes([version.name("configuration_input", "select_known_packs"), 1]) + b"".join(bytes([len(w)]) + w for w in words)
+
+
 class Server:
     kind = None
 
@@ -354,7 +360,8 @@ class CircuitServer(Server):
     def start(self):
         self.operator = None
         flat = self.settings.get("flat", FLAT)
-        wanted = self.settings.get("properties", {})
+        # "circuit" in the world of a scene replaces properties here alone: its superflat worlds have no End island.
+        wanted = self.settings.get("properties", {}) | self.settings.get("circuit", {})
         lines = {
             "online-mode": "false", "bind-address": "127.0.0.1", "port": self.port, "level-seed": self.seed,
             "level-type": "minecraft:flat", "generator-settings": json.dumps(flat, separators=(",", ":")),
@@ -400,7 +407,9 @@ class CircuitServer(Server):
 
     def _operator(self):
         if self.operator is None:
-            self.operator = self.join()
+            # A generated world is closed to a client without the core pack.
+            generated = self.settings.get("circuit", {}).get("level-type") == "minecraft:normal"
+            self.operator = self.join(**({"selection": core(self.version)} if generated else {}))
         return self.operator
 
     def answers(self, commands, timeout=300, asking=False):

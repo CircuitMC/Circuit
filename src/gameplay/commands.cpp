@@ -442,9 +442,7 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
         // The stand refreshes its bottles and checks for a changed
         // ingredient during its block entity tick.
         if (!deck && !pot && (ctx.bundle().rules->id != contracts::portal_rules ||
-            (be->kind != BlockType::chest && be->kind != BlockType::barrel && be->kind != BlockType::brewing_stand &&
-             be->kind != BlockType::furnace && be->kind != BlockType::chiseled_bookshelf) ||
-            be->kind != ctx.block(c.pos).type() || be->slots.size() != container_size(be->kind)))
+            !container_size(be->kind) || be->kind == BlockType::crafter || be->kind != ctx.block(c.pos).type() || be->slots.size() != container_size(be->kind)))
             return std::unexpected(ErrorCode::unsupported);
         if (after.empty() ? after != ItemStack{} :
             !valid_stack(after) ||

@@ -52,9 +52,13 @@ CIRCUIT_TEST("container assignment writes one chest half and preserves direct in
         const auto bow = named(items::bow, 1, "test", 7, bundle.protocol);
         const InsertItem write{left, 26, {items::apple, 4}, true};
         advance({insert(left, 26, items::apple, 2), write, write, insert(left, 26, items::apple, 3),
-                 InsertItem{right, 26, {items::arrow, 5}, true}, InsertItem{barrel, 0, bow, true}}, 5);
+                 InsertItem{right, 26, {items::arrow, 5}, true}, InsertItem{barrel, 0, bow, true},
+                 InsertItem{hopper, 4, {items::apple, 1}, true}}, 6);
         require(slot(left, 26) == ItemStack{items::apple, 7} && slot(right, 26) == ItemStack{items::arrow, 5} &&
                 slot(barrel, 0) == bow, "an assignment replaces the count while an insertion adds to it");
+        const auto* funnel = block_entity_at(state, hopper);
+        require(funnel && funnel->slots.size() == 5 && funnel->slots[4] == ItemStack{items::apple, 1},
+                "a hopper takes an item (commands/slot_blocks)");
         const InsertItem clear{left, 26, {}, true};
         advance({clear, clear, InsertItem{right, 26, bow, true}}, 2);
         require(slot(left, 26) == ItemStack{} && slot(right, 26) == bow && slot(barrel, 0) == bow,
@@ -62,7 +66,7 @@ CIRCUIT_TEST("container assignment writes one chest half and preserves direct in
         advance({InsertItem{right, 26, {items::bow, 2}, true},
                  InsertItem{right, 26, {items::apple, 1, 1}, true},
                  InsertItem{right, 26, named(items::bow, 1, "wrong", 0, bundle.protocol == 769 ? 772 : 769), true},
-                 InsertItem{hopper, 0, {items::apple, 1}, true},
+                 InsertItem{hopper, 5, {items::apple, 1}, true},
                  InsertItem{{13, 64, 6}, 0, {}, true}, InsertItem{{900000, 64, 6}, 0, {}, true},
                  insert(right, 26, items::apple, 3)}, 0, 7);
         require(slot(right, 26) == bow && slot(barrel, 0) == bow, "a refused command cannot remove the previous stack");

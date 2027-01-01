@@ -24,13 +24,13 @@ def run(context):
     server, alice = context.server, watch.players["alice"]
     owner = encounter.uuid(server, "alice")
     server.setup("gamemode spectator bob", "gamemode creative cara", "time set midnight",
-                 "attribute alice max_health base set 200", "tp alice 8.5 -60 5.5",
+                 encounter.robust(server, "alice", 200), "tp alice 8.5 -60 5.5",
                  "tp bob 8.5 -58 12.5", "tp cara 12.5 -60 8.5", "?fill 0 -61 0 23 -61 16 obsidian")
     server.step(65)
 
     def reset():
         watch.clear("?fill 4 -60 4 19 -55 13 air", "?clear alice", "?effect clear alice",
-                    "effect give alice instant_health 1 9", "tp alice 8.5 -60 6.5 0 0")
+                    "?effect give alice instant_health 1 9", "tp alice 8.5 -60 6.5 0 0")
 
     def armor(hp, shot, undead):
         reset()
@@ -41,7 +41,7 @@ def run(context):
         if shot == "melee":
             server.setup("item replace entity alice weapon.mainhand with diamond_sword")
             start = watch.take(15)
-            target = next((v["entityId"] for _, k, v in start["views"]["alice"]["events"]
+            target = next((v["entityId"] for _, k, v, *_ in start["views"]["alice"]["events"]
                            if k == "spawn_entity" and v["type"] == "wither"), None)
             if target is None:
                 raise encounter.ProbeError("boss not visible for melee")
@@ -61,7 +61,7 @@ def run(context):
     def targets(modes):
         reset()
         for name, mode, pos in zip(("alice", "bob", "cara"), modes, ("8.5 -60 2.5", "8.5 -60 14.5", "14.5 -60 8.5")):
-            server.setup(f"?gamemode {mode} {name}", f"tp {name} {pos}", f"effect give {name} resistance infinite 4 true")
+            server.setup(f"?gamemode {mode} {name}", f"tp {name} {pos}", f"?effect give {name} resistance infinite 4 true")
         server.setup("summon wither 8.5 -60 8.5")
         return watch.take(100)
 

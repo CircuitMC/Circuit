@@ -1,0 +1,71 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which blocks /item puts a stack into",
+  "families": [
+    "V31"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [],
+  "minutes": 1,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      0,
+      0,
+      15,
+      15
+    ]
+  },
+  "rules": {
+    "random_tick_speed": 0
+  },
+  "cases": [
+    {
+      "name": "hopper"
+    },
+    {
+      "name": "dispenser"
+    },
+    {
+      "name": "dropper"
+    },
+    {
+      "name": "shulker_box"
+    },
+    {
+      "name": "red_shulker_box"
+    },
+    {
+      "name": "crafter"
+    },
+    {
+      "name": "trapped_chest"
+    },
+    {
+      "name": "ender_chest"
+    },
+    {
+      "name": "campfire"
+    },
+    {
+      "name": "furnace"
+    },
+    {
+      "name": "smoker"
+    }
+  ],
+  "ask": [
+    "setblock 3 -60 3 air",
+    "setblock 3 -60 3 ${name}",
+    "item replace block 3 -60 3 container.0 with sugar_cane 5",
+    "data get block 3 -60 3 Items",
+    "item replace block 3 -60 3 container.4 with iron_ingot",
+    "data get block 3 -60 3 Items",
+    "item replace block 3 -60 3 container.0 with air",
+    "data get block 3 -60 3 Items",
+    "item replace block 3 -60 3 container.9 with stone"
+  ]
+}
