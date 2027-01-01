@@ -109,4 +109,3 @@ def run(context):
                       ("fire_protection", "in_fire"), ("blast_protection", "explosion"),
                       ("projectile_protection", "arrow"), ("feather_falling", "fall")):
         context.case(f"levels {key} {kind}", lambda: level(key, kind, (1, 2, 3, 4, 5, 10)))
-
