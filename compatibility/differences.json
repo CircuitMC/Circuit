@@ -12,25 +12,13 @@
       "count": 1,
       "sha256": "800d694f24a7f5d9a8ada80b6c7eaf6ba5f5d310831c503ad48c70296b2882fd"
     },
-    "suggestions": {
-      "count": 41,
-      "sha256": "dd9cd386a9afbe0b6db2574a319c337bdb4b6f1461b75493122a9e19d1b1d420"
-    },
     "random_drops": {
-      "count": 4,
-      "sha256": "39e79b6893e345423b9b20e202d3606ccfb23f249e8464a259b024867307135b"
-    },
-    "admission": {
-      "count": 11,
-      "sha256": "4d2ce1b9e52ced11264f0eef99f68c785376cc004a5bc11e1cd8f3bafbb7ddb4"
+      "count": 3,
+      "sha256": "3e7d0af37416b4333fc805b3d4358e896330267a7b18aa0793641881810a6c0e"
     },
     "traces": {
       "count": 2,
       "sha256": "7e11e6d8e9980353e592c8f4b9b8e32cf61da658ebe0c5be2ec22ffce1f0ffad"
-    },
-    "cases": {
-      "count": 1,
-      "sha256": "a2d4f7744547f686663bb2b77ebe8cf9481c1a25bbe9e5846af16b9f33b0e139"
     }
   },
   "java-1.21.8": {
@@ -46,25 +34,13 @@
       "count": 1,
       "sha256": "f2ae2866dd4039545098f0caaa8079a0d5b1021a3aa54918333f789180e6232a"
     },
-    "suggestions": {
-      "count": 41,
-      "sha256": "dd9cd386a9afbe0b6db2574a319c337bdb4b6f1461b75493122a9e19d1b1d420"
-    },
     "random_drops": {
-      "count": 4,
-      "sha256": "39e79b6893e345423b9b20e202d3606ccfb23f249e8464a259b024867307135b"
-    },
-    "admission": {
-      "count": 11,
-      "sha256": "4d2ce1b9e52ced11264f0eef99f68c785376cc004a5bc11e1cd8f3bafbb7ddb4"
+      "count": 3,
+      "sha256": "3e7d0af37416b4333fc805b3d4358e896330267a7b18aa0793641881810a6c0e"
     },
     "traces": {
       "count": 2,
       "sha256": "4c5d95bc1c6ed8225d1458bce1d4de87abf1b2658c25716039be01540d0c5501"
-    },
-    "cases": {
-      "count": 1,
-      "sha256": "a2d4f7744547f686663bb2b77ebe8cf9481c1a25bbe9e5846af16b9f33b0e139"
     }
   }
 }
