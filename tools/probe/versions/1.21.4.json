@@ -67,6 +67,7 @@
       "advancement": "advancement",
       "recipe": "recipe",
       "block_tag": "tags/block",
+      "structure_tag": "tags/worldgen/structure",
       "structure": "structure",
       "worldgen/configured_feature": "worldgen/configured_feature",
       "worldgen/placed_feature": "worldgen/placed_feature",

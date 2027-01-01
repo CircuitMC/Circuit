@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Master cartographers in a normal trade rebalance world",
+  "families": ["V09", "V28", "V34", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"level-type": "minecraft:normal", "generate-structures": true, "generator-settings": "{}"}},
+  "feature_packs": ["trade_rebalance"],
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0}
+}

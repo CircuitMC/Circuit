@@ -92,7 +92,7 @@
     "pack_folder": {
       "question": "Folders of a data pack.",
       "manual": "The generated data of the server, or a pack with one function that is then called.",
-      "keys": ["function", "function_tag", "predicate", "loot_table", "item_modifier", "advancement", "recipe", "block_tag", "structure", "worldgen/configured_feature", "worldgen/placed_feature", "worldgen/structure", "worldgen/template_pool"]
+      "keys": ["function", "function_tag", "predicate", "loot_table", "item_modifier", "advancement", "recipe", "block_tag", "structure_tag", "structure", "worldgen/configured_feature", "worldgen/placed_feature", "worldgen/structure", "worldgen/template_pool"]
     }
   },
   "paths": {

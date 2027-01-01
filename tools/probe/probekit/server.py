@@ -353,6 +353,13 @@ class CircuitServer(Server):
                 lines[key] = str(wanted[key]).lower()
         if self.builtin:
             lines["builtin-pack"] = self.builtin
+        if wanted.get("level-type") == "minecraft:normal":
+            reports = self.version.jar_variable.replace("VANILLA_JAR", "BIOME_REPORTS")
+            if not os.environ.get(reports):
+                raise ProbeError(f"a normal world needs {reports}")
+            del lines["generator-settings"]
+            lines.update({"biome-reports": os.environ[reports], "level-type": "minecraft:normal",
+                          "generate-structures": str(wanted["generate-structures"]).lower()})
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")
