@@ -103,9 +103,12 @@ bool matches(std::string_view name, std::string_view prefix) {
 } // namespace
 
 std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Player& player,
-                                                                      const runtime::Engine& engine) const {
+                                                                      const runtime::Engine& engine, bool reading) const {
     const auto& client = clients_.at(player.id);
-    if (prefix_ || client.transfer || client.awaiting_resume || !client.avatar || client.avatar->pending_death ||
+    // A frozen world still gives players their turns. Questions read the
+    // last committed one. Writes wait for the tick that they belong to.
+    const bool open = prefix_ && published_ == engine.time() && !prefix_->pending;
+    if ((prefix_ && !(reading && open)) || client.transfer || client.awaiting_resume || !client.avatar || client.avatar->pending_death ||
         client.avatar->respawning || !commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
             // Gear, the held stack and active effects can change before the
             // next publication. A different player's motion cannot change them.
@@ -114,13 +117,14 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
                 if constexpr (std::same_as<T, contracts::PlayerMove> || std::same_as<T, contracts::PlayerSneak> ||
                               std::same_as<T, contracts::PlayerShield>)
                     return true;
+                if constexpr (std::same_as<T, contracts::PlayerFrozenTick>) return reading;
                 if constexpr (std::same_as<T, contracts::PlayerAttack>)
                     if (action.target == player.key()) return false;
                 if constexpr (requires { action.player; }) return action.player != player.key();
                 return true;
             }, body);
         })) return {};
-    auto inventory = engine.player(player.key());
+    auto inventory = open ? inventory_at(engine, player.key()) : engine.player(player.key());
     if (!inventory || !inventory->avatar) return {};
     const auto& avatar = *inventory->avatar;
     if (avatar.living.dead || avatar.awaiting_credits || player.profile.game_mode != avatar.game_mode ||
@@ -128,9 +132,18 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
     return inventory;
 }
 
+bool Sessions::standing_still(const Player& player, const runtime::Engine& engine) const {
+    if (published_ != engine.time()) return false;
+    if (!prefix_) return settled_admission_ == commands_.next_admission();
+    return !prefix_->pending && commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
+        const auto* step = contracts::get_if<contracts::PlayerMove>(&body);
+        return !step || step->player != player.key();
+    });
+}
+
 std::optional<attr::Instance> Sessions::player_attribute(const Player& player, attr::Attribute key,
                                                          const runtime::Engine& engine) const {
-    const auto inventory = command_inventory(player, engine);
+    const auto inventory = command_inventory(player, engine, true);
     if (!inventory) return {};
     auto values = gameplay::player::attributes(*inventory, config_.data ? config_.data->game.get() : nullptr);
     return std::move(values[static_cast<std::size_t>(key)]);
