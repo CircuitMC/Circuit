@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 from probekit import ProbeError, probes, runner, scene, server, versions
 
 SCENES = (
+    "seen/events", "seen/updates", "seen/targets", "seen/timers",
+    "seen/tracking", "seen/voices",
     "commands/traces", "commands/create", "commands/tests",
     "commands/merges", "commands/slots", "commands/shadow", "commands/draw_control", "commands/draw_uniform", "commands/draw_chance",
     "worlds/packs",
@@ -116,7 +118,8 @@ class Client:
         self.entity, self.sequence = 7, 0
 
     def rows(self):
-        return [["rx", "window_items", {"windowId": 1, "stateId": 7, "items": []}],
+        return [["rx", "spawn_entity", {"entityId": i + 1, "type": i}] for i in range(4)] + [
+                ["rx", "window_items", {"windowId": 1, "stateId": 7, "items": []}],
                 ["rx", "open_window", {"windowId": 1, "inventoryType": 0}],
                 ["rx", "statistics", {"entries": []}],
                 ["rx", "recipe_book_add", {"entries": [{"recipe": {"displayId": 200}}]}]]
@@ -207,6 +210,8 @@ class Console:
         self.ticks += ticks
 
     def names(self, registry):
+        if registry == "entity_type":
+            return dict(enumerate(("sheep", "villager", "wandering_trader", "cow")))
         return {0: "speed" if registry == "mob_effect" else "chest"}
 
 

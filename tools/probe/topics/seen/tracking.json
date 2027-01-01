@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Entity tracking at a two-column view radius and stationary resizing",
+  "families": ["V32", "V19"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 47, 15], "properties":{"view-distance": 4, "entity-broadcast-range-percentage": 100}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

@@ -88,6 +88,11 @@
       "values": ["levels", "map"],
       "manual": "Compare the sword and enchanted book in the component recordings."
     },
+    "turtle_nest": {
+      "question": "Does a turtle carry its home position as a vector?",
+      "values": ["coordinates", "vector"],
+      "manual": "Check the turtle home and egg fields in the entity data."
+    },
     "window_click_carried": {
       "question": "How does a click tell the server what the cursor holds: as an item or as an optional hash?",
       "values": ["item", "optional_hash"],
@@ -103,7 +108,7 @@
     "play_input": {
       "question": "Which serverbound play packet carries this input?",
       "manual": "Read the packet table in src/protocol and the corresponding layout in src/view/input_codec.cpp.",
-      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities"]
+      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities", "client_information"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Creature voices, last shears, trade approval and Warden sound range",
+  "families": ["V32", "V24", "V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 7,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

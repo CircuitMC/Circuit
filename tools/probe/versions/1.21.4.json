@@ -30,6 +30,7 @@
     "item": "components",
     "sneaking": "entity_action",
     "enchantments": "levels",
+    "turtle_nest": "coordinates",
     "window_click_carried": "item"
   },
   "names": {
@@ -53,6 +54,7 @@
       "place_recipe": 37,
       "rename_item": 46,
       "jigsaw_generate": 25,
+      "client_information": 12,
       "player_abilities": 38
     },
     "entity": {
