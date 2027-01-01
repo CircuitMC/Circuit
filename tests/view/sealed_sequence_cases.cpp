@@ -123,7 +123,8 @@ CIRCUIT_TEST("a command places every kind of container with its items or its loo
     };
     for (const auto version : versions) {
         Machine m(version, pack);
-        for (const auto& [block, size, sealed] : {Kind{"chest", 27, true}, {"trapped_chest", 27, true}, {"barrel", 27, true}, {"hopper", 5, true},
+        for (const auto& [block, size, sealed] : {Kind{"chest", 27, true}, {"trapped_chest", 27, true}, {"barrel", 27, true},
+                 {"hopper", 5, false}, // rolls its own table in its first turn
                  {"dispenser", 9, true}, {"dropper", 9, true}, {"shulker_box", 27, true}, {"red_shulker_box", 27, true}, {"furnace", 3, false},
                  {"brewing_stand", 5, false}, {"crafter", 9, false}}) {
             const auto label = std::format("{} {}", version, block);

@@ -51,6 +51,13 @@ std::vector<std::string> blocks_differing(std::string_view release, std::size_t&
         const auto block = registry::find_block(bundle.schema.content_release, "minecraft:" + name);
         require(block.has_value(), name);
         const auto table = game.block_loot.find(*block);
+        if (table == game.block_loot.end()) {
+            // Without a table the command failed, and the chest kept the draw
+            // before it. Hives and pots drop by rules of their own (kept_data).
+            const bool own = name == "beehive" || name == "bee_nest" || name == "decorated_pot";
+            require(own || !data.loot.refusals_by_block.contains(*block), name + " lost its table");
+            continue;
+        }
         std::set<std::string> differing;
         for (const auto& [label, draws] : row.find("value")->members()) {
             // "<tool>", "<property>=<value>" by hand, or both.
