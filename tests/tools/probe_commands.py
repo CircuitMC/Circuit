@@ -200,6 +200,8 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
             self.setup(command)
             if answers and (value := answers(command)) is not None:
                 return value
+            if command.startswith("data get block "):
+                return ["Block has the following block data: {Items: []}"]
             if command.endswith(" UUID"):
                 return ["alice has the following entity data: [I; 1, 2, 3, 4]"]
             if command.startswith("execute "):

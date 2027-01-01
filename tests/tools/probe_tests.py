@@ -209,6 +209,13 @@ class Encounters(Work):
             self.assertEqual(len(dry(known["creatures/blast_drops"], version, tree)), 192)
             self.assertEqual(len(dry(known["creatures/blast_credit"], version, tree, spawns=["fireball"])), 112)
 
+    def test_wither(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["creatures/wither_charge"], version, tree, {"wither": [{}]})), 34)
+            self.assertEqual(len(dry(known["creatures/wither_combat"], version, tree, spawns=["wither"])), 88)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"
