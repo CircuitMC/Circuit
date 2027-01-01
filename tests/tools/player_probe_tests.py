@@ -348,14 +348,19 @@ class Dry(unittest.TestCase):
                 operator.send.assert_called_with("chat_command", command="say probe-mark-2-end")
 
     def test_catalogue(self):
-        args = cli.parser().parse_args(["run", "--server", "official", "--retries", "0", *SCENES])
-        selected = cli.chosen_probes(args)
+        guide = (ROOT / "tools/probe/PLAYER_SCENES.md").read_text()
+        commands = re.findall(r"^\| `record_player_scene ([^`]+)`", guide, re.MULTILINE)
+        selected = []
+        for command in commands:
+            args = cli.parser().parse_args(["run", "--server", "official", "--retries", "0", *command.split()])
+            for probe in cli.chosen_probes(args).values():
+                selected.append(probe.id)
+                self.assertTrue(probe.module().__doc__)
+                self.assertEqual(probe.seed, 0)
+                self.assertGreater(probe.data["minutes"], 0)
+                self.assertLessEqual(probe.data["minutes"], 10)
+        self.assertEqual(len(set(SCENES)), len(SCENES))
         self.assertEqual(sorted(selected), sorted(SCENES))
-        for probe in selected.values():
-            self.assertTrue(probe.module().__doc__)
-            self.assertEqual(probe.seed, 0)
-            self.assertGreater(probe.data["minutes"], 0)
-            self.assertLessEqual(probe.data["minutes"], 10)
 
     def test_recorded_replies(self):
         # Replay the shape used by progress/told, including both spellings of chat events.
