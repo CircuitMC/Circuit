@@ -92,14 +92,12 @@ one lead on creeper
 one lead on zombie
 
 [progress/statistics]
-climb
 dig chest with air
 dig cobweb with iron_sword
 dig diamond_ore with wooden_pickaxe
 dig stone with air
 dig stone with iron_sword
 dig stone with stick
-dive
 forty ticks
 forty ticks of sneaking
 hit a cow with absorption
@@ -112,9 +110,6 @@ hit a cow with mace
 hit a cow with resistance
 hit a cow with stick
 hit a cow with trident
-hurt by a pig
-hurt: a totem
-hurt: death by fall
 kill a chicken with air
 kill a chicken with iron_axe
 kill a chicken with iron_pickaxe
@@ -123,14 +118,7 @@ kill a chicken with iron_sword[damage=249]
 kill a chicken with mace
 kill a chicken with stick
 kill a chicken with trident
-killed by a pig
-killed by magic of a pig
-one player hits another, for alice
-one player hits another, for bob
-one player kills another, for bob
 pick up part of ten
-sneak
-sprint
 throw a crafted stack
 use armor_stand 2 on stone
 use brush on suspicious_sand
@@ -141,22 +129,13 @@ use name_tag on cow
 use red_dye 2 on sheep
 use shears nearly broken on sheep
 use shears on sheep
-use spyglass for 5 ticks
 use wheat 3 on cow
-use written_book for 5 ticks
-wade
-walk in steps below half a hundredth
-walk in uneven steps
-walk ten blocks
-wound, a kill and a death after 1
-wound, a kill and a death after 25
 
 [progress/statistics-1.21.4]
 dig oak_leaves with shears
 
 [progress/statistics-1.21.8]
 dig torch with iron_pickaxe
-one player kills another, for alice
 
 [progress/told]
 a challenge, unannounced

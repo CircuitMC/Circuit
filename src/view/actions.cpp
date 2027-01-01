@@ -918,7 +918,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto& used = client.items[slot];
         if (used.item == gameplay::items::written_book) {
             out.send(id, wire_.open_book(use->hand));
-            return;
+            if (!avatars() || bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return;
         }
         static const auto knowledge = gameplay::items::by_name("minecraft:knowledge_book");
         if (knowledge && used.item == *knowledge) {

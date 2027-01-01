@@ -2921,6 +2921,14 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
             fish_bucket_kind(inv->slots[c.slot].item)) return std::unexpected(ErrorCode::not_usable);
         return equip_player(ctx, live, *inv, admission);
     }
+    // Opening the book or raising the spyglass is handled by the
+    // session. Record the use against the hand at command execution.
+    if (ctx.bundle().rules->id == contracts::portal_rules &&
+        (c.slot == contracts::offhand_slot || c.slot == contracts::hotbar_first + a.held)) {
+        const auto item = inv->slots[c.slot].item;
+        if (item == items::spyglass || item == items::written_book)
+            return [&ctx, key = c.player, item] { statistics::item(ctx, ctx.player(key), statistics::used, item); };
+    }
     // The release takes precedence over a custom equippable component.
     if (!c.fish_bucket && ctx.bundle().rules->id == contracts::portal_rules &&
         equipment::on_use(inv->slots[c.slot], ctx.data()))

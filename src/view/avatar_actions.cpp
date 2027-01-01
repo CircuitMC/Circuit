@@ -444,7 +444,14 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             return true;
         }
         if (instrument) {
-            if (current->slots[slot] == item) start_instrument(p, slot, item, out);
+            if (current->slots[slot] != item) return true;
+            if (item.item == gameplay::items::spyglass) {
+                const bool creative = p.profile.game_mode == 1;
+                const PlayerUseItem look{p.key(), slot, p.position, yaw, pitch, creative ? 5.0 : 4.5,
+                                         !creative, {}, true, false, false, spawn_guard(p, engine)};
+                if (!commands_.admit(look, p.dimension)) return true;
+            }
+            start_instrument(p, slot, item, out);
             return true;
         }
         if (thrown || rod) {
