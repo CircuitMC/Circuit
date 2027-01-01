@@ -1729,7 +1729,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         view::CommandEffect effect{};
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
             std::ranges::any_of(step.modifiers, needs_number) ||
-            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0) || !valid_execution_target(effect.target, true))
+            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0, {}, context ? *context : protocol::ComponentContext{}) || !valid_execution_target(effect.target, true))
             return std::unexpected("expected a supported effect command");
         step.action = EffectLine{std::string(tail)};
         return step;
@@ -6082,7 +6082,8 @@ struct Plan {
         const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
         effect.position = origin(frame);
         effect.level = frame.level;
-        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor))
+        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor,
+                               source.components ? *source.components : protocol::ComponentContext{}))
             return std::unexpected("Invalid effect command.");
         const auto players = player_group(frame, effect.target);
         if (!players) return std::unexpected(players.error());
