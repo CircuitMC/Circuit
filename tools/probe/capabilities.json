@@ -15,6 +15,7 @@
     ],
     "travel": [
       "carried",
+      "gateways",
       "shelter",
       "spawn",
       "nether",
