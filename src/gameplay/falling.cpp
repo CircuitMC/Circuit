@@ -114,8 +114,11 @@ std::optional<BlockState> growth::wet_concrete(RuleContext& ctx, BlockPos pos, B
     // The cell it goes into counts too, whatever water it holds
     // (concrete_columns).
     if (holds_water_fluid(growth::at(ctx, pos))) return concrete_of(ctx, s);
+    // Water behind a full face does not reach it (powder_behind_panels).
     for (const auto d : contracts::all_directions)
-        if (d != Direction::down && holds_water_fluid(growth::at(ctx, pos.relative(d)))) return concrete_of(ctx, s);
+        if (const auto n = growth::at(ctx, pos.relative(d)); d != Direction::down && holds_water_fluid(n) &&
+            !(growth::live(ctx) && face_sturdy(ctx, n, contracts::opposite(d))))
+            return concrete_of(ctx, s);
     return std::nullopt;
 }
 

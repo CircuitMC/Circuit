@@ -239,7 +239,11 @@ public:
         std::vector<BlockPos> vacated;
         for (auto p : structure.moved)
             if (!occupied.contains(p)) vacated.push_back(p);
-        for (auto p : hash_order(vacated, structure.moved.size())) write(p, blocks::air());
+        const auto left = hash_order(vacated, structure.moved.size());
+        for (auto p : left) write(p, blocks::air(), !live(ctx_));
+        // The cells left behind are all empty when the first is heard (left_cells).
+        if (live(ctx_))
+            for (auto p : left) notify_shapes(ctx_, p);
     }
     void finish() {
         for (auto p : placed_) on_placed(ctx_, p, ctx_.block(p), blocks::moving_piston(Direction::down, false));
@@ -323,8 +327,12 @@ void retract(RuleContext& ctx, BlockPos pos, BlockState s, BlockState base, bool
         }
     edit.moving(pos, base, {facing, false, true}, sticky_piston);
     const auto head = ctx.block(head_pos);
-    if (head.is(BlockType::piston_head) && (any_front || head.facing() == facing)) edit.write(head_pos, blocks::air());
-    else if (any_front && !sticky_piston) edit.vacate(head_pos);
+    // Beside a block that is pulled the head goes unheard: its cell fills again (left_cells).
+    bool unheard = false;
+    if (head.is(BlockType::piston_head) && (any_front || head.facing() == facing)) {
+        unheard = live(ctx) && sticky_piston && !pushed_block(ctx, target, facing);
+        edit.write(head_pos, blocks::air(), !unheard);
+    } else if (any_front && !sticky_piston) edit.vacate(head_pos);
     if (!sticky_piston) {
         edit.finish();
         return;
@@ -334,12 +342,15 @@ void retract(RuleContext& ctx, BlockPos pos, BlockState s, BlockState base, bool
         edit.finish_moving(target, *carried);
     } else if (any_front || ctx.block(head_pos).is_air()) {
         const auto ts = ctx.block(target);
+        bool pulled = false;
         // A block the piston can pull stays behind a front that blocks it,
         // and the front stays too. Otherwise the front goes.
         if (!ts.is_air() && is_movable(ts) && !push_only(ts)) {
             Resolver structure(ctx, pos, contracts::opposite(facing), true);
-            if (structure.resolve(target)) edit.move(structure, contracts::opposite(facing), {facing, false, false}, std::nullopt, false);
+            pulled = structure.resolve(target);
+            if (pulled) edit.move(structure, contracts::opposite(facing), {facing, false, false}, std::nullopt, false);
         } else if (any_front) edit.vacate(head_pos);
+        if (unheard && !pulled) notify_shapes(ctx, head_pos);
     }
     edit.finish();
 }
