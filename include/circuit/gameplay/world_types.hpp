@@ -766,13 +766,20 @@ inline constexpr std::uint16_t max_creature_fire = 32767;
 // that merely stops simulating must not spend the route's time budget.
 struct GroundRoam {
     static constexpr std::uint32_t limit = 120;
+    // A creature that beats at a door stays there. The goal is then the cell
+    // of the lower half, and it has beaten since `started`.
+    static constexpr std::uint8_t beating = 5;
+    static constexpr std::uint32_t longest_beating = 250;
+    static constexpr std::uint8_t arm_ticks = 7;
     BlockPos goal{};
     std::uint32_t started{};
     // Row-major X/Z offset in the surrounding 3x3 cells. Zero requests
-    // replanning and five would mean staying on the current cell.
+    // replanning. A creature at a door has five, or nine more than the ticks
+    // that its arm still swings.
     std::uint8_t heading{};
+    [[nodiscard]] bool at_door() const noexcept { return heading == beating || heading > 9; }
     [[nodiscard]] bool valid(std::uint32_t now) const noexcept {
-        return now - started <= limit && heading <= 9 && heading != 5 &&
+        return now - started <= (at_door() ? longest_beating : limit) && heading <= 9 + arm_ticks &&
                contracts::within_border(goal) && goal.y >= -4096 && goal.y <= 4096;
     }
     bool operator==(const GroundRoam&) const = default;
@@ -1912,6 +1919,8 @@ struct Entity : EntityHeader {
         return undead_family() || has_ground_body() || kind == EntityKind::endermite;
     }
     [[nodiscard]] std::optional<GroundRoam> ground_roam() const noexcept;
+    // Whether its kind and its own data let it break doors.
+    [[nodiscard]] bool breaks_doors() const noexcept;
     [[nodiscard]] bool set_ground_roam(std::optional<GroundRoam>);
     // Seed each living or weather entity before publishing its first appearance.
     // Returning entities keep their stored stream across id changes.

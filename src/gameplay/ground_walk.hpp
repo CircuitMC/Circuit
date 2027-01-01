@@ -50,6 +50,7 @@ void open_ahead(RuleContext&, const Entity&, contracts::Vec3 feet);
 [[nodiscard]] bool swims_up(EntityKind) noexcept;
 [[nodiscard]] PathBody path_body(RuleContext&, const Entity&, GroundWalker);
 [[nodiscard]] bool can_approach(RuleContext&, const Entity&, contracts::BlockPos start, contracts::BlockPos goal, bool child);
+// A creature at a door stays there: door_breaking ends that.
 void cancel_roam(Entity&);
 void advance_roam(Entity&);
 

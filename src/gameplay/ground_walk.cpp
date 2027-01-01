@@ -155,8 +155,7 @@ PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
     default: break;
     }
     // One that can break doors plans through them on every difficulty (nav_doors).
-    b.opens_doors = opens_doors(e.kind) ||
-                    ((e.kind == EntityKind::zombie || e.kind == EntityKind::husk) && e.zombie().can_break_doors);
+    b.opens_doors = opens_doors(e.kind) || e.breaks_doors();
     // Most kinds plan over powder snow and sink into it; wolves do not.
     if (e.kind != EntityKind::wolf) b.treads_powder = true;
     return b;
@@ -440,11 +439,11 @@ std::optional<BlockPos> shore(RuleContext& ctx, const Entity& e, BlockPos from, 
 } // namespace
 
 void cancel_roam(Entity& e) {
-    if (e.ground_roam()) set_trip(e, {});
+    if (const auto trip = e.ground_roam(); trip && !trip->at_door()) set_trip(e, {});
 }
 
 void advance_roam(Entity& e) {
-    if (auto route = e.ground_roam(); route && route->heading) {
+    if (auto route = e.ground_roam(); route && route->heading && !route->at_door()) {
         route->heading = 0;
         set_trip(e, route);
     }

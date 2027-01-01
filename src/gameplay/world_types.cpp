@@ -3423,8 +3423,17 @@ std::optional<GroundRoam> Entity::ground_roam() const noexcept {
     return data ? data->roam : std::nullopt;
 }
 
+namespace {
+// The data of one of them can change while it is at a door.
+constexpr bool door_breaking_kind(EntityKind kind) noexcept {
+    return kind == EntityKind::zombie || kind == EntityKind::husk;
+}
+} // namespace
+bool Entity::breaks_doors() const noexcept { return door_breaking_kind(kind) && zombie().can_break_doors; }
+
 bool Entity::set_ground_roam(std::optional<GroundRoam> route) {
-    if (!matches_kind() || !ground_hunter() || (route && !route->valid(tick_count))) return false;
+    if (!matches_kind() || !ground_hunter() || (route && (!route->valid(tick_count) || (route->at_door() && !door_breaking_kind(kind)))))
+        return false;
     if (route != ground_roam())
         install_animal_extra(animal_fractions(), animal_effects(), animal_attacker(), animal_effect_profile(),
                              animal_traits(), animal_display(), route);
@@ -5524,7 +5533,8 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             used |= 1u << id;
         }
     }
-    if (const auto route = e.ground_roam(); route && (!e.ground_hunter() || !route->valid(e.tick_count)))
+    if (const auto route = e.ground_roam(); route && (!e.ground_hunter() || !route->valid(e.tick_count) ||
+                                                 (route->at_door() && !door_breaking_kind(e.kind))))
         return "invalid ground roam";
     if (e.contact.present() && (!living || !e.contact.valid(e.frozen_ticks)))
         return "invalid creature contact";

@@ -25,6 +25,7 @@
 #include "block_ray.hpp"
 #include "creature_drag.hpp"
 #include "entity_bearing.hpp"
+#include "door_breaking.hpp"
 #include "ground_walk.hpp"
 #include "enderman_attention.hpp"
 #include "internal.hpp"
@@ -625,7 +626,15 @@ void buoyancy(RuleContext& ctx, Entity& e, Vec3 position, const HostileProfile& 
 
 std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile profile, bool alive,
                                    std::optional<Vec3> prey) {
-    // A player death can append entities. Reacquire after resolving it.
+    // A player death can append entities, and so can a door that falls.
+    // Reacquire after resolving it.
+    if (const auto* at = ctx.peek_entity(id); at && at->ground_roam() && at->ground_roam()->at_door()) {
+        auto goal = prey;
+        const auto& mind = controls(*ctx.entity(id)).activity;
+        if (const auto seen = goal ? std::nullopt : ctx.presence_of(mind.target)) goal = seen->position;
+        door_breaking::turn(ctx, id, {profile.width, profile.height, profile.speed, profile.follow},
+                            alive && !profile.no_ai, goal);
+    }
     auto* actor = ctx.entity(id);
     if (!actor) return {};
     auto& e = *actor;
@@ -702,7 +711,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                           (e.mob().enderman.gaze_ticks || m.activity.search_delay);
     const bool occupied = e.kind == EntityKind::giant || creaking::still(e) ||
                           e.kind == EntityKind::armor_stand || armadillos::curled(e) || woodland::still(e) || sniffers::still(e) ||
-                          raiders::occupied(e) ||
+                          raiders::occupied(e) || (e.ground_roam() && e.ground_roam()->at_door()) ||
                           (mounts::mount(e.kind) && (e.mob().equipped().graze || e.mob().equipped().rear ||
                            std::get<contracts::MountData>(e.mob().equipped().profile.data).last_pose < 0)) ||
                           (mounts::mount(e.kind) && !llama_kind(e.kind) && e.mob().equipped().riders[0] != contracts::PlayerKey{} &&
@@ -725,7 +734,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     // Recorded at .8 of its speed toward a mate, also after the birth.
     if (ways && e.kind == EntityKind::rabbit && (returning || (prey && e.mob().equipped().profile.love))) profile.speed *= .8f;
     const auto opening_speed = v;
-    if (const auto trip = e.ground_roam(); trip &&
+    if (const auto trip = e.ground_roam(); trip && !trip->at_door() &&
         (!walking || (hunting ? e.tick_count - trip->started >= GroundRoam::limit - 1 :
                       !returning && (water.inside || m.activity.idle_ticks >= 100))))
         cancel_roam(e);
@@ -867,7 +876,10 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         } else v = {};
     } else e.on_ground = detail::move_entity(ctx, p, v, step, profile.width, profile.height, &e, &moved);
     if (walking && ctx.bundle().rules->id == contracts::portal_rules &&
-        (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7)) open_ahead(ctx, e, p);
+        (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7)) {
+        open_ahead(ctx, e, p);
+        door_breaking::meet(ctx, e, p);
+    }
     if (e.slime_family()) {
         auto& state = e.mob().slime;
         if (e.on_ground && !state.was_on_ground)
