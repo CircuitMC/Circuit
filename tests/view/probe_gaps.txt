@@ -131,7 +131,6 @@ use bell
 use bone_meal 3 on wheat
 use bucket on cow
 use crossbow for 40 ticks
-use iron_helmet for 5 ticks
 use lead 2 on cow
 use name_tag on cow
 use red_dye 2 on sheep

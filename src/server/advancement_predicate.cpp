@@ -104,8 +104,8 @@ bool effects(const Json& test, std::span<const gameplay::effects::Effect> active
 class Matcher {
     const Event& event;
     bool tagged(std::string_view registry, std::string_view tag, std::string_view id) const {
-        const auto* list = read(event.packs).tag(registry, name(tag));
-        return std::ranges::find(read(list), id) != list->end();
+        const auto& list = read(read(event.packs).tag(registry, name(tag)));
+        return std::ranges::find(list, id) != list.end();
     }
     bool resource(const Json& test, std::string_view registry, std::string_view id) const {
         require(!id.empty());

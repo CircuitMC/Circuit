@@ -2871,6 +2871,8 @@ Plan equip_player(RuleContext& ctx, const contracts::PlayerUseItem& use, const P
             auto& who = ctx.player(actor);
             const auto original = who.slots[from];
             if (const auto slot = equipment::swap_on_use(who.slots, from, survival, ctx.data(), held)) {
+                if (survival && who.slots[from].empty() && equipment::wearable(original.item))
+                    statistics::item(ctx, who, statistics::used, original.item);
                 if (who.slots[from] != original) detail::record_slot(ctx, who, from);
                 detail::record_slot(ctx, who, equipment::inventory_slot(*slot, held));
             }

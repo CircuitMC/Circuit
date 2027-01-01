@@ -61,6 +61,7 @@
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/enchantment_names.hpp>
+#include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
@@ -729,12 +730,28 @@ struct DataTest {
     nbt_path::Path path;
 };
 
+// The two random_chance endpoints in talk_packs have a known result
+// independent of the draw. Other chances need the command's random stream.
+struct PredicateTest {
+    bool passed;
+
+    static std::optional<PredicateTest> parse(std::string_view text) {
+        const auto node = auth::Json::parse(text);
+        if (!node || node->members().size() != 2) return {};
+        const auto* kind = node->string("condition");
+        const auto* chance = node->find("chance");
+        if (!kind || (*kind != "minecraft:random_chance" && *kind != "random_chance") ||
+            !chance || chance->kind() != auth::Json::Kind::number) return {};
+        if (chance->as_number() != 0 && chance->as_number() != 1) return {};
+        return PredicateTest{chance->as_number() == 1};
+    }
+};
+
 struct FunctionTest { std::size_t id; };
 struct Condition {
     Position pos;
-    // A loaded-position check, block, dimension, score, inventory, data or online player test.
     std::variant<std::monostate, evidence::StateSpec, std::shared_ptr<const BlockArgument>, DimensionId, ScoreCondition, EntityTest,
-                 InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest> target;
+                 InventoryTest, DataTest, BiomeTest, AreaTest, PredicateTest, FunctionTest> target;
     bool unless{};
 };
 
@@ -1027,7 +1044,7 @@ struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
                  DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
-                 std::shared_ptr<const OperationLine>> action;
+                 std::shared_ptr<const OperationLine>, CommandFailure> action;
     std::shared_ptr<const CallInput> arguments{};
 };
 
@@ -1036,7 +1053,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false,
-                                                std::uint8_t permission = 4, bool asks_world = false) {
+                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     // Any part of the text can become one NBT string.
@@ -1257,7 +1274,25 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "function") {
+            if (args[1] == "predicate") {
+                const auto id = function_name(args[2]);
+                if (!current || !id) return std::unexpected("expected a named predicate under v15");
+                const auto* files = packs ? packs->resources("predicate") : nullptr;
+                if (!files || !files->contains(*id)) {
+                    if (error) {
+                        const auto end = static_cast<std::size_t>(args[2].data() - text.data()) + args[2].size();
+                        if (bundle.protocol == 772)
+                            error->failure = CommandFailure{"argument.resource_or_id.no_such_element", {*id, "minecraft:predicate"}, end};
+                        else error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
+                            {"Failed to get element ResourceKey[minecraft:predicate / " + *id + "]"}, end};
+                    }
+                    return std::unexpected("unknown predicate");
+                }
+                const auto test = PredicateTest::parse(files->at(*id));
+                if (!test) return std::unexpected("unsupported execute predicate");
+                condition.target = *test;
+                args = args.subspan(3);
+            } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
                 if (!current || !id || args.size() == 3)
                     return std::unexpected("expected a known v15 function and a following modifier or run");
@@ -1696,6 +1731,14 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     if (args.front() == "function") {
         if (args.size() < 2) return std::unexpected("expected one function name");
         const auto id = function_id(args[1], ids);
+        // In talk_packs a missing function fails at execution, so both
+        // stores receive zero. Static pack dependencies still have to resolve.
+        if (!id && spoken && args.size() == 2 && bundle.rules && bundle.rules->id == portal_rules) {
+            if (auto name = function_name(args[1])) {
+                step.action = CommandFailure{"arguments.function.unknown", {*name}};
+                return step;
+            }
+        }
         // Dynamic names are resolved when the expanded instruction runs.
         // The out-of-range sentinel can only occur in an instantiated line.
         if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
@@ -2809,6 +2852,11 @@ struct Plan {
     }
 
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
+        if (const auto* predicate = std::get_if<PredicateTest>(&guard.target)) {
+            if (!source.packs || source.packs->fingerprint() != source.fingerprint)
+                return std::unexpected("Predicate data does not match the active world.");
+            return predicate->passed != guard.unless;
+        }
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
             const auto& program = programs[call->id];
@@ -5876,6 +5924,8 @@ struct Plan {
     }
 
     std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {
+        if (const auto* failure = std::get_if<CommandFailure>(&step.action))
+            return refuse(*failure, frame, top, fork);
         if (const auto* line = std::get_if<std::shared_ptr<const OperationLine>>(&step.action))
             return operation_action(**line, frame, top, fork);
         if (const auto* status = std::get_if<StatusLine>(&step.action))
@@ -6340,7 +6390,8 @@ std::expected<CommandReport, std::string> Functions::execute(
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                             false, source.permission, source.live || source.item_error);
+                             false, source.permission, source.live || source.item_error,
+                             source.spoken && source.sender.allowed && !source.block_source);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;

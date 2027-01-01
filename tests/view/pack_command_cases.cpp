@@ -81,6 +81,55 @@ CIRCUIT_TEST("ordinary worlds report the recorded minecart pack errors without s
     }
 }
 
+CIRCUIT_TEST("execute if predicate uses the winning pack and the release's missing resource diagnostic") {
+    using test::exchange::Server;
+    const fs::path root = CIRCUIT_SOURCE_DIR "/tests/fixtures/commands/talk_packs";
+    constexpr auto command = "execute store result score r zR store success score s zS run execute if predicate t:value";
+    const Catalogue files;
+    const auto dir = files.root / "base/data/t/predicate";
+    fs::create_directories(dir);
+    std::ofstream(dir / "half.json") << R"({"condition":"minecraft:random_chance","chance":0.5})";
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        const auto check = [&](data::PackOptions options, std::optional<int> value) {
+            auto data = std::make_shared<const server::ServerData>(server::load_server_data(bundle, options).value());
+            Server host(version, data);
+            (void)host.command("scoreboard objectives add zR dummy");
+            (void)host.command("scoreboard objectives add zS dummy");
+            const auto lines = host.command(command);
+            require(host.score("s", "zS") == value && host.score("r", "zR") == value, "success and result");
+            if (value) {
+                require(lines.size() == 1 && lines.front().contains(*value ? "commands.execute.conditional.pass" :
+                        "commands.execute.conditional.fail"), "terminal predicate");
+            } else {
+                const auto reason = bundle.protocol == 772 ? "argument.resource_or_id.no_such_element" :
+                                                            "argument.resource_or_id.failed_to_parse";
+                require(lines.size() == 2 && lines[0].contains(reason) && lines[0].contains("minecraft:predicate") &&
+                        lines[0].contains("t:value") && lines[1].contains("te t:value"), "diagnostic at the end of the id");
+                (void)host.command("execute store result score r zR run execute unless predicate t:half");
+                require(!host.score("r", "zR"), "an unsupported chance cannot become a stored result");
+            }
+        };
+        check({{}, {root / "one", root / "two"}}, 0);
+        check({{}, {root / "one"}}, 1);
+        check(files.options, {});
+    }
+}
+
+CIRCUIT_TEST("a missing function reports its name and stores zero for result and success") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        test::exchange::Server host(version);
+        (void)host.command("scoreboard objectives add zR dummy");
+        (void)host.command("scoreboard objectives add zS dummy");
+        (void)host.command("scoreboard players set r zR -99");
+        (void)host.command("scoreboard players set s zS -99");
+        const auto lines = host.command("execute store result score r zR store success score s zS run function t:value");
+        require(host.score("r", "zR") == 0 && host.score("s", "zS") == 0, "failed call reached both stores");
+        require(lines.size() == 1 && lines[0].contains("arguments.function.unknown") && lines[0].contains("t:value"),
+                "one failure without a scheduling message or syntax context");
+    }
+}
+
 CIRCUIT_TEST("pack commands change only configured names and prepare client updates between ticks") {
     using namespace test::exchange;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -152,13 +201,20 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
             auto& client = host.clients.at("alice");
             const auto& frames = host.network.delivered(client.id).frames;
             std::set<int> seen;
+            const auto settings = host.wire.recipe_book_settings({});
+            const auto replace = host.wire.ids().id(protocol::State::play, protocol::Bound::clientbound, "recipe_book_add");
+            int settings_count{};
             for (auto i = client.read; i < frames.size(); ++i) {
                 protocol::FrameDecoder decoder;
                 decoder.set_compression(host.network.threshold());
                 decoder.feed(frames[i]).value();
                 const auto body = decoder.next().value().value();
-                seen.insert(protocol::Reader(body).varint().value());
+                const auto packet = protocol::Reader(body).varint().value();
+                if (body == settings) ++settings_count;
+                if (packet == replace) require(settings_count == 1, "book settings precede the replacement list");
+                seen.insert(packet);
             }
+            require(settings_count == success, "send settings once on a successful pack change");
             host.receive(client);
             require(prepared == before + success, line);
             for (auto packet : {"update_tags", "update_recipes", "recipe_book_add", "update_advancements", "commands"})
