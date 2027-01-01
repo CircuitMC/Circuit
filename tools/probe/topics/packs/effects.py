@@ -32,7 +32,7 @@ ACTIONS = {
                "min_amplifier": 1, "max_amplifier": 1},
     "sound": SOUND, "dust": DUST, "summon": {"type": "minecraft:summon_entity", "entity": "minecraft:armor_stand"},
     "summon_team": {"type": "minecraft:summon_entity", "entity": "minecraft:armor_stand", "join_team": True},
-    "block": {"type": "minecraft:set_block", "block_state": STONE, "offset": [0, 2, 0]},
+    "block": {"type": "minecraft:replace_block", "block_state": STONE, "offset": [0, 2, 0]},
     "block_replaced": {"type": "minecraft:replace_block", "block_state": STONE, "offset": [0, -1, 0],
                        "predicate": {"type": "minecraft:matching_blocks", "blocks": "minecraft:grass_block"}},
     "disk": {"type": "minecraft:replace_disk", "block_state": STONE, "offset": [0, -1, 0], "radius": 2, "height": 1,
