@@ -498,7 +498,7 @@ serve({
     await sleep(500)
     return { ...result, died: hero.deaths - deaths, helped: hero.helped }
   },
-  async survey () { await sleep(1500); return { [hero.name]: hero.survey() } },
+  async survey () { await sleep(1500); return { [hero.name]: await hero.survey() } },
   places: () => places
 })
 module.exports = { HOSTILE }

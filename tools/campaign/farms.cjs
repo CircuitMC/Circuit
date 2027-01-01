@@ -156,6 +156,6 @@ serve({
     for (const [dx, dz] of [[0, 0], [1, 0], [1, 1], [0, 1]]) stock.belt += (await chest(bx + dx, G, bz + dz)).sugar_cane || 0
     return { census: await census(), stock }
   },
-  async survey () { await sleep(1500); return { [ann.name]: ann.survey(), [ben.name]: ben.survey() } },
+  async survey () { await sleep(1500); return { [ann.name]: await ann.survey(), [ben.name]: await ben.survey() } },
   async tidy () { for (const p of [ann, ben]) { await p.command(`effect give ${p.name} saturation 1 20`); await until(() => p.bot.health > 0, 'life') } }
 })

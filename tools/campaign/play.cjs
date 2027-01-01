@@ -475,9 +475,14 @@ class Player {
   }
 
   // What a player finds again after a restart.
-  survey () {
+  // What this player sees around, with the inventory as the server holds it.
+  async survey () {
+    const held = await this.command(`data get entity ${this.name} Inventory`, new RegExp(`^${this.name} has the following`))
+    return { ...this.view(), inventory: held.replace(/^.*?data: /, '') }
+  }
+
+  view () {
     const bot = this.bot
-    const stack = (i) => i && [i.slot, i.name, i.count, i.durabilityUsed || 0]
     const near = {}
     const base = this.feet
     for (let x = -4; x <= 4; x++) {
@@ -491,8 +496,7 @@ class Player {
     return {
       dimension: bot.game.dimension.replace('minecraft:', ''), mode: bot.game.gameMode,
       position: [this.at.x, this.at.y, this.at.z].map((v) => Math.round(v * 100) / 100),
-      level: bot.experience.level, points: bot.experience.points, food: bot.food, health: Math.round(bot.health),
-      inventory: bot.inventory.slots.map(stack).filter(Boolean), near
+      level: bot.experience.level, points: bot.experience.points, food: bot.food, health: Math.round(bot.health), near
     }
   }
 }

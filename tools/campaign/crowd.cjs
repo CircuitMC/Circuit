@@ -59,7 +59,7 @@ const acts = {
     await sleep(4000)
   },
   async sneak (p, d) { p.bot.setControlState('sneak', true); await sleep(d.below(800)); p.bot.setControlState('sneak', false) },
-  async chat (p, d) { p.bot.chat(d.of(['hello', 'who has iron?', 'over here!', '§c?', 'ü 漢 🐉', 'x'.repeat(200)])) },
+  async chat (p, d) { p.bot.chat(d.of(['hello', 'who has iron?', 'over here!', 'ü 漢 🐉', 'x'.repeat(200)])) },
   async respawn (p) { if (p.bot.health <= 0) p.bot.respawn() }
 }
 // What only the host of a game would do.
@@ -131,7 +131,12 @@ serve({
       await until(() => p.bot.entity.onGround, 'solid ground', 15000).catch(() => {})
     }
   },
-  async survey () { await sleep(2000); return Object.fromEntries(players.map((p) => [p.name, p.survey()])) },
+  async survey () {
+    await sleep(2000)
+    const seen = {}
+    for (const p of players) seen[p.name] = await p.survey()
+    return seen
+  },
   async order ({ lines }) { for (const line of lines) await players[0].command(line) },
   async ask ({ line, answer }) { return players[0].command(line, new RegExp(answer)) }
 })

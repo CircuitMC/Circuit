@@ -57,7 +57,7 @@ class Host:
             lines |= {"bind-address": "127.0.0.1", "world-directory": self.world, "on-fault": "stop",
                       "entity-namespace": uuid.uuid5(uuid.NAMESPACE_URL, "circuit-campaign"),
                       "vanilla-server-jar": self.jar, "allow-local-commands": "true", "max-players": 64,
-                      "player-rules": "v15" if self.flat else "survival"}
+                      "allow-flight": "true", "player-rules": "v15" if self.flat else "survival"}
             if not self.flat:
                 if not os.environ.get(reports):
                     raise ProbeError(f"a generated world needs {reports}")
