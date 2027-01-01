@@ -81,26 +81,42 @@ inline constexpr std::optional<std::uint8_t> painting_index(std::string_view nam
     return {};
 }
 
+// A painting as a wall object keeps it. Packs add variants behind the
+// game's own and change sizes: `size` is width - 1 and, four bits higher,
+// height - 1. Zero stands for the size in `paintings`, or for one block.
+struct Hung {
+    std::uint8_t variant{}, size{};
+    bool operator==(const Hung&) const = default;
+    [[nodiscard]] constexpr int width() const noexcept { return own() ? paintings[variant].width : (size & 15) + 1; }
+    [[nodiscard]] constexpr int height() const noexcept { return own() ? paintings[variant].height : (size >> 4) + 1; }
+private:
+    [[nodiscard]] constexpr bool own() const noexcept { return !size && variant < std::size(paintings); }
+};
+
 struct WallObject {
     BlockPos cell{};
     Direction face{Direction::north};
     ItemStack item{};
     float chance{1.f};
-    std::uint8_t variant{}, rotation{};
+    std::uint8_t variant{}, rotation{}; // a painting keeps Hung::size in `rotation`
     bool invisible{}, fixed{}, silent{}, glowing{}, invulnerable{}, no_gravity{};
     bool operator==(const WallObject&) const = default;
     [[nodiscard]] bool valid(bool art) const noexcept {
         if (!within_border(cell) || cell.y < -4096 || cell.y > 4095 || static_cast<unsigned>(face) > 5) return false;
         if (art)
-            return face >= Direction::north && variant < std::size(paintings) && !fixed && !invisible &&
-                   !rotation && item == ItemStack{} && chance == 1.f;
+            return face >= Direction::north && !fixed && !invisible && item == ItemStack{} && chance == 1.f;
         return !variant && rotation < 8 && chance >= 0.f && chance <= 1.f &&
                (item.empty() ? item == ItemStack{} : item.count == 1);
     }
+    [[nodiscard]] Hung painting() const noexcept { return {variant, rotation}; }
+    void hang(Hung painting) noexcept {
+        variant = painting.variant;
+        rotation = painting.size;
+    }
     [[nodiscard]] Vec3 center(bool art) const noexcept {
         const auto d = offset(face);
-        const auto w = art && variant < std::size(paintings) && !(paintings[variant].width%2) ? .5 : 0.;
-        const auto h = art && variant < std::size(paintings) && !(paintings[variant].height%2) ? .5 : 0.;
+        const auto w = art && !(painting().width()%2) ? .5 : 0.;
+        const auto h = art && !(painting().height()%2) ? .5 : 0.;
         constexpr double plane = 15./32.;
         return {cell.x+.5-d.dx*plane+d.dz*w,cell.y+.5-d.dy*plane+h,cell.z+.5-d.dz*plane-d.dx*w};
     }

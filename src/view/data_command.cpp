@@ -873,7 +873,8 @@ std::optional<Tag> entity_data_source(const gameplay::Entity& entity, std::strin
                 out.set("Properties", std::move(properties));
             }
             return server::storage_order(out, false);
-        }
+        },
+        wire.component_context().painting_name
     });
 }
 

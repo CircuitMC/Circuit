@@ -3448,7 +3448,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             wall.cell = e.pos;
             wall.face = static_cast<Direction>(e.c & 7);
             wall.variant = static_cast<std::uint8_t>(e.c >> 3);
-            if (!e.a || e.b > (art ? 0u : 1u) || (e.c >> 3) >= std::size(paintings) || !wall.valid(art))
+            wall.rotation = static_cast<std::uint8_t>(e.c >> 16); // the size of a pack's painting
+            if (!e.a || e.b > (art ? 0u : 1u) || e.c >> (art ? 24 : 3) || !wall.valid(art))
                 throw std::logic_error("invalid wall sound");
             const auto at = wall.center(art);
             const auto listeners = nearby(at,16,e.dimension);

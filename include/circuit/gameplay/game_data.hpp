@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/apiary.hpp>
+#include <circuit/contracts/hanging.hpp>
 #include <circuit/contracts/instrument.hpp>
 #include <circuit/contracts/trial.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -31,6 +32,7 @@
 // for the life of an engine, so a log replays under the data it was written
 // with (the fingerprint names it).
 namespace circuit::gameplay {
+enum class Harm : std::uint8_t; // living.hpp
 
 enum class EntityKind : std::uint8_t;
 struct Entity;
@@ -210,6 +212,19 @@ struct GameData {
         }
         return false;
     }
+    // Damage types that packs add. Only commands deal them. They wound as
+    // the game's own type `like` and keep their name, message and number.
+    struct PackDamage {
+        std::string id, message;  // the translation key of a death
+        Harm like{};
+        std::uint16_t number{};   // in the synchronized registry
+        enum class Scaling : std::uint8_t { never, living, always } scaling{};
+        bool pushes{true};
+    };
+    std::map<std::string, PackDamage, std::less<>> pack_damage;
+    // What the painting item may hang, when packs change the variants or
+    // their placeable tag. Without it the game's own choice applies.
+    std::optional<std::vector<contracts::Hung>> placeable_paintings;
     // The damage types enchantments do not protect against (the damage type
     // tags bypasses_effects and bypasses_enchantments), sorted.
     std::vector<std::string> damage_bypassing_enchantments;

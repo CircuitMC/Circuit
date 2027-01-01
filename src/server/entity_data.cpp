@@ -187,8 +187,8 @@ Tag without(const Tag& from, std::string_view field) {
 }
 
 // What hangs on a wall takes its place from the summon and its turn from the
-// face. False for a painting that does not exist.
-bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
+// face. A painting that does not exist becomes the first one.
+bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol, const protocol::ComponentContext& components) {
     using enum contracts::Direction;
     const bool art = saved.find("id")->text() == "minecraft:painting";
     contracts::WallObject object;
@@ -199,9 +199,11 @@ bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
     object.face = art ? sides[face] : all[face];
     if (art) {
         const auto* variant = saved.find("variant");
-        const auto index = variant->type() == TagType::string ? contracts::painting_index(variant->text(), protocol) : std::nullopt;
-        if (!index) return false;
-        object.variant = *index;
+        if (variant->type() != TagType::string || !components.painting) return false;
+        object.hang(components.painting(variant->text()));
+        const auto name = components.painting_name(object.painting());
+        if (!name) return false;
+        saved.set("variant", Tag::string(*name));
     }
     // Recorded: the block in the data never counts, however near it is.
     if (protocol == 769) {
@@ -304,7 +306,7 @@ struct Loader {
         auto pos = Tag::list(TagType::double_);
         for (const auto part : {at.x, at.y, at.z}) pos.push(Tag::double_(part));
         saved->set("Pos", std::move(pos));
-        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, at, bundle.protocol))
+        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, at, bundle.protocol, components))
             return std::unexpected(unsupported);
         if (const auto* raid = saved->find("RaidId")) {
             // Recorded: nobody joins a raid that does not exist.

@@ -788,7 +788,7 @@ Bytes Wire::wall_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bo
                           std::optional<WireStack> item, std::optional<std::uint8_t> rotation) const {
     const bool modern = protocol_ == 772;
     if (id <= 0 || (flags && (*flags & ~97)) || (direction && *direction > 5) ||
-        (variant && (item || rotation || *variant >= 51 || (!modern && *variant == 14))) ||
+        (variant && (item || rotation || (!modern && *variant == 14))) ||
         (item && (item->count < 0 || item->count > 1)) || (rotation && *rotation > 7))
         throw std::invalid_argument("invalid wall metadata");
     Writer w;
@@ -800,6 +800,7 @@ Bytes Wire::wall_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bo
     const auto index = modern ? 9 : 8;
     if (variant) {
         // Registry holders use index + 1. The older registry skips dennis.
+        // The variants of packs follow the game's own in both.
         w.u8(index).varint(modern ? 30 : 26).varint(*variant+1-(!modern && *variant > 14));
     }
     if (item) {

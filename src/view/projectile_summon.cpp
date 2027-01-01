@@ -381,9 +381,9 @@ std::expected<contracts::SummonEntity, std::string_view> wall_summon(
             actor.fire = static_cast<std::int32_t>(field.integer());
         } else if (art && key == "variant") {
             if (field.type() != TagType::string) return invalid;
-            const auto index = painting_index(field.text(),bundle.protocol);
-            if (!index) return invalid;
-            d.variant = *index;
+            const auto& context = wire.component_context();
+            if (!context.painting) return invalid;
+            d.hang(context.painting(field.text()));
         } else if (art && key == "facing") {
             constexpr Direction faces[]{Direction::south,Direction::west,Direction::north,Direction::east};
             if (!integer || field.integer() < 0 || field.integer() > 3) return invalid;

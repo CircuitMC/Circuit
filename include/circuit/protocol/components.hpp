@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/components.hpp>
+#include <circuit/contracts/hanging.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -33,6 +34,10 @@ struct ComponentContext {
     // save forms that name entries instead of numbering them.
     std::function<std::optional<std::string_view>(std::string_view registry, std::uint32_t id)> name_of{};
     std::function<std::optional<std::uint32_t>(std::string_view registry, std::string_view name)> id_of{};
+    // The painting of a variant's name, and the name of a variant. An
+    // unknown name gives the painting that the registry starts with.
+    std::function<contracts::Hung(std::string_view name)> painting{};
+    std::function<std::optional<std::string>(contracts::Hung)> painting_name{};
     // Command arguments require a known tag. Saved predicates may name a
     // missing tag and wait for a pack that defines it again.
     std::function<bool(std::string_view)> has_block_tag{};
