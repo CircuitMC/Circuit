@@ -199,6 +199,10 @@ class Encounters(Work):
             with self.assertRaises(AssertionError):
                 tree.check("summon no_such_creature 0 1 0")
             with self.assertRaises(AssertionError):
+                tree.check("setblock 0 1 0 piston[facing=sideways]")
+            with self.assertRaises(AssertionError):
+                tree.check("place feature minecraft:missing_tree 0 1 0")
+            with self.assertRaises(AssertionError):
                 tree.check("execute if block 0 1 2 stone run")
             self.assertEqual(len(dry(probes.load()["creatures/lightning"], version, tree)), 16)
 
@@ -265,6 +269,11 @@ class Encounters(Work):
             self.assertEqual(len(dry(known["worlds/storms"], version, tree)), 72)
             self.assertEqual(len(dry(known["creatures/wet_skull"], version, tree)), 8)
 
+    def test_borders(self):
+        for version in versions.load().values():
+            count = 66 if version.can("spring_plants") else 62
+            self.assertEqual(len(dry(probes.load()["worlds/borders"], version, Commands(version))), count)
+
     def test_outer_islands(self):
         known = probes.load()
         for version in versions.load().values():
@@ -299,7 +308,14 @@ class Encounters(Work):
             lines = (root / f"probes/loot/kept_data-{version}.jsonl").read_text().splitlines()
             rows = [json.loads(line)["value"] for line in lines[1:]]
             self.assertEqual({encounter.passed(row["bees"]) for row in rows if "bees" in row}, {True, False})
-            self.assertTrue(any(snbt.read(row["before"][0]).get("Items") for row in rows if row["before"]))
+            chest = next(row["before"][0] for row in rows if row["before"] and snbt.read(row["before"][0]).get("Items"))
+            self.assertIn("Items", snbt.answer(["Block has the following block data: " + chest]))
+            lines = (root / f"commands/sdata-{version}.txt").read_text().splitlines()
+            index = lines.index("> data get entity @e[tag=a11,limit=1] UUID")
+            reply = snbt.read(lines[index + 1].removeprefix("< "))
+            self.assertEqual(reply["translate"], "commands.data.entity.query")
+            line = server.render(reply, {reply["translate"]: "%s has the following entity data: %s"})
+            self.assertEqual(snbt.answer([line]), [1, 2, 3, 4])
         for lines in ([], ["Unknown command"], ["No entity was found"], ["That position is not loaded"]):
             with self.assertRaises(ProbeError):
                 encounter.passed(lines)

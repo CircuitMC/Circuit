@@ -3,6 +3,7 @@
 This checks the arguments used by the scenes. Registry contents, NBT codecs, selectors and
 in-world preconditions still need the recording run.
 """
+import functools
 import json
 import re
 import struct
@@ -49,6 +50,26 @@ def words(command):
         raise AssertionError(command)
 
 
+@functools.cache
+def states(version):
+    # The light fixtures share all unchanged states. The supplement replaces the old
+    # property space for the heart. Block names are checked separately per version.
+    directory = ROOT / "tests/fixtures/light"
+    result = {}
+    shared, = (p for p in directory.glob("states-*.tsv") if not p.name.endswith("-only.tsv"))
+    for path in (shared, directory / f"states-{version}-only.tsv"):
+        if not path.exists():
+            continue
+        entries = {}
+        for line in path.read_text().splitlines():
+            if line.startswith("minecraft:"):
+                name, _, props = line.split("\t")[0].removeprefix("minecraft:").partition("[")
+                if props:
+                    entries.setdefault(name, []).append(frozenset(props[:-1].split(",")))
+        result.update(entries)
+    return result
+
+
 class Commands:
     def __init__(self, version):
         path = ROOT / "src/view" / f"command_tree_{str(version).replace('.', '_')}.inc"
@@ -58,6 +79,9 @@ class Commands:
         self.hashes = dict(line.split()[1:] for line in fixture.read_text().splitlines() if line.startswith("4 "))
         tables = json.loads((ROOT / f"compatibility/inventory/java-{version}.json").read_text())["kinds"]
         self.names = {k: set(v.get("names", [])) for k, v in tables.items()}
+        self.states = states(str(version))
+        suggestions = ROOT / f"tests/fixtures/commands/suggestions-{version}.txt"
+        self.suggestions = {line.split()[1] for line in suggestions.read_text().splitlines() if line.startswith("+ minecraft:")}
         self.checked = set()
 
     def describe(self, i):
@@ -93,8 +117,11 @@ class Commands:
                 return 0
         if p in (8, 9, 10, 11) or n.name in ("rot", "rotation"):
             width = 3 if p in (8, 10) else 2
-            pattern = r"[~^](?:-?[0-9.]+)?|-?\d+" + ("" if p in (8, 9) else r"(?:\.\d*)?")
-            return width if len(args) >= width and all(re.fullmatch(pattern, a) for a in args[:width]) else 0
+            pattern = r"[~^](?:-?\d+(?:\.\d*)?)?|-?\d+" + ("" if p in (8, 9) else r"(?:\.\d*)?")
+            places = args[:width]
+            if len(places) != width or len({a.startswith("^") for a in places}) != 1:
+                return 0
+            return width if all(re.fullmatch(pattern, a) for a in places) else 0
         if p == 6:
             if word.startswith("@"):
                 for kind in re.findall(r"\btype=!?([\w:]+)", word):
@@ -103,7 +130,13 @@ class Commands:
                     return 0
             return int(bool(re.fullmatch(r"@[aenprs](?:\[.*\])?|[\w-]+", word)))
         if p in (12, 13, 14):
-            self.resource("block" if p < 14 else "item", re.split(r"[\[{]", word)[0])
+            name = re.split(r"[\[{]", word)[0]
+            self.resource("block" if p < 14 else "item", name)
+            if p < 14 and word[len(name):].startswith("["):
+                props = word[len(name)+1:word.index("]")].split(",")
+                if (len({part.partition("=")[0] for part in props}) != len(props)
+                        or not any(set(props) <= s for s in self.states.get(name.removeprefix("minecraft:"), []))):
+                    raise AssertionError(f"unrecorded state {word}")
             if p < 14 and "{" in word:
                 snbt.read(word[word.index("{"):])
         elif n.name == "nbt" or word.startswith("{"):
@@ -119,6 +152,10 @@ class Commands:
             raise AssertionError(f"unknown {kind} {name}")
 
     def check(self, command):
+        match = re.search(r"\b(?:place (?:structure|feature)|locate structure) (\S+)", command)
+        if match and match[1] not in self.suggestions:
+            raise AssertionError(f"unrecorded suggestion in {command}")
+
         def walk(i, args):
             if not args:
                 return self.nodes[i].flags & 4
