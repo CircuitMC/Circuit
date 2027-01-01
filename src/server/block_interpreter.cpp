@@ -65,7 +65,18 @@ public:
     Tick time() const override { return ctx.now() - early; }
     const std::vector<TraceRecord>& trace() const override { invalid(); }
     gameplay::WorldDump dump() const override { invalid(); }
-    runtime::Globals globals() const override { invalid(); }
+    // What predicates ask for: the sky and the border of this moment.
+    runtime::Globals globals() const override {
+        const auto sky = ctx.sky();
+        runtime::Globals result;
+        result.weather.raining = sky.raining;
+        result.weather.thundering = sky.thundering;
+        result.weather.rain_level = sky.raining ? 1.f : 0.f;
+        result.weather.thunder_level = sky.thundering ? 1.f : 0.f;
+        result.day_time = sky.day_time;
+        result.border = ctx.world_border();
+        return result;
+    }
     const gameplay::MapData* map(std::int32_t id) const override { return ctx.peek_map(id); }
     std::optional<gameplay::RandomSequence> random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
         return ctx.preview_random_sequence(id, hash);
