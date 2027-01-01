@@ -2379,6 +2379,35 @@ CIRCUIT_TEST("iron golem repair uses one ingot in survival and never heals beyon
     }
 }
 
+CIRCUIT_TEST("piglin pickup reserves an item identity only for a displaced offhand") {
+    for (auto game : games) for (bool occupied : {false, true}) for (bool space : {false, true}) {
+        Field field(game);
+        auto state = field.step({SetGameRule{"mobGriefing", 1}});
+        const ItemStack sword{items::golden_sword, 1}, gold{items::gold_ingot, 1};
+        auto& p = ground_actor(state, EntityKind::piglin).mob().edit_equipped().profile;
+        p.pickup = true;
+        if (occupied) p.gear[1] = sword;
+        auto& pile = Field::add(state);
+        pile.set_kind(EntityKind::item);
+        pile.item().stack = {items::gold_ingot, 2};
+        if (!space) state.next_entity_id = UINT64_MAX;
+        field.open(state);
+        const auto after = field.step();
+        const auto& actors = after.overworld().entities;
+        const auto& gear = actors.front().mob().equipped();
+        const bool taken = !occupied || space;
+        require(gear.admire == (taken ? 120 : 0) && gear.profile.gear[1] == (taken ? gold : sword) &&
+                actors.at(1).item().stack.count == (taken ? 1 : 2), "one ingot moves or both stacks stay put");
+        require(of_kind(field.strict->events(), TraceKind::mob_collect).size() == unsigned(taken),
+                "only a committed pickup has a receipt");
+        if (occupied && space)
+            require(actors.size() == 3 && actors.back().item().stack == sword &&
+                    actors.back().item_thrower() == actors.front().uuid, "the previous item falls once");
+        else require(actors.size() == 2, "no new item");
+        field.open(after);
+    }
+}
+
 CIRCUIT_TEST("ground mob deaths need birth capacity only when loot or player credit creates a drop") {
     for (auto game : games) for (bool credit : {false, true}) for (bool space : {false, true}) {
         Field field(game);
