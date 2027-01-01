@@ -314,7 +314,7 @@ struct Yard {
         const auto put = [&](BlockPos by, const std::string& state) {
             const auto at = place_of(by);
             const auto data = state.find('{');
-            if (data != std::string::npos && (state.starts_with("chiseled_bookshelf") ||
+            if (data != std::string::npos && (state.starts_with("oak_sign{") || state.starts_with("chiseled_bookshelf") ||
                 state.starts_with("lectern[has_book=true]") || state.starts_with("beacon{"))) {
                 h->tick();
                 h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state));
@@ -547,8 +547,11 @@ struct Yard {
 // Clicks whose result the servers draw, or that nothing but time decides: the
 // fields left out. The oracle still has to agree.
 std::set<std::string> left_out(const Click& c) {
-    // The components of these are forgotten (docs/SIMULATION.md).
-    if (c.item.contains("custom_data")) return {"data"};
+    // Compare the separate name and component map on heads, tables and
+    // banners, and both components alongside the sign's two faces.
+    if (c.item.contains("custom_data") && !c.item.starts_with("skeleton_skull[") && !c.item.starts_with("player_head[") &&
+        !c.item.starts_with("enchanting_table[") && !c.item.starts_with("white_banner[") && !c.item.starts_with("oak_sign["))
+        return {"data"};
     if (c.name.starts_with("filled_campfire")) return {"carried", "drops"}; // picked up when the recording looked
     // Of trees there is no generator here, and a dripleaf's height is drawn.
     if (c.item.starts_with("bone_meal") && (c.state == "azalea" || c.state == "brown_mushroom" || c.state == "small_dripleaf"))
@@ -571,7 +574,9 @@ std::set<std::string> left_out(const Click& c) {
         for (const auto* gone : {"pointed_dripstone[vertical_direction=down] below", "vine[up=true] below", "mangrove_propagule[hanging=true] below"})
             if (c.name.ends_with(gone)) return {"cells", "drops", "entities", "heard", "witness"};
         if (c.name.contains("coral_wall_fan")) return {"cells", "drops", "carried"}; // when it dies is drawn
-        if (c.state.starts_with("tall_grass") || c.state.starts_with("large_fern") || c.state.starts_with("decorated_pot")) return {"drops", "entities"}; // seeds are drawn, piles meet
+        if ((c.state.starts_with("tall_grass") || c.state.starts_with("large_fern")) && c.mode == 0 && c.item != "shears")
+            return {"drops", "entities"}; // seeds are drawn
+        if (c.state.starts_with("decorated_pot")) return {"drops", "entities"}; // piles meet
         if (c.name.ends_with(" below") || c.name.ends_with(" beside")) return {"drops", "carried"};
         if (c.state.starts_with("daylight_detector{")) return {"witness"}; // the time of day
         if (c.state.starts_with("player_head{") || c.state.starts_with("skeleton_skull{")) return {"drops", "witness"}; // it hangs on the wall here
@@ -616,8 +621,9 @@ void compare(const char* release) {
     std::string report;
     for (const auto& c : clicks(release)) {
         if (const auto* only = std::getenv("CIRCUIT_CLICK"); only && !c.name.contains(only)) continue;
-        // No command gives a sign, a pot or a jukebox its data yet.
-        if (c.state.starts_with("oak_sign{") || c.state.starts_with("decorated_pot{") || c.state.starts_with("jukebox[has_record=true]")) continue;
+        // A sign face with no messages cannot be loaded as editable text.
+        if (c.state == "oak_sign{front_text:{has_glowing_text:1b}}" || c.state.starts_with("decorated_pot{") ||
+            c.state.starts_with("jukebox[has_record=true]")) continue;
         if (c.aside("dig") && c.state.starts_with("moving_piston")) continue;
         if (c.name.starts_with("jukebox{has_record") || c.name.starts_with("wrong_furnace")) continue; // refused (docs/SIMULATION.md)
         bool agrees = true;
@@ -631,7 +637,8 @@ void compare(const char* release) {
                 else if (value == want) bad += "\n    block data no longer a gap";
                 else if (std::getenv("CIRCUIT_TALK_GAPS"))
                     std::cerr << std::format("{} {} data: {} instead of {}\n", release, c.name, value, want);
-            } else if (value != (name == "drops" ? in_piles(split(want, ';')) : want) && value != "no data" && !skipped.contains(name))
+            } else if (value != (name == "drops" ? in_piles(split(want, ';')) : want) && !skipped.contains(name) &&
+                       (value != "no data" || (name == "data" && (c.item.contains("custom_data") || c.state.starts_with("oak_sign{")))))
                 bad += std::format("\n    {}: {} instead of {}", name, value, want);
         }
         ++compared;
