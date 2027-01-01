@@ -63,6 +63,10 @@ struct BossTitle {
             "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"};
         return std::ranges::contains(colors, color);
     }
+    // For a text that is kept apart from its style, as the scoreboard does.
+    [[nodiscard]] bool styles(std::string_view other) const noexcept {
+        return text.empty() && (color == whole ? !present && !other.empty() : valid());
+    }
 };
 
 // Every write owns its normalized key and just the field being changed.

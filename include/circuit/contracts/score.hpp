@@ -214,7 +214,7 @@ struct ScoreMutation {
         return std::visit([]<class T>(const T& data) {
             if constexpr (std::is_same_v<T, Create>)
                 return valid_score_objective(data.objective) && valid_score_display(data.display) &&
-                       valid_score_criterion(data.criterion) && data.style.text.empty() && data.style.valid();
+                       valid_score_criterion(data.criterion) && data.style.styles(data.display);
             else if constexpr (std::is_same_v<T, Rename>)
                 return valid_score_objective(data.objective) && valid_score_display(data.display);
             else if constexpr (std::is_same_v<T, Remove> || std::is_same_v<T, Render>)

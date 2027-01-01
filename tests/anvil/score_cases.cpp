@@ -28,6 +28,33 @@ struct Temp {
     }
 };
 
+// An objective, the display of a holder and a team whose names are components of several parts.
+Scoreboard::Image named_board() {
+    const BossTitle name{R"({"extra":[{"color":"gold","text":"VIP"},{"text":"] "}],"text":"["})", std::string(BossTitle::whole)};
+    auto style = name;
+    style.text.clear();
+    Scoreboard board;
+    require(board.create("A", name.text, "dummy", style) && board.set({"x", "A"}, 1) &&
+            board.control({ScoreControl::Action::name, "A", "x", 0, {}, name}), "named board");
+    auto image = board.image();
+    auto& team = image.teams["red"];
+    team.display = team.prefix = team.suffix = name;
+    return image;
+}
+
+CIRCUIT_TEST("Anvil keeps names of several parts of an objective, a holder and a team") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        Temp temp;
+        WorldDump world;
+        world.scores = ScoreSnapshot(named_board());
+        require(anvil::export_world(world, bundle, temp.root / "world").has_value(), "written");
+        const auto back = anvil::import_world(temp.root / "world", bundle);
+        require(back.has_value(), back ? "" : back.error());
+        require(back->state.scores.image() == world.scores.image(), "the same names");
+    }
+}
+
 CIRCUIT_TEST("Anvil checks statistic objectives against the target release before exporting scores") {
     const auto& older = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
     const auto& newer = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);

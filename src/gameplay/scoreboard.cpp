@@ -121,7 +121,7 @@ bool Scoreboard::valid_holder(Text s) { return contracts::valid_score_holder(s);
 bool Scoreboard::valid_display(Text s) { return contracts::valid_score_display(s); }
 
 ScoreResult Scoreboard::create(Text name, std::optional<Text> display, Text criterion, const contracts::BossTitle& style) {
-    if (!contracts::valid_score_criterion(criterion) || !style.text.empty() || !style.valid())
+    if (!contracts::valid_score_criterion(criterion) || !style.styles(display.value_or(name)))
         return std::unexpected(syntax);
     if (!valid_objective(name)) return std::unexpected(invalid_name);
     if (display && !valid_display(*display)) return std::unexpected(invalid_text);
