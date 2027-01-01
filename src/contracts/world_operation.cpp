@@ -313,6 +313,20 @@ bool read(Reader& r, SetActorItem& op) {
     return true;
 }
 
+void write(Writer& w, const EditEntity& op) {
+    w.actor(op.target);
+    w.text(op.fields);
+    w.put(static_cast<std::uint16_t>(op.removed.size()));
+    for (const auto& name : op.removed) w.text(name);
+    w.put(op.value);
+}
+bool read(Reader& r, EditEntity& op) {
+    std::uint16_t count{};
+    if (!r.actor(op.target) || !r.text(op.fields, max_summon_data) || !r.get(count) || count > max_removed_fields) return false;
+    op.removed.resize(count);
+    return std::ranges::all_of(op.removed, [&](auto& name) { return r.text(name, max_operation_name); }) && r.get(op.value);
+}
+
 void write(Writer& w, const MoveActors& op) {
     // 0: turn only, 1: within the level, 2: into the level that follows.
     w.put(static_cast<std::uint8_t>(op.to ? op.level ? 2 : 1 : 0));
@@ -419,6 +433,11 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
+        [](const EditEntity& o) {
+            return o.target.valid() && o.target.id.value && !o.fields.empty() && o.fields.size() <= max_summon_data &&
+                o.removed.size() <= max_removed_fields && o.value > 0 &&
+                std::ranges::all_of(o.removed, [](const auto& name) { return name.size() <= max_operation_name; });
+        },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
                 (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&
@@ -449,7 +468,10 @@ std::optional<WorldOperation> read_operation(std::span<const std::byte> in, std:
     Reader r{in};
     std::uint8_t id{};
     std::optional<WorldOperation> result;
-    if (!r.get(id) || !id || !read_as(r, id - 1u, result) || !valid_operation(*result)) return {};
+    if (!r.get(id)) return {};
+    const auto known = std::ranges::find(operation_ids, static_cast<WorldOperationId>(id));
+    if (known == std::end(operation_ids) || !read_as(r, static_cast<std::size_t>(known - operation_ids), result) ||
+        !valid_operation(*result)) return {};
     used = r.at;
     return result;
 }

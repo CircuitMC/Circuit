@@ -503,6 +503,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                    !token.contains("type=minecraft:player");
         };
         if (args[1] == "get" && args[2] == "entity") return selector(args[3]);
+        if (args[2] == "entity") return entity_data_commands(*config_.command_help);
         if (args[1] != "modify" || args[2] != "storage" || !storage_commands(*config_.command_help) ||
             !entity_data_commands(*config_.command_help)) return false;
         for (std::size_t i = 6; i + 2 < args.size(); ++i)

@@ -254,7 +254,10 @@ bool plan_forceload(runtime::ForcedChunks& draft, CommandQueue& writes, const Ve
     ForcedCall call{bundle, writes, draft.columns.at(index), draft.save.at(index), draft.next,
                     [&](const Tag& message) { reply = message; }};
     call.run(level, origin, input);
-    const bool ok = reply.find("translate") && !reply.find("color");
+    // An empty list is told in red, but the command succeeds with zero.
+    auto cursor = std::string_view("forceload").size();
+    const auto request = parse_request(input, cursor, origin);
+    const bool ok = (request && request->kind == Request::list) || (reply.find("translate") && !reply.find("color"));
     result = ok ? call.result : 0;
     return ok;
 }

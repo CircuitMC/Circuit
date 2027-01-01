@@ -24,8 +24,9 @@ Result<Values> select(Tag root, const Path& path) {
         translated("arguments.nbtpath.nothing_found", strings({path.text.substr(0, values.error())}))});
 }
 
-Result<StorageAnswer> change(const Tag& root, std::string id, const Path& path,
-                              const Edit& edit, bool modern, bool silent) {
+namespace {
+// `kept`: nothing is left of an edit that fails.
+Result<StorageAnswer> changed(const Tag& root, std::string id, const Path& path, const Edit& edit, bool modern, bool silent, bool kept) {
     auto outcome = server::storage_edit::apply(root, path.steps, edit, modern);
     if (!outcome) {
         using Fault = server::storage_edit::Fault;
@@ -43,6 +44,7 @@ Result<StorageAnswer> change(const Tag& root, std::string id, const Path& path,
         ? numeric_arguments("commands.data.modify.invalid_index", {*outcome->invalid_index}, modern)
         : !outcome->missing ? translated("commands.data.merge.failed")
         : translated("arguments.nbtpath.nothing_found", strings({path.text.substr(0, outcome->missing)}))};
+    if (kept && !outcome->modified) return std::unexpected(failed);
     if (!outcome->write && !outcome->modified) {
         if (silent) return StorageAnswer{Tag::compound()};
         return std::unexpected(failed);
@@ -62,5 +64,20 @@ Result<StorageAnswer> change(const Tag& root, std::string id, const Path& path,
         answer.live = std::move(write->live);
     }
     return answer;
+}
+} // namespace
+
+Result<StorageAnswer> change(const Tag& root, std::string id, const Path& path, const Edit& edit, bool modern, bool silent) {
+    return changed(root, std::move(id), path, edit, modern, silent, false);
+}
+
+Result<EditedRoot> edited_root(const Tag& root, const Path& path, const Edit& edit, bool modern) {
+    auto answer = changed(root, {}, path, edit, modern, false, true);
+    if (!answer) return std::unexpected(std::move(answer.error()));
+    if (!answer->write) return EditedRoot{root, answer->modified};
+    protocol::Reader reader(answer->live ? answer->live->bytes() : answer->write->value.bytes());
+    auto next = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
+    if (!next || reader.remaining()) return unsupported();
+    return EditedRoot{std::move(*next), answer->modified};
 }
 } // namespace circuit::view::storage

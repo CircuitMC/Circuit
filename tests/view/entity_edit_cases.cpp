@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// `data merge entity` and its relatives as the simulation runs them: both engines, a checkpoint and the players who watch.
+#include "../../src/server/entity_data.hpp"
+#include "../../src/server/snbt.hpp"
+#include "../sim/species_scene.hpp"
+#include "command_exchange.hpp"
+
+namespace circuit::test::species {
+namespace {
+CommandBody edit(const Entity& body, std::string_view fields, std::vector<std::string> removed = {}) {
+    const auto read = server::snbt::read(fields, 0, true);
+    require(read && read->end == fields.size(), "fields of the edit");
+    protocol::Writer out;
+    protocol::nbt::write_network(out, read->tag);
+    const auto bytes = std::as_bytes(std::span(out.bytes()));
+    StoredPlacement job;
+    job.from = job.to = {0, 64, 0};
+    job.return_only = true;
+    job.operation = EditEntity{{body.id, body.uuid.high, body.uuid.low, level},
+                               std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size()), std::move(removed)};
+    return job;
+}
+
+const Entity& find(const WorldDump& state, EntityId id) {
+    const auto& all = state.level(level).entities;
+    const auto found = std::ranges::find(all, id, &Entity::id);
+    require(found != all.end(), "the entity stays");
+    return *found;
+}
+
+CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity") {
+    for (const auto* game : games) {
+        const auto data = exchange::content(std::string_view(game) == "java-1.21.8");
+        if (!data) continue;
+        Scene s(game);
+        s.options.load_entity = server::entity_loader(*data);
+        s.options.data = data->game;
+        auto state = s.step();
+        const auto zombie = put(state, EntityKind::zombie, {52.5, 66., 8.5}).id;
+        const auto cow = put(state, EntityKind::cow, {54.5, 66., 8.5}, 77, true).id;
+        const auto stand = put(state, EntityKind::armor_stand, {50.5, 66., 8.5}).id;
+        s.open(state);
+        const auto uuid = find(state, zombie).uuid;
+
+        state = s.step({edit(find(state, zombie), "{Silent:1b,Glowing:1b,Health:3f,UUID:[I;1,2,3,4],Nonsense:{a:1}}")});
+        require(find(state, zombie).undead().silent && find(state, zombie).undead().glowing &&
+                find(state, zombie).undead().health == 3.f && find(state, zombie).uuid == uuid, "flags and health, but no other identity");
+        s.save(state);
+
+        state = s.step({edit(find(state, cow), "{CustomName:\"Bob\",Glowing:1b,Invulnerable:1b}")});
+        require(!find(state, cow).animal_name().empty() && find(state, cow).animal().no_gravity, "the cow has a name and floats on");
+        s.save(state);
+        state = s.step({edit(find(state, cow), "{}", {"CustomName"})});
+        require(find(state, cow).animal_name().empty(), "the name is gone");
+
+        // Into another chunk, and back with a value that is no place.
+        state = s.step({edit(find(state, stand), "{Pos:[70.5d,66d,8.5d],Tags:[\"a\",\"b\"]}")});
+        require(find(state, stand).position == Vec3{70.5, 66., 8.5} && find(state, stand).tags().values().size() == 2, "moved and tagged");
+        state = s.step({edit(find(state, stand), "{Pos:5}"), edit(find(state, stand), "{Motion:[0.25d,0d,0d]}")});
+        require(find(state, stand).position.y == 66., "nothing but a place moves it");
+        s.save(state);
+        for (int i = 0; i < 5; ++i) state = s.step();
+
+        // Another entity than the one that was named.
+        auto stranger = find(state, zombie);
+        stranger.uuid.low ^= 1;
+        state = s.step({edit(stranger, "{Silent:0b}")});
+        require(find(state, zombie).undead().silent, "a stranger is not edited");
+    }
+}
+
+CIRCUIT_TEST("data merge, modify and remove change an entity that a player watches") {
+    using namespace exchange;
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
+        const auto says = [&](std::string_view command, std::string_view part) {
+            const auto lines = server.command(command);
+            require(lines.size() == 1 && lines.front().contains(part),
+                    std::format("{}: {}", command, lines.empty() ? "silent" : lines.front()));
+        };
+        (void)server.command("summon armor_stand 2 -60 2 {Tags:[\"s\"],NoGravity:1b}");
+        says("data merge entity @e[tag=s,limit=1] {Glowing:1b,Silent:1b}", "commands.data.entity.modified");
+        says("data merge entity @e[tag=s,limit=1] {Glowing:1b}", "commands.data.merge.failed");
+        says("data get entity @e[tag=s,limit=1] Glowing", "1");
+        says("data modify entity @e[tag=s,limit=1] Pos[1] set value -58d", "commands.data.entity.modified");
+        says("data modify entity @e[tag=s,limit=1] Tags append value \"t\"", "commands.data.entity.modified");
+        says("data remove entity @e[tag=t,limit=1] Tags", "commands.data.entity.modified");
+        says("data merge entity @e[tag=t,limit=1] {Silent:0b}", "argument.entity.notfound.entity");
+        says("data merge entity @s {Silent:1b}", "commands.data.entity.invalid");
+        (void)server.command("scoreboard objectives add n dummy");
+        (void)server.command("scoreboard players set #a n 90");
+        (void)server.command("execute store result entity @e[type=armor_stand,limit=1] Rotation[0] float 0.5 run scoreboard players get #a n");
+        bool turned{};
+        for (const auto& e : server.engine->dump().overworld().entities)
+            if (e.kind == EntityKind::armor_stand) turned = e.mob().yaw == 45.f && e.position.y == -58. && e.mob().glowing;
+        require(turned, "the stored result turns the stand, and the edits before it stay");
+    }
+}
+} // namespace
+} // namespace circuit::test::species

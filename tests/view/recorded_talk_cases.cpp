@@ -92,8 +92,8 @@ CIRCUIT_TEST("every form of every command answers and stores like the official s
     talk("talk_forms", "syntax", [](Server&, const server::ServerData&, bool) {});
 }
 
-CIRCUIT_TEST("a summon and a merge keep the tags that the type knows and never refuse the others") {
-    talk("talk_bodies", "syntax", [](Server&, const server::ServerData&, bool) {});
+CIRCUIT_TEST("stored results of forced chunks, boss bars, attributes, sounds and particles") {
+    talk("talk_results", "syntax", [](Server&, const server::ServerData&, bool) {});
 }
 
 CIRCUIT_TEST("scoreboard players set assigns negative scores to the walkers of the ways probe") {

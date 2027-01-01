@@ -4,6 +4,7 @@
 #include <circuit/contracts/ids.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
@@ -34,6 +35,7 @@ enum class WorldOperationId : std::uint8_t {
     run_command = 13,
     summon_data = 14,
     set_actor_item = 15,
+    edit_entity = 19,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -43,7 +45,8 @@ inline constexpr std::size_t max_operation_name = 256;
 inline constexpr std::size_t max_operation_tag = 65535;
 inline constexpr std::size_t max_scheduled_functions = 4096;
 inline constexpr std::size_t max_operation_command = 65535;
-inline constexpr std::size_t max_summon_data = 65535;
+inline constexpr std::size_t max_summon_data = 65535; // also of an edit
+inline constexpr std::size_t max_removed_fields = 256;
 inline constexpr std::size_t max_running_commands = 256; // in one tick
 inline constexpr std::size_t max_biome_filters = 256;
 inline constexpr std::size_t max_state_filter_bytes = 4096;
@@ -207,14 +210,30 @@ struct SetActorItem {
     bool operator==(const SetActorItem&) const = default;
 };
 
-// The alternatives follow the ids, which start at one.
-using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem>;
+// `data merge|modify|remove entity` on an entity that is not a player. It holds the fields of the saved form that the edit
+// changed, as a nameless network tag, and the names of those that it removed. The body is built from them when the operation runs.
+struct EditEntity {
+    BoundActor target;
+    std::string fields;
+    std::vector<std::string> removed{};
+    std::int32_t value{1}; // the result of the command: how many places the edit changed
+    bool operator==(const EditEntity&) const = default;
+};
 
-[[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
-    return static_cast<WorldOperationId>(op.index() + 1);
-}
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_actor_item));
+// In the order of operation_ids below.
+using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem,
+                                    EditEntity>;
+
+// Ids between these belong to operations of other branches or are free.
+inline constexpr WorldOperationId operation_ids[]{
+    WorldOperationId::edit_tags, WorldOperationId::ride, WorldOperationId::damage, WorldOperationId::enchant,
+    WorldOperationId::clone, WorldOperationId::fill_biome, WorldOperationId::spread_players, WorldOperationId::random,
+    WorldOperationId::schedule, WorldOperationId::clear_schedule, WorldOperationId::move_actors, WorldOperationId::fill_blocks,
+    WorldOperationId::run_command, WorldOperationId::summon_data, WorldOperationId::set_actor_item, WorldOperationId::edit_entity};
+static_assert(std::variant_size_v<WorldOperation> == std::size(operation_ids));
+
+[[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept { return operation_ids[op.index()]; }
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.

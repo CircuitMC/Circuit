@@ -65,6 +65,9 @@ struct Replies {
         }
     }
     Tag operator()(const RunCommand&) const { return common(); }
+    Tag operator()(const EditEntity&) const {
+        return done() ? say("commands.data.entity.modified", {name()}) : common();
+    }
     // The label of the stack follows the name of a lone target.
     Tag operator()(const SetActorItem& op) const {
         if (done())
@@ -254,6 +257,7 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
     else if (const auto* enchant = std::get_if<EnchantAction>(&op)) only(enchant->targets);
     else if (const auto* damage = std::get_if<DamageAction>(&op)) add(damage->target);
     else if (const auto* item = std::get_if<SetActorItem>(&op)) add(item->targets.front());
+    else if (const auto* edit = std::get_if<EditEntity>(&op)) add(edit->target);
     else if (const auto* ride = std::get_if<RideAction>(&op)) {
         add(ride->rider);
         if (ride->vehicle) add(*ride->vehicle);
