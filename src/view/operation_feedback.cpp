@@ -67,6 +67,7 @@ struct Replies {
     Tag operator()(const RunCommand&) const { return common(); }
     Tag operator()(const ReservedOperation&) const { return common(); }
     Tag operator()(const ClientLoading&) const { return common(); }
+    Tag operator()(const DifficultyLock&) const { return common(); } // only a packet asks for it
     // The label of the stack follows the name of a lone target.
     Tag operator()(const SetActorItem& op) const {
         if (done())

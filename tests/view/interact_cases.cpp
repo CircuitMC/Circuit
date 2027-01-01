@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/server/refusal.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -52,7 +53,8 @@ CIRCUIT_TEST("malformed entity interaction closes the session before any followi
         bool seen = false;
         h.sessions.process(h.network, h.out, *h.engine, [&](auto, const auto&, const auto&) { seen = true; });
         h.out.flush();
-        require(!seen && !h.sessions.find(h.id) && h.network.delivered(h.id).kicked == "Malformed play packet",
+        require(!seen && !h.sessions.find(h.id) && h.network.delivered(h.id).kicked ==
+                    server::refusal::generic(server::refusal::oversized("play", "interact", 1)),
                 "trailing data is rejected on all three forms");
     }
 }

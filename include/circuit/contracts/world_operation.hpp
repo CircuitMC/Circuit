@@ -36,6 +36,7 @@ enum class WorldOperationId : std::uint8_t {
     set_actor_item = 15,
     survival = 16, // reserved, not read yet
     client_loading = 17,
+    difficulty_lock = 18,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -223,15 +224,22 @@ struct ClientLoading {
     bool operator==(const ClientLoading&) const = default;
 };
 
+// The lock that an operator puts on the difficulty of the world. It binds the
+// menu of the clients, never the command.
+struct DifficultyLock {
+    bool locked{};
+    bool operator==(const DifficultyLock&) const = default;
+};
+
 // The alternatives follow the ids, which start at one.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
                                     SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem,
-                                    ReservedOperation, ClientLoading>;
+                                    ReservedOperation, ClientLoading, DifficultyLock>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
     return static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::client_loading));
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::difficulty_lock));
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.

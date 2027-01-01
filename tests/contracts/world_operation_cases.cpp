@@ -28,7 +28,7 @@ std::vector<WorldOperation> samples() {
             RunCommand{"function d:me", {7, 8}},
             SummonData{"minecraft:pig", {1.5, 60, -2.5}, std::string("\x0a\0", 2)},
             SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
-            ClientLoading{{7, 8}, 60}, // the seventeenth
+            ClientLoading{{7, 8}, 60}, DifficultyLock{true}, // the seventeenth and the eighteenth
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
@@ -47,7 +47,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 15 ? i + 1 : std::size_t{i == 15 ? 17u : 11u};
+        const auto id = i < 15 ? i + 1 : i < 17 ? i + 2 : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
@@ -57,7 +57,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
         for (std::size_t n = 0; n < size; ++n)
             require(!read_operation(std::span(bytes).first(n), used), "truncated payload");
     }
-    for (const auto id : {0, 11, 16, 200, 255}) {
+    for (const auto id : {0, 11, 16, 19, 200, 255}) {
         const std::vector<std::byte> bytes(64, static_cast<std::byte>(id));
         std::size_t used{};
         require(!read_operation(bytes, used), "unknown operation id");

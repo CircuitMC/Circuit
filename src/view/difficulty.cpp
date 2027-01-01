@@ -9,7 +9,17 @@ namespace circuit::view {
 net::Bytes Sessions::difficulty_packet() const {
     protocol::Writer out;
     out.varint(wire_.ids().id(protocol::State::play, protocol::Bound::clientbound, "change_difficulty"));
-    return out.u8(difficulty_.value()).boolean(false).take();
+    return out.u8(difficulty_.value()).boolean(difficulty_locked_).take();
+}
+
+bool Sessions::choose_difficulty(const Player& sender, std::uint8_t value, net::Outbox& out) {
+    const auto admission = commands_.admit(contracts::SetDifficulty{value});
+    if (!admission) return false;
+    actions_.emplace(*admission, Action{sender.id});
+    // Following queries and joins in this batch see the admitted value.
+    difficulty_ = value;
+    broadcast(difficulty_packet(), out);
+    return true;
 }
 
 void Sessions::difficulty_command(const Player& sender, std::string_view input, net::Outbox& out) {
@@ -20,7 +30,7 @@ void Sessions::difficulty_command(const Player& sender, std::string_view input, 
         send(red_line(translated("command.unknown.argument")));
         send(context(input, cursor, bundle_.protocol == 772, ""));
     };
-    auto& current = difficulty_.value();
+    const auto& current = difficulty_.value();
     const auto reply = [&](std::string key) {
         auto args = Tag::list(TagType::compound);
         args.push(translated("options.difficulty." + std::string(difficulty_names[current])));
@@ -47,12 +57,8 @@ void Sessions::difficulty_command(const Player& sender, std::string_view input, 
         args.push(translated("options.difficulty." + std::string(name)));
         return send(translated("commands.difficulty.success", std::move(args)));
     }
-    const auto admission = commands_.admit(contracts::SetDifficulty{value});
-    if (!admission) return send(protocol::nbt::colored_text("Circuit could not queue the difficulty change.", "red"));
-    actions_.emplace(*admission, Action{sender.id});
-    // Following queries and joins in this batch see the admitted value.
-    current = value;
-    broadcast(difficulty_packet(), out);
+    if (!choose_difficulty(sender, value, out))
+        return send(protocol::nbt::colored_text("Circuit could not queue the difficulty change.", "red"));
     reply("commands.difficulty.success");
 }
 

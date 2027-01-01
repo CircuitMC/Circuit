@@ -3,10 +3,13 @@
 #include "feature_program.hpp"
 #include "structure_json.hpp"
 #include "masonry_pass.hpp"
+#include "recorded_rooms.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/decoration_random.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <algorithm>
 #include <bit>
+#include <optional>
 
 namespace circuit::server::jigsaw {
 namespace {
@@ -19,10 +22,14 @@ namespace draw = gameplay::decoration;
 using enum Gallery;
 
 struct Masonry {
+    static constexpr std::string_view part = "fortress";
     Slot brick, air, lava, soil, plant, cage;
     // Facing indices follow the saved piece bearing.
     std::array<Slot,4> step{}, box{};
     std::array<Slot,16> rail{};
+    // Generator revision `placement`: the recorded rooms, by Gallery.
+    std::optional<RoomStates> recorded;
+    std::array<RoomPlan,static_cast<std::size_t>(Gallery::count)> rooms{};
     explicit Masonry(features::Program& program) {
         auto& table = program.materials;
         const auto& release = program.release;
@@ -43,6 +50,16 @@ struct Masonry {
             std::array<Field,4> fields{};
             for (unsigned i=0; i<4; ++i) fields[i]={faces[i],bits&(1u<<i) ? "true" : "false"};
             rail[bits] = table.add(release,"minecraft:nether_brick_fence",fields);
+        }
+        if (!program.biomes.placement) return;
+        constexpr std::array<std::string_view,static_cast<std::size_t>(Gallery::count)> kinds{
+            "nebs","nebcr","nerc","nesr","nemt","nece","nesc","nescsc","nescrt","nesclt","neccs","nectb","necsr","nebef"};
+        const auto known = fortress_rooms();
+        recorded.emplace(program,known.states);
+        for (const auto& room : known.rooms) {
+            const auto at = std::ranges::find(kinds,room.kind);
+            if (at==kinds.end()) bad("unknown recorded fortress room");
+            rooms[static_cast<std::size_t>(at-kinds.begin())] = room.plan;
         }
     }
 };
@@ -229,7 +246,11 @@ public:
 
     void build(gameplay::RandomSequence& stream) {
         const auto type=static_cast<Gallery>(piece_.fortress->kind);
-        switch (type) {
+        if (m_.recorded && type!=broken) {
+            lay(view_,piece_,m_.rooms[piece_.fortress->kind],*m_.recorded,m_.brick);
+            const auto well = fortress_point(piece_,6,5,6);
+            if (type==entrance && chunk_of(well)==view_.source) view_.put(well,m_.lava,1);
+        } else switch (type) {
         case bridge: span(false); break;
         case crossroads: span(false); span(true); break;
         case arches: case landing: junction(type==landing); break;
@@ -260,13 +281,18 @@ public:
     }
 };
 
+struct Paint {
+    void operator()(Window& view,const Piece& piece,const Masonry& materials,gameplay::RandomSequence& stream) const {
+        Room(view,piece,materials).build(stream);
+    }
+    void finish(Window& view,const Piece& piece,const Masonry& materials) const {
+        if (materials.recorded) join(view,piece,materials.rooms[piece.fortress->kind],*materials.recorded);
+    }
+};
 } // namespace
 
 Terrain::Handle fortresses(const VersionBundle& version,Terrain::Handle ground,const BiomeMap& biomes,
                            std::uint64_t seed, TrialPlan plan) {
-    return masonry_pass<Masonry,7>(version,std::move(ground),biomes,seed,std::move(plan),
-        [](Window& view,const Piece& piece,const Masonry& materials,gameplay::RandomSequence& stream) {
-            Room(view,piece,materials).build(stream);
-        });
+    return masonry_pass<Masonry,7>(version,std::move(ground),biomes,seed,std::move(plan),Paint{});
 }
 } // namespace circuit::server::jigsaw

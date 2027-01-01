@@ -2,6 +2,7 @@
 #pragma once
 #include "command_error.hpp"
 #include "../server/command_target.hpp"
+#include <circuit/protocol/components.hpp>
 
 namespace circuit::runtime { struct BlockEffects; }
 namespace circuit::server { class Wire; }
@@ -12,6 +13,7 @@ struct CommandEffect {
     enum class Kind { play, stop, particle };
     Kind kind;
     std::string name;
+    protocol::Bytes options{}; // of a particle, as its packet has them
     std::optional<std::uint8_t> source;
     std::string_view target;
     contracts::Vec3 position{}, delta{};
@@ -25,7 +27,7 @@ struct CommandEffect {
 
 [[nodiscard]] std::optional<command_feedback::CommandError> parse_effect(
     CommandEffect&, std::string_view, std::span<const std::string_view>, std::int32_t protocol, float yaw, float pitch,
-    std::optional<contracts::Vec3> local_origin = {});
+    std::optional<contracts::Vec3> local_origin = {}, const protocol::ComponentContext& components = {});
 
 // No value means the plan would exceed its message budget.
 [[nodiscard]] std::optional<protocol::nbt::Tag> stage_effect(

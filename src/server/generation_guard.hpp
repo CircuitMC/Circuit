@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -10,17 +11,22 @@
 
 namespace circuit::server {
 
-// Says that a part of the world was left out, once for each part and chunk
-// and only for the first ones. The world continues without that part.
+// Says that a part of the world was left out: the first time with its place
+// and the reason, then whenever the number of its chunks has grown tenfold.
+// The world continues without that part.
 class SkipLog {
 public:
     void operator()(std::string_view part, contracts::ChunkPos pos, std::string_view reason) const noexcept;
 
 private:
-    static constexpr std::size_t limit = 16;
+    static constexpr std::size_t limit = 64;
     mutable std::mutex lock_;
-    mutable std::vector<std::pair<std::string, contracts::ChunkPos>> told_;
+    mutable std::vector<std::pair<std::string, std::uint64_t>> told_;
 };
+
+// The parts that every world of this process has left out so far. The official
+// packs leave out none: a comparison or a test of them checks for zero.
+[[nodiscard]] std::uint64_t parts_left_out() noexcept;
 
 // Terrain::with_features for a pass whose work depends on data packs. Where
 // the pass cannot finish a column, that column keeps the terrain below it.

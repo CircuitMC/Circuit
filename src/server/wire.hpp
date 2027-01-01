@@ -366,7 +366,7 @@ public:
     Bytes pong_response(std::int64_t payload) const;
     // A complete JSON text component.
     Bytes login_refused(std::string_view json) const;
-    Bytes login_disconnect(std::string_view reason) const; // reason as plain text
+    Bytes login_disconnect(std::string_view reason) const; // a reason as for Outbox::kick
     Bytes encryption_request(std::span<const std::byte> public_key, std::span<const std::byte> verify_token,
                              bool should_authenticate) const;
     Bytes set_compression(std::int32_t threshold) const;
@@ -544,9 +544,10 @@ public:
     Bytes play_named_sound(std::string_view name, std::uint8_t source, Vec3 at,
                            float volume, float pitch, std::int64_t seed) const;
     Bytes stop_sound(std::optional<std::uint8_t> source, std::string_view name = {}) const;
-    // Only particle kinds without extra options are accepted.
+    // A kind with options needs their bytes (particle_options::encode), and
+    // no other kind takes any.
     Bytes simple_particle(std::string_view name, Vec3 at, Vec3 delta, float speed,
-                          std::int32_t count, bool force) const;
+                          std::int32_t count, bool force, std::span<const std::byte> options = {}) const;
 
     // Offline initialization includes an absent chat session and all list fields.
     bool is_chat_session(std::int32_t id) const;
@@ -760,6 +761,7 @@ public:
     Bytes entity_link(std::int32_t body, std::int32_t holder) const;
     Bytes passengers(std::int32_t vehicle, std::span<const std::int32_t>) const;
     Bytes move_vehicle(Vec3 pos, float yaw, float pitch) const;
+    Bytes teleport_entity(std::int32_t entity, Vec3 pos, Vec3 motion, float yaw, float pitch, std::uint32_t relative, bool grounded) const;
     Bytes head_rotation(std::int32_t id, float head_yaw) const;
     Bytes container_content(std::int32_t window, std::int32_t state_id, const std::vector<WireStack>& slots, const WireStack& carried) const;
     Bytes container_slot(std::int32_t window, std::int32_t state_id, std::int16_t slot, const WireStack& stack) const;
@@ -882,6 +884,7 @@ public:
         // A missing optional leaves the side alone. A null value clears it.
         using Shoulder = std::optional<std::shared_ptr<const Bytes>>;
         Shoulder left_shoulder{}, right_shoulder{};
+        std::optional<std::int32_t> score{}; // of a player, index 16
     };
     // Append the complete tracked effect list at index 10. An empty list clears it.
     void write_particles(protocol::Writer& out, std::span<const gameplay::effects::Particle> particles) const;

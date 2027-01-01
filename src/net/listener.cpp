@@ -3,6 +3,7 @@
 #include "inbox.hpp"
 #include "login.hpp"
 #include "outbox.hpp"
+#include "../server/refusal.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <pace/runtime/operation.hpp>
@@ -145,6 +146,9 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     pong_ = ids->id(State::status, Bound::clientbound, "pong_response");
     response_id_ = ids->id(State::status, Bound::clientbound, "status_response");
     online_players_ = config.online_players;
+    game_version_ = (*bundle)->game_version;
+    motd_ = config.motd;
+    max_players_ = config.max_players;
     player_listing_ = config.player_listing;
     before_online_ = std::format(
         R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":{},"online":)",
@@ -177,6 +181,47 @@ std::shared_ptr<const Bytes> Listener::status_response() {
         last_online_ = online;
     }
     return response_;
+}
+
+// The answer to clients older than 1.7. Those before 1.4 get less.
+Bytes Listener::legacy_response(bool modern) const {
+    const auto listing = player_listing_ ? player_listing_->load(std::memory_order_acquire) : nullptr;
+    const auto online = listing ? listing->online : (online_players_ ? online_players_->load(std::memory_order_relaxed) : 0u);
+    std::u16string text;
+    const auto add = [&](std::string_view part) {
+        // Checked as the text of the status at startup.
+        for (std::size_t i = 0; i < part.size();) {
+            const auto first = static_cast<unsigned char>(part[i]);
+            const unsigned size = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
+            char32_t code = size == 1 ? first : first & (0x7fu >> size);
+            for (unsigned k = 1; k < size && i + k < part.size(); ++k) code = code << 6 | (static_cast<unsigned char>(part[i + k]) & 0x3f);
+            i += size;
+            if (code >= 0x10000) {
+                text += static_cast<char16_t>(0xd7c0 + (code >> 10));
+                text += static_cast<char16_t>(0xdc00 | (code & 0x3ff));
+            } else text += static_cast<char16_t>(code);
+        }
+    };
+    const auto numbers = std::array{std::to_string(online), std::to_string(max_players_)};
+    if (modern) {
+        // 127 is no protocol that a client of that age could speak.
+        add("\u00a71");
+        for (const std::string_view part : {std::string_view("127"), std::string_view(game_version_), std::string_view(motd_),
+                                            std::string_view(numbers[0]), std::string_view(numbers[1])}) {
+            text += u'\0';
+            add(part);
+        }
+    } else {
+        add(motd_);
+        for (const auto& number : numbers) {
+            text += u'\u00a7';
+            add(number);
+        }
+    }
+    Writer reply;
+    reply.u8(0xff).u16(static_cast<std::uint16_t>(text.size()));
+    for (const auto unit : text) reply.u16(unit);
+    return reply.take();
 }
 
 Listener::~Listener() {
@@ -256,6 +301,7 @@ pace::task<void> Listener::connection(Permit permit, Waiting waiting, pace::tcp:
     std::optional<JoinRequest> request;
     try {
         request = co_await pace::with_options({.cancellation = accepting_.token(), .deadline = deadline}, negotiate(stream));
+        if (request) request = co_await pace::with_options({.cancellation = accepting_.token()}, login_->configure(stream, std::move(*request)));
     } catch (const std::exception&) {
         // A read or write failure, the deadline, shutdown or input that could
         // not be processed affects only this client.
@@ -323,6 +369,11 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id, PacketRat
             if (room.drained.can_be_cancelled()) co_await pause_reader(room.drained);
         }
         auto packet = co_await stream.read();
+        if (!packet && output_ && !stream.decoder.fault().empty() && !stopping_.token().cancelled()) {
+            // The writer owns the last packet, as below.
+            output_->disconnect(id, server::refusal::generic(stream.decoder.fault()));
+            co_await wait_for_drain();
+        }
         if (!packet || !protocol::open_packet(*packet) || stopping_.token().cancelled()) co_return false;
         if (rate_limit_ && rate.received(std::chrono::steady_clock::now()) > rate_limit_) {
             // The writer owns the final packet. Take no more input meanwhile.
@@ -452,6 +503,19 @@ pace::task<std::optional<JoinRequest>> Listener::negotiate(PacketStream& stream)
     // A 255-unit address takes at most 765 bytes. Leave room for the packet
     // id, protocol number, length, port and intention, even if overencoded.
     protocol::FrameDecoder decoder({.max_frame = 1024, .max_buffered = 4096});
+    {
+        std::array<std::byte, 1024> first;
+        const auto count = co_await socket.read_some(first);
+        // Two bytes tell the older ping apart from a long first packet, whose
+        // number follows its length.
+        if (count && first[0] == std::byte{0xfe} && !(count > 2 && first[2] == std::byte{})) {
+            if (!status_) co_return std::nullopt;
+            co_await socket.write_all(legacy_response(count > 1 && first[1] == std::byte{1}));
+            co_await socket.close_gracefully();
+            co_return std::nullopt;
+        }
+        if (!count || !decoder.feed(std::span(first).first(count))) co_return std::nullopt;
+    }
     auto hello = co_await read_packet(socket, decoder);
     if (!hello) co_return std::nullopt;
     auto handshake = protocol::open_packet(*hello);

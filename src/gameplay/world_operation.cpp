@@ -71,6 +71,7 @@ struct Dispatch {
     Planned operator()(const RunCommand& a) const { return run_command(ctx, a); }
     Planned operator()(const ReservedOperation&) const { return std::unexpected(PlacementStatus::unavailable); }
     Planned operator()(const ClientLoading& a) const { return client_loading(ctx, a); }
+    Planned operator()(const DifficultyLock& a) const { return lock_difficulty(ctx, a); }
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
     Planned operator()(const CloneAction& a) const { return clone(ctx, a, budget); }
@@ -199,6 +200,15 @@ Planned client_loading(RuleContext& ctx, const ClientLoading& op) {
     if (user->avatar->loading == op.turns) return refused(OperationFault::unchanged);
     Plan plan{true, 1};
     plan.apply = [&ctx, op] { ctx.player(op.player).avatar->loading = op.turns; };
+    return plan;
+}
+
+Planned lock_difficulty(RuleContext& ctx, const DifficultyLock& op) {
+    auto* lock = ctx.difficulty_lock();
+    if (!lock) return std::unexpected(PlacementStatus::unavailable);
+    if (*lock == op.locked) return refused(OperationFault::unchanged);
+    Plan plan{true, 1};
+    plan.apply = [lock, locked = op.locked] { *lock = locked; };
     return plan;
 }
 

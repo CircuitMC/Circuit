@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_knowledge.hpp"
+#include "anvil_upgrade.hpp"
 #include "recipe_book.hpp"
 #include "wire.hpp"
 #include <circuit/auth/json.hpp>
@@ -119,7 +120,9 @@ bool read_advancements(KnowledgeData& data, Completion& done, std::string_view t
     auto remaining = Knowledge::max_entries;
     for (const auto& [name, record] : root->members()) {
         if (name == "DataVersion") {
-            if (seen_version || record.kind() != Json::Kind::number || record.as_number() != version) return false;
+            // The upgrade of 1.21.4 changes nothing but the number (official 1.21.8).
+            if (seen_version || record.kind() != Json::Kind::number || (record.as_number() != version &&
+                !(record.as_number() == upgrade::from && upgrade::known(upgrade::from, version)))) return false;
             seen_version = true;
             continue;
         }

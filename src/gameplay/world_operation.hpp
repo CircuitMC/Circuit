@@ -67,6 +67,7 @@ std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState
 [[nodiscard]] Planned random(RuleContext&, const contracts::RandomAction&);
 [[nodiscard]] Planned run_command(RuleContext&, const contracts::RunCommand&);
 [[nodiscard]] Planned client_loading(RuleContext&, const contracts::ClientLoading&);
+[[nodiscard]] Planned lock_difficulty(RuleContext&, const contracts::DifficultyLock&);
 [[nodiscard]] Planned schedule(RuleContext&, const contracts::ScheduleFunction&, const Source&);
 [[nodiscard]] Planned clear_schedule(RuleContext&, const contracts::ClearSchedule&);
 [[nodiscard]] Planned ride(RuleContext&, const contracts::RideAction&);

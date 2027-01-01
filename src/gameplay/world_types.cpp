@@ -1380,6 +1380,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.command_blocks != b.command_blocks || a.forced_modes != b.forced_modes) return "command block setting";
     if (a.host_rules != b.host_rules) return "server rules";
     if (a.difficulty != b.difficulty) return std::format("difficulty {} != {}", a.difficulty, b.difficulty);
+    if (a.difficulty_locked != b.difficulty_locked) return "difficulty lock";
     if (a.sequence_settings != b.sequence_settings) return "random sequence settings";
     if (a.weather != b.weather) {
         const auto text = [](const Weather& w) {
@@ -1656,6 +1657,7 @@ std::uint64_t digest(const WorldDump& d) {
     }
     h.add(static_cast<std::uint64_t>(d.day_time));
     h.add(d.difficulty);
+    if (d.difficulty_locked) { h.add(UINT64_MAX); h.add(0x4c4f434b); }
     if (d.command_blocks) { h.add(UINT64_MAX); h.add(0x434d444f); }
     if (d.forced_modes) { h.add(UINT64_MAX); h.add(0x464d4f44); }
     if (const auto& r = d.host_rules; r != contracts::HostRules{}) {

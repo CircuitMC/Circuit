@@ -272,7 +272,20 @@ CIRCUIT_TEST("Anvil refuses partial fish and live-only timers before writing a r
         speed.set("base", Tag::double_(.875));
         auto attributes = Tag::list(TagType::compound);
         attributes.push(std::move(speed));
-        bad("attributes", std::move(attributes));
+        // A changed base is kept.
+        auto fast = original;
+        fast.set("attributes", attributes);
+        auto actors = Tag::list(TagType::compound);
+        actors.push(std::move(fast));
+        column.set("Entities", std::move(actors));
+        fixture::write(scratch.root, column);
+        fs::copy_file(tmp, mca, fs::copy_options::overwrite_existing);
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = fish_space});
+        require(read.has_value(), read ? "" : read.error());
+        const auto copy = scratch.root / "copy";
+        require(anvil::export_world(read->state, bundle, copy, fish_output).has_value(), "write the faster fish");
+        fs::copy_file(copy / "entities/r.0.0.mca", tmp, fs::copy_options::overwrite_existing);
+        require(*fixture::read(scratch.root).find("Entities")->items().at(0).find("attributes") == attributes, "the base is unchanged");
         if (bundle.protocol == 769) {
             auto chances = Tag::list(TagType::float_);
             chances.push(Tag::float_(.085f));

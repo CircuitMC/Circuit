@@ -143,7 +143,7 @@ public:
     runtime::Globals globals() const override {
         require_complete();
         return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0,
-                after_.default_game_mode, after_.world_spawn, after_.border};
+                after_.default_game_mode, after_.world_spawn, after_.border, after_.difficulty_locked};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();

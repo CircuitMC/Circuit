@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_attributes.hpp"
 #include "anvil_schedule.hpp"
 #include "anvil_tags.hpp"
 #include "anvil_experiment.hpp"
@@ -40,6 +41,7 @@
 #include "anvil_enderman.hpp"
 #include "anvil_village.hpp"
 #include "anvil_undead.hpp"
+#include "anvil_upgrade.hpp"
 #include "anvil_equipped.hpp"
 #include "anvil_raids.hpp"
 #include "density_preset.hpp"
@@ -2322,7 +2324,7 @@ private:
         if (!bytes) return fail(bytes.error());
         auto raw = inflate_any(*bytes, max_level_bytes, NbtFile::scoreboard);
         if (!raw) return fail(raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::scoreboard);
+        auto root = current(parse_nbt(*raw, max_level_bytes, NbtFile::scoreboard), file);
         if (!root) return fail(root.error());
         const auto* version = child(*root, "DataVersion", TagType::int_);
         const auto* data = child(*root, "data", TagType::compound);
@@ -2354,7 +2356,7 @@ private:
         if (!data) return std::unexpected(data.error());
         auto raw = inflate_any(*data, max_level_bytes, NbtFile::forced_chunks);
         if (!raw) return fail(raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::forced_chunks);
+        auto root = current(parse_nbt(*raw, max_level_bytes, NbtFile::forced_chunks), file);
         if (!root) return fail(root.error());
         const auto* version = child(*root, "DataVersion", TagType::int_);
         if (!version) return fail("missing or invalid DataVersion");
@@ -2426,7 +2428,7 @@ private:
         if (!data) return std::unexpected(data.error());
         auto raw = inflate_any(*data, max_level_bytes, NbtFile::raids);
         if (!raw) return std::unexpected("invalid compressed raid data: " + raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::raids);
+        auto root = current(parse_nbt(*raw, max_level_bytes, NbtFile::raids), file);
         if (!root) return std::unexpected("invalid raid data: " + root.error());
         if (integer(*root, "DataVersion") != bundle_.data_version) {
             unsupported("raid data from another release");
@@ -2476,7 +2478,7 @@ private:
         if (!data) return std::unexpected(data.error());
         auto raw = inflate_any(*data, max_level_bytes, NbtFile::random_sequences);
         if (!raw) return fail(raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::random_sequences);
+        auto root = current(parse_nbt(*raw, max_level_bytes, NbtFile::random_sequences), file);
         if (!root) return fail(root.error());
         const auto version = integer(*root, "DataVersion");
         if (!version || !std::in_range<std::int32_t>(*version)) return fail("missing or invalid DataVersion");
@@ -2542,7 +2544,7 @@ private:
             if (!data) return std::unexpected(data.error());
             auto raw = inflate_any(*data, max_level_bytes, NbtFile::map);
             if (!raw) return std::unexpected(raw.error());
-            auto root = parse_nbt(*raw, max_level_bytes, NbtFile::map);
+            auto root = current(parse_nbt(*raw, max_level_bytes, NbtFile::map), file);
             if (!root) return std::unexpected(root.error());
             const auto version = integer(*root, "DataVersion");
             if (version != bundle_.data_version) {
@@ -2698,6 +2700,15 @@ private:
         if (integer(level, "hardcore").value_or(0)) unsupported("hardcore mode");
     }
 
+    // A record under data, in the form of the selected release.
+    std::expected<Tag, std::string> current(std::expected<Tag, std::string> root, const fs::path& file) {
+        if (root && upgrade::known(integer(*root, "DataVersion").value_or(0), bundle_.data_version)) {
+            *root = upgrade::raise(*root, upgrade::Record::saved_data, file.stem().string());
+            ++upgraded_;
+        }
+        return root;
+    }
+
     std::expected<void, std::string> read_level(const fs::path& source) {
         const At at(*this, "level.dat");
         const auto file = source / "level.dat";
@@ -2708,6 +2719,10 @@ private:
             root = open_level(source / "level.dat_old");
             if (!root) return std::unexpected(why);
             unsupported("newest level.dat", 1, why + "; level.dat_old was read");
+        }
+        if (upgrade::known(integer(*child(*root, "Data", TagType::compound), "DataVersion").value_or(0), bundle_.data_version)) {
+            *root = upgrade::raise(*root, upgrade::Record::level);
+            ++upgraded_;
         }
         const auto* level = child(*root, "Data", TagType::compound);
         if (options_.players) {
@@ -2997,6 +3012,10 @@ private:
             if (!chunks) return std::unexpected(chunks.error());
             std::ranges::sort(*chunks, {}, [](const StoredChunk& c) { return std::pair{c.pos.x, c.pos.z}; });
             for (auto& c : *chunks) {
+                if (upgrade::known(integer(c.root, "DataVersion").value_or(0), bundle_.data_version)) {
+                    c.root = upgrade::raise(c.root, entities ? upgrade::Record::entities : upgrade::Record::chunk);
+                    ++upgraded_;
+                }
                 auto ok = entities ? read_entities(c) : read_chunk(c);
                 if (!ok) return ok;
             }
@@ -4695,7 +4714,8 @@ private:
                         unsupported("entity " + id);
                         return {};
                     }
-                    if (auto animal = read_animal(content_, marker->body(record), body)) {
+                    const auto whole = [&](const Tag& tag) { return own_attributes::read(tag, *species, bundle_, body); };
+                    if (auto animal = read_animal(content_, marker->body(record), whole)) {
                         if (marker->settings.active()) animal->locator.edit() = std::move(marker->settings);
                         if (!animal->supports_locator(bundle_)) {
                             unsupported("unsupported locator on " + id);
@@ -5164,6 +5184,7 @@ private:
         s.time = time_;
         gameplay::canonicalize(s);
         if (stored_proto_ > 0) note(std::format("{} unfinished columns retained at their original generation stage", stored_proto_));
+        if (upgraded_ > 0) note(std::format("{} records of Java Edition 1.21.4 were rewritten for 1.21.8", upgraded_));
         if (proto_chunks_ > 0) note(std::format("{} chunks with incomplete generation were skipped", proto_chunks_));
         if (approximated_ > 0)
             note(std::format("{} moving-piston progress values were rounded to Circuit's model", approximated_));
@@ -5194,7 +5215,7 @@ private:
     std::optional<std::vector<entity::Uuid>> claimed_; // by the vehicle being read
     std::set<std::tuple<int, BlockPos, BlockType, std::uint32_t>> tick_keys_;
     std::uint64_t next_suborder_{};
-    std::size_t counted_chunks_{}, proto_chunks_{}, approximated_{}, created_block_entities_{};
+    std::size_t counted_chunks_{}, proto_chunks_{}, upgraded_{}, approximated_{}, created_block_entities_{};
     std::size_t stored_proto_{}, pending_room_{gameplay::PendingStructureColumn::max_total};
     std::string place_, name_; // see At
     // A refusal shows the first places only. The list of an import that goes
@@ -6707,6 +6728,7 @@ private:
         for (const auto* e : entities) {
             if (nested.contains(e->id)) continue;
             const auto publish = [&](Tag data) {
+                if (!own_attributes::write(data, *e)) ++refused_["attribute without a base"];
                 write_leash(data, *e, bundle_);
                 locator::write(data, e->locator.read());
                 if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));

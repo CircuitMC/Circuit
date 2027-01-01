@@ -54,6 +54,7 @@ struct BiomeMap {
     bool official{}; // selects the decoration, see GeneratorRevision
     bool revised{};  // the same
     bool vegetation{};
+    bool placement{};
 };
 
 // The caller checks each biome definition and the rest of the noise settings.

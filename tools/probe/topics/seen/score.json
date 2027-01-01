@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What raises the score of a player and who is shown it",
+  "families": ["V32"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 15, 15], "operators": {"alice": 4}, "properties": {"view-distance": 3, "simulation-distance": 3, "spawn-monsters": false, "difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_radius": 0}
+}

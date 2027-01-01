@@ -66,7 +66,9 @@ struct Matrix {
             } else {
                 born.push_back(opened.fields.varint().value());
                 (void)opened.fields.uuid().value();
-                shown.insert(opened.fields.varint().value());
+                const auto type = opened.fields.varint().value();
+                shown.insert(type);
+                if (!a_target(h->bundle, type)) born.pop_back();
             }
         }
         if (born.size() > 16) born.erase(born.begin(), born.end() - 16);

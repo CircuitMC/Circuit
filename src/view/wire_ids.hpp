@@ -18,7 +18,7 @@ struct Wire::Ids {
     std::int32_t login, set_health, game_event, player_abilities, set_held_slot, spawn_position, set_time, chunk_center,
         chunk_batch_start, chunk_batch_finished, level_chunk, light_update, chunk_biomes, forget_chunk, block_update, block_event, level_event, block_changed_ack,
         player_position, move_vehicle, set_entity_link, set_passengers, player_rotation, player_look_at, keep_alive, system_chat, player_chat, player_info_update, player_info_remove, add_entity,
-        set_entity_data, remove_entities, entity_position_sync, rotate_head, container_set_content, disconnect, take_item_entity,
+        set_entity_data, remove_entities, entity_position_sync, teleport_entity, rotate_head, container_set_content, disconnect, take_item_entity,
         horse_screen, open_screen, container_close, container_set_slot, container_set_data, set_cursor_item, set_player_inventory, respawn, combat_kill, damage_event, sb_container_click,
         sb_bundle_item_selected, sb_container_close, sb_container_button_click, sb_container_slot_state_changed, sb_rename_item, sb_select_trade, merchant_offers, update_recipes,
         commands, explode, set_experience, map_item_data, recipe_book_add, recipe_book_remove, recipe_book_settings, place_ghost_recipe, open_book,

@@ -1183,7 +1183,7 @@ Each column receives its part of every touching crown, including the leaves of t
 
 With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports`, and leave `generator-settings` unset. The unmodified data packs of 1.21.4 and 1.21.8 load with all their carvers, features and structures, so `generate-structures=true` works. External packs can lie above the built-in one. They replace its files, and a part of the resulting generator that Circuit does not support stops creation. An external pack cannot be combined with a built-in experiment, and conversion from Anvil accepts only the original archive.
 
-The generated world is close to the official one and not yet equal to it. Biomes agree. On the recorded areas, most remaining differences lie in the basalt deltas of the Nether, in foliage, and in small ore and cave features. The interiors of strongholds, fortresses, monuments, mansions, temples and mineshafts follow Circuit's own layouts. `tools/worldgen` holds the tools for this comparison. Two official runs of one seed also disagree where the decorations of neighbouring columns overlap.
+The generated world is close to the official one and not yet equal to it. Biomes agree. On the recorded areas, noise, caves and surface agree, and most remaining differences lie where the decorations of neighbouring columns overlap: dense Nether features and foliage. Circuit decorates each column against undecorated neighbours, so its result does not depend on the order in which columns load. The rooms of Nether fortresses follow recorded ones. The interiors of strongholds, monuments, mansions and temples follow Circuit's own layouts. `tools/worldgen` holds the tools for this comparison. Two official runs of one seed also disagree where the decorations of neighbouring columns overlap.
 
 A data pack can define a vertical or seeded spatial profile for the overworld. Set `data-pack` to the directory or ZIP and use its world preset ID as `level-type`. For example, a pack defining `data/lab/worldgen/world_preset/hollow.json` can use
 
@@ -2011,7 +2011,7 @@ Use your own official server jar for the selected release. See [data packs](DATA
 "$server" --compatibility --game-version java-1.21.4
 ```
 
-Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java-1.21.8` for 4440. Interchange covers the [supported overworld subset](PERSISTENCE.md#anvil-import-and-export) of the matching version. Stop both servers before conversion. Use a copy of the Java world and separate, non-overlapping destinations. Import accepts an empty or missing directory. Export requires a missing destination and an unused sibling path ending in `.partial`.
+Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java-1.21.8` for 4440. Interchange covers the [supported overworld subset](PERSISTENCE.md#anvil-import-and-export) of the matching version. The newer release also [opens worlds of 1.21.4](PERSISTENCE.md#anvil-import-and-export). Stop both servers before conversion. Use a copy of the Java world and separate, non-overlapping destinations. Import accepts an empty or missing directory. Export requires a missing destination and an unused sibling path ending in `.partial`.
 
 ```bash
 "$server" --import-anvil /path/to/java-copy --world "$PWD/worlds/imported"
@@ -2053,7 +2053,7 @@ The server records play time, time since death and rest, departures and deaths. 
 
 Other sources include mining, crafting and furnace output, menu openings, item pickup and voluntary drops, selected tool and projectile uses, fishing, melee damage, kills and incoming damage. The damage counters use tenths of a health point. A lethal hit can contribute more than the remaining health. Coverage varies by action. Loading a counter preserves its value even when the server has no action that increments it.
 
-Import and export pair each `stats/<uuid>.json` file with its player UUID, including a local player. Use the same game version for both operations. Unknown counters and unpaired files stop the default conversion. With `--substitute-unsupported` they are left out and named.
+Import and export pair each `stats/<uuid>.json` file with its player UUID, including a local player. Use the same game version for both operations, or open files of 1.21.4 with 1.21.8. Unknown counters and unpaired files stop the default conversion. With `--substitute-unsupported` they are left out and named.
 
 ### Custom generator packs
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <algorithm>
 #include <circuit/protocol/framing.hpp>
+#include <format>
 #include <stdexcept>
 #include <zlib.h>
 
@@ -16,34 +17,52 @@ std::expected<void, CodecError> FrameDecoder::feed(std::span<const std::byte> by
     return {};
 }
 
+// The texts are those of tools/probe/topics/join/inputs.py.
 std::expected<std::optional<Bytes>, CodecError> FrameDecoder::next() {
-    Reader r(std::span<const std::byte>(buffer_).subspan(read_));
-    const auto length = r.varint();
-    // A fourth length byte is invalid even when already buffered and
-    // redundant (the encoded value itself may still be small).
-    if (r.position_in_input() > 3 || (!length && buffered() >= 3)) return std::unexpected(CodecError::too_large);
-    if (!length) return std::optional<Bytes>{};
-    if (*length <= 0) return std::unexpected(CodecError::malformed);
-    if (static_cast<std::size_t>(*length) > limits_.max_frame) return std::unexpected(CodecError::too_large);
-    if (r.remaining() < static_cast<std::size_t>(*length)) return std::optional<Bytes>{};
-    const auto frame = *r.raw(static_cast<std::size_t>(*length));
-    read_ += r.position_in_input();
+    for (;;) {
+        Reader r(std::span<const std::byte>(buffer_).subspan(read_));
+        const auto length = r.varint();
+        // A fourth length byte is invalid even when already buffered and
+        // redundant (the encoded value itself may still be small).
+        if (r.position_in_input() > 3 || (!length && buffered() >= 3)) {
+            fault_ = "io.netty.handler.codec.CorruptedFrameException: length wider than 21-bit";
+            return std::unexpected(CodecError::too_large);
+        }
+        if (!length) return std::optional<Bytes>{};
+        if (*length < 0) return std::unexpected(CodecError::malformed);
+        if (static_cast<std::size_t>(*length) > limits_.max_frame) return std::unexpected(CodecError::too_large);
+        if (r.remaining() < static_cast<std::size_t>(*length)) return std::optional<Bytes>{};
+        const auto frame = *r.raw(static_cast<std::size_t>(*length));
+        read_ += r.position_in_input();
+        if (frame.empty()) continue;
 
-    if (threshold_ < 0) return std::optional<Bytes>{Bytes(frame.begin(), frame.end())};
-    Reader c(frame);
-    const auto size = c.varint();
-    if (!size) return std::unexpected(CodecError::malformed);
-    if (*size == 0) {
-        // Uncompressed packets must be shorter than the threshold.
-        if (c.remaining() >= static_cast<std::size_t>(threshold_)) return std::unexpected(CodecError::malformed);
-        const auto rest = c.rest();
-        return std::optional<Bytes>{Bytes(rest.begin(), rest.end())};
+        if (threshold_ < 0) return std::optional<Bytes>{Bytes(frame.begin(), frame.end())};
+        Reader c(frame);
+        const auto size = c.varint();
+        if (!size) return std::unexpected(CodecError::malformed);
+        if (*size == 0) {
+            // Uncompressed packets must be shorter than the threshold.
+            if (c.remaining() >= static_cast<std::size_t>(threshold_)) return std::unexpected(CodecError::malformed);
+            const auto rest = c.rest();
+            if (rest.empty()) continue;
+            return std::optional<Bytes>{Bytes(rest.begin(), rest.end())};
+        }
+        constexpr std::string_view badly = "io.netty.handler.codec.DecoderException: Badly compressed packet - size of ";
+        if (*size < threshold_) {
+            fault_ = std::format("{}{} is below server threshold of {}", badly, *size, threshold_);
+            return std::unexpected(CodecError::malformed);
+        }
+        if (static_cast<std::size_t>(*size) > limits_.max_uncompressed) {
+            fault_ = std::format("{}{} is larger than protocol maximum of {}", badly, *size, limits_.max_uncompressed);
+            return std::unexpected(CodecError::too_large);
+        }
+        auto data = inflate_exact(c.rest(), static_cast<std::size_t>(*size));
+        if (!data) {
+            fault_ = "io.netty.handler.codec.DecoderException: java.util.zip.DataFormatException: incorrect header check";
+            return std::unexpected(data.error());
+        }
+        return std::optional<Bytes>{std::move(*data)};
     }
-    if (*size < 0 || *size < threshold_) return std::unexpected(CodecError::malformed);
-    if (static_cast<std::size_t>(*size) > limits_.max_uncompressed) return std::unexpected(CodecError::too_large);
-    auto data = inflate_exact(c.rest(), static_cast<std::size_t>(*size));
-    if (!data) return std::unexpected(data.error());
-    return std::optional<Bytes>{std::move(*data)};
 }
 
 std::expected<Bytes, CodecError> try_encode_frame(std::span<const std::byte> packet, std::int32_t threshold) {
@@ -76,7 +95,7 @@ Decoded<PacketView> open_packet(std::span<const std::byte> packet) {
     const auto id = r.varint();
     if (!id) return std::unexpected(CodecError::malformed);
     if (*id < 0) return std::unexpected(CodecError::malformed);
-    return PacketView{*id, Reader(r.rest())};
+    return PacketView{*id, Reader(r.rest(), true)};
 }
 
 Bytes deflate_bytes(std::span<const std::byte> data, int level) {

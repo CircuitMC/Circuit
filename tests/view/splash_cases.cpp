@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/sound_seed.hpp"
 #include "avatar_fixture.hpp"
 #include "../../src/server/consumption.hpp"
 #include "../../src/server/splash_effects.hpp"
@@ -112,7 +113,7 @@ CIRCUIT_TEST("splash potion launches show one complete stack and a versioned pro
         const auto meta = h.wire.item_metadata(id, {legacy ? 1210 : 1239, 1, 0, flask.components});
         const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(sound->c));
         const Bytes delimiter{std::byte{0}};
-        std::vector<Bytes> expected{h.wire.splash_sound(4, 0, 4, pitch, 0), delimiter, spawn, meta};
+        std::vector<Bytes> expected{h.wire.splash_sound(4, 0, 4, pitch, server::scatter(1)), delimiter, spawn, meta};
         if (legacy) expected.push_back(h.wire.entity_motion(id, initial.velocity));
         expected.push_back(delimiter);
         const auto receipt = expected.size();
