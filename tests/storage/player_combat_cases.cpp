@@ -625,8 +625,8 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
     using enchantments::EntityEffect;
     auto& sword = data->enchantment_effects[7];
     sword.slots = enchantments::slot_bit(equipment::Slot::mainhand);
-    sword.damage.emplace_back().value.a = 3;
-    sword.knockback.emplace_back().value.a = 1;
+    sword.damage.emplace_back().operation.value.a = 3;
+    sword.knockback.emplace_back().operation.value.a = 1;
     auto& spared = sword.item_damage.emplace_back();
     spared.chance.a = 1;
     spared.requirement.emplace().items = {"minecraft:iron_sword"};
@@ -636,7 +636,7 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
     auto& helmet = data->enchantment_effects[8];
     helmet.slots = enchantments::slot_bit(equipment::Slot::head);
     auto& protect = helmet.protection.emplace_back();
-    protect.value.a = 5;
+    protect.operation.value.a = 5;
     protect.requirement.emplace().direct = true;
     auto& reflect = helmet.post_attack.emplace_back();
     reflect.enchanted = enchantments::Party::victim;
