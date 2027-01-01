@@ -223,7 +223,11 @@ storage::Status Book::save_names(bool background) try {
     storage::Status previous;
     if (saving_names_.valid()) {
         if (background && saving_names_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return {};
-        previous = saving_names_.get();
+        try {
+            previous = saving_names_.get();
+        } catch (const std::exception& error) {
+            previous = std::unexpected(std::format("cannot save {}: {}", names_file, error.what()));
+        }
         if (!previous) {
             names_changed_ = true;
             // Shutdown has no later save. Write the latest names here and

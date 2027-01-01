@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <format>
+#include <stdexcept>
 
 namespace circuit::test {
 namespace {
@@ -292,20 +293,33 @@ CIRCUIT_TEST("a background name cache failure leaves later names for a fresh wri
 }
 
 CIRCUIT_TEST("shutdown writes the latest names even when the previous background write failed") {
-    MemoryFilesystem disk;
-    disk.create_directories("server").value();
-    Book book(disk, "server");
-    book.settle();
-    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-    book.remember({5, 6}, "Bob", now);
-    disk.fail_once(disk.operations(), "first write failed");
-    book.save_names(true).value();
-    book.remember({7, 8}, "Alice", now);
-    const auto status = book.save_names();
-    require(!status && status.error().contains("first write failed"), "the earlier error is reported");
-    auto image = disk.crashed();
-    Book loaded(image, "server");
-    require(loaded.known("Bob", now) && loaded.known("Alice", now), "both names survive without another save");
+    struct Disk : MemoryFilesystem {
+        bool throw_once{};
+        Status write_file(const Path& path, std::span<const std::byte> bytes) override {
+            if (throw_once) {
+                throw_once = false;
+                throw std::runtime_error("first write failed");
+            }
+            return MemoryFilesystem::write_file(path, bytes);
+        }
+    };
+    for (bool throws : {false, true}) {
+        Disk disk;
+        disk.create_directories("server").value();
+        Book book(disk, "server");
+        book.settle();
+        const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+        book.remember({5, 6}, "Bob", now);
+        if (throws) disk.throw_once = true;
+        else disk.fail_once(disk.operations(), "first write failed");
+        book.save_names(true).value();
+        book.remember({7, 8}, "Alice", now);
+        const auto status = book.save_names();
+        require(!status && status.error().contains("first write failed"), "the earlier error is reported");
+        auto image = disk.crashed();
+        Book loaded(image, "server");
+        require(loaded.known("Bob", now) && loaded.known("Alice", now), "both names survive without another save");
+    }
 }
 
 CIRCUIT_TEST("lists left in another directory are named unless they are empty") {
