@@ -408,6 +408,28 @@ CIRCUIT_TEST("striders approach a nearby lava shore and breed on the release age
     }
 }
 
+CIRCUIT_TEST("an extinguished crossbow bolt hurts a creeper without setting it on fire") {
+    for (auto game : games) for (bool burning : {false, true}) {
+        Field field(game);
+        auto state = field.step();
+        Field::add(state);
+        auto& bolt = Field::add(state, {feet.x - 1.5, feet.y + .5, feet.z});
+        bolt.set_kind(EntityKind::arrow);
+        bolt.velocity = {2., 0., 0.};
+        auto& shot = bolt.arrow().shot.emplace();
+        shot.set_mob_owner({20, 31});
+        shot.weapon = {items::crossbow, 1};
+        shot.pickup_disabled = shot.has_origin = true;
+        bolt.arrow().fire = burning ? 80 : field.bundle.protocol == 769 ? -1 : 0;
+        field.open(state);
+        const auto after = field.step();
+        const auto& actors = after.overworld().entities;
+        require(actors.size() == 1 && actors.front().creeper().health == 16.f, "the bolt hit");
+        require(actors.front().creeper().activity.arrow_fire == (burning ? 100 : 0), "only a burning bolt ignites");
+        field.open(after);
+    }
+}
+
 CIRCUIT_TEST("creeper countdown survives hot recovery and starts over only on a true unload") {
     for (auto game : games) {
         Field field(game);
