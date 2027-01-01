@@ -109,6 +109,40 @@ CIRCUIT_TEST("crops outlive an update in the tick that loads their column") {
     require(left == 16, std::format("{} of 16 crops stand", left));
 }
 
+CIRCUIT_TEST("plants losing support after a restart drop their fixed stacks without loot tables") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(game);
+        const auto release = s.bundle.schema.content_release;
+        s.step({ticket(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0}, SetDayTime{6000}});
+        const auto field = named(release, "farmland"), log = named(release, "jungle_log");
+        s.step({place({2, 64, 2}, field), place({5, 64, 2}, field), place({8, 64, 2}, field),
+                place({11, 64, 2}, field), place({14, 64, 2}, field), place({2, 65, 7}, log), place({5, 65, 7}, log),
+                place({8, 64, 8}, named(release, "dirt")), place({11, 64, 8}, field)});
+        s.step({place({2, 65, 2}, named(release, "potatoes", {{"age", "2"}})),
+                place({5, 65, 2}, named(release, "beetroots", {{"age", "1"}})),
+                place({8, 65, 2}, named(release, "torchflower_crop", {{"age", "1"}})),
+                place({11, 65, 2}, named(release, "pitcher_crop", {{"half", "lower"}, {"age", "0"}})),
+                place({14, 65, 2}, named(release, "pitcher_crop", {{"half", "lower"}, {"age", "1"}})),
+                place({2, 65, 8}, named(release, "cocoa", {{"facing", "north"}, {"age", "1"}})),
+                place({5, 65, 8}, named(release, "cocoa", {{"facing", "north"}, {"age", "2"}})),
+                place({8, 65, 8}, named(release, "pitcher_plant", {{"half", "lower"}})),
+                place({8, 66, 8}, named(release, "pitcher_plant", {{"half", "upper"}}))});
+        if (release == "1.21.8") s.step({place({11, 65, 8}, named(release, "cactus_flower"))});
+        s.open(s.strict->dump());
+        const auto air = blocks::air();
+        s.step({place({2, 64, 2}, air), place({5, 64, 2}, air), place({8, 64, 2}, air),
+                place({11, 64, 2}, air), place({14, 64, 2}, air), place({2, 65, 7}, air), place({5, 65, 7}, air),
+                place({8, 64, 8}, air), place({11, 64, 8}, air)});
+        const auto state = s.strict->dump();
+        require(count_items(state, items::potato) == 1 && count_items(state, items::beetroot_seeds) == 1 &&
+                count_items(state, items::torchflower_seeds) == 1, "one planting item per field crop");
+        require(count_items(state, items::pitcher_pod) == 2 && count_items(state, items::pitcher_plant) == 1 &&
+                s.at({8, 66, 8}).is_air(), "one pod per young crop and one plant for both halves");
+        require(count_items(state, items::cocoa_beans) == 4, "one bean from young cocoa and three from ripe cocoa");
+        if (release == "1.21.8") require(count_items(state, items::cactus_flower) == 1, "the flower falls");
+    }
+}
+
 CIRCUIT_TEST("arrows stick in bamboo where it stands") {
     for (const std::string_view game : {"java-1.21.4", "java-1.21.8"}) {
         std::size_t moved = 0;
