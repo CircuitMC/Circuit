@@ -128,8 +128,9 @@ def run(context):
     # entities
     def on_entity(name, kind, item=None, tags="", at="10.5 -60 9.5", mouse=0, wait=1.2):
         def body():
-            # Nobody survives a crystal otherwise.
-            scene(*(["effect give alice resistance 60 4 true"] if kind == "end_crystal" else []))
+            # Nobody survives a crystal otherwise, and in water it breaks no sensor.
+            scene(*(["effect give alice resistance 60 4 true", "fill 9 -60 8 11 -60 10 glass", "setblock 10 -60 9 water"]
+                    if kind == "end_crystal" else []))
             target = entity(kind, at, tags)
             if item:
                 s.hold(item)
@@ -169,7 +170,7 @@ def run(context):
         def act():
             alice.sneak(True)
             if version.form("sneaking") != "player_input":
-                alice.send("steer_vehicle", sideways=0., forward=0., jump=2)
+                alice.send("player_input", inputs={"shift": True})
             time.sleep(.3)
             alice.sneak(False)
         return heard(act)
