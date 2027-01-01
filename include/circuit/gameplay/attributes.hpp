@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/saved_attributes.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -53,7 +54,7 @@ double base(Attribute a) noexcept;
 // sent (client/armor).
 bool synced(Attribute a) noexcept;
 
-enum class Operation : std::uint8_t { add_value, add_multiplied_base, add_multiplied_total };
+using Operation = contracts::AttributeOperation;
 struct Modifier {
     std::string_view id; // without "minecraft:"
     double amount{};
