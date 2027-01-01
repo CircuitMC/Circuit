@@ -38,10 +38,10 @@ open known_difference 1.21.8 1.21.4
         rows = list(engine_runs.expected_rows(catalogue, "oracle"))
         self.assertEqual(len(rows), len(set(rows)))
         self.assertEqual(Counter(r[0] for r in rows), {
-            "evidence_tests": 725, "content_tests": 633, "simulation_tests": 210,
+            "evidence_tests": 727, "content_tests": 659, "simulation_tests": 210,
             "storage_tests": 49, "anvil_tests": 41})
-        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1558, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 4})
-        for version, count in [("java-1.21.4", 235), ("java-1.21.8", 241)]:
+        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1590, "UNSUPPORTED": 96})
+        for version, count in [("java-1.21.4", 237), ("java-1.21.8", 243)]:
             traces = [r for r in rows if r[2] == version and r[5].startswith("harness")]
             self.assertEqual(Counter(r[3] for r in traces), {"official": count, "none": count})
             self.assertEqual(sum(r[6] == "UNSUPPORTED" for r in traces), 32)
