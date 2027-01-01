@@ -1002,7 +1002,7 @@ void EntityView::display_arrow(Observer& observer, Candidate& c, const Entity& e
         c.grounded = e.on_ground;
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
-        if (born && shot.mob) releases_.push_back({viewer, target, c.number});
+        if (born && (shot.mob || shot.ownerless)) releases_.push_back({viewer, target, c.number});
         // A newborn has told its first tick already (seen/throws).
         if (const auto start = publication_ - born; arrow_starts_.try_emplace(target, start).second)
             arrow_updates_[start % arrow_interval].insert(target);

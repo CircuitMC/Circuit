@@ -51,8 +51,8 @@ CIRCUIT_TEST("falling calves send the void source, health changes, death and fin
                 if (!remaining) data.u8(6).varint(21).varint(7);
                 expected.push_back(data.u8(9).varint(3).f32(remaining).u8(255).take());
                 expected.push_back(motion);
-            } else if (n < 42) {
-                // Between hits the young animal still accelerates, even while dying.
+            } else if (n < 42 && n % 3 == 2) {
+                // Between hits the young animal still accelerates, even while dying. It is told every third tick (seen/walkers).
                 const auto body = h.engine->entity(level, {1}).value();
                 expected.push_back(h.wire.entity_motion(number, body.velocity));
             }
