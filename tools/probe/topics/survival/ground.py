@@ -3,7 +3,8 @@
 
 Bob watches. "drying" has Alice, a cow and a stick on farmland that random ticks turn to
 dirt. "trampling" is a fall that always tramples. "eggs" are falls until one of them cracks
-an egg, with the packets of that turn alone.
+an egg, with the packets of that turn alone. "sneaking" counts cracks in thirty falls and
+then tramples farmland.
 """
 from probekit.survival import Trial, move
 
@@ -65,8 +66,19 @@ def run(context):
                 return found
         return ["no egg cracked", found]
 
+    def sneaking():
+        alice.sneak(True)
+        cracks = 0
+        for _ in range(30):
+            found = fall("sand", "turtle_egg[eggs=4]", -59.5625, 2.7)
+            cracks += sum(e[0] == "sound_effect" and "egg" in str(e[1]["sound"]) for e in found["alice"])
+        trampled = trampling("survival")
+        alice.sneak(False)
+        return [cracks, trampled]
+
     context.case("drying", drying)
     for mode in ("survival", "creative", "adventure"):
         context.case(f"trampling in {mode}", lambda: trampling(mode))
     for count in (1, 3):
         context.case(f"eggs, {count}", lambda: eggs(count))
+    context.case("sneaking", sneaking)
