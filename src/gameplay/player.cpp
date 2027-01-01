@@ -345,6 +345,18 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
         if (it == data->enchantment_effects.end()) continue;
         for (const auto& d : it->second.item_damage) {
             if (!amount || (d.requirement && !d.requirement->matches(info->name))) continue;
+            if (d.change) {
+                float value{};
+                const auto work = [&](const std::function<float()>& draw) { value = d.change->apply(static_cast<float>(amount), level, draw); };
+                if (d.change->draws())
+                    (void)ctx.random_draws([&](LevelRandom& random) {
+                        work([&] { return random.next_float(); });
+                        return 0;
+                    });
+                else work({});
+                amount = value >= 1 ? static_cast<std::int32_t>(std::min(value, 1e9f)) : 0;
+                continue;
+            }
             const auto chance = d.chance.at(level);
             amount -= ctx.random_draws([&](LevelRandom& random) {
                 std::int32_t spared = 0;

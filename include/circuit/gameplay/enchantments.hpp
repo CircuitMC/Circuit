@@ -122,14 +122,6 @@ struct ItemRequirement {
     std::vector<ItemRequirement> terms; // all_of, any_of; inverted: the one inverted
     bool matches(std::string_view item) const;
 };
-// A change of the wear an enchanted item takes (minecraft:item_damage) of
-// the form remove_binomial: each point of it removed by a draw below
-// `chance` at the enchantment's level (unbreaking), for an item meeting the
-// requirement.
-struct ItemDamageEffect {
-    LevelValue chance;
-    std::optional<ItemRequirement> requirement;
-};
 // A value effect of any of the data's forms (minecraft.wiki "Enchantment
 // definition"), worked out in single precision on a value: a level-based
 // value added (add), a factor multiplied by (multiply), the value replaced
@@ -147,6 +139,16 @@ struct ValueOperation {
     // The same for an input that is known later. It must have no draws.
     void apply(damage::Change& change, std::int32_t level) const;
     [[nodiscard]] bool draws() const;
+};
+// A change of the wear an enchanted item takes (minecraft:item_damage), for
+// an item meeting the requirement. The usual form is remove_binomial: each
+// point of it removed by a draw below `chance` at the enchantment's level
+// (unbreaking). `change` holds any other form, whose result loses its
+// fraction (packs/effects).
+struct ItemDamageEffect {
+    LevelValue chance;
+    std::optional<ItemRequirement> requirement;
+    std::optional<ValueOperation> change;
 };
 // The durability an experience orb's points repair (minecraft:repair_with_xp,
 // mending), for an item meeting the requirement.

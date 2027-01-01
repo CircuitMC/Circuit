@@ -681,8 +681,7 @@ std::optional<gameplay::enchantments::ValueOperation> value_operation(const auth
 // effects, or damage of other types, alone or among others) are not acted
 // on by the player damage handler. Melee effects include changes to
 // armor effectiveness and falling smash attacks. Its item_damage
-// effects of the form remove_binomial (unbreaking) with requirements on the
-// item are read; another form refuses the packs. Its repair_with_xp effects
+// effects of every form with requirements on the item are read. Its repair_with_xp effects
 // (mending) of every value effect form, with requirements on the item, are
 // read; another type or an unreadable requirement refuses the packs. Its
 // prevent_armor_change and prevent_equipment_drop effects (the curses) are
@@ -910,13 +909,11 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
         if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: item damage effects are not a list", name));
         for (const auto& e : list->items()) {
             const auto* effect = e.find("effect");
-            const auto* type = effect ? effect->find("type") : nullptr;
-            const auto* chance = effect ? effect->find("chance") : nullptr;
-            auto value = chance ? level_value(*chance) : std::nullopt;
-            if (!type || type->kind() != auth::Json::Kind::string
-                || (type->as_string() != "minecraft:remove_binomial" && type->as_string() != "remove_binomial") || !value)
-                return std::unexpected(std::format("enchantment {}: an item damage effect Circuit cannot read", name));
-            en::ItemDamageEffect read{std::move(*value), std::nullopt};
+            auto operation = effect ? value_operation(*effect) : std::nullopt;
+            if (!operation) return std::unexpected(std::format("enchantment {}: an item damage effect Circuit cannot read", name));
+            en::ItemDamageEffect read;
+            if (operation->kind == en::ValueOperation::Kind::remove_binomial) read.chance = std::move(operation->value);
+            else read.change = std::move(*operation);
             if (const auto* r = e.find("requirements")) {
                 auto requirement = item_requirement(*r, packs);
                 if (!requirement) return std::unexpected(std::format("enchantment {}: an item requirement Circuit cannot read", name));
