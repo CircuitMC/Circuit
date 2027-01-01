@@ -524,7 +524,8 @@ CIRCUIT_TEST("status rejects invalid states and malformed fields without disturb
 
 CIRCUIT_TEST("invalid lengths close before the client has sent a body") {
     loopback({}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
-        const std::array invalid{Writer().varint(0).take(), Writer().varint(2097152).take(), Writer().varint(1025).take(),
+        // An empty frame is no fault (join/inputs, "raw length 0").
+        const std::array invalid{Writer().varint(2097152).take(), Writer().varint(1025).take(),
                                  Writer().u8(0x81).u8(0x80).u8(0x80).u8(0).u8(0).take()};
         for (const auto& bytes : invalid) {
             auto socket = co_await pace::tcp::connect(endpoint);

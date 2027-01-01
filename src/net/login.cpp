@@ -444,7 +444,9 @@ pace::task<std::optional<JoinRequest>> Login::configure(PacketStream& stream, Jo
         } else if (name == "select_known_packs") {
             const auto shared = shares_packs(fields, release_, experiment_);
             if (!shared) readable = false;
-            else if (awaiting != Await::selection || fields.remaining()) co_return std::nullopt;
+            else if (fields.remaining()) {
+                // Refused below like every other packet with more in it.
+            } else if (awaiting != Await::selection) co_return std::nullopt;
             else {
                 const auto& batch = *shared ? shared_core_ : with_data_;
                 pending = &batch.frames;

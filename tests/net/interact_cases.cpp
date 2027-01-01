@@ -21,7 +21,8 @@ protocol::Writer interact(const server::Wire& wire, int entity, int action) {
 auto decode(const server::Wire& wire, std::span<const std::byte> bytes) {
     auto packet = protocol::open_packet(bytes).value();
     auto decoded = wire.parse_play(packet.id, packet.fields);
-    require(!decoded || !packet.fields.remaining(), "complete interact packet");
+    // The session refuses what is left over and names its size.
+    if (decoded && packet.fields.remaining()) decoded = std::unexpected(CodecError::malformed);
     return decoded;
 }
 
