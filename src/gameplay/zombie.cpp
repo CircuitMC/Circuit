@@ -11,7 +11,7 @@
 #include "animal_environment.hpp"
 #include "animal_impact.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include "hostile.hpp"
 #include "internal.hpp"
 #include "leash.hpp"
@@ -171,9 +171,7 @@ void tick_undead_effects(RuleContext& ctx, EntityId id) {
 void land(RuleContext& ctx, EntityId id, double distance) {
     const auto& body = *ctx.peek_entity(id);
     if (!body.undead().health || water_at(ctx, entity_box(body)).inside) return;
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(body.animal_effects()).safe_fall_distance();
-    const auto points = fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, body, distance, AnimalMotionEffects::read(body.animal_effects()).safe_fall_bonus());
     if (points > 0) expose_zombie(ctx, id, TraceKind::animal_fall_hurt, static_cast<float>(points), 0);
 }
 

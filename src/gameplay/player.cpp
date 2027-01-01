@@ -17,6 +17,7 @@
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "cramming.hpp"
 #include "player_internal.hpp"
+#include "creature_fall.hpp"
 #include "fall.hpp"
 #include "tread.hpp"
 #include "wither_rose.hpp"
@@ -218,17 +219,6 @@ bool suffocates(RuleContext& ctx, Vec3 pos, Stance pose) {
 }
 
 BlockPos below(Vec3 pos) { return contracts::block_of({pos.x, pos.y - 0.2, pos.z}); }
-
-// Whether this is the tip of a dripstone that a fall can end on.
-bool points_up(BlockState s) {
-    bool tip = false, up = false;
-    if (name_of(s) == "pointed_dripstone")
-        for (const auto& [key, value] : registry::properties(*physics::registry_state_of(s))) {
-            tip = tip || (key == "thickness" && value == "tip");
-            up = up || (key == "vertical_direction" && value == "up");
-        }
-    return tip && up;
-}
 
 // Prefer the support under the center of the player, then the nearest
 // under the edges of the box (a magma block can hurt at its edge).
@@ -899,7 +889,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         if (current && contracts::within_border(below(to))) detail::tread::land(ctx, below(to), distance, pose.sneaking, inv.player);
         // Slime takes the whole fall, also from who sneaks (survival/egg_steps).
         if (harmless || floor.is(BlockType::slime_block)) return {};
-        const auto landing = detail::landing_on(name_of(floor), points_up(floor), newer(ctx));
+        const auto landing = detail::landing_on(name_of(floor), detail::spike(floor), newer(ctx));
         const auto safe = living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = detail::fall_points(distance * landing.share + landing.more, safe, newer(ctx),
                                                 living::attribute(p.living, Attribute::fall_damage_multiplier) * landing.times);

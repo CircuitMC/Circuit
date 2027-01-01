@@ -7,7 +7,7 @@
 #include "endermite.hpp"
 #include "animal_impact.hpp"
 #include "arrow_target.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/animal_motion.hpp>
@@ -75,9 +75,7 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
     auto& body = *ctx.entity(id);
     auto& m = body.endermite();
     if (!m.health || m.hurt_time || water_at(ctx, entity_box(body)).inside) return;
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(body.animal_effects()).safe_fall_distance();
-    const auto points = fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, body, distance, AnimalMotionEffects::read(body.animal_effects()).safe_fall_bonus());
     if (points <= 0) return;
     const auto before = m.health;
     const auto after = std::max(0.f, before - animal_damage(body, static_cast<float>(points)));

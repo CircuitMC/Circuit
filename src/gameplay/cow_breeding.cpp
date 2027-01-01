@@ -51,7 +51,7 @@
 #include "cow_group.hpp"
 #include "animal_internal.hpp"
 #include "mob_reward.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include <circuit/gameplay/attributes.hpp>
 #include "ground_walk.hpp"
 #include "internal.hpp"
@@ -594,8 +594,8 @@ double land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload
     if (last && start.y > body.position.y) distance += static_cast<float>(start.y - body.position.y);
     // Observed four-block impacts on the newer server retain a double
     // sum just below four, but still cost one point after rounding.
-    const auto safe = AnimalMotionEffects::read(body.animal_effects(), body.animal_effect_profile().detached).safe_fall_distance();
-    const auto points = detail::fall_points(static_cast<float>(distance), safe, last);
+    const auto points = detail::creature_fall(
+        ctx, body, distance, AnimalMotionEffects::read(body.animal_effects(), body.animal_effect_profile().detached).safe_fall_bonus());
     if (points <= 0 || body.position.y != std::floor(body.position.y) ||
         !dry_surface(ctx.block(contracts::block_of(body.position).relative(contracts::Direction::down))))
         return 0;

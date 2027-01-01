@@ -46,7 +46,7 @@
 #include "animal_environment.hpp"
 #include "creature_targets.hpp"
 #include "creeper_hit.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include "hostile.hpp"
 #include "airborne.hpp"
 #include "witch.hpp"
@@ -231,11 +231,8 @@ void land(RuleContext& ctx, EntityId id, double distance) {
             c.swell = static_cast<std::uint16_t>(std::min(limit, c.swell + 1.5 * distance));
         }
     }
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(actor.animal_effects()).safe_fall_distance() + (actor.kind == EntityKind::goat ? 10.f : 0.f);
     const bool mount = mounts::mount(actor.kind);
-    const auto points = mount ? fall_points(static_cast<float>(distance) * .5f, (safe + 3.f) * .5f, last)
-                              : fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, actor, distance, AnimalMotionEffects::read(actor.animal_effects()).safe_fall_bonus());
     if (points <= 0) return;
     const auto riders = mounts::rideable(actor.kind) ? mounts::passengers(actor) : mounts::Riders{};
     expose_hostile_mob(ctx, id, TraceKind::animal_fall_hurt, static_cast<float>(points));

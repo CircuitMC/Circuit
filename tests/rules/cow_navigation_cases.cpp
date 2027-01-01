@@ -545,7 +545,7 @@ CIRCUIT_TEST("creature air applies supported frost before the visible movement m
     const auto expected = base * (1. + cold.speed_modifier()->amount) * (1. + cold.slowness_modifier()->amount);
     const auto warm = AnimalMotionEffects::read(active);
     require(cold.movement_speed(.23f, 1.1) == static_cast<float>(expected * 1.1) &&
-            cold.safe_fall_distance() == warm.safe_fall_distance() && cold.jump_velocity() == warm.jump_velocity(),
+            cold.safe_fall_bonus() == warm.safe_fall_bonus() && cold.jump_velocity() == warm.jump_velocity(),
             "additive movement change has no effect on jumping");
     require(AnimalMotionEffects::read(active, 0, INT32_MIN) == warm &&
             AnimalMotionEffects::read(active, 0, INT32_MAX).frost_modifier()->amount == -.05f,
