@@ -190,17 +190,17 @@ $ two/advancement:t/value.json {"criteria": {"a": {"trigger": "minecraft:impossi
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # function with a mistake
 $ two/function:t/value.mcfunction "say a\nnope\n"
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 3
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
 > datapack list enabled
 = 1 3
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
-- function t:value
+> function t:value
 = 0 0
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:value"]}],text:""}
 $ two/function:t/value.mcfunction "data modify storage t:events log append value \"value two\"\n"
@@ -309,14 +309,14 @@ $ two/block_tag:t/some.json null
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # malformed pack.mcmeta
 $ two/pack.mcmeta "{"
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 2
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
-- datapack list enabled
+> datapack list enabled
 = 1 2
 < {translate:"commands.datapack.list.enabled.success",with:[{"":2},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
 > function t:value
@@ -332,11 +332,11 @@ $ two/pack.mcmeta {}
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # another format in pack.mcmeta
 $ two/pack.mcmeta {"pack_format": 4}
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 3
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
 > datapack list enabled

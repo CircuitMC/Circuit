@@ -1,0 +1,1 @@
+{"type": "minecraft:notice", "title": "Hello", "body": {"type": "minecraft:plain_message", "contents": "There"}, "action": {"label": "Ok", "action": {"type": "run_command", "command": "trigger x"}}}
