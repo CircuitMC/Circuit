@@ -261,7 +261,7 @@ On 1.21.8 with v15, the command tree and `/help test` show the 17 game test subc
 
 On 1.21.8 record `test create lab:box 3 4 5` beside a chunk boundary. Compare `pos`, `locate`, `run`, `runmultiple`, `verify`, `runfailed` and `stop` with no instance, a passing instance and a failing one. With two instances in view, aim at the farther one and compare `runthat`, `runclosest`, `runthese`, the three reset commands, `clearthat`, `clearthese` and `clearall 8`. Record block changes, block entity data, tickets and player packets each tick. Unload and reload the column, change dimension and restart mid-run to check which state survives.
 
-On a v15 server with data packs and no built-in experiment, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
+On a v15 server with data packs, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
 
 Use `/reload` to read the selected packs again. Changes require saving enabled, a completed tick and unchanged [generation inputs](DATA_PACKS.md#what-the-generator-keeps). See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). The player commands also work behind `execute store`. A list returns the number of packs listed. A selection returns the new enabled count and a reload returns zero on acceptance. A later failure is reported separately. The list shows plain-text pack descriptions when available, including those of previously enabled packs. Circuit does not discover new directories on reload.
 
@@ -862,7 +862,7 @@ game-rule.spawnChunkRadius=1
 | `resource-pack-sha1` | Empty | Optional 40-character hexadecimal digest |
 | `resource-pack-prompt` | Empty | Optional JSON string or object with a single string field named `text` |
 | `require-resource-pack` | `false` | Disconnect a client that explicitly declines the offer |
-| `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
+| `builtin-pack` | Unset | A [built-in experiment](#built-in-experiments) from the matching official jar. Repeat the line for several |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 | `biome-reports` | Unset | Directory containing the selected version's generated biome reports for named climate sources |
 
@@ -895,8 +895,9 @@ As on the official server, a missing file is created with the defaults, and ever
 | `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |
 | `max-chained-neighbor-updates` | Neighbor updates one change may cause, 0–1,000,000. Circuit uses 1,000,000 for larger or negative values in this file and reports it at startup. |
 | `resource-pack` and its companions | A usable offer is sent. Unusable parts are reported and left out. |
+| `initial-enabled-packs` | The [built-in experiments](#built-in-experiments) of a new world, after `vanilla`. Other names are reported and left out. |
 
-These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `initial-enabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
+These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
 
 The file can hold passwords. Circuit creates it readable by its owner only and keeps the permissions of an existing file.
 
@@ -1181,7 +1182,7 @@ Each column receives its part of every touching crown, including the leaves of t
 
 ### Custom terrain profiles
 
-With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports`, and leave `generator-settings` unset. The unmodified data packs of 1.21.4 and 1.21.8 load with all their carvers, features and structures, so `generate-structures=true` works. External packs can lie above the built-in one. They replace its files, and a part of the resulting generator that Circuit does not support stops creation. An external pack cannot be combined with a built-in experiment, and conversion from Anvil accepts only the original archive.
+With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports`, and leave `generator-settings` unset. The unmodified data packs of 1.21.4 and 1.21.8 load with all their carvers, features and structures, so `generate-structures=true` works. External packs can lie above the built-in one. They replace its files, and a part of the resulting generator that Circuit does not support stops creation. Conversion from Anvil accepts only the original archive.
 
 The generated world is close to the official one and not yet equal to it. Biomes agree. On the recorded areas, most remaining differences lie in the basalt deltas of the Nether, in foliage, and in small ore and cave features. The interiors of strongholds, fortresses, monuments, mansions, temples and mineshafts follow Circuit's own layouts. `tools/worldgen` holds the tools for this comparison. Two official runs of one seed also disagree where the decorations of neighbouring columns overlap.
 
@@ -2070,7 +2071,7 @@ Export includes the external worldgen JSON and any referenced fossil templates u
 
 ### Built-in experiments
 
-For either supported release, select one of `minecart_improvements`, `redstone_experiments` and `trade_rebalance` when creating a world or importing an experimental Anvil world. Use the unmodified server jar of the same release. Set the name once, either in the file or with `--builtin-pack`. Server and conversion commands refuse external packs with this option.
+For either supported release, select any of `minecart_improvements`, `redstone_experiments` and `trade_rebalance` when creating a world or importing an experimental Anvil world. Use the unmodified server jar of the same release. Name each one in `initial-enabled-packs` of `server.properties`, in a `builtin-pack` line of the configuration or with `--builtin-pack`. External packs can lie above them. Conversion commands refuse external packs with this option.
 
 ```bash
 "$server" --serve --offline --vanilla-jar /path/to/server.jar --builtin-pack trade_rebalance --world "$PWD/worlds/trade"
@@ -2080,7 +2081,7 @@ For either supported release, select one of `minecart_improvements`, `redstone_e
 
 Stop the server before exporting. When you restart or export a Circuit world, supply the same jar. Circuit restores the selection from the save. It refuses a different experiment, a change from a regular save to an experiment, or an import without a matching selection. Checking `--data-report` has no effect on the world.
 
-The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). Worlds with a built-in experiment keep their original pack stack. Circuit disables `/datapack` and `/reload` in these worlds.
+The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). A world keeps the experiments it was created with. `/datapack` and `/reload` work on its external packs.
 
 - `minecart_improvements` changes cart placement and motion. Use `/gamerule minecartMaxSpeed` to read the speed limit or supply a value from 1 to 1,000 blocks per second to change it. The default is 8. In v15, viewers receive movement steps along the track.
 - `redstone_experiments` changes how dust propagates power and notifies nearby blocks. The recordings cover dust shapes, steps and quasi-connectivity. The order of random draws remains open.

@@ -27,17 +27,17 @@ circuit-server --data-report --game-version java-1.21.8 --vanilla-jar /path/to/s
 
 ## Inspecting a built-in experiment
 
-For either supported version, `--data-report` can inspect one of `minecart_improvements`, `redstone_experiments` or `trade_rebalance` from the matching official jar.
+For either supported version, `--data-report` can inspect any of `minecart_improvements`, `redstone_experiments` and `trade_rebalance` from the matching official jar. Repeat `--builtin-pack` for several. Their order is the order of the packs.
 
 ```bash
 circuit-server --data-report --game-version java-1.21.4 --vanilla-jar /path/to/server.jar --builtin-pack trade_rebalance
 ```
 
-The report loads vanilla first, then the named experiment, then any external packs in order. It checks the experiment's `pack.mcmeta` for the data pack format and the matching feature ID. An unknown name, a second selection or a missing or mismatched jar fails the command.
+The report loads vanilla first, then the named experiments, then any external packs in order. It checks each experiment's `pack.mcmeta` for the data pack format and the matching feature ID. An unknown name, a name given twice or a missing or mismatched jar fails the command.
 
 The experiment's file count covers its JSON resources. Its SHA-256 also covers `pack.mcmeta`, so even the two experiments with only a feature declaration have distinct fingerprints. The trade experiment adds enchantment providers and tags and overrides loot tables.
 
-A report is read-only. To select an experiment for a new world or an Anvil import, see [server settings](SERVER.md#built-in-experiments). The server requires an unmodified jar without external packs. To check or record a fixture, use `--vanilla-jar` and a single `--experiment <name>` with the same selection as the recording.
+A report is read-only. To select an experiment for a new world or an Anvil import, see [server settings](SERVER.md#built-in-experiments). The server requires an unmodified jar and also accepts external packs above the experiments. To check or record a fixture, use `--vanilla-jar` and one `--experiment <name>` for each pack of the recording.
 
 ## Loading
 
@@ -45,7 +45,7 @@ Circuit reads the bundled game jar under `META-INF/versions/` in memory. The def
 
 The added packs together may hold up to 262,144 other resource files and 256 MiB, besides the separate limits for functions, tags and structures, and `pack.mcmeta` in an archive may have up to 1 MiB. References between tags may be 512 deep, and 32 for functions, dialogs and structures. A pack beyond a limit is refused when it is loaded.
 
-Other packs need a `pack.mcmeta` whose `pack_format` or `supported_formats` range includes the target data pack format (81 for 1.21.8 and 61 for 1.21.4).
+Other packs need a readable `pack.mcmeta`. Its `pack_format` or `supported_formats` range should include the target data pack format (81 for 1.21.8 and 61 for 1.21.4). As on the official servers, a pack of another format still loads, and the log names it. A pack whose `pack.mcmeta` cannot be read fails the start. On a reload it leaves the enabled packs, and the others stay.
 
 ### Overlays
 
@@ -98,7 +98,7 @@ Precedence follows the target version:
 
 Circuit checks the winning recipe, loot table, predicate or item modifier at startup and on reload. A malformed file leaves its id absent. For example, if the top pack's `data/demo/recipe/apple.json` is missing its ingredients, `demo:apple` disappears even if the base pack has a working recipe there. Repair the file to restore the override or remove it to expose the lower recipe. Other working files stay available. The pack fingerprint still covers the selected source files.
 
-Each skipped file has a line in the server log and in `--data-report`, including the pack name, the path inside the directory or ZIP (including any overlay) and the reason. An unknown `minecraft` condition type makes the entry invalid. A valid loot function or condition that Circuit cannot implement can still prevent a load. The diagnostic names Circuit's limitation. A failed reload keeps the previous stack. The skip rule follows the [1.21.4 reload recording](../tests/fixtures/commands/talk_broken-1.21.4.txt) and is also used on 1.21.8 pending a recording.
+Each skipped file has a line in the server log and in `--data-report`, including the pack name, the path inside the directory or ZIP (including any overlay) and the reason. An unknown `minecraft` condition type makes the entry invalid. A valid loot function or condition that Circuit cannot implement can still prevent a load. The diagnostic names Circuit's limitation. A failed reload keeps the previous stack. The skip rule follows the reload recordings of [1.21.4](../tests/fixtures/commands/talk_broken-1.21.4.txt) and [1.21.8](../tests/fixtures/commands/talk_broken-1.21.8.txt). A malformed advancement and a function with an unknown command are left out in the same way. A function with a command that Circuit does not support yet fails the reload.
 
 For example, malformed JSON in the winning `minecraft:blocks/white_wall_banner` file hides every lower file of that id. The wall block can then use the separate `minecraft:blocks/white_banner` table, including its nested rewards. A well-formed block table that names a missing table still owns its id. Circuit cannot run that program, so installing such an override fails on reload and leaves the previous packs active.
 
@@ -134,21 +134,33 @@ On 1.21.8, packs can add or replace entries in `dialog`. If any definition is ne
 
 With no data packs, a client selecting the core pack receives 11 or 17 named registries respectively and only the tags needed for that subset. With an external pack, the named path uses the configured registries and tags.
 
-Without a verified official jar, or with any external pack layered on top, a client that does not select the matching core pack receives definitions for overworld, plains and chat. On 1.21.8 it also receives any configured dialog definitions and their tags. This limited fallback has its own IDs and omits the other definitions and tags. Even an empty overlay selects this compatibility behavior.
+Without a verified official jar, a client that does not select the matching core pack receives definitions for overworld, plains and chat. On 1.21.8 it also receives any configured dialog definitions and their tags. This limited fallback has its own IDs and omits the other definitions and tags.
+
+### Entries that packs add
+
+Above the official jar, a pack can add enchantments, damage types, paintings, chat types, trim materials and patterns, banner patterns, jukebox songs, goat horns and wolf variants, and on 1.21.8 the other animal variants that the registry holds. A client that selects the core pack receives the definition of every entry that a pack adds or replaces, and the others by name. Any other client receives all definitions. The [recorded packets](../tests/fixtures/probes/packs/) cover both releases.
+
+Circuit numbers added entries after the game's own, sorted by path and then by namespace. The official servers sort them in among the others, so the numbers differ and the names agree. A world [keeps the numbers](PERSISTENCE.md#entries-of-data-packs) when packs change.
+
+An added entry takes effect on the next start. A `/reload` that would change these registries is refused.
+
+- **Enchantments** work in `/enchant`, `/give`, loot tables and predicates. An effect component that Circuit cannot read has no effect, and the log names it.
+- **Damage types** work in `/damage`. The tags of a type decide whether it passes armor, counts as fire, ignores invulnerability and pushes its victim.
+- **Paintings** hang from items, commands and saves. The `placeable` tag decides what the plain painting item chooses from. Sides may have 1 to 16 blocks.
 
 ### Experimental configuration for embedded listeners
 
-The internal C++ entry point `load_experimental_server_data` prepares a listener with one of the three built-in experiments listed above. It requires the matching official jar and rejects external packs. The result records the protocol, experiment name and pack fingerprint. A listener for another protocol rejects it. A report can inspect overlays independently. Neither a report nor an external pack with the same name activates a listener feature.
+The internal C++ entry point `load_experimental_server_data` prepares a listener with any of the three built-in experiments listed above. It requires the matching official jar. The result records the protocol, the experiment names and the pack fingerprint. A listener for another protocol rejects it. A report can inspect overlays independently. Neither a report nor an external pack with the same name activates a listener feature.
 
-The listener offers `minecraft:core` followed by the experiment, both at the selected release. Only a response matching the complete list in order selects the shared definitions. Empty, partial and reversed selections receive full definitions. Both responses have the standard registry IDs. In the feature flags packet, `minecraft:redstone_experiments` comes before `minecraft:vanilla`. The other two experiments follow vanilla. Only `trade_rebalance` changes the synchronized tags, adding 14 enchantment tags with 28 members on each release.
+The listener offers `minecraft:core` followed by the experiments in their order, all at the selected release. Only a response matching the complete list in order selects the shared definitions. Empty, partial and reversed selections receive full definitions. Both responses have the standard registry IDs. In the feature flags packet, `minecraft:redstone_experiments` comes before `minecraft:vanilla`. The other two experiments follow vanilla. Only `trade_rebalance` changes the synchronized tags, adding 14 enchantment tags with 28 members on each release.
 
 The server uses the same verified stack for the listener, gameplay data and saved identity. The listener checks all three gameplay flags against the prepared selection, even if an embedded host supplies replacement data with the same fingerprint. See [built-in experiments](SERVER.md#built-in-experiments) for the changes to minecarts, redstone dust and trade generation.
 
-### Single-experiment Anvil metadata
+### Anvil metadata of experiments
 
 The ordinary reader refuses an enabled built-in experiment, even when unsupported blocks may be substituted. Older ordinary levels without a pack list and worlds with ordinary external file packs remain readable. A repeated compound key in `level.dat` is an error.
 
-The separate internal converter requires a matching, verified single-experiment server configuration. It checks the enabled pack order, disabled packs and enabled feature IDs against that selection. It reports the experiment name and the fingerprint of the local pack stack used for the conversion. The fingerprint comes from the selected jar. Anvil metadata itself does not authenticate a jar.
+The separate internal converter requires a matching, verified experimental server configuration without external packs. It checks the enabled pack order, disabled packs and enabled feature IDs against that selection. It reports the experiment name and the fingerprint of the local pack stack used for the conversion. The fingerprint comes from the selected jar. Anvil metadata itself does not authenticate a jar.
 
 For the minecart experiment, a missing `minecartMaxSpeed` means 8. Both releases store the default as the string `"8"`. The converter preserves values from 1 to 1,000 and rejects malformed or out-of-range values even when block substitution is requested.
 
