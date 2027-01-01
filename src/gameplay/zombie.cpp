@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
 #include "animal_attacker.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
@@ -170,6 +171,7 @@ void tick_undead_effects(RuleContext& ctx, EntityId id) {
 }
 
 void land(RuleContext& ctx, EntityId id, double distance) {
+    tread::land(ctx, id, distance);
     const auto& body = *ctx.peek_entity(id);
     if (!body.undead().health || water_at(ctx, entity_box(body)).inside) return;
     const auto points = creature_fall(ctx, body, distance, AnimalMotionEffects::read(body.animal_effects()).safe_fall_bonus());

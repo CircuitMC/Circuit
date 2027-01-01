@@ -13,6 +13,10 @@ void land(RuleContext&, contracts::BlockPos floor, double distance, contracts::P
 // Who sneaks spares the eggs as long as they do not fall on them.
 void stand(RuleContext&, contracts::BlockPos floor, bool sneaking);
 
+// The same of creatures, where `mobGriefing` lets them. Small ones spare the fields.
+void land(RuleContext&, contracts::EntityId, double distance);
+void stand(RuleContext&, const Entity&);
+
 // The farmland under these feet.
 [[nodiscard]] std::optional<contracts::BlockPos> field(RuleContext&, contracts::Vec3 feet);
 

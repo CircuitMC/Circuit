@@ -239,9 +239,10 @@ struct Hit {
 // Call begin_tick before environmental damage, then tick_effects before
 // hunger. At tick end clamp to the new maxima after all modifier changes.
 void begin_tick(LivingState&);
-// A shield stopped a hit. 1.21.4 starts the clock that spares from further
-// hits as if it had hurt, 1.21.8 does not (survival/guards).
-void block(LivingState&, std::int32_t protocol);
+// A shield stopped a hit. It starts the clock that spares from further hits
+// as if it had hurt by nothing. False inside a clock that runs already: the
+// shield wears, but nobody hears of it (survival/guards).
+bool block(LivingState&);
 struct EffectTick {
     float exhaustion{};
     std::int32_t nutrition{};
