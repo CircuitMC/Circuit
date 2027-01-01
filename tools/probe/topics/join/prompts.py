@@ -43,5 +43,5 @@ def run(context):
         server.settings["properties"] = {**context.data["world"]["properties"], "resource-pack-prompt": prompt}
         server.start()
         client = server.join(f"p{number}", want=PACKETS, timed=True, pack=[(reply + varint(state)).hex() for state in (3, 4, 0)])
-        server._reach(server.game_time() + 40, 60)
+        client._reply(90)   # in play, or sent away
         context.case(name, lambda: [row[2:] for row in client.timeline(PACKETS) if "login" not in row[2]])
