@@ -11,7 +11,7 @@ from probekit.corridor import STRONG, Watch, corridor, door
 from probekit.scenes import Scene
 
 # Blocks between the two villagers, the bend and the speed of the first one.
-LANES = {"free": (0, 10, .5), "near": (2.5, 10, .5), "behind": (3.25, 10, .5), "far": (0, 11, .57)}
+LANES = {"free": (0, 10, .5), "near": (2.5, 10, .5), "behind": (3.25, 10, .5), "far": (0, 11, .62)}
 
 
 def run(context):
