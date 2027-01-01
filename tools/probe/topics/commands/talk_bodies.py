@@ -30,7 +30,7 @@ ALONE = ("NoGravity", "PersistenceRequired", "attributes", "Nonsense", "Invulner
 
 
 def run(context):
-    types = sorted(name.removeprefix("minecraft:") for name in context.reports.names("entity_type"))
+    types = sorted(name.removeprefix("minecraft:") for name in context.reports.names("entity_type").values())
     tags = {**TAGS, "CustomName": '"Bob"' if context.version.protocol >= 770 else "'\"Bob\"'"}
     def body(name, values):
         return "{" + ",".join([f'Tags:["{name}"]', *(f"{key}:{value}" for key, value in values.items())]) + "}"
