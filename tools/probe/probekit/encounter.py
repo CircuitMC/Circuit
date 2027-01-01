@@ -28,6 +28,12 @@ SKIP = {"system_chat", "player_chat", "profileless_chat", "declare_recipes", "ti
         "playerlist_header"}
 
 
+def core(version):
+    """The answer of a client that knows the core pack of its release."""
+    words = [b"minecraft", b"core", version.client_version.encode()]
+    return bytes([version.name("configuration_input", "select_known_packs"), 1]) + b"".join(bytes([len(w)]) + w for w in words)
+
+
 def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None):
     """Group by type even when replacement loses tags. A block or check can name a dimension.
     'actions' run after the snapshot, before the entities move. The storage is local to this probe.
@@ -160,7 +166,10 @@ class Watch:
                 self.join(name)
 
     def join(self, name):
-        self.players[name] = self.server.join(name)
+        # The pack of the watch leaves Circuit without definitions for a client that does not know the core pack;
+        # such a client cannot follow into another dimension.
+        known = {"selection": core(self.context.version)} if self.server.kind == "circuit" else {}
+        self.players[name] = self.server.join(name, **known)
         return self.players[name]
 
     def leave(self, name):

@@ -34,7 +34,9 @@ def enter(watch):
         if name == "cara":
             server.setup("gamemode spectator cara")
         else:
-            server.setup(f"attribute {name} max_health base set 1000", f"effect give {name} instant_health 1 10")
+            # Only the official servers raise a player's health by command; elsewhere they are out of harm's reach.
+            server.setup(*([f"attribute {name} max_health base set 1000", f"effect give {name} instant_health 1 10"]
+                           if server.kind == "official" else [f"effect give {name} resistance infinite 4 true"]))
     server.step(4)
     watch.discard()
     for i, name in enumerate(watch.players):
@@ -63,7 +65,8 @@ def kill(watch, leave=False):
     server = watch.server
     result = {"before": saved(server), "flight": []}
     # Damage by command ends it where it flies. An arrow of alice sends a weak one to the fountain first.
-    server.setup(f"data modify entity {BOSS} Health set value 2f")
+    if server.kind == "official":
+        server.setup(f"data modify entity {BOSS} Health set value 2f")
     seen = []
     for n in range(30):
         part = watch.take(32)
