@@ -6,6 +6,8 @@
 #include "item_text.hpp"
 #include "snbt.hpp"
 #include "../gameplay/mount.hpp"
+#include <circuit/protocol/content.hpp>
+#include <circuit/protocol/nbt_list.hpp>
 #include <circuit/storage/entity_components.hpp>
 #include <circuit/contracts/hanging.hpp>
 #include <circuit/server/anvil.hpp>
@@ -109,7 +111,8 @@ constexpr Extra extras[]{
     {"wither_target", any}, {"WanderTarget", any}, {"wander_target", any}, {"DespawnDelay", TagType::int_}, {"AttachFace", TagType::byte_},
     {"Peek", TagType::byte_}, {"EggLayTime", TagType::int_}, {"IsChickenJockey", TagType::byte_}, {"stew_effects", any},
     {"Type", any}, {"variant", any}, {"sound_variant", any}, {"beam_target", any}, {"DragonPhase", TagType::int_},
-    {"DragonDeathTime", TagType::int_}, {"ShowBottom", TagType::byte_}, {"ignited", TagType::byte_}, {"NoPhysics", TagType::byte_},
+    {"DragonDeathTime", TagType::int_}, {"ShowBottom", TagType::byte_}, {"ignited", TagType::byte_}, {"NoPhysics", TagType::byte_}, {"Marker", TagType::byte_},
+    {"ItemRotation", TagType::byte_}, {"ItemDropChance", TagType::float_},
 };
 
 // Stacks without a count are single items.
@@ -274,9 +277,22 @@ struct Loader {
             auto item = *stack;
             if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
                 item.set("id", Tag::string("minecraft:" + std::string(name->text())));
-            if (!item.find("count")) item.set("count", Tag::int_(1));
+            // Recorded: a count that no stack can have becomes one.
+            if (const auto* count = item.find("count"); !count || (numeric(*count) && (count->integer() < 1 || count->integer() > 99)))
+                item.set("count", Tag::int_(1));
             saved.set("Item", std::move(item));
         }
+        if (bundle.protocol == 769 && id.ends_with("item_frame")) { // the two fields exist only beside an item
+            const bool filled = saved.find("Item");
+            if (!filled) saved = without(without(saved, "ItemRotation"), "ItemDropChance");
+            else {
+                if (!saved.find("ItemRotation")) saved.set("ItemRotation", Tag::byte(0));
+                if (!saved.find("ItemDropChance")) saved.set("ItemDropChance", Tag::float_(1));
+            }
+        }
+        if (const auto* marker = saved.find("Marker"); marker && !marker->integer()) saved = without(saved, "Marker");
+        if (const auto* offers = saved.find("Offers"); before && offers && offers->type() == TagType::compound)
+            if (const auto* recipes = offers->find("Recipes"); !recipes || recipes->items().empty()) saved = without(saved, "Offers");
         if (id == "minecraft:chest_minecart") {
             const auto* items = saved.find("Items");
             if (items && items->type() == TagType::list && items->element() == TagType::compound) {
@@ -302,8 +318,8 @@ struct Loader {
         }
         if (const auto* tags = saved.find("Tags"); tags && tags->type() == TagType::list) {
             auto names = Tag::list(TagType::string); // each name once, and nothing but names
-            for (const auto& name : tags->items())
-                if (name.type() == TagType::string && std::ranges::find(names.items(), name) == names.items().end() &&
+            for (const auto& entry : tags->items())
+                if (const auto& name = protocol::nbt::list_element(entry); name.type() == TagType::string && std::ranges::find(names.items(), name) == names.items().end() &&
                     names.items().size() < 1024) names.push(name);
             saved.set("Tags", std::move(names));
         }
@@ -523,6 +539,14 @@ std::expected<gameplay::EditedEntity, gameplay::OperationFault> edited(
         as(TagType::float_, *health).real() <= 0) return gameplay::EditedEntity{live, kind != "minecraft:item"};
     const Loader loader{bundle, components, origin, live.position};
     loader.tidy(kind, known, saved, &*before);
+    // Recorded: a dropped stack of an item that does not exist is gone.
+    if (live.kind == gameplay::EntityKind::item && changed.contains("Item")) {
+        const auto* stack = saved.find("Item");
+        const auto* name = stack ? stack->find("id") : nullptr;
+        if (!name || name->type() != TagType::string || name->text() == "minecraft:air" ||
+            !protocol::ContentTables::for_protocol(bundle.protocol)->item_id(name->text()))
+            return gameplay::EditedEntity{live, true};
+    }
     auto body = loader.keep(known, saved, *before);
     if (!body || body->kind != live.kind) return std::unexpected(unsupported);
     return gameplay::EditedEntity{changed_entity(live, std::move(*body), changed)};
