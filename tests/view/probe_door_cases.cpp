@@ -60,7 +60,6 @@ Siege recorded(const Json& value) {
 struct Lane : Host {
     Corridor set;
     Siege seen;
-    EntityId walker{1};
     int first{-1}, now{};
     bool placed{};
 
@@ -123,10 +122,16 @@ struct Lane : Host {
             } else if (first >= 0 && now - first <= 242) seen.swings.push_back(now - first);
         }
     }
+    // The body has an id of the running world, not the one of the dump it was loaded from.
+    double walked() const {
+        const auto state = engine->dump();
+        const auto& bodies = state.level(level).entities;
+        const auto it = std::ranges::find(bodies, set.kind, &gameplay::Entity::kind);
+        return it == bodies.end() ? 0 : it->position.x;
+    }
     void run(int ticks) {
         for (int i = 0; i < ticks; ++i) {
-            const auto actor = engine->entity(level, walker);
-            if (set.pursuit && !placed && actor && actor->position.x >= 5.5) {
+            if (set.pursuit && !placed && walked() >= 5.5) {
                 tick({place(door, leaf(set, false)), place(door.relative(Direction::up), leaf(set, true))});
                 placed = true;
             } else tick();

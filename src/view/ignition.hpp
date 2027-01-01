@@ -41,8 +41,6 @@ inline bool sound(const contracts::TraceRecord& e) {
 inline int destroyed(const server::BlockPalette& palette, std::uint64_t previous) {
     // The level has already changed. Translate the state recorded
     // before destruction. The current cell may already be air.
-    // The upper half of a door that falls to a zombie is told as air (creatures/doors).
-    if (!previous) return 0;
     if (previous > UINT32_MAX) throw std::logic_error("bad destroyed block state");
     const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(previous));
     if (!state) throw std::logic_error("bad destroyed block state");

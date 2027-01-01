@@ -2870,7 +2870,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const bool snow = current_projection && destroyed &&
                 (e.key.phase == Phase::block_ticks || ignition::fallen_door(events, i));
             if (!snow && ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
-            const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
+            // The upper half of a fallen door is told as air (creatures/doors).
+            const bool air = current_projection && destroyed && !e.b && ignition::fallen_door(events, i);
+            const auto data = destroyed && !air ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
             send(nearby(center, 64, level), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             if (i == cage_effect) view_.animal_event({level, {events[i - 3].a}}, out, animal_frames, 20);
             break;
