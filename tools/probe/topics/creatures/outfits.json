@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Dispenser restrictions, crouching targets, first chests and removed body gear",
+  "families": ["V24", "V21"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 5,
+  "seed": 467,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

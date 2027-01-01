@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Stand and frame placement credit, obstruction, insertion, rotation and removal",
+  "families": ["V24", "V29"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 3,
+  "seed": 479,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Lightning flashes on both mooshroom colors and on mounted, sleeping or awake villagers",
+  "families": ["V23", "V26", "V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 8,
+  "seed": 491,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "fire_tick": false}
+}

@@ -16,7 +16,8 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = ("villages/omens", "villages/waves", "villages/membership", "villages/raid_doors",
+SCENES = ("creatures/displays", "creatures/outfits", "creatures/conversions", "creatures/flashes",
+          "villages/omens", "villages/waves", "villages/membership", "villages/raid_doors",
           "villages/cures",
           "villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries", "villages/gossip", "villages/anger", "villages/hero_returns",
           "villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refunds", "villages/refills", "villages/caravan",
@@ -128,6 +129,12 @@ class Client:
     def use(self, *args):
         pass
 
+    def sneak(self, *args):
+        pass
+
+    def use_on(self, *args, **kwargs):
+        pass
+
     def look(self, *args):
         pass
 
@@ -217,6 +224,8 @@ class Dry(server.Server):
             self.away = True
         if command == "tp eve 8.5 -39 8.5 0 0":
             self.crack = self.now + 32
+        if command.startswith("data get block"):
+            return ["Dispenser has the following block data: {Items:[]}"]
         if command.startswith("data get storage"):
             contents = "1" if command.endswith(" n") else "{game:1,day:2,pillager:{Pos:[72d,-60d,8d]},item:{Item:{}},seller:{Offers:{Recipes:[{uses:0}]}}}" if "rows[" in command else "[]"
             return ["Storage scene:log has the following contents: " + contents]
