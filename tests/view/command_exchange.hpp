@@ -12,6 +12,7 @@
 #include "../../src/view/command_help.hpp"
 #include "../../src/view/suggestions.hpp"
 #include <circuit/gameplay/scoreboard.hpp>
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <map>
@@ -390,10 +391,17 @@ inline void replay(Server& server, const std::string& name) {
     std::string failures;
     int compared{}, failed{}, ordinal{};
     std::optional<long long> clock[2];
+    // Both life recordings mark these as differences. Require the recorded
+    // replies now that lightning converts the villager with its tags.
+    constexpr std::string_view witch_replies[]{
+        "execute if entity @e[type=witch]", "tag @e[type=witch,limit=1] list"
+    };
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
-        const bool gap = kind == '-' || lines[i].starts_with("%-");
         const auto text = lines[i].substr(2);
+        const bool converted = (name == "life-1.21.4" || name == "life-1.21.8") &&
+                               std::ranges::contains(witch_replies, text);
+        const bool gap = (kind == '-' && !converted) || lines[i].starts_with("%-");
         ++i;
         // A file for the reload that follows. No packs are read again here.
         if (kind == '$') continue;

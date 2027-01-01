@@ -116,6 +116,7 @@ def exchanges(root, release):
 
     # A separately checked store discrepancy has no '-' prefix in the recording.
     source = (root / "tests/view/command_exchange.hpp").read_text()
+    witch_replies = strings(section(source, r'witch_replies\[\]\{(.*?)\};', "life replies now compared"))
     exception = re.search(r'bool open_roll = (.*?);\s*if \(gap \|\| open_roll\)', source, re.S)
     extra = None
     if exception and f'"clone2-{release}"' in exception[1]:
@@ -139,7 +140,8 @@ def exchanges(root, release):
                 continue
             command = line[2:].partition(" ")[2] if line[0] == "%" else line[2:]
             key = command.split()[0].removeprefix("minecraft:")
-            if line.startswith(("-", "%-")):
+            converted = name == f"life-{release}" and line.startswith("- ") and command in witch_replies
+            if line.startswith(("-", "%-")) and not converted:
                 marked.append(f"{name}:{number} {line}")
                 if key == "loot" and "minecraft:blocks/" in command:
                     block_loot.append(marked[-1])
