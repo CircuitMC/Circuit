@@ -332,6 +332,9 @@ bool read(Reader& r, SetAttribute& op) {
     return true;
 }
 
+void write(Writer& w, const DifficultyLock& op) { w.flag(op.locked); }
+bool read(Reader& r, DifficultyLock& op) { return r.flag(op.locked); }
+
 void write(Writer& w, const MoveActors& op) {
     // 0: turn only, 1: within the level, 2: into the level that follows.
     w.put(static_cast<std::uint8_t>(op.to ? op.level ? 2 : 1 : 0));
@@ -438,6 +441,7 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
+        [](const DifficultyLock&) { return true; },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
                 (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&
@@ -476,7 +480,10 @@ std::optional<WorldOperation> read_operation(std::span<const std::byte> in, std:
     Reader r{in};
     std::uint8_t id{};
     std::optional<WorldOperation> result;
-    if (!r.get(id) || !id || !read_as(r, id - 1u, result) || !valid_operation(*result)) return {};
+    if (!r.get(id) || !id) return {};
+    constexpr auto last = static_cast<std::uint8_t>(WorldOperationId::set_actor_item);
+    constexpr auto lock = static_cast<std::uint8_t>(WorldOperationId::difficulty_lock);
+    if ((id > last && id != lock) || !read_as(r, id == lock ? last : id - 1u, result) || !valid_operation(*result)) return {};
     used = r.at;
     return result;
 }

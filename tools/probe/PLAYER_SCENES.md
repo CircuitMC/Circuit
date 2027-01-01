@@ -32,6 +32,8 @@ encoded in the scripts.
 | `record_player_scene menus/handwork` | Repeated and Shift placement in both grids, mixed and missing wood, both flowers in stew, map swap totals | 4 |
 | `record_player_scene menus/interrupted` | Movement and close, creative drag, broken trapped double chest, beacon payment on death | 4 |
 | `record_player_scene menus/workshops` | Renaming, curses, enchantment costs, trims and spectator clicks. Custom trim materials require 1.21.8 | 3 |
+| `record_player_scene menus/benches` | Every stonecutting choice, trim, netherite upgrade, loom pattern and sherd | 6 |
+| `record_player_scene menus/book` | Every recipe of the book placed once at a crafting table | 8 |
 | `record_player_scene progress/pickup` | Partial pickup, mining before collection, absorption, resistance, breakage, spyglass and book counters | 3 |
 | `record_player_scene worlds/beds worlds/sleep` | Zombie danger, binding, eligible sleepers, thresholds and last-tick interruptions | 3, 5 |
 | `record_player_scene worlds/sky worlds/border` | Weather timers and ramps, portal landings, spawn search and damage across restarts | 6, 4 |
@@ -53,6 +55,21 @@ encoded in the scripts.
 | `record_player_scene commands/draw_control commands/draw_uniform commands/draw_chance` | Pairs of draws in three independent worlds | 3 each |
 | `record_player_scene commands/shadow commands/traces` | Broken overrides and repairs, nested debug files, results and feedback | 3, 2 |
 | `record_player_scene commands/tests commands/create` | Test permission and completion on both. Instance actions and pack creation on 1.21.8 | 4, 3 |
+
+The next scenes speak the protocol directly (`probekit/bare.py`), which needs the packet report of the release, and keep what they receive as bytes. The dry run does not cover them.
+
+| Scenes | What to compare | Minutes |
+| --- | --- | --- |
+| `join/early join/limits` | Broken, misplaced and repeated packets from the first byte to the game, silence in the configuration, samples of the tick, targets that end the connection and the largest click action | 4, 7 |
+| `join/inputs` | The answer to some 180 unusual packets each from an operator and another player, and to damaged frames | 5 |
+| `seen/particles` | Every particle with options, as bytes, and the errors of missing or wrong options | 3 |
+| `seen/sessions seen/rare` | Every packet of an ordinary session of two players, and when the rarest packets come | 4, 3 |
+| `seen/locks` | The lock of the difficulty across restarts with the same and another difficulty in the properties | 2 |
+| `seen/standing` | What a player who joins and stands still is shown, and which movement ends it | 2 |
+| `seen/cadence` | In which ticks and by which packets a viewer learns that a player, a rider, a vehicle or one of 24 other kinds moved | 7 |
+| `seen/steps` | The footsteps and wounds of a player on each group of blocks, as another player hears them | 5 |
+| `seen/treads` | The footsteps of every creature, grown and young | 10 |
+| `seen/score` | What raises or clears the score of a player, and which entity data and experience packets show it | 3 |
 
 ## Reading the evidence
 

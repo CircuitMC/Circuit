@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "../../src/view/sessions.hpp"
+#include "../../src/server/entity_data.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "../support/net_fakes.hpp"
@@ -8,6 +9,7 @@
 #include <circuit/entity/identity.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <chrono>
 #include <limits>
@@ -33,6 +35,15 @@ struct TickSessions : view::Sessions {
         return Sessions::process(inbox, out, world, fallback, now.value_or(tick));
     }
 };
+
+// Official servers end the connection of a client that hits one of these
+// (join/inputs, "attack item").
+inline bool a_target(const VersionBundle& bundle, std::int32_t type) {
+    const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
+    for (auto kind : {"minecraft:item", "minecraft:experience_orb", "minecraft:arrow", "minecraft:spectral_arrow", "minecraft:trident"})
+        if (tables.entity_type(kind) == type) return false;
+    return true;
+}
 
 struct Host {
     const VersionBundle& bundle;
@@ -83,7 +94,10 @@ struct Host {
         initial.entity_namespace = ns;
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
-        if (data) options.data = data->game;
+        if (data) {
+            options.data = data->game;
+            options.load_entity = [data, load = server::entity_loader(*data)](const auto&... with) { return load(with...); };
+        }
         engine = factory(bundle, 7, options, state ? state : &initial);
         sessions.restore(engine->dump());
     }

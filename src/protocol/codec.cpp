@@ -137,8 +137,8 @@ Decoded<std::int8_t> Reader::i8() {
 Decoded<bool> Reader::boolean() {
     const auto v = u8();
     if (!v) return std::unexpected(v.error());
-    if (*v > 1) return std::unexpected(CodecError::malformed);
-    return *v == 1;
+    if (*v > 1 && !repairs_) return std::unexpected(CodecError::malformed);
+    return *v != 0;
 }
 Decoded<std::uint16_t> Reader::u16() {
     if (remaining() < 2) return std::unexpected(CodecError::incomplete);
@@ -195,6 +195,35 @@ Decoded<std::int64_t> Reader::varlong() {
     }
     return std::unexpected(CodecError::malformed);
 }
+namespace {
+// Text with U+FFFD in the place of each part that is no UTF-8, as both
+// versions read it: a cut character and a lone surrogate count once.
+std::string readable(std::string_view text) {
+    std::string out;
+    for (std::size_t at = 0; at < text.size();) {
+        const auto byte = [&](std::size_t i) { return at + i < text.size() ? static_cast<unsigned char>(text[at + i]) : 0u; };
+        const auto next = [&](std::size_t i) { return (byte(i) & 0xc0) == 0x80; };
+        const auto lead = byte(0);
+        std::size_t size = 1;
+        bool valid = lead < 0x80;
+        if (lead >= 0xc2 && lead <= 0xdf) {
+            valid = next(1);
+            size = valid ? 2 : 1;
+        } else if (lead >= 0xe0 && lead <= 0xef && next(1) && (lead != 0xe0 || byte(1) >= 0xa0)) {
+            size = next(2) ? 3 : 2;
+            valid = size == 3 && (lead != 0xed || byte(1) < 0xa0);
+        } else if (lead >= 0xf0 && lead <= 0xf4 && next(1) && (lead != 0xf0 || byte(1) >= 0x90) && (lead != 0xf4 || byte(1) < 0x90)) {
+            size = next(2) ? next(3) ? 4 : 3 : 2;
+            valid = size == 4;
+        }
+        if (valid) out.append(text.substr(at, size));
+        else out.append("\xEF\xBF\xBD");
+        at += size;
+    }
+    return out;
+}
+} // namespace
+
 Decoded<std::string> Reader::string(std::size_t max_units) {
     const auto n = varint();
     if (!n) return std::unexpected(n.error());
@@ -204,7 +233,8 @@ Decoded<std::string> Reader::string(std::size_t max_units) {
     if (remaining() < bytes) return std::unexpected(CodecError::incomplete);
     std::string s(reinterpret_cast<const char*>(in_.data() + at_), bytes);
     at_ += bytes;
-    const auto units = utf16_units(s);
+    auto units = utf16_units(s);
+    if (!units && repairs_) units = utf16_units(s = readable(s));
     if (!units) return std::unexpected(units.error());
     if (*units > max_units) return std::unexpected(CodecError::too_large);
     return s;

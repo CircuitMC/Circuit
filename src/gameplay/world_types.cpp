@@ -201,7 +201,7 @@ bool BlockEntity::valid_pot() const {
     canonical.order = order;
     canonical.slots = slots;
     canonical.pot_sherds = pot_sherds;
-    if (loot && (!stack.empty() || loot.table != DeferredLoot::Table::named || !loot.seed ||
+    if (loot && (!stack.empty() || loot.table != DeferredLoot::Table::named ||
                  !contracts::valid_storage_id(loot.key) || loot.key == DeferredLoot::bonus_name)) return false;
     canonical.loot = loot;
     canonical.components = components;
@@ -333,7 +333,7 @@ bool BlockEntity::valid_loot() const {
              kind != BlockType::hopper && kind != BlockType::shulker_box && !pot_sherds)) return false;
     } else return false;
     if (pot_sherds) return valid_pot();
-    if (!loot.seed || slots.size() != container_size(kind) ||
+    if (slots.size() != container_size(kind) ||
         !std::ranges::all_of(slots, [](const auto& stack) { return stack == ItemStack{}; })) return false;
     BlockEntity canonical{};
     canonical.kind = kind;
@@ -693,6 +693,8 @@ std::string text(const Entity& e) {
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.lit_by != entity::Uuid{}) result += " lit_by=" + fields.lit_by.text();
     if (e.voice) result += std::format(" voice={}", e.voice);
+    for (const auto& s : e.aboard.read().seats)
+        result += std::format(" aboard={}:{}/{}", s.player.hi, s.player.lo, s.creature.value);
     for (const auto* a : {fields.zombie ? &fields.zombie->activity : nullptr, fields.skeleton ? &fields.skeleton->activity : nullptr,
                           fields.endermite ? &fields.endermite->activity : nullptr, fields.spider ? &fields.spider->activity : nullptr,
                           fields.creeper ? &fields.creeper->activity : nullptr})
@@ -1379,6 +1381,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.command_blocks != b.command_blocks || a.forced_modes != b.forced_modes) return "command block setting";
     if (a.host_rules != b.host_rules) return "server rules";
     if (a.difficulty != b.difficulty) return std::format("difficulty {} != {}", a.difficulty, b.difficulty);
+    if (a.difficulty_locked != b.difficulty_locked) return "difficulty lock";
     if (a.sequence_settings != b.sequence_settings) return "random sequence settings";
     if (a.weather != b.weather) {
         const auto text = [](const Weather& w) {
@@ -1672,6 +1675,7 @@ std::uint64_t digest(const WorldDump& d) {
     }
     h.add(static_cast<std::uint64_t>(d.day_time));
     h.add(d.difficulty);
+    if (d.difficulty_locked) { h.add(UINT64_MAX); h.add(0x4c4f434b); }
     if (d.command_blocks) { h.add(UINT64_MAX); h.add(0x434d444f); }
     if (d.forced_modes) { h.add(UINT64_MAX); h.add(0x464d4f44); }
     if (const auto& r = d.host_rules; r != contracts::HostRules{}) {
@@ -2011,6 +2015,11 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             hash_locator(e.locator.read());
             hash_labels(e.labels);
+            if (const auto& riders = e.aboard.read().seats; !riders.empty()) {
+                h.add(0x5269646572734f6eULL);
+                h.add(riders.size());
+                for (const auto& seat : riders) { h.add(seat.player.hi); h.add(seat.player.lo); h.add(seat.creature.value); }
+            }
             if (const auto& walk = e.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -5346,6 +5355,15 @@ bool CartData::valid() const {
     return true;
 }
 
+bool RiderList::valid(contracts::EntityId self) const noexcept {
+    if (seats.size() > most) return false;
+    for (auto it = seats.begin(); it != seats.end(); ++it) {
+        if (!it->occupied() || (it->creature.value && (it->player != contracts::PlayerKey{} || it->creature == self))) return false;
+        if (std::find(seats.begin(), it, *it) != it) return false;
+    }
+    return true;
+}
+
 void BoatRide::vacate(std::size_t seat) noexcept {
     if (!seat) {
         paddles = 0;
@@ -5608,6 +5626,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (const auto& s = e.locator.read(); !s.valid(false) || (s.active() && !e.waypoint_source()))
         return "invalid locator";
     if (!e.labels.values().empty() && e.own_tag_slot()) return "command tags outside their slot";
+    if (!e.aboard.read().valid(e.id)) return "invalid riders";
     if (!e.footsteps.valid() || (e.footsteps.active() && !e.undead_family() && !equipped_kind(e.kind)))
         return "invalid footstep state";
     if (!e.valid_transit() || (e.gateway_cell && e.kind == EntityKind::item &&

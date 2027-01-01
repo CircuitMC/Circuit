@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "tread.hpp"
 #include "criteria.hpp"
+#include "reinforcements.hpp"
 #include "woodland.hpp"
 #include "bees.hpp"
 #include "marine.hpp"
@@ -954,6 +955,7 @@ struct MeleeTarget {
     contracts::AnimalStrike event;
     float amount{};
     std::uint8_t bane{};
+    detail::Aim aim{}; // whom it hunted before the blow
     std::optional<DeathDrops> loot{};
     std::unique_ptr<detail::CreatureDrops> drops{};
     // The blow on a victim of the sweep, without the reductions.
@@ -1105,7 +1107,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
     if (!zombie && !fish && !unarmored) detail::remember_impact(body, amount);
     detail::remember_attacker(body, attacker.player, bundle);
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return std::unexpected(ErrorCode::unsupported);
-    return MeleeTarget{body, event, amount, bonus.bane};
+    return MeleeTarget{body, event, amount, bonus.bane, detail::aim_of(target)};
 }
 
 struct MeleeGroup {
@@ -1366,6 +1368,7 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
     const auto player = attacker.player;
     for (const auto& v : victims) {
         if (!(v.event.flags & hit::hit)) continue;
+        if (v.body.zombie_family()) detail::call_reinforcements(ctx, v.body.id, true, v.aim, survival_like(actor.game_mode) ? player : contracts::PlayerKey{});
         if (detail::guardians::aquatic(v.body.kind)) detail::guardians::retaliate(ctx, v.body, player);
         detail::armor_reply::on_melee(ctx, v.body, player, v.event.flags & hit::mob_smash);
     }
@@ -1553,6 +1556,8 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
 bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, contracts::Vec3 impact,
                     float damage, contracts::PlayerKey owner, const PlayerArrow* shot, detail::BlastImpact blast = {}) {
     const auto* target = ctx.peek_entity(id);
+    // A fireball, a wind charge or lit TNT stops a shot without having a life to lose.
+    if (target && (target->directional_projectile() || target->kind == EntityKind::primed_tnt)) return false;
     if (!target || !accepts_arrow(*target) || owner == contracts::PlayerKey{} ||
         !ctx.presence_of(owner) || damage <= 0 || ctx.bundle().rules->id != contracts::portal_rules) {
         if (!target || ctx.bundle().rules->id != contracts::portal_rules)
@@ -2454,6 +2459,7 @@ void apply_death(RuleContext& ctx, const CommandDeath& change) {
     const auto feet = e.position;
     const auto cell = contracts::block_of(feet);
     auto& live = *ctx.entity(e.id);
+    const auto aim = detail::aim_of(live);
     const auto before = live.has_ground_body() ? live.hostile_mob().health : 0.f;
     if (e.undead_family()) detail::apply_undead_wound(live, e);
     else if (e.uses_mob_payload()) live.mob() = e.mob();
@@ -2480,7 +2486,10 @@ void apply_death(RuleContext& ctx, const CommandDeath& change) {
         if (change.farm) emit_drops(ctx, e, feet, *change.farm);
         drop_saddle(ctx, e, feet, change.credited);
         animal_experience(ctx, e, feet, change.baby, change.farm && change.credited);
-    } else detail::finish_creature_death(ctx, e, feet, change.other ? &*change.other : nullptr);
+    } else {
+        detail::finish_creature_death(ctx, e, feet, change.other ? &*change.other : nullptr);
+        if (e.zombie_family()) detail::call_reinforcements(ctx, e.id, false, aim); // one with a target calls help even then
+    }
 }
 } // namespace
 

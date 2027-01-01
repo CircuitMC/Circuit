@@ -2,6 +2,8 @@
 #include "avatar.hpp"
 #include "data_command.hpp"
 #include "sessions.hpp"
+#include "command_echo.hpp"
+#include "footsteps.hpp"
 #include "player_level.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -72,6 +74,7 @@ Data initial() {
     data.particles.emplace();
     data.ambient = false;
     data.absorption = 0;
+    data.score = 0;
     return data;
 }
 
@@ -95,6 +98,7 @@ std::optional<Data> difference(const Data& before, Data now, bool repeat_particl
     else visit(&Data::particles);
     visit(&Data::ambient);
     visit(&Data::absorption);
+    visit(&Data::score);
     visit(&Data::health);
     visit(&Data::arrows);
     if (changed) return now;
@@ -283,9 +287,11 @@ void Sessions::consumption_sound(Vec3 at, DimensionId level, const protocol::Byt
             static_cast<std::int64_t>(sound_seed_++), Wire::SoundCategory::player)));
 }
 
-void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox& out) {
+// Complete the bundle that the spawn packet of a player began.
+void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle,
+                              net::Outbox& out) {
     auto& view = AvatarView::of(clients_.at(subject.id).avatar);
-    if (!view.previous) return;
+    if (!view.previous) return out.send(viewer, bundle);
     view.observed.insert(viewer);
     const auto data = difference(initial(), view.data);
     if (data) out.send(viewer, wire_.player_data(number, *data));
@@ -298,9 +304,23 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
     for (const auto type : view.known) current.push_back(view.attributes[static_cast<unsigned>(type)]);
     if (!current.empty()) out.send(viewer, wire_.update_attributes(number, current));
     if (!slots.empty()) out.send(viewer, wire_.set_equipment(number, slots));
+    out.send(viewer, bundle);
     // The first update is also broadcast to players already tracking
     // the newcomer. Later observers get only the initial snapshot.
     if (view.fresh && data) out.send(viewer, wire_.player_data(number, *data));
+}
+
+// The walker hears the own steps without the server.
+void Sessions::footstep(const Player& p, const PlayerAvatar& avatar, const runtime::Engine& engine, net::Outbox& out) {
+    auto audience = nearby(avatar.position, 16, p.dimension);
+    std::erase(audience, p.id);
+    if (audience.empty()) return;
+    const auto floor = footsteps::floor_at(avatar.position, avatar.on_ground, avatar.stride.wet, [&](BlockPos at) {
+        return engine.block(p.dimension, at).value_or(gameplay::blocks::air());
+    });
+    for (const auto& sound : footsteps::steps(floor, wire_.protocol()))
+        out.send(audience, out.share(wire_.named_sound(sound.name, avatar.position, sound.volume, sound.pitch,
+                                                       static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::player)));
 }
 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
@@ -496,7 +516,10 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         updates.apply(effect.id, {effect.amplifier, effect.duration, effect.ambient, !effect.hidden, !effect.hidden}, sound);
     }
     a.effect_commands.clear();
-    for (auto& packet : a.effect_feedback) updates.send(std::move(packet));
+    for (auto& packet : a.effect_feedback) {
+        if (updates.deferred) updates.send(std::move(packet));
+        else echo(p.id, out).send(p.id, packet);
+    }
     // All subsequent effect transitions share this delivery order. An
     // instant effect or milk can remove a deferred grant in the same tick.
     a.effect_feedback.clear();
@@ -799,7 +822,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (life.health < previous.health)
         a.hold_health |= living::attribute(previous, Attribute::max_health) > living::attribute(life, Attribute::max_health);
     if (life.dead) a.hold_health = tick.attacked;
-    for (const auto& packet : a.kill_feedback) out.send(p.id, packet);
+    for (const auto& packet : a.kill_feedback) echo(p.id, out).send(p.id, packet);
     a.kill_feedback.clear();
     bool periodic{};
     if (!life.dead || before->effects != life.effects)
@@ -821,9 +844,11 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         }
         if (avatar.on_ground) a.lifted = false;
     }
+    if (!fresh && avatar.stride.next != a.previous->stride.next && !life.dead) footstep(p, avatar, engine, out);
     if (tick.sprint_hit) client.sprinting = false;
     const bool shown_sprint = a.effects_before_attack ? (a.data.flags.value_or(0) & 8) != 0 : client.sprinting;
     auto data = describe(p, fresh ? avatar : *a.previous, a, shown_sprint);
+    data.score = inventory.profile.score;
     // Perched bodies have no actor turns. Build their complete network NBT
     // once on attachment, then share the immutable packet field with viewers.
     for (unsigned i = 0; i < 2; ++i) {

@@ -24,15 +24,15 @@
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
 - data get entity @e[tag=f1,limit=1] NoGravity
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- summon minecart 8 -60 12 {Tags:["m1"],Passengers:[{id:"minecraft:skeleton_horse",Passengers:[{id:"minecraft:skeleton"}]}]}
+> summon minecart 8 -60 12 {Tags:["m1"],Passengers:[{id:"minecraft:skeleton_horse",Passengers:[{id:"minecraft:skeleton"}]}]}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
 - data get entity @e[tag=m1,limit=1] Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:skeleton_horse"},{"":"\""}],text:""}]}
 - data get entity @e[tag=m1,limit=1] Passengers[0].Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:skeleton"},{"":"\""}],text:""}]}
-- summon skeleton_horse 12 -50 12 {Tags:["h2"],NoGravity:1b,Age:-100,Passengers:[{id:"minecraft:skeleton"}]}
+> summon skeleton_horse 12 -50 12 {Tags:["h2"],NoGravity:1b,Age:-100,Passengers:[{id:"minecraft:skeleton"}]}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.skeleton_horse"},type:"minecraft:skeleton_horse"}},insertion:U,translate:"entity.minecraft.skeleton_horse"}]}
-- data get entity @e[tag=h2,limit=1] Passengers[0].id
+> data get entity @e[tag=h2,limit=1] Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.skeleton_horse"},type:"minecraft:skeleton_horse"}},insertion:U,translate:"entity.minecraft.skeleton_horse"},{extra:[{"":"\""},{color:"green",text:"minecraft:skeleton"},{"":"\""}],text:""}]}
 > summon minecart 12 -60 14 {Tags:["m2"],Passengers:[{id:"minecraft:pig",NoAI:1b,Tags:["mp"]}]}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
@@ -117,45 +117,45 @@
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chicken"},type:"minecraft:chicken"}},insertion:U,translate:"entity.minecraft.chicken"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-50.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
 > execute in minecraft:overworld if entity @e[tag=p50,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- summon cow 5 -50 5 {Tags:["p60"],NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]}
+> summon cow 5 -50 5 {Tags:["p60"],NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
-- execute in minecraft:the_nether run tp @e[tag=p60] 5 64 5
+> execute in minecraft:the_nether run tp @e[tag=p60] 5 64 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{"":"5.500000"},{"":"64.000000"},{"":"5.500000"}]}
-- data get entity @e[tag=p60,limit=1] Pos
+> data get entity @e[tag=p60,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"64.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- execute in minecraft:the_nether if entity @e[tag=p60,distance=0..]
+> execute in minecraft:the_nether if entity @e[tag=p60,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- execute in minecraft:the_end run tp @e[tag=p60] 5 70 5
+> execute in minecraft:the_end run tp @e[tag=p60] 5 70 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{"":"5.500000"},{"":"70.000000"},{"":"5.500000"}]}
-- data get entity @e[tag=p60,limit=1] Pos
+> data get entity @e[tag=p60,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"70.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- execute in minecraft:the_end if entity @e[tag=p60,distance=0..]
+> execute in minecraft:the_end if entity @e[tag=p60,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- execute in minecraft:overworld run tp @e[tag=p60] 5 -50 5
+> execute in minecraft:overworld run tp @e[tag=p60] 5 -50 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{"":"5.500000"},{"":"-50.000000"},{"":"5.500000"}]}
-- data get entity @e[tag=p60,limit=1] Pos
+> data get entity @e[tag=p60,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-50.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- execute in minecraft:overworld if entity @e[tag=p60,distance=0..]
+> execute in minecraft:overworld if entity @e[tag=p60,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- summon sheep 5 -50 5 {Tags:["p70"],NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]}
+> summon sheep 5 -50 5 {Tags:["p70"],NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"}]}
-- execute in minecraft:the_nether run tp @e[tag=p70] 5 64 5
+> execute in minecraft:the_nether run tp @e[tag=p70] 5 64 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{"":"5.500000"},{"":"64.000000"},{"":"5.500000"}]}
-- data get entity @e[tag=p70,limit=1] Pos
+> data get entity @e[tag=p70,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"64.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- execute in minecraft:the_nether if entity @e[tag=p70,distance=0..]
+> execute in minecraft:the_nether if entity @e[tag=p70,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- execute in minecraft:the_end run tp @e[tag=p70] 5 70 5
+> execute in minecraft:the_end run tp @e[tag=p70] 5 70 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{"":"5.500000"},{"":"70.000000"},{"":"5.500000"}]}
-- data get entity @e[tag=p70,limit=1] Pos
+> data get entity @e[tag=p70,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"70.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- execute in minecraft:the_end if entity @e[tag=p70,distance=0..]
+> execute in minecraft:the_end if entity @e[tag=p70,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
-- execute in minecraft:overworld run tp @e[tag=p70] 5 -50 5
+> execute in minecraft:overworld run tp @e[tag=p70] 5 -50 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{"":"5.500000"},{"":"-50.000000"},{"":"5.500000"}]}
-- data get entity @e[tag=p70,limit=1] Pos
+> data get entity @e[tag=p70,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.sheep"},type:"minecraft:sheep"}},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-50.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- execute in minecraft:overworld if entity @e[tag=p70,distance=0..]
+> execute in minecraft:overworld if entity @e[tag=p70,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[I;1]}
 > execute in minecraft:the_nether run tp @e[tag=m2] 5 64 5
 < {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":"5.500000"},{"":"64.000000"},{"":"5.500000"}]}

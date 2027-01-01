@@ -30,6 +30,7 @@ std::vector<WorldOperation> samples() {
             SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
             SetAttribute{user(), AttributeKey::scale, SetAttribute::Write::modifier_add, -0.5, "ev:x",
                          AttributeOperation::add_multiplied_total},
+            DifficultyLock{true},
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
@@ -48,7 +49,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 16 ? i + 1 : std::size_t{11};
+        const auto id = i < 16 ? i + 1 : i == 16 ? std::size_t{18} : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
@@ -58,7 +59,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
         for (std::size_t n = 0; n < size; ++n)
             require(!read_operation(std::span(bytes).first(n), used), "truncated payload");
     }
-    for (const auto id : {0, 11, 200, 255}) {
+    for (const auto id : {0, 11, 16, 17, 18, 19, 200, 255}) {
         const std::vector<std::byte> bytes(64, static_cast<std::byte>(id));
         std::size_t used{};
         require(!read_operation(bytes, used), "unknown operation id");

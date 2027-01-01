@@ -49,6 +49,7 @@ struct Program {
     int sea{};
     bool lava_sea{};
     std::uint8_t cave_air{}, water{}, lava{}, grass{}, dirt{}, mycelium{};
+    bool dry_cover{}; // soil under a flooded cell stays dirt, generator revision `placement`
     std::vector<Config> definitions;
     std::vector<std::vector<std::size_t>> sequences;
     gameplay::BiomeField::Handle biomes;

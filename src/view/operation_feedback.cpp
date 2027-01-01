@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "operation_feedback.hpp"
 #include "command_feedback.hpp"
+#include "../gameplay/rider_stack.hpp"
 #include <circuit/gameplay/operation_fault.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -65,6 +66,7 @@ struct Replies {
         }
     }
     Tag operator()(const RunCommand&) const { return common(); }
+    Tag operator()(const DifficultyLock&) const { return common(); } // only a packet asks for it
     // The label of the stack follows the name of a lone target.
     Tag operator()(const SetActorItem& op) const {
         if (done())
@@ -284,7 +286,7 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
         EntityId mount{};
         if (ride->rider.id.value) {
             (void)engine.visit_loaded_entities(ride->rider.level, [&](const gameplay::Entity& body) {
-                if (body.jockey() == ride->rider.id) mount = body.id;
+                if (body.jockey() == ride->rider.id || gameplay::detail::stacks::aboard(body, ride->rider.id)) mount = body.id;
                 if (body.is_vehicle())
                     for (const auto& seat : body.vehicle_ride().read().seats)
                         if (seat.creature == ride->rider.id) mount = body.id;

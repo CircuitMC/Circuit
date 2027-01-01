@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The collision rule of a team for creatures, boats, arrows, crowds and players",
+  "families": ["V26"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-48, -48, 47, 47]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": true}
+}

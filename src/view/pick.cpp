@@ -22,7 +22,6 @@ using namespace contracts;
 using protocol::nbt::Tag;
 using protocol::nbt::TagType;
 namespace items = gameplay::items;
-namespace {
 
 double beyond(const Vec3& from, const gameplay::physics::Aabb& box) {
     const auto axis = [](double v, double lo, double hi) { return v - std::clamp(v, lo, hi); };
@@ -30,7 +29,6 @@ double beyond(const Vec3& from, const gameplay::physics::Aabb& box) {
                z = axis(from.z, box.min_z, box.max_z);
     return x * x + y * y + z * z;
 }
-} // namespace
 
 std::string picked_item(std::string_view block, bool sticky) {
     static constexpr std::pair<std::string_view, std::string_view> other[]{

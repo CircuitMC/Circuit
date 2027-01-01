@@ -182,7 +182,7 @@ CIRCUIT_TEST("item stack changes keep the gravity flag implicit after the first 
     }
 }
 
-CIRCUIT_TEST("item bundles distinguish summons from other origins and do not change older cameras") {
+CIRCUIT_TEST("items of every origin appear in a bundle and do not change older cameras") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
         WorldDump state;
@@ -206,7 +206,8 @@ CIRCUIT_TEST("item bundles distinguish summons from other origins and do not cha
                 e.item().stack = {items::stone, 4};
                 e.item().command_summon = summoned;
                 const EntityView::Target target{ow, e.id};
-                const bool wrapped = summoned && rules == portal_rules && camera == view::ChunkProjection::current;
+                // As dug and dropped items of the recorded servers (seen/sessions).
+                const bool wrapped = rules == portal_rules && camera == view::ChunkProjection::current;
                 p.view.announce(ow, e, p.out);
                 for (auto who : {alice, bob}) {
                     const int id = p.view.network_id(who, target).value();

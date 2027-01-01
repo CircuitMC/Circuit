@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/physics.hpp>
 #include <functional>
 
 namespace circuit::gameplay::detail::mounts {
@@ -70,5 +71,8 @@ void vacate(Entity&, std::size_t seat);
 void leave(RuleContext&, Entity&, contracts::PlayerKey, bool dismount);
 void release(RuleContext&, Entity&);
 void fall(RuleContext&, Riders riders, double distance, float transferred = 0);
+// Where something of this shape gets off, its feet at the origin. A player
+// without one, who may have to crouch or crawl.
+[[nodiscard]] contracts::Vec3 exit_place(RuleContext&, const Entity& body, const physics::Aabb* shape);
 [[nodiscard]] contracts::Vec3 seat(const Entity&);
 } // namespace circuit::gameplay::detail::mounts

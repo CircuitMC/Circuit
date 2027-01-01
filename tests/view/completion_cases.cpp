@@ -29,10 +29,13 @@ CIRCUIT_TEST("completion requests preserve the transaction and read one complete
         }
         const auto extra = Writer{}.raw(data).u8(0).take();
         Reader trailer(extra);
-        require(!wire.read_completion(trailer), "trailing byte");
+        require(wire.read_completion(trailer) && trailer.remaining() == 1, "the session refuses what is left");
         const auto bad = Writer{}.varint(0).varint(1).u8(0xff).take();
         Reader invalid(bad);
         require(!wire.read_completion(invalid), "invalid string");
+        // The packets of a client are repaired instead (join/inputs).
+        Reader repaired(bad, true);
+        require(wire.read_completion(repaired).has_value(), "repaired string");
         const auto empty = Writer{}.varint(-1).string("").take();
         Reader blank(empty);
         auto id = wire.read_completion(blank);

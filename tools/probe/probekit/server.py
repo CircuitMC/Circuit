@@ -73,11 +73,18 @@ def _end_with_parent():
         pass
 
 
+def core(version):
+    """The answer of a client that knows the core pack of its release."""
+    words = [b"minecraft", b"core", version.client_version.encode()]
+    return bytes([version.name("configuration_input", "select_known_packs"), 1]) + b"".join(bytes([len(w)]) + w for w in words)
+
+
 class Server:
     kind = None
 
     def __init__(self, version, work, world=None, seed=0, port=None, modules=None):
         self.version, self.seed, self.modules = version, seed, modules
+        self.protocol = version.protocol
         self.settings = dict(world or {})
         # Several probes restart with different properties. Keep the definition reusable.
         if "properties" in self.settings:
@@ -331,9 +338,11 @@ class CircuitServer(Server):
     kind = "circuit"
     CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
     # Refusals that only say 'not in this tick'.
-    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
+    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source|Wait for the current")
 
-    def __init__(self, version, work, binary, jar, builtin=None, **options):
+    EACH = re.compile(r"execute as (@e(?:\[\S*\])?) ")
+
+    def __init__(self, version, work, binary, jar, builtin=None, turns=False, **options):
         super().__init__(version, work, **options)
         self.binary, self.jar = Path(binary).resolve(), jar
         self.builtin = builtin
@@ -341,7 +350,8 @@ class CircuitServer(Server):
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
         self.operator, self.packs, self.frozen = None, [], False
-        self.patient = False   # whether an answer may come from a later tick than the question
+        self.turns = turns      # whether what a client sends takes effect while the clock is frozen
+        self.patient = turns    # whether an answer may come from a later tick than the question
         if not jar:
             raise ProbeError(f"Circuit's answers need the texts in the jar of {version}")
         self.language = language(jar, version)
@@ -350,7 +360,8 @@ class CircuitServer(Server):
     def start(self):
         self.operator = None
         flat = self.settings.get("flat", FLAT)
-        wanted = self.settings.get("properties", {})
+        # "circuit" in the world of a scene replaces properties here alone: its superflat worlds have no End island.
+        wanted = self.settings.get("properties", {}) | self.settings.get("circuit", {})
         lines = {
             "online-mode": "false", "bind-address": "127.0.0.1", "port": self.port, "level-seed": self.seed,
             "level-type": "minecraft:flat", "generator-settings": json.dumps(flat, separators=(",", ":")),
@@ -396,7 +407,9 @@ class CircuitServer(Server):
 
     def _operator(self):
         if self.operator is None:
-            self.operator = self.join()
+            # A generated world is closed to a client without the core pack.
+            generated = self.settings.get("circuit", {}).get("level-type") == "minecraft:normal"
+            self.operator = self.join(**({"selection": core(self.version)} if generated else {}))
         return self.operator
 
     def answers(self, commands, timeout=300, asking=False):
@@ -422,7 +435,14 @@ class CircuitServer(Server):
                 time.sleep(0.05 * (attempt + 1))
             if self.frozen and attempt:
                 self.raw("tick freeze")
+            if asking and not answer and self.turns and self.frozen:
+                self.step(2)   # some commands answer once the tick has run them
+                answer = self._heard()
             refusal = [line for line, refused in answer if refused]
+            if asking and not answer and (nobody := self.EACH.match(command)) and \
+                    self.ask(f"execute if entity {nobody[1]}") == ["Test failed"]:
+                result.append([])   # the command ran for nobody, and the game says nothing either
+                continue
             if refusal or (asking and not answer):
                 # Silence is no answer: a command that Circuit drops would agree with an official command
                 # that prints nothing. Many setup commands succeed silently, and they prove nothing.
@@ -434,8 +454,11 @@ class CircuitServer(Server):
         client = self._operator()
         client.skip()   # and no marker first: with a frozen clock that would open the next tick
         client.send("chat_command", command=command)
+        return self._heard()
+
+    def _heard(self):
         answer = []
-        for kind, packet, params in client.rows():
+        for kind, packet, params in self._operator().rows():
             if kind == "rx" and packet == "system_chat":
                 content = simple(params["content"])
                 text = render(content, self.language)
@@ -450,6 +473,9 @@ class CircuitServer(Server):
         handled, then two ticks have to pass."""
         early = f"{mark.removesuffix('-end')}-early"
         sender = client
+        if self.frozen and self.turns and client is not self.operator:
+            client.request(op="settle")
+            self.step(3)   # one takes the input, the next ones show what it did
         if "operators" in self.settings and client is not self.operator:
             client.request(op="settle")
             sender = self._operator()

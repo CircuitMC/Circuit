@@ -19,7 +19,8 @@ using namespace command_feedback;
 bool spectator_menu(gameplay::BlockState s) {
     using namespace gameplay;
     return (is_container(s.type()) && !s.is(BlockType::chiseled_bookshelf)) ||
-           is_crafting_table(s) || is_anvil(s) || is_enchanting_table(s) ||
+           is_crafting_table(s) || is_anvil(s) || is_enchanting_table(s) || is_loom(s) || is_grindstone(s) ||
+           is_stonecutter(s) || is_smithing_table(s) || is_cartography_table(s) ||
            s.is(BlockType::beacon) || (s.is(BlockType::lectern) && s.extra() != 0);
 }
 

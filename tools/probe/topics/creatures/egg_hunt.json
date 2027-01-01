@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Zombies and their kin on the way to turtle eggs",
+  "families": ["V26"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 10,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-96, -96, 95, 95]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": true}
+}

@@ -24,13 +24,19 @@ def run(context):
                      "item replace entity alice weapon.mainhand with end_crystal 4")
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             server.setup(end.END + f"tp alice {x+.5+dx*5} {y+1} {z+.5+dz*5}")
+            if server.kind == "official":
+                watch.players["alice"].request(op="settle")
             watch.players["alice"].use_on(x+3*dx, y, z+3*dz, cursor=(.5, 1., .5))
             if server.kind == "official":
                 watch.players["alice"].request(op="settle")
         server.setup(end.END + f"tp alice {x+8.5} {y+1} {z+.5}")
         start = watch.take(12)
         if len(start["frames"][-1].get("end_crystal", [])) < 4:
-            raise ProbeError("missing offering")
+            last = start["frames"][-1]
+            raise ProbeError(f"missing offering: {[gem['Pos'] for gem in last.get('end_crystal', [])]}, alice at "
+                             f"{last['alice']['Pos']} holds {last['alice']['Inventory']}, ring "
+                             f"{server.ask(end.END + f'execute if block {x+3} {y} {z} bedrock')}, above "
+                             f"{server.ask(end.END + f'execute if block {x+3} {y+1} {z} air')}")
         return start
 
     def uninterrupted():

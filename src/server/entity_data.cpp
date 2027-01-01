@@ -5,6 +5,7 @@
 #include "enderman_data.hpp"
 #include "item_text.hpp"
 #include "snbt.hpp"
+#include "../gameplay/entity_travel.hpp"
 #include <circuit/storage/entity_components.hpp>
 #include <circuit/contracts/hanging.hpp>
 #include <circuit/server/anvil.hpp>
@@ -401,8 +402,7 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
         data->set("id", Tag::string(std::string(gameplay::entity_kind_name(rider->kind))));
         riders.push(std::move(*data));
     };
-    if (body.is_vehicle()) for (const auto& seat : body.vehicle_ride().read().seats) add(seat.creature);
-    else add(body.jockey());
+    for (const auto rider : gameplay::detail::travel::riders(body)) add(rider);
     if (!riders.items().empty()) root->set("Passengers", std::move(riders));
     return root;
 }

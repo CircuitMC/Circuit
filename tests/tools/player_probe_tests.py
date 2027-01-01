@@ -190,7 +190,8 @@ class Client:
                 ["rx", "window_items", {"windowId": 1, "stateId": 7, "items": []}],
                 ["rx", "open_window", {"windowId": 1, "inventoryType": 0}],
                 ["rx", "statistics", {"entries": []}],
-                ["rx", "recipe_book_add", {"entries": [{"recipe": {"displayId": 200}}]}]]
+                ["rx", "recipe_book_add", {"entries": [{"recipe": {"displayId": 200, "category": 0, "display": {
+                    "type": "crafting_shapeless", "data": {"result": {}}}}}]}]]
 
     def request(self, **request):
         if request["op"] == "raw":
@@ -334,7 +335,7 @@ class Dry(unittest.TestCase):
                 circuit = server.CircuitServer.__new__(server.CircuitServer)
                 server.Server.__init__(circuit, version, Path(tmp) / "server", world, port=25565)
                 circuit.binary, circuit.jar, circuit.packs = "unused", "unused", []
-                circuit.builtin = None
+                circuit.builtin, circuit.turns = None, False
                 circuit.launch = Mock()
                 circuit.start()
                 config = (circuit.directory / "circuit.properties").read_text().splitlines()

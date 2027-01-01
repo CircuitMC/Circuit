@@ -2,6 +2,7 @@
 #include "generation_guard.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <algorithm>
+#include <atomic>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -14,12 +15,26 @@ namespace circuit::server {
 using contracts::ChunkPos;
 using gameplay::Terrain;
 
+namespace {
+std::atomic<std::uint64_t> left_out;
+} // namespace
+
+std::uint64_t parts_left_out() noexcept { return left_out; }
+
 void SkipLog::operator()(std::string_view part, ChunkPos pos, std::string_view reason) const noexcept try {
+    ++left_out;
     const std::lock_guard lock(lock_);
-    if (told_.size() == limit || std::ranges::any_of(told_, [&](const auto& e) { return e.second == pos && e.first == part; })) return;
-    told_.emplace_back(part, pos);
+    auto known = std::ranges::find(told_, part, [](const auto& e) { return std::string_view(e.first); });
+    if (known == told_.end()) {
+        if (told_.size() == limit) return;
+        known = told_.emplace(told_.end(), part, 0);
+    }
+    const auto count = ++known->second;
+    auto step = count;
+    while (step % 10 == 0) step /= 10;
+    if (step != 1) return;
     std::clog << std::format("world generation: {} left out at chunk {} {}: {}{}\n", part, pos.x, pos.z, reason,
-                             told_.size() == limit ? " (further ones are not reported)" : "");
+                             count == 1 ? "" : std::format(" ({} times so far)", count));
 } catch (...) {
     // A message is not worth the world.
 }

@@ -258,6 +258,26 @@ ServerInput server_input(std::string_view name, const VersionBundle& bundle, std
             return time ? Commands{} : Commands{SetGameRule{"doWeatherCycle", 0}, SetGameRule{"doDaylightCycle", 0},
                                                 SetDayTime{18000}, SetDifficulty{2}};
         };
+    } else if (name == "crowd100") {
+        // Creative clients who walk in circles and see each other: every one
+        // has 99 viewers.
+        input = flat();
+        input.game_mode = 1;
+        for (int i = 0; i < 100; ++i) input.clients.push_back({i % 10 * 3 - 13.5, 0, i / 10 * 3 - 13.5});
+        input.ticks = 400;
+        input.commands = [](Tick time) { return time ? Commands{} : quiet(); };
+        input.move = [from = input.clients](std::size_t i, int turn) {
+            constexpr std::array<Vec3, 4> ways{{{.2, 0, 0}, {0, 0, .2}, {-.2, 0, 0}, {0, 0, -.2}}};
+            if (turn < 0) return std::optional<Vec3>{};
+            auto at = from[i];
+            // Eight steps along each side.
+            for (int side = 0; side < 4; ++side) {
+                const double steps = std::clamp(turn % 32 + 1 - side * 8, 0, 8);
+                at.x += ways[static_cast<std::size_t>(side)].x * steps;
+                at.z += ways[static_cast<std::size_t>(side)].z * steps;
+            }
+            return std::optional(at);
+        };
     } else {
         throw std::invalid_argument("unknown input: " + std::string(name));
     }

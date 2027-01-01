@@ -124,9 +124,11 @@ CIRCUIT_TEST("a dispenser reports a new item, sound and smoke only in its dimens
         for (int i = 0; i < 5; ++i) f.project();
         const std::vector kinds{f.h.packet("level_event"), f.h.packet("add_entity"), f.h.packet("set_entity_data")};
         const auto sent = f.take(f.a, kinds);
-        require(sent.size() == 4 && protocol::open_packet(sent[0])->id == kinds[1] &&
-                protocol::open_packet(sent[1])->id == kinds[2] && sent[2] == f.h.wire.level_event(1000, {3, 4, 3}, 0) &&
-                sent[3] == f.h.wire.level_event(2000, {3, 4, 3}, 5), "full item before both effects");
+        // The data of a new body is told twice (seen/sessions).
+        require(sent.size() == 5 && protocol::open_packet(sent[0])->id == kinds[1] &&
+                protocol::open_packet(sent[1])->id == kinds[2] && sent[2] == sent[1] &&
+                sent[3] == f.h.wire.level_event(1000, {3, 4, 3}, 0) &&
+                sent[4] == f.h.wire.level_event(2000, {3, 4, 3}, 5), "full item before both effects");
         require(f.take(f.b, kinds).empty(), "no foreign item or effects");
     }
 }

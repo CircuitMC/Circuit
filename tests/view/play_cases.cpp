@@ -329,11 +329,19 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         Play s(version);
         const auto a = s.join(1, "alice"), b = s.join(2, "bob");
         const auto poll = [&] { s.take(); s.out.flush(); };
+        // A single long turn would count as one second.
+        const auto pass = [&](std::chrono::milliseconds time) {
+            for (; time > 500ms; time -= 500ms) {
+                s.now += 500ms;
+                poll();
+            }
+            s.now += time;
+        };
         const auto reply = [&](ConnId id, std::int64_t value) { s.network.receive(id, s.play("keep_alive").i64(value).take()); };
         poll();
         s.packets(a);
         s.packets(b);
-        s.now += 9999ms;
+        pass(9999ms);
         poll();
         require(s.packets(a).empty(), "no early ping");
         s.now += 1ms;
@@ -341,26 +349,33 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(1)} && s.packets(b) == std::vector<Bytes>{s.wire.keep_alive(2)},
                 "per-connection challenge");
         reply(a, 1);
-        reply(b, 1);
-        s.now += 10s;
+        pass(10s);
         poll();
-        require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(3)} && s.packets(b).empty(), "wrong answer still waiting");
+        require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(3)} && s.packets(b).empty(), "no answer yet");
         reply(a, 3);
-        s.now += 20s;
+        pass(20s);
         poll();
         require(s.sessions.find(b) && s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(4)}, "last millisecond still valid");
         s.now += 1ms;
         reply(b, 2);
         poll();
         require(!s.sessions.find(b) && s.network.delivered(b).kicked == "translate:disconnect.timeout", "late reply cannot extend a timeout");
+        const auto c = s.join(3, "cara");
+        poll();
+        s.now += 10s;
+        poll();
+        reply(a, 4);
+        reply(c, 4);
+        poll();
+        require(!s.sessions.find(c) && s.network.delivered(c).kicked == "translate:disconnect.timeout", "a wrong answer ends the connection at once");
         s.network.leave(a);
         const auto fresh = s.join(1, "alice");
         poll();
         require(fresh.slot == a.slot && fresh.generation > a.generation, "reuse");
-        s.now += 10s;
+        pass(10s);
         poll();
         reply(fresh, 4);
-        s.now += 30001ms;
+        pass(30001ms);
         poll();
         require(!s.sessions.find(fresh) && s.engine->time() == 0, "old challenge cannot keep replacement alive while frozen");
     }

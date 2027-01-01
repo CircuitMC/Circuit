@@ -36,7 +36,9 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     const auto sound = [&](const Player& p, Sound kind, bool self, float volume = 1) {
         auto clients = nearby(p.position, 16, p.dimension);
         if (!self) std::erase(clients, p.id);
-        if (!clients.empty()) out.send(clients, out.share(wire_.player_sound(kind, p.position, volume, 1, static_cast<std::int64_t>(sound_seed_++))));
+        if (clients.empty()) return;
+        const float pitch = kind == Sound::hurt || kind == Sound::death ? server::voice_pitch(animal_sound_state_) : 1;
+        out.send(clients, out.share(wire_.player_sound(kind, p.position, volume, pitch, static_cast<std::int64_t>(sound_seed_++))));
     };
     const auto has = [&](std::uint64_t bit) { return bool(target.c & bit); };
     const bool blocked = has(strike::blocked), disabled = has(strike::disabled);

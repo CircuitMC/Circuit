@@ -7,13 +7,14 @@
   ],
   "impl": "partial",
   "evidence": "none",
-  "note": "Generated containers can retain a loot table and seed until first access.",
+  "note": "Generated containers can retain a loot table and seed until first access. Without a seed the first access draws from the sequence of the table, as recorded by structloot/seeds.",
   "sources": [
     "src/gameplay/bonus_chest.cpp",
     "src/gameplay/archaeology.cpp",
     "src/server/structure_treasure.cpp",
     "tests/view/bonus_chest_cases.cpp",
     "tests/view/archaeology_loot_cases.cpp",
-    "tests/view/structure_treasure_cases.cpp"
+    "tests/view/structure_treasure_cases.cpp",
+    "tests/view/sealed_sequence_cases.cpp"
   ]
 }

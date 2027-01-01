@@ -606,6 +606,9 @@ public:
     [[nodiscard]] virtual Sequences sequences() noexcept { return {}; }
     // The functions waiting for a game time, or null without that state.
     [[nodiscard]] virtual FunctionSchedule* function_schedule() noexcept { return nullptr; }
+    // Whether the menu of the clients may not change the difficulty, or null
+    // without that state.
+    [[nodiscard]] virtual bool* difficulty_lock() noexcept { return nullptr; }
     // The players' commands that run line by line after this tick's inputs,
     // or null without an interpreter. Empty again when the tick ends.
     [[nodiscard]] virtual std::vector<contracts::RunCommand>* running_commands() noexcept { return nullptr; }

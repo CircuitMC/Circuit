@@ -46,9 +46,10 @@ namespace input = server::intent;
 namespace {
 
 BlockPos block(protocol::WirePosition p) { return {p.x, p.y, p.z}; }
-Vec3 eye(const Sessions::Player& p, float scale) {
-    return {p.position.x, p.position.y + gameplay::player::tall(p.sneaking ? 1.27 : 1.62, scale), p.position.z};
+Vec3 eye(const Sessions::Player& p, Vec3 feet, float scale) {
+    return {feet.x, feet.y + gameplay::player::tall(p.sneaking ? 1.27 : 1.62, scale), feet.z};
 }
+Vec3 eye(const Sessions::Player& p, float scale) { return eye(p, p.position, scale); }
 double reach(const Sessions::Player& p) { return p.profile.game_mode == 1 ? 6.0 : 5.5; }
 
 // A disabled local command has no visible root. Preserve the previous
@@ -67,12 +68,13 @@ bool hidden_command(std::string_view root, bool portal, ChunkProjection projecti
            (portal && projection == ChunkProjection::current && std::ranges::contains(operators, root));
 }
 
-bool reachable(const Sessions::Player& p, BlockPos at, float scale) {
+bool reachable(const Sessions::Player& p, Vec3 feet, BlockPos at, float scale) {
     const auto axis = [](double x, double lo) { return x - std::clamp(x, lo, lo + 1.0); };
-    const auto e = eye(p, scale);
+    const auto e = eye(p, feet, scale);
     const auto x = axis(e.x, at.x), y = axis(e.y, at.y), z = axis(e.z, at.z);
     return x * x + y * y + z * z <= reach(p) * reach(p);
 }
+bool reachable(const Sessions::Player& p, BlockPos at, float scale) { return reachable(p, p.position, at, scale); }
 
 std::uint64_t wear_seed(std::uint64_t seed, PlayerKey key, std::uint64_t admission) {
     return gameplay::Rng::derive_seed({seed, key.hi, key.lo, admission});
@@ -431,14 +433,15 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (use->timed()) client.avatar->release_hand();
         else if (use->stack.item == gameplay::items::bow) use.reset();
     };
-    // Never use a proposed position for a reach check. If the move changes
-    // the player's origin, leave the prediction to the correction path until
-    // the rules have committed a position.
-    const bool pending = client.correction || client.moving || (avatars() && p.awaiting_position);
+    // The rules have not decided yet about a move of this turn. What a
+    // walking player reaches must be in reach from both of its ends: a
+    // proposed position alone never extends the reach.
+    const bool walking = client.moving && !client.correction && client.motion && avatars() && !p.awaiting_position;
+    const bool pending = client.correction || (client.moving && !walking) || (avatars() && p.awaiting_position);
     const auto level = p.dimension;
     const auto allowed = [&](BlockPos pos) {
-        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, pos, scale(p)) &&
-               view_.columns().watching(id, {level, chunk_of(pos)});
+        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, p.position, pos, scale(p)) &&
+               (!walking || reachable(p, client.motion->position, pos, scale(p))) && view_.columns().watching(id, {level, chunk_of(pos)});
     };
     const auto guarded = [&](BlockPos pos) {
         const auto guard = spawn_guard(p, engine);
@@ -788,8 +791,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return true;
         };
         const auto cursor = [](float v) { return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.5f; };
-        // A rotation can precede this use in the same input batch. A pending
-        // position change still fails the reach check above.
+        // A rotation can precede this use in the same input batch.
         const auto yaw = client.motion ? client.motion->yaw : p.yaw;
         const auto pitch = client.motion ? client.motion->pitch : p.pitch;
         const auto front = horizontal(yaw);

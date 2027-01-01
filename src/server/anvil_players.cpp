@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_players.hpp"
+#include "anvil_upgrade.hpp"
 #include "anvil_nested.hpp"
 #include "anvil_seats.hpp"
 #include "anvil_knowledge.hpp"
@@ -70,6 +71,8 @@ std::expected<Inventory, std::string> one(std::string_view id, std::span<const s
     auto tag = protocol::nbt::read_named(reader, root_name,
         {.max_depth = max_nbt_depth, .max_bytes = bytes.size(), .reject_duplicate_keys = true});
     if (!tag || reader.remaining() || !root_name.empty()) return std::unexpected("invalid player NBT or trailing data");
+    if (const auto* version = tag->find("DataVersion"); version && upgrade::known(version->integer(), bundle.data_version))
+        *tag = upgrade::raise(*tag, upgrade::Record::player);
     const auto* vehicle = tag->find("RootVehicle");
     auto body = protocol::nbt::Tag::compound();
     const auto* mark = tag->find("raid_omen_position");
