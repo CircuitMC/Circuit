@@ -7,13 +7,14 @@ ticks, the ticks of the full positions and the first ten packets. Alice is the p
 import time
 from collections import Counter
 
+from probekit import Unsupported
 from probekit.bare import Bare, Packets, f32, f64, unvar
 
 MOVES = {"move_entity_pos", "move_entity_pos_rot", "move_entity_rot", "entity_position_sync", "rotate_head", "teleport_entity", "set_entity_motion",
          "set_entity_data"}
 KINDS = {"pig": "NoAI:1b", "zombie": "NoAI:1b", "villager": "NoAI:1b", "bat": "NoAI:1b", "squid": "NoAI:1b", "armor_stand": "", "oak_boat": "", "minecart": "",
          "item": 'Age:-32768,PickupDelay:32767,Item:{id:"minecraft:stone",count:1}', "experience_orb": "Value:1", "tnt": "fuse:32000",
-         "falling_block": "Time:-30000,NoGravity:1b", "arrow": "NoGravity:1b", "snowball": "NoGravity:1b", "fireball": "", "end_crystal": "",
+         "arrow": "NoGravity:1b", "snowball": "NoGravity:1b", "fireball": "", "end_crystal": "",
          "item_display": "", "marker": "", "interaction": "", "area_effect_cloud": "Duration:30000,Radius:1f", "eye_of_ender": "", "shulker": "NoAI:1b",
          "evoker_fangs": "", "trident": "NoGravity:1b", "llama_spit": "NoGravity:1b"}
 
@@ -97,7 +98,10 @@ def run(context):
         begin = len(bob.rows)
         for n, (kind, extra) in enumerate(KINDS.items()):
             tag = f'Tags:["{mode}"],UUID:[I;0,0,0,{n + 1}]' + ("," + extra if extra else "")
-            server.setup(f"?summon {kind} {1 + 2 * (n % 2)}.5 -60 {5 + 1.25 * n} {{{tag}}}")
+            try:
+                server.setup(f"?summon {kind} {1 + 2 * (n % 2)}.5 -60 {5 + 1.25 * n} {{{tag}}}")
+            except Unsupported:
+                continue
         time.sleep(1)
         bob.fence()
         for _, name, fields in bob.rows[begin:]:

@@ -64,7 +64,7 @@ The next scenes speak the protocol directly (`probekit/bare.py`), which needs th
 | `seen/sessions seen/rare` | Every packet of an ordinary session of two players, and when the rarest packets come | 4, 3 |
 | `seen/locks` | The lock of the difficulty across restarts with the same and another difficulty in the properties | 2 |
 | `seen/standing` | What a player who joins and stands still is shown, and which movement ends it | 2 |
-| `seen/cadence` | In which ticks and by which packets a viewer learns that a player or one of 25 other kinds moved | 4 |
+| `seen/cadence` | In which ticks and by which packets a viewer learns that a player or one of 24 other kinds moved | 4 |
 | `seen/steps` | The footsteps of a player on each group of blocks and of every creature, as another player hears them | 8 |
 
 ## Reading the evidence
