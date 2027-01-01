@@ -3434,6 +3434,11 @@ int main() {
             auto undrawn = Tag::compound();
             for (const auto& name : pair.keys()) if (name != "SpawnData") undrawn.set(name, *pair.find(name));
             planned(std::move(undrawn), 2, false);
+            // An egg used on a cage leaves SpawnData with an empty list
+            // (clicks.txt). That state is kept, not refused.
+            auto chosen = cow;
+            chosen.set("SpawnPotentials", Tag::list(TagType::compound));
+            planned(std::move(chosen), 0, true);
             hostile = profile("minecraft:creeper");
             hostile.set("Delay", Tag::short_(-2));
             reject(std::move(hostile));
@@ -3444,7 +3449,6 @@ int main() {
             reject(cow, true, false);
             reject(profile("minecraft:warden"));
             wrong("SpawnPotentials", *profile("minecraft:warden").find("SpawnPotentials"));
-            wrong("SpawnPotentials", Tag::list(TagType::compound));
             wrong("Delay", Tag::int_(31));
             wrong("Delay", Tag::short_(-2));
             wrong("SpawnRange", Tag::short_(9));
