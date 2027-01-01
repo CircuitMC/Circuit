@@ -491,13 +491,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto item_targets = replace ? entity(replace_entity, "targets", false, 0) : 0;
     const auto spread = particle ? add(effect_pos, "delta", false, Parser::vector) : 0;
     for (auto& source : playing) source = entity(source, "targets", true, players);
-    if (loot) {
-        const auto player = entity(add(loot, "give"), "players", false, players);
-        const auto block = add(add(loot, "insert"), "targetPos", false, Parser::position);
-        const auto location = add(add(loot, "spawn"), "targetPos", false, Parser::vector);
-        for (const auto target : {player, block, location})
-            add(add(target, "loot"), "loot_table", true, Parser::loot_table);
-    }
+    if (loot) append_loot_arguments(bundle, nodes, loot);
     if (locate) add(add(locate, "structure"), "structure", true, Parser::structure);
     if (advancement) {
         for (auto verb : {"grant", "revoke"}) {

@@ -78,6 +78,12 @@ public:
         }
     }
     void player(PlayerKey k) { put(k.hi); put(k.lo); }
+    void actor(const BoundActor& a) {
+        put(a.id.value);
+        put(a.high);
+        put(a.low);
+        put(std::to_underlying(a.level));
+    }
     void read(const SlotRead& value) {
         player(value.player);
         put(value.slot);
@@ -156,6 +162,12 @@ public:
     [[nodiscard]] bool levels() const { return levels_; }
     [[nodiscard]] bool current_encoding() const { return components_ && levels_ && doubles_; }
     bool player(PlayerKey& k) { return get(k.hi) && get(k.lo); }
+    bool actor(BoundActor& a) {
+        std::uint8_t level{};
+        if (!get(a.id.value) || !get(a.high) || !get(a.low) || !get(level) || !valid_dimension(level)) return false;
+        a.level = static_cast<DimensionId>(level);
+        return true;
+    }
     bool read(SlotRead& value) { return player(value.player) && get(value.slot) && stack(value.stack); }
     bool bytes(std::size_t n, std::string& s) {
         if (in_.size() - at_ < n) return false;
@@ -354,6 +366,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->trial) return set->trial.vault() ? 177 : 176;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->program) return 169;
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return edit->cart.value ? 194 : 170;
+    if (const auto* place = contracts::get_if<StoredPlacement>(&body); place && place->loot && place->loot->extended()) return 325;
     if (const auto* place = contracts::get_if<StoredPlacement>(&body))
         return place->read ? 317 : place->operation ? 303 : place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
     if (contracts::holds_alternative<PlayerFishing>(body)) return 123;
@@ -1087,6 +1100,53 @@ bool decode_grant(Reader& r, LootGrant& grant, bool framed) {
     return grant.valid(framed);
 }
 
+// Tag 325. Only the recorded source/destination pairs have encodings.
+void encode_loot_request(Writer& w, const LootGrant& grant) {
+    w.put(static_cast<std::uint8_t>(grant.executor.has_value()));
+    if (grant.executor) w.actor(*grant.executor);
+    w.put(static_cast<std::uint8_t>(grant.mine.has_value()));
+    if (grant.mine) {
+        w.pos(grant.mine->pos);
+        w.put(std::uint8_t{3}); // explicit stack
+        w.stack(grant.mine->tool);
+        w.put(std::to_underlying(grant.mode));
+        w.vec(grant.destination);
+    } else {
+        const auto& table = grant.tables.front();
+        w.put(static_cast<std::uint16_t>(table.size()));
+        w.raw(std::as_bytes(std::span(table)));
+        w.put(std::to_underlying(grant.mode));
+        const auto& slots = *grant.slots;
+        w.put(static_cast<std::uint16_t>(slots.targets.size()));
+        for (const auto& actor : slots.targets) w.actor(actor);
+        w.put(slots.first);
+        w.put(static_cast<std::uint8_t>(slots.count.has_value()));
+        if (slots.count) w.put(*slots.count);
+    }
+}
+
+bool decode_loot_request(Reader& r, LootGrant& grant) {
+    std::uint8_t present{}, source{}, mode{};
+    if (!r.get(present) || present > 1 || (present && !r.actor(grant.executor.emplace())) ||
+        !r.get(source) || source > 1) return false;
+    if (source) {
+        auto& mine = grant.mine.emplace();
+        std::uint8_t tool{};
+        grant.mode = LootGrant::Mode::spawn;
+        return r.pos(mine.pos) && r.get(tool) && tool == 3 && r.stack(mine.tool) &&
+               r.get(mode) && mode == std::to_underlying(grant.mode) && r.vec(grant.destination);
+    }
+    grant.mode = LootGrant::Mode::replace_entity;
+    std::uint16_t n{};
+    if (!r.get(n) || !n || n > max_storage_id_bytes || !r.bytes(n, grant.tables.emplace_back()) ||
+        !r.get(mode) || mode != std::to_underlying(grant.mode) || !r.get(n) || !n ||
+        n > StoredPlacement::max_targets) return false;
+    auto& slots = grant.slots.emplace();
+    slots.targets.resize(n);
+    for (auto& actor : slots.targets) if (!r.actor(actor)) return false;
+    return r.get(slots.first) && r.get(present) && present <= 1 && (!present || r.get(slots.count.emplace()));
+}
+
 void encode_command(Writer&, const Command&);
 bool decode_command(Reader&, Command&, bool player_commands, bool child = false);
 
@@ -1104,12 +1164,7 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
             if (body.read) w.read(*body.read);
         } else if (!body.actors.empty()) {
             w.put(static_cast<std::uint16_t>(body.actors.size()));
-            for (const auto& actor : body.actors) {
-                w.put(actor.id.value);
-                w.put(actor.high);
-                w.put(actor.low);
-                w.put(static_cast<std::uint8_t>(actor.level));
-            }
+            for (const auto& actor : body.actors) w.actor(actor);
             if (body.effect) {
                 w.put(body.effect->id);
                 w.put(body.effect->amplifier);
@@ -1117,6 +1172,7 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
                 w.put(static_cast<std::uint8_t>(body.effect->hidden));
             }
         } else if (body.summon) encode_command(w, body.summon.command());
+        else if (body.loot->extended()) encode_loot_request(w, *body.loot);
         else encode_grant(w, *body.loot);
         w.put(static_cast<std::uint8_t>(body.conditional() | (body.writes_block_data() ? 2 : 0)));
     } else {
@@ -1173,7 +1229,7 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
     }
 }
 
-bool decode_placement(Reader& r, Command& command, bool conditional, bool program = false, bool blocks = false, bool loot = false, bool summon = false, bool actors = false, bool effect = false, bool operation = false, bool read = false) {
+bool decode_placement(Reader& r, Command& command, bool conditional, bool program = false, bool blocks = false, unsigned loot = 0, bool summon = false, bool actors = false, bool effect = false, bool operation = false, bool read = false) {
     const auto text = [&](std::string& value, std::size_t limit, bool empty = false) {
         std::uint16_t size{};
         return r.get(size) && (size || empty) && size <= limit && r.bytes(size, value);
@@ -1188,12 +1244,7 @@ bool decode_placement(Reader& r, Command& command, bool conditional, bool progra
             std::uint16_t n{};
             if (!r.get(n) || !n || n > StoredPlacement::max_targets) return false;
             body.actors.resize(n);
-            for (auto& actor : body.actors) {
-                std::uint8_t level{};
-                if (!r.get(actor.id.value) || !r.get(actor.high) || !r.get(actor.low) ||
-                    !r.get(level) || !valid_dimension(level)) return false;
-                actor.level = static_cast<DimensionId>(level);
-            }
+            for (auto& actor : body.actors) if (!r.actor(actor)) return false;
             if (effect) {
                 auto& op = body.effect.emplace();
                 std::uint8_t hidden{};
@@ -1203,6 +1254,8 @@ bool decode_placement(Reader& r, Command& command, bool conditional, bool progra
         } else if (summon) {
             Command child;
             if (!decode_command(r, child, true, true) || !body.summon.assign(std::move(child))) return false;
+        } else if (loot == 325) {
+            if (!decode_loot_request(r, body.loot.emplace())) return false;
         } else if (!decode_grant(r, body.loot.emplace(), true)) return false;
         if (!r.get(flags) || flags > 3) return false;
         body.to = body.from;
@@ -2928,7 +2981,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
     }
     case 171: return decode_placement(r, c, false, true);
     case 197: return decode_placement(r, c, false, false, true);
-    case 199: return decode_placement(r, c, false, false, false, true);
+    case 199: case 325: return decode_placement(r, c, false, false, false, tag);
     case 303: case 317: return decode_placement(r, c, false, false, false, false, false, false, false, true, tag == 317);
     case 211: return decode_placement(r, c, false, false, false, false, false, true, true);
     case 210: return decode_placement(r, c, false, false, false, false, false, true);

@@ -3,6 +3,8 @@
 #include "loot_grant.hpp"
 #include "internal.hpp"
 #include "item_wear.hpp"
+#include "world_operation.hpp"
+#include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/reward_loot.hpp>
@@ -32,6 +34,20 @@ struct Batch {
 
     bool collect(RuleContext& ctx, const LootGrant& c, const PlayerAvatar* source, BlockPos pos) {
         level = ctx.preview_level_random();
+        if (c.mine) {
+            MineRoll roll;
+            auto result = preview_mine(ctx, *c.mine, roll);
+            if (!result || result->size() > 4096) return false;
+            std::size_t bytes{};
+            for (const auto& stack : *result) {
+                bytes += stack.components.value_bytes();
+                if (bytes > 2u << 20 || !item_wear::fits(stack, ctx.bundle().protocol)) return false;
+            }
+            stacks = std::move(*result);
+            if (roll.named) streams.emplace(roll.table->sequence, Stream{roll.table->sequence_hash, *roll.named});
+            else if (roll.table) level = roll.level;
+            return true;
+        }
         if (c.tables.empty()) return true;
         const auto* data = ctx.data();
         if (!data) return false;
@@ -42,9 +58,10 @@ struct Batch {
         };
         RewardContext environment;
         if (source) {
-            const auto& profile = ctx.peek_player(c.source)->profile;
+            const auto key = c.executor ? PlayerKey{c.executor->high, c.executor->low} : c.source;
+            const auto& profile = ctx.peek_player(key)->profile;
             environment.subject.type = "minecraft:player";
-            environment.subject.player = c.source;
+            environment.subject.player = key;
             environment.subject.holder = profile.command_name;
             environment.subject.burning = source->living.fire_ticks > 0;
         }
@@ -162,6 +179,42 @@ void deliver(RuleContext& ctx, const Batch& batch, PlayerKey recipient, bool rew
         if (reward || rest.empty()) counts.accept(stack, stack.count);
     }
 }
+
+contracts::Result<LootPlan> replace(RuleContext& ctx, const LootGrant::Slots& slots, Batch batch,
+                                     BlockPos origin, std::size_t budget) {
+    // irep has one rolled stack. The longer range in the chest minecart
+    // already has empty trailing slots. Never infer what to erase from it.
+    const auto width = slots.count.value_or(1);
+    if (!width || batch.stacks.size() != 1) return std::unexpected(ErrorCode::unsupported);
+    if (width > budget / slots.targets.size()) return std::unexpected(ErrorCode::capacity_exceeded);
+    for (const auto& target : slots.targets) {
+        if (!target.id.value) return std::unexpected(ErrorCode::unsupported);
+        const CommandActorLevel scope(ctx, target.level);
+        const auto* body = operation::find_body(ctx, target);
+        if (!body) return std::unexpected(ErrorCode::not_usable);
+        if (width > 1) {
+            if (body->kind != EntityKind::minecart) return std::unexpected(ErrorCode::unsupported);
+            for (std::uint32_t i = 1; i < width; ++i) {
+                const auto prior = actor_item(*body, static_cast<int>(slots.first + i));
+                if (!prior || !prior->empty()) return std::unexpected(ErrorCode::unsupported);
+            }
+        }
+    }
+    const auto& stack = batch.stacks.front();
+    auto plan = operation::replace_item(ctx, {slots.targets, slots.first, stack});
+    if (!plan || !plan->success || std::cmp_not_equal(plan->value, slots.targets.size()))
+        return std::unexpected(ErrorCode::unsupported);
+    const auto count = width * static_cast<std::uint32_t>(slots.targets.size());
+    return LootPlan{count, count, count == 1 ? stack : ItemStack{},
+        [&ctx, origin, count, batch = std::move(batch), apply = std::move(plan->apply), n = slots.targets.size()] {
+            batch.charts.publish(ctx);
+            batch.commit_sequences(ctx);
+            apply();
+            const auto& item = batch.stacks.front();
+            ctx.record(TraceKind::loot_granted, origin, count, batch.stacks.size(), n * item.count);
+            if (count == 1) ctx.attach_loot(item);
+        }};
+}
 } // namespace
 
 contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, std::optional<BlockPos> origin,
@@ -169,6 +222,21 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
     if (ctx.bundle().rules->id != contracts::portal_rules || !c.valid(origin.has_value()))
         return std::unexpected(ErrorCode::invalid_argument);
     const auto* player = c.source == PlayerKey{} ? nullptr : ctx.peek_player(c.source);
+    if (c.executor) {
+        const CommandActorLevel scope(ctx, c.executor->level);
+        if (c.executor->id.value) {
+            if (!operation::find_body(ctx, *c.executor)) return std::unexpected(ErrorCode::not_usable);
+        } else {
+            player = operation::find_user(ctx, *c.executor);
+            if (!player) return std::unexpected(ErrorCode::not_usable);
+        }
+    }
+    if (c.mine) {
+        if (!ctx.data() || c.mine->tool != ItemStack{items::diamond_pickaxe, 1})
+            return std::unexpected(ErrorCode::unsupported);
+        if (!in_world(ctx.world(), c.mine->pos)) return std::unexpected(ErrorCode::out_of_bounds);
+        if (!ctx.chunk_generation(contracts::chunk_of(c.mine->pos))) return std::unexpected(ErrorCode::unloaded_chunk);
+    }
     if (c.source != PlayerKey{} && (!player || !player->avatar || player->avatar->held > 8 ||
         (!origin && player->avatar->dimension != ctx.dimension()) ||
         (c.mode != Mode::reward && !origin && !ctx.presence_of(c.source))))
@@ -197,6 +265,7 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
 
     Batch batch;
     if (!batch.collect(ctx, c, source, from)) return std::unexpected(ErrorCode::unsupported);
+    if (c.slots) return replace(ctx, *c.slots, std::move(batch), from, budget);
     const auto work = std::max<std::size_t>(batch.stacks.size(), 1) * std::max<std::size_t>(c.recipients.size(), 1);
     if (work > budget) return std::unexpected(ErrorCode::capacity_exceeded);
     // Preview distribution against the same private roll. Callbacks must
@@ -237,6 +306,7 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
         batch.commit_sequences(ctx);
         Counts counts;
         switch (c.mode) {
+        case Mode::replace_entity: throw std::logic_error("unplanned loot replacement");
         case Mode::reward: deliver(ctx, batch, c.source, true, counts); break;
         case Mode::give:
             for (const auto key : c.recipients) deliver(ctx, batch, key, false, counts);

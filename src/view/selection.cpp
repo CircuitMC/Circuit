@@ -72,7 +72,8 @@ bool Sessions::refuse_target(const Player& sender, std::string_view text, std::s
         refuse(words[2].data() - text.data(), {"command.unknown.argument"});
         return true;
     }
-    if ((words[0] == "data" || words[0] == "item") && words.size() > 3 && words[2] == "entity") return check(3, words[0] == "item", false);
+    if ((words[0] == "data" || words[0] == "item" || (words[0] == "loot" && words.size() > 1 && words[1] == "replace")) &&
+        words.size() > 3 && words[2] == "entity") return check(3, words[0] != "data", false);
     return false;
 }
 

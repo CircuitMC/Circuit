@@ -25,7 +25,8 @@ bool StoredSummon::operator==(const StoredSummon& other) const {
     return actor_ == other.actor_ || (actor_ && other.actor_ && *actor_ == *other.actor_);
 }
 
-bool StoredPlacement::valid_actors() const noexcept {
+static bool distinct_actors(const std::vector<BoundActor>& actors) noexcept {
+    constexpr auto max_targets = StoredPlacement::max_targets;
     if (actors.empty() || actors.size() > max_targets) return false;
     for (const auto& target : actors)
         if ((!target.high && !target.low) || !valid_dimension(static_cast<std::uint8_t>(target.level))) return false;
@@ -44,6 +45,22 @@ bool StoredPlacement::valid_actors() const noexcept {
     for (auto it = keys.begin() + 1; it != end; ++it)
         if (actors[*it].id.value && actors[*it].id == actors[it[-1]].id) return false;
     return true;
+}
+
+bool StoredPlacement::valid_actors() const noexcept { return distinct_actors(actors); }
+
+bool LootGrant::valid_request() const noexcept {
+    if (source != PlayerKey{} || !recipients.empty() || (executor && !executor->valid())) return false;
+    if (mine) {
+        return mode == Mode::spawn && !slots && tables.empty() && within_border(destination) &&
+            destination.y >= -30'000'000 && destination.y < 30'000'000 && within_border(mine->pos) &&
+            mine->pos.y >= -4096 && mine->pos.y < 4096 && !mine->tool.empty() && mine->tool.count == 1;
+    }
+    return slots && mode == Mode::replace_entity && destination == Vec3{} &&
+        !std::signbit(destination.x) && !std::signbit(destination.y) && !std::signbit(destination.z) &&
+        tables.size() == 1 && valid_storage_id(tables.front()) && slots->first <= 600 &&
+        distinct_actors(slots->targets) &&
+        slots->count.value_or(1) <= StoredPlacement::max_cells / slots->targets.size();
 }
 
 } // namespace circuit::contracts

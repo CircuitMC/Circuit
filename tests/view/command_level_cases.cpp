@@ -61,6 +61,27 @@ CIRCUIT_TEST("pack commands and the item and place branches match the recorded d
     }
 }
 
+CIRCUIT_TEST("loot has the recorded arguments at level two in both operator menus") {
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay("java-" + version, contracts::portal_rules);
+        std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/tree-" + version + ".txt");
+        std::string hash;
+        for (std::string line; std::getline(file, line);)
+            if (line.starts_with("2 loot ")) hash = line.substr(7);
+        require(!hash.empty(), "recorded loot declaration");
+        for (const bool full : {false, true}) for (const bool enabled : {false, true}) {
+            for (std::uint8_t level = 0; level <= 4; ++level) {
+                const auto menu = view::operator_menu(bundle, 2, true, full, {.loot = enabled, .operations = full, .permission = level});
+                const auto& nodes = menu.help->nodes;
+                const auto& roots = nodes.front().children;
+                const auto loot = std::ranges::find_if(roots, [&](auto id) { return nodes[id].name == "loot"; });
+                require((loot != roots.end()) == (enabled && level >= 2), "loot permission and data");
+                if (loot != roots.end()) require(digest(describe(nodes, *loot)) == hash, "complete loot subtree");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("every permission level sees the official command declarations") {
     const std::set<std::string, std::less<>> absent{}, partial{};
     for (const auto* version : {"1.21.4", "1.21.8"}) {
