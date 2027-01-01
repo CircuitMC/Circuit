@@ -145,6 +145,13 @@ bool client_information(protocol::Reader& r, JoinRequest& join) {
     join.chat_visibility = static_cast<std::uint8_t>(*chat);
     return true;
 }
+
+pace::task<void> refuse(PacketStream& stream, const Bytes& frame) {
+    co_await stream.write(frame);
+    // As for play kicks, drain a bounded tail so pipelined input cannot
+    // reset the socket before the peer reads the disconnect.
+    co_await stream.socket().close_gracefully();
+}
 } // namespace
 
 void PacketStream::enable_encryption(std::span<const std::byte> secret) {
@@ -262,7 +269,7 @@ pace::task<std::optional<Identity>> Login::verify_online(PacketStream& stream, c
     const auto secret = shared_secret(wire_, *keys_, challenge, *response);
     if (!secret) {
         const auto failure = protocol::encode_frame(wire_.login_disconnect("Invalid encryption response"));
-        co_await stream.write(failure);
+        co_await refuse(stream, failure);
         co_return std::nullopt;
     }
 
@@ -274,7 +281,7 @@ pace::task<std::optional<Identity>> Login::verify_online(PacketStream& stream, c
         const bool unavailable = !profile && profile.error() != auth::error::rejected;
         const auto reason = unavailable ? "Authentication servers are unavailable" : "Failed to verify username";
         const auto failure = protocol::encode_frame(wire_.login_disconnect(reason));
-        co_await stream.write(failure);
+        co_await refuse(stream, failure);
         co_return std::nullopt;
     }
     co_return std::move(*profile);
@@ -285,12 +292,12 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     // This is a login intent. It conveys no account identity or permission.
     if (transfer && !accepts_transfers_) {
         const auto refusal = protocol::encode_frame(wire_.transfers_disabled());
-        co_await stream.write(refusal);
+        co_await refuse(stream, refusal);
         co_return std::nullopt;
     }
     if (client_protocol != wire_.protocol()) {
         const auto refusal = protocol::encode_frame(wire_.login_refused(version_refusal(client_protocol, release_)));
-        co_await stream.write(refusal);
+        co_await refuse(stream, refusal);
         co_return std::nullopt;
     }
     // Lift the handshake-specific size limit without losing pipelined input.
@@ -303,7 +310,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     if (!name) {
         const auto disconnect = protocol::encode_frame(wire_.login_refused(std::format(
             R"({{"translate":"disconnect.genericReason","with":["{}"]}})", name.error())));
-        co_await stream.write(disconnect);
+        co_await refuse(stream, disconnect);
         co_return std::nullopt;
     }
 
@@ -321,7 +328,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     const auto frame = success_frame(wire_, join.identity, threshold_);
     if (!frame) {
         const auto disconnect = protocol::encode_frame(wire_.login_disconnect("Authentication returned an invalid profile"));
-        co_await stream.write(disconnect);
+        co_await refuse(stream, disconnect);
         co_return std::nullopt;
     }
     // This snapshot does not reserve a slot. Sessions also checks capacity
@@ -334,11 +341,11 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         if (const auto why = access_->refusal(*uuid, join.remote_address, full, now)) {
             const auto refusal = protocol::encode_frame(wire_.login_refused(why->json()));
-            co_await stream.write(refusal);
+            co_await refuse(stream, refusal);
             co_return std::nullopt;
         }
     } else if (full) {
-        co_await stream.write(full_);
+        co_await refuse(stream, full_);
         co_return std::nullopt;
     }
     if (!compression_.empty()) {
@@ -352,7 +359,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     if (!acknowledged || acknowledged->id != wire_.serverbound(State::login, "login_acknowledged") ||
         acknowledged->fields.remaining()) {
         const auto disconnect = protocol::encode_frame(wire_.login_disconnect("Unexpected login packet"), threshold_);
-        co_await stream.write(disconnect);
+        co_await refuse(stream, disconnect);
         co_return std::nullopt;
     }
     co_await stream.write(offer_);
@@ -395,7 +402,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
             if (!reply) break;
             if (*reply == PackReply::wait) continue;
             if (*reply == PackReply::decline && !resource_declined_.empty()) {
-                co_await stream.write(resource_declined_);
+                co_await refuse(stream, resource_declined_);
                 co_return std::nullopt;
             }
             pending = &resource_finish_;
@@ -415,7 +422,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         }
     }
     const auto error = protocol::encode_frame(wire_.config_disconnect("Invalid configuration"), threshold_);
-    co_await stream.write(error);
+    co_await refuse(stream, error);
     co_return std::nullopt;
 }
 
