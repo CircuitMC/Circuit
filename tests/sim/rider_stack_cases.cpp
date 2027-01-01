@@ -148,20 +148,26 @@ CIRCUIT_TEST("riders change the level with what they ride, under new ids") {
         herd.ride(EntityKind::chicken, EntityKind::cow);
         herd.state = herd.f.saved_step({order(RideAction{person, actor(one(herd.state, EntityKind::cow))})});
         const auto pig = one(herd.state, EntityKind::pig).uuid;
-        herd.state = herd.f.saved_step({order(MoveActors{.to = Vec3{8.5, 70., 8.5}, .targets = {actor(one(herd.state, EntityKind::pig))},
-                                                        .level = DimensionId::the_nether})});
-        const auto arrived = [&] {
-            return std::ranges::count_if(herd.state.level(DimensionId::the_nether).entities,
-                [](const Entity& e) { return animal_species(e.kind).has_value(); });
+        const auto trip = [&] {
+            return order(MoveActors{.to = Vec3{8.5, 70., 8.5}, .targets = {actor(one(herd.state, EntityKind::pig))}, .level = DimensionId::the_nether});
         };
-        for (int i = 0; i < 60 && !arrived(); ++i) herd.state = herd.f.saved_step();
-        require(arrived() == 3, std::format("{} of three arrive", arrived()));
+        // Without a column there nobody leaves.
+        herd.state = herd.f.saved_step({trip()});
+        require(one(herd.state, EntityKind::pig).uuid == pig && one(herd.state, EntityKind::pig).aboard.read().seats.size() == 1, "the trip has to wait");
+        const auto floor = herd.f.admit({ticket(22, {}, 1), place({8, 69, 8}, blocks::stone())}, [](std::size_t) { return DimensionId::the_nether; });
+        herd.f.strict->advance(floor);
+        herd.f.oracle->advance(floor);
+        herd.state = herd.f.saved_step({trip()});
+        const auto arrived = std::ranges::count_if(herd.state.level(DimensionId::the_nether).entities,
+            [](const Entity& e) { return animal_species(e.kind).has_value(); });
+        require(arrived == 3, std::format("{} of three arrive", arrived));
         const auto& root = one(herd.state, EntityKind::pig, DimensionId::the_nether);
         const auto& cow = one(herd.state, EntityKind::cow, DimensionId::the_nether);
         require(root.uuid == pig && root.aboard.read().seats.size() == 1, "the cow still rides the pig");
         require(cow.aboard.read().seats.size() == 2 && herd.state.players.front().avatar->vehicle == cow.id, "the player still rides the cow");
         require(attributes(root) == (tuned ? speed : contracts::SavedAttributes{}) && attributes(cow) == (tuned ? health : contracts::SavedAttributes{}),
                 "with their attributes");
+        for (int i = 0; i < 5; ++i) herd.state = herd.f.saved_step();
     }
 }
 
