@@ -45,9 +45,9 @@ CIRCUIT_TEST("blocks and entities are readable while a frozen world holds only t
             require(h.frozen_turn(), when);
             h.expect("execute if block 9 2 9 stone", "Test passed", when);
             h.expect("execute if loaded 9 2 9", "Test passed", when);
-            h.expect("execute if entity @e[type=cow]", "Test passed", when);
+            h.expect("execute if entity @e[type=cow]", "conditional.pass_count", when);
             h.expect("data get entity @e[type=cow,limit=1] Health", "commands.data.entity.query", when);
-            h.expect("execute if entity @a[level=0]", "Test passed", when);
+            h.expect("execute if entity @a[level=0]", "conditional.pass_count", when);
         }
         // A step is a turn of the player as well.
         h.input(h.packets.play("move_player_pos").f64(8.6).f64(middle.y).f64(8.5).u8(1).take());
