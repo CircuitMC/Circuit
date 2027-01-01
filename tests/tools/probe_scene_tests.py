@@ -134,6 +134,8 @@ class Player(Client):
         pass
 
     def rows(self):
+        if self.server.probe.id == "chunks/light":
+            return [["rx", "map_chunk", {"x": 0, "z": 0, "skyLight": ["hex:ff"]}]]
         return [["rx", "spawn_entity", {"objectUUID": who, "entityId": i, "type": 1, "x": 0, "y": -60, "z": 2}]
                 for i, who in enumerate(self.server.summoned)]
 
