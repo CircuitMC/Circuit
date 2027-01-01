@@ -89,7 +89,7 @@ def run(context):
         [("armor_stand", at, "NoGravity:1b"), ("armor_stand", near, "NoGravity:1b")],
     ]))
     def asleep():
-        bed = ("setblock {x} -60 {z} red_bed[part=head,facing=east]", "setblock {x} -61 {z} stone")
+        bed = ("setblock {x} -60 {z} red_bed[part=head,facing=east]", "?setblock {x} -61 {z} stone")
         result = trial([[("villager", (0, .5625, 0), f"{STILL},SleepingX:{-44 + 8 * i},SleepingY:-60,SleepingZ:-44"), ("zombie", (.2, .6, .1), STILL)]
                         for i in range(2)], build={0: bed, 1: bed})
         return {**result, "asleep": s.ask("execute as @e[type=villager] run data get entity @s SleepingX")}
