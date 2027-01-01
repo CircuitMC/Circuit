@@ -263,6 +263,14 @@ class Encounters(Work):
             self.assertEqual(len(dry(known["worlds/storms"], version, tree)), 72)
             self.assertEqual(len(dry(known["creatures/wet_skull"], version, tree)), 8)
 
+    def test_outer_islands(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["end/shulkers"], version, tree)), 134)
+            self.assertEqual(len(dry(known["end/chorus"], version, tree)), 134)
+            self.assertEqual(len(known["end/chorus"].module().layout("dense")[0]), 381)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"
