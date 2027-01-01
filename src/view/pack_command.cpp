@@ -3,6 +3,7 @@
 #include "operation_feedback.hpp"
 #include "command_feedback.hpp"
 #include "command_node.hpp"
+#include "../server/text_component.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <iomanip>
@@ -84,9 +85,13 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
         if (names.size() == 1) joined = display(names.front(), enabled);
         else {
             auto parts = Tag::list(TagType::compound);
+            // Include hover descriptions in the reply limit.
+            server::text::Budget budget{.bytes = protocol::FrameLimits{}.max_frame / 4};
             for (const auto& name : names) {
+                auto part = display(name, enabled);
+                if (!budget.spend(part)) return Tag::string("Too many pack names to display.");
                 if (!parts.items().empty()) parts.push(protocol::nbt::colored_text(", ", "gray"));
-                parts.push(display(name, enabled));
+                parts.push(std::move(part));
             }
             joined = Tag::compound();
             joined.set("text", Tag::string(""));
