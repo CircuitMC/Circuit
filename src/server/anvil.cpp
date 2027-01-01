@@ -6110,7 +6110,7 @@ private:
         }
         root.set("block_entities", std::move(bes));
         auto block_ticks = Tag::list(TagType::compound), fluid_ticks = Tag::list(TagType::compound);
-        std::set<std::pair<BlockPos, std::uint32_t>> checked_ticks;
+        std::set<std::tuple<BlockPos, BlockType, std::uint32_t>> checked_ticks;
         std::set<std::pair<BlockPos, std::uint32_t>> checked_fluids;
         // The in-memory snapshot is sorted by execution time. Anvil
         // reconstructs the enqueue serial from the order within each list.
@@ -6155,8 +6155,9 @@ private:
                                key ? "registry tick delay overflow" : "block tick delay overflow"];
                     continue;
                 }
-                if ((leaves || key) && !checked_ticks.emplace(t->tick.pos, key).second) {
-                    ++refused_[leaves ? "duplicate scheduled leaf tick" : "duplicate scheduled registry tick"];
+                if (!checked_ticks.emplace(t->tick.pos, t->tick.block, key).second) {
+                    ++refused_[leaves ? "duplicate scheduled leaf tick" :
+                               key ? "duplicate scheduled registry tick" : "duplicate scheduled block tick"];
                     continue;
                 }
                 tag.set("i", Tag::string(name));
