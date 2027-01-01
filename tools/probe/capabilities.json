@@ -1,5 +1,16 @@
 {
   "schema": "circuit-probe-capabilities-1",
+  "scenes": {
+    "screens": ["menus/handwork", "menus/interrupted", "menus/workshops"],
+    "scores": ["progress/pickup", "commands/slots", "commands/shadow", "commands/draw_control", "commands/draw_uniform", "commands/draw_chance"],
+    "worldrules": ["worlds/beds", "worlds/sleep", "worlds/sky", "worlds/packs", "worlds/spectators", "worlds/border"],
+    "seen": ["seen/tracking", "seen/events", "seen/updates", "seen/voices", "seen/targets", "seen/timers"],
+    "join": ["join/returns", "join/latency", "join/required", "join/registries"],
+    "chat": ["chat/teams", "chat/locator", "chat/notices"],
+    "admin": ["admin/admission", "admin/protection", "admin/idle", "admin/listing", "admin/console", "admin/remote"],
+    "cmdblocks": ["cmdblocks/placement", "cmdblocks/carts", "cmdblocks/chain", "cmdblocks/joints"],
+    "commands": ["commands/merges", "commands/tests", "commands/traces", "commands/create"]
+  },
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "capabilities": {
     "tick_command": {

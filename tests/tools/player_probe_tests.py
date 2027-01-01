@@ -3,38 +3,26 @@
 
 tree-*.txt has the permission roots and sub-tree digests. The nodes themselves are the
 recorded command packets in src/view. Walk their literals, argument widths and redirects.
-This catches a misplaced keyword or a missing argument. Registry lookup, SNBT codecs and
+This catches a misplaced keyword or a missing argument. Some registry names can be checked locally. Codecs and
 effects of commands still need a server.
 """
+import copy
+import gzip
 import json
 import re
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/probe"))
-from probekit import ProbeError, listing, rcon, probes, runner, scene, server, versions
+import probe as cli
+from probekit import ProbeError, listing, nbt, probes, rcon, runner, scene, server, versions
 
-SCENES = (
-    "join/registries", "join/required",
-    "admin/protection", "admin/listing", "admin/console", "admin/remote",
-    "cmdblocks/placement", "cmdblocks/joints", "cmdblocks/chain", "cmdblocks/carts",
-    "admin/admission",
-    "join/returns", "join/latency", "admin/idle",
-    "chat/teams", "chat/locator", "chat/notices",
-    "seen/events", "seen/updates", "seen/targets", "seen/timers",
-    "seen/tracking", "seen/voices",
-    "commands/traces", "commands/create", "commands/tests",
-    "commands/merges", "commands/slots", "commands/shadow", "commands/draw_control", "commands/draw_uniform", "commands/draw_chance",
-    "worlds/packs",
-    "worlds/sky", "worlds/spectators", "worlds/border",
-    "worlds/beds", "worlds/sleep",
-    "menus/handwork", "menus/workshops", "menus/interrupted", "progress/pickup",
-)
+SCENES = [name for group in versions.catalogue()["scenes"].values() for name in group]
 
 
 def words(line):
@@ -70,12 +58,32 @@ class Tree:
         path = ROOT / ("src/view/command_tree_" + str(version).replace(".", "_") + ".inc")
         self.nodes = [line.split() for line in path.read_text().splitlines() if line[:1].isdigit()]
         self.message = next(parser for _, name, parser, *_ in self.nodes if name == "action" and parser in ("19", "20"))
+        data = ROOT / f"compatibility/inventory/java-{version}.json"
+        self.names = {key: set(values["names"]) for key, values in json.loads(data.read_text())["kinds"].items()
+                      if key in ("block", "item", "entity", "damage_type", "effect", "attribute", "enchantment")}
+        self.names["item"].add("air")
         self.checked = set()
+
+    def registered(self, parser, properties, token):
+        kinds = {"12": "block", "13": "block", "14": "item", "15": "item"}
+        kind = kinds.get(parser)
+        if parser == str(int(self.message) + 26):
+            resource = bytes.fromhex(properties)[1:].decode().removeprefix("minecraft:")
+            kind = {"entity_type": "entity", "mob_effect": "effect"}.get(resource, resource)
+        if kind not in self.names or (parser == "15" and token.startswith("*")):
+            return True
+        name = re.split(r"[\[{]", token)[0].removeprefix("minecraft:")
+        return name in self.names[kind]
 
     def accepts(self, line, level=4):
         if (line, level) in self.checked:
             return True
         tokens = list(words(line))
+        for token in tokens:
+            if token.startswith("@"):
+                for kind in re.findall(r"(?:\[|,)type=!?(?:minecraft:)?([\w]+)(?=[,\]])", token):
+                    if kind not in self.names["entity"]:
+                        return False
 
         def walk(parent, at):
             if at == len(tokens):
@@ -97,6 +105,8 @@ class Tree:
                     if parser == ".":
                         if name != tokens[at]:
                             continue
+                    elif not self.registered(parser, properties, tokens[at]):
+                        continue
                     elif parser == "0":
                         if tokens[at] not in ("true", "false"):
                             continue
@@ -155,7 +165,7 @@ class Client:
         if packet == "chat_command":
             # The two direct permission probes deliberately include a hidden or incomplete root.
             if params["command"] not in ("test", "test stop"):
-                self.server.ask(params["command"], self.server.settings.get("operators", {}).get(self.name, 4))
+                self.server.ask(params["command"], self.server.settings.get("operators", {}).get(self.name, 0))
 
     def quit(self):
         self.server.clients.remove(self)
@@ -190,6 +200,12 @@ class Console:
 
     def ask(self, command, level=4):
         assert self.tree.accepts(command, level), (self.version.version, level, command)
+        if command.startswith("op "):
+            self.settings.setdefault("operators", {})[command.split()[1]] = self.settings.get(
+                "properties", {}).get("op-permission-level", 4)
+        if 'Command:"' in command:
+            nested, _ = json.JSONDecoder().raw_decode(command.partition("Command:")[2])
+            self.ask(nested, 2)
         return ["Test passed"]
 
     def answers(self, commands, **options):
@@ -203,6 +219,11 @@ class Console:
 
     def pack(self, name, files):
         for path, text in files.items():
+            if path.endswith(".nbt"):
+                structure = nbt.parse(gzip.decompress(nbt.packed(text)))
+                for block in structure["blocks"]:
+                    if command := block.get("nbt", {}).get("Command"):
+                        self.ask(command, 2)
             if path.endswith(".mcfunction"):
                 for line in text.splitlines():
                     if line and line != "nope" and not line.startswith(("#", "$")):
@@ -258,6 +279,38 @@ class Console:
 
 
 class Dry(unittest.TestCase):
+    def test_catalogue(self):
+        args = cli.parser().parse_args(["run", "--server", "official", "--retries", "0", *SCENES])
+        selected = cli.chosen_probes(args)
+        self.assertEqual(sorted(selected), sorted(SCENES))
+        for probe in selected.values():
+            self.assertTrue(probe.module().__doc__)
+            self.assertEqual(probe.seed, 0)
+            self.assertGreater(probe.data["minutes"], 0)
+            self.assertLessEqual(probe.data["minutes"], 10)
+
+    def test_recorded_replies(self):
+        # Replay the shape used by progress/told, including both spellings of chat events.
+        for version in versions.load().values():
+            path = ROOT / f"tests/fixtures/probes/progress/told-{version}.jsonl"
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            cases = {row["case"]: row["value"] for row in records if "case" in row}
+            holds = cases["the second criterion"]["holds"]
+            replies = [[holds[key]] for key in ("score", "diamonds", "lying")]
+            host = Mock()
+            host.answers.return_value = replies
+            self.assertEqual(scene.check(host, "score", "count", "test"),
+                             {"score": ["alice has 1 [done]"], "count": ["Test passed, count: 3"], "test": ["Test failed"]})
+            rows = cases["both in one tick"]["alice"]
+            message = next(row[1] for row in rows if row[0] == "chat")
+            _, menu, slot = next(row for row in rows if row[0] == "set_slot")
+            client, view = Mock(), scene.View(host)
+            client.rows.return_value = [["rx", "set_slot", {"windowId": menu, "slot": slot, "stateId": 9}],
+                                        ["rx", "system_chat", {"content": message}]]
+            self.assertEqual(view.read(client, scene.CHAT), [["system_chat", {"content": message}]])
+            view.click(client, menu, slot)
+            client.click.assert_called_once_with(menu, slot, 0, 0, state=9)
+
     def test_passive_log_does_not_send_or_consume_a_marker(self):
         with tempfile.TemporaryDirectory() as tmp:
             client = server.Client.__new__(server.Client)
@@ -302,15 +355,17 @@ class Dry(unittest.TestCase):
         for version in versions.load().values():
             tree = Tree(version)
             self.assertFalse(tree.accepts("execute if block 1 2 stone"))
+            self.assertFalse(tree.accepts("setblock 0 0 0 unknown_block"))
+            self.assertFalse(tree.accepts("give @a unknown_item"))
+            self.assertFalse(tree.accepts("summon unknown_entity"))
             self.assertFalse(tree.accepts("tick freeze", 2))
             for name in SCENES:
                 probe = definitions[name]
                 with self.subTest(version=str(version), scene=name), tempfile.TemporaryDirectory() as tmp:
-                    self.assertLessEqual(probe.data["minutes"], 10)
                     if version.missing(probe.requires):
                         continue
                     host = Console(version, tree, Path(tmp))
-                    host.settings.update(probe.data.get("world", {}))
+                    host.settings.update(copy.deepcopy(probe.data.get("world", {})))
                     self.seen = set()
                     context = probes.Context(probe, version, host, self, host)
                     module = probe.module()
