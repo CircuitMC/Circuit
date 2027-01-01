@@ -78,5 +78,6 @@ void replay(const std::string& version, std::int32_t protocol) {
 }
 
 CIRCUIT_TEST("steps sound like the floor of the recordings, 1.21.4") { replay("1.21.4", 769); }
+CIRCUIT_TEST("steps sound like the floor of the recordings, 1.21.8") { replay("1.21.8", 772); }
 } // namespace
 } // namespace circuit::test
