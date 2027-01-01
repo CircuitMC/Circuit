@@ -229,10 +229,11 @@ int main() {
         require(gameplay::harvests(dirt_state, iron, d->game.get()) && !gameplay::harvests(dirt_state, stone, d->game.get()) &&
                     gameplay::harvests(dirt_state, stone),
                 "harvesting follows the data");
-        // Packs must define the vanilla enchantments, no more and no fewer.
+        // The enchantments are those of the packs, also without one of vanilla.
         std::filesystem::remove(dir / "pack/data/minecraft/enchantment/mending.json");
         const auto fewer = server::load_server_data(bundle, {{}, {dir / "pack"}});
-        require(!fewer && fewer.error().find("add or remove enchantments") != std::string::npos, "changed enchantments refused");
+        require(fewer && !server::registry_index(fewer->registries, "minecraft:enchantment", "minecraft:mending"),
+                fewer ? "an enchantment that no pack holds" : fewer.error());
         std::filesystem::remove_all(dir);
     });
 
