@@ -8,7 +8,7 @@
 
 namespace circuit::test::avatar {
 namespace {
-constexpr std::string_view still = "NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Invulnerable:1b";
+constexpr std::string_view still = "NoAI:1b,Silent:1b";
 
 // The `summon` data of a name in the recording: the kind and what sets it apart.
 std::pair<std::string, std::string> recorded_body(const std::string& name) {
@@ -71,7 +71,7 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                 const auto state = t->h->engine->dump();
                 const Entity *low{}, *top{};
                 for (const auto& e : state.level(level).entities)
-                    for (const auto& tag : e.labels.values())
+                    for (const auto& tag : e.tags().values())
                         (tag == "low" ? low : tag == "top" ? top : low) = &e;
                 const bool seated = value.items().size() > 1;
                 if (!low || !top) unknown += " " + name;

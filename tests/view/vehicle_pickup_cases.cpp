@@ -11,7 +11,7 @@ CIRCUIT_TEST("carts and boats take aboard what they take on the official servers
     const Probes empty(std::map<std::string, std::pair<std::string, std::string>>{});
     const std::map<std::string, std::string> needs{
         {"item", ",Item:{id:stone,count:1},PickupDelay:32767s"}, {"item_display", ",item:{id:stone,count:1}"}, {"tnt", ",fuse:400"},
-        {"falling_block", ",BlockState:{Name:sand},Time:1"}, {"experience_orb", ",Value:3"}, {"block_display", ",block_state:{Name:stone}"}};
+        {"falling_block", ",BlockState:{Name:sand}"}, {"experience_orb", ",Value:3"}, {"block_display", ",block_state:{Name:stone}"}};
     for (const std::string version : {"1.21.4", "1.21.8"}) {
         std::ifstream recorded(CIRCUIT_SOURCE_DIR "/tests/fixtures/probes/vehicles/pickup-" + version + ".tsv");
         require(recorded.good(), "the recording is there");
@@ -47,7 +47,7 @@ CIRCUIT_TEST("carts and boats take aboard what they take on the official servers
             const auto state = t->h->engine->dump();
             const Entity* vehicle{};
             for (const auto& e : state.level(level).entities)
-                for (const auto& tag : e.labels.values()) if (tag == "hull") vehicle = &e;
+                for (const auto& tag : e.tags().values()) if (tag == "hull") vehicle = &e;
             if (!vehicle) unknown += " " + kind;
             else if (const bool has = !gameplay::detail::travel::riders(*vehicle).empty(); has != static_cast<bool>(taken))
                 differ += std::format(" {}/{}{}", hull, kind, has ? " taken" : " left");

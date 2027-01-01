@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Whole entities tick by tick, kept by a data pack: with a frozen clock a player's packets make Circuit refuse reads."""
-from . import Unsupported
+from . import ProbeError, Unsupported
 from .scene import data
 
 NAME = "film"
@@ -34,7 +34,11 @@ class Film:
 
     def _rows(self, question):
         try:
-            return data(self.server.ask(question))
+            lines = self.server.ask(question)
+            rows = data(lines)
+            if not isinstance(rows, list):
+                raise ProbeError(f"{question}: {len(lines)} lines, {str(lines)[:600]}")
+            return rows
         except Unsupported:   # too long for one answer of Circuit
             rows = []
             while (row := data(self.server.ask(f"{question}[{len(rows)}]"), optional=True)) is not None:

@@ -41,7 +41,8 @@ CIRCUIT_TEST("a player gets off a mount where the official servers put them down
                 for (int x = -2; x <= 2; ++x) for (int z = -2; z <= 2; ++z) {
                     const bool first = kind == "strider" ? !x && z == 1 : x == -1 && !z;
                     if (around.ends_with(" one") ? !first : !x && !z) continue;
-                    t->run(std::format("fill {} {} {} {} {} {} {}", 8 + x, low, 8 + z, 8 + x, high, 8 + z, state));
+                    // All in the tick that the player gets off in: lava would kill a horse.
+                    t->h->command(std::format("fill {} {} {} {} {} {} {}", 8 + x, low, 8 + z, 8 + x, high, 8 + z, state));
                 }
             }
             t->run("ride @s dismount");
