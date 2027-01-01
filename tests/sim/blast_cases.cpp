@@ -365,25 +365,58 @@ CIRCUIT_TEST("fireballs, wither skulls and wind charges hit and push creatures a
     }
 }
 
-CIRCUIT_TEST("fireballs, skulls, wind charges, spit and bullets fly through an armor stand") {
-    // 32 recorded flights went on behind the stand, which stayed whole.
+CIRCUIT_TEST("shots stop at stands, crystals, lit TNT, large fireballs and wind charges as recorded") {
+    // Recorded on both servers (vehicles/targets): what is left of the target and of the shot.
+    enum class End { stops, passes, breaks };
+    struct Row {
+        std::string_view target, shot;
+        End end;
+    };
+    using enum End;
+    constexpr Row rows[]{
+        {"armor_stand", "fireball", stops}, {"armor_stand", "small_fireball", stops}, {"armor_stand", "dragon_fireball", stops},
+        {"armor_stand", "shulker_bullet", stops}, {"armor_stand", "wither_skull", breaks}, {"armor_stand", "wind_charge", breaks},
+        {"armor_stand", "breeze_wind_charge", breaks}, {"armor_stand", "llama_spit", passes},
+        {"fireball", "fireball", stops}, {"fireball", "small_fireball", stops}, {"fireball", "wither_skull", stops}, {"fireball", "dragon_fireball", stops},
+        {"tnt", "fireball", stops}, {"tnt", "small_fireball", stops}, {"tnt", "wither_skull", stops}, {"tnt", "dragon_fireball", stops},
+        {"wind_charge", "small_fireball", stops}, {"wind_charge", "shulker_bullet", stops}, {"wind_charge", "wind_charge", passes},
+        {"wind_charge", "breeze_wind_charge", passes},
+        {"end_crystal", "small_fireball", stops}, {"end_crystal", "fireball", stops}, {"end_crystal", "wind_charge", passes},
+    };
+    const auto summoned = [](std::string_view type, Vec3 at, Vec3 v) {
+        SummonEntity one{std::format("minecraft:{}", type), at, v};
+        if (type == "tnt") one.fuse = 200;
+        if (type == "end_crystal") one.crystal.emplace();
+        if (type == "tnt" || type == "end_crystal") return one;
+        one.projectile.emplace().directional.emplace().acceleration = 0.;
+        if (type == "fireball" || type == "small_fireball") one.projectile->item = ItemStack{items::fire_charge, 1};
+        return one;
+    };
     for (auto game : games) {
         Yard yard(game);
-        for (const std::string_view type : {"fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge",
-                                            "breeze_wind_charge", "llama_spit", "shulker_bullet"}) {
-            const auto name = std::format("a {} on {}", type, game);
-            const auto before = yard.hatch(EntityKind::armor_stand, {6.5, 64., 8.5}).value();
-            yard.open(before);
-            SummonEntity ball{std::format("minecraft:{}", type), {2.5, 65., 8.5}, {1.3, .02, 0.}};
-            auto& launch = ball.projectile.emplace().directional.emplace();
-            launch.acceleration = type == "llama_spit" || type == "shulker_bullet" ? 0. : .1;
-            if (type.ends_with("fireball") && !type.starts_with("dragon")) ball.projectile->item = ItemStack{items::fire_charge, 1};
-            auto state = yard.step({watching, ball});
-            for (int i = 0; i < 5; ++i) state = yard.step({watching});
-            const auto& all = state.level(home).entities;
-            const auto shot = std::ranges::find_if(all, [](const Entity& e) { return e.directional_projectile(); });
-            if (!entity_in(state, before.level(home).entities.front().id)) note_fault(name + " breaks the stand", "flight");
-            if (shot == all.end() || shot->position.x < 8.) note_fault(name + " is stopped", "flight");
+        for (const auto& row : rows) {
+            const auto name = std::format("a {} on a {} on {}", row.shot, row.target, game);
+            WorldDump state = row.target == "armor_stand" ? yard.hatch(EntityKind::armor_stand, {6.5, 64., 8.5}).value() : yard.ready;
+            yard.open(state);
+            if (row.target != "armor_stand") state = yard.step({watching, summoned(row.target, {6.5, 64., 8.5}, {})});
+            if (state.level(home).entities.empty()) {
+                note_fault(name + " has no target", "flight");
+                continue;
+            }
+            const auto target = state.level(home).entities.front().id;
+            // Spit and bullets sink on their way.
+            const double height = row.shot == "llama_spit" ? 66. : row.target == "armor_stand" ? 65. : row.target != "wind_charge" ? 64.5 : row.shot == "shulker_bullet" ? 64.35 : 64.15;
+            state = yard.step({watching, summoned(row.shot, {3.2, height, 8.5}, {.9, 0., 0.})});
+            const auto& born = state.level(home).entities;
+            const auto shot = std::ranges::find_if(born, [&](const Entity& e) { return e.id != target; });
+            if (shot == born.end()) {
+                note_fault(name + " does not fly", "flight");
+                continue;
+            }
+            const auto id = shot->id;
+            for (int i = 0; i < 7; ++i) state = yard.step({watching});
+            if (!entity_in(state, target) != (row.end == breaks)) note_fault(name + (row.end == breaks ? " leaves it whole" : " breaks it"), "flight");
+            if (!entity_in(state, id) != (row.end != passes)) note_fault(name + (row.end == passes ? " is stopped" : " flies on"), "flight");
         }
     }
 }

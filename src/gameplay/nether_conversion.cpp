@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include "leash.hpp"
 #include "boat.hpp"
+#include "entity_travel.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <algorithm>
@@ -91,13 +92,9 @@ void replace(RuleContext& ctx, const Entity& old) {
     const auto fresh = ctx.spawn_entity(next);
     record_spawn(ctx, fresh, next);
     if (boat.value) {
-        auto& seats = ctx.entity(boat)->vehicle_ride().edit().seats;
-        for (auto& s : seats) if (s.creature == old.id) {
-            ctx.bind_vehicle(old.id, {});
-            s.creature = fresh;
-            ctx.bind_vehicle(fresh, boat);
-            break;
-        }
+        ctx.bind_vehicle(old.id, {});
+        travel::rename_rider(*ctx.entity(boat), old.id, fresh);
+        ctx.bind_vehicle(fresh, boat);
     }
     ctx.record(TraceKind::entity_removed, pos, old.id.value, static_cast<std::uint64_t>(RemovalReason::despawned));
     ctx.remove_entity(old.id);

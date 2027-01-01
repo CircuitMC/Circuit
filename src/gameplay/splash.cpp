@@ -48,7 +48,7 @@ bool apply_to_body(RuleContext& ctx, const Entity& potion, EntityId id, double s
     bool accepted = false;
     for (auto [effect, level] : contents.effects) {
         const auto* before = ctx.peek_entity(id);
-        if (!before || !animal::accepts_arrow(*before)) break;
+        if (!before || !animal::accepts_arrow(*before) || before->kind == EntityKind::armor_stand) break;
         const bool undead = before->undead_effects();
         // Poison and regeneration do not spend a cloud application on
         // undead. A compatible dose hidden by a stronger one still does.

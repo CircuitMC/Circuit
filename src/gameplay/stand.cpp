@@ -226,7 +226,7 @@ bool impact(RuleContext& ctx, const Entity& body, const Entity& source, bool rad
     const bool blast = radial || source.kind == EntityKind::creeper || source.kind == EntityKind::end_crystal ||
                        source.kind == EntityKind::firework_rocket;
     if (!blast && source.kind != EntityKind::arrow && source.kind != EntityKind::trident &&
-        !source.directional_projectile()) return false;
+        !source.wind_charge()) return false;
     destroy(ctx, body, false, !blast, !blast && creative);
     return true;
 }

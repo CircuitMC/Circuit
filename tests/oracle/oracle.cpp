@@ -28,6 +28,7 @@
 #include "../../src/gameplay/pearl_resume.hpp"
 #include "../../src/gameplay/item_travel.hpp"
 #include "../../src/gameplay/entity_travel.hpp"
+#include "../../src/gameplay/rider_stack.hpp"
 #include "../../src/gameplay/player_travel.hpp"
 #include "../../src/gameplay/player_spawn.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
@@ -394,7 +395,7 @@ public:
     EntityId vehicle_of(EntityId passenger) override {
         if (passenger.value)
             for (const auto& [id, e] : lv().entities) {
-                if (e.jockey() == passenger) return id;
+                if (e.jockey() == passenger || gameplay::detail::stacks::aboard(e, passenger)) return id;
                 if (e.is_vehicle())
                     for (const auto& seat : e.vehicle_ride().read().seats)
                         if (seat.creature == passenger) return id;
@@ -1905,14 +1906,8 @@ void Oracle::apply_levels(DimensionId level, bool regular) {
         e.place = {};
         if (vehicle.value) {
             auto& hull = lv.entities.at(vehicle);
-            if (hull.jockey() == old) {
-                hull.mob().edit_equipped().jockey = e.id;
-                if (vehicle.value >= first) appearances_.at({level, vehicle}).mob().edit_equipped().jockey = e.id;
-            } else {
-                for (auto& seat : hull.vehicle_ride().edit().seats)
-                    if (seat.creature == old) seat.creature = e.id;
-                if (vehicle.value >= first) appearances_.at({level, vehicle}).vehicle_ride() = hull.vehicle_ride();
-            }
+            gameplay::detail::travel::rename_rider(hull, old, e.id);
+            if (vehicle.value >= first) gameplay::detail::travel::rename_rider(appearances_.at({level, vehicle}), old, e.id);
         }
         gameplay::restart_entity_clock(e, bundle_);
         if (e.undead_family()) e.undead().activity.idle_ticks = 0;
@@ -2165,8 +2160,8 @@ Oracle::Party Oracle::take_party(DimensionId from, EntityId id, gameplay::RuleCo
     if (lead.kind != EntityKind::item)
         for (std::size_t i = 0; i < members.size(); ++i)
             for (const auto rider : travel::riders(source.entities.at(members[i]))) members.push_back(rider);
-    if (lead.kind != EntityKind::item)
-        for (const auto key : travel::seated_players(lead)) {
+    for (const auto member : members)
+        for (const auto key : travel::seated_players(source.entities.at(member))) {
             travel::rise(*ctx_, key);
             source.presences.erase(key);
         }
@@ -2243,10 +2238,16 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
 
 void Oracle::settle_party(DimensionId level, Party& party, float turned, std::vector<Presence>* waiting) {
     auto& lv = at(level);
-    const auto lead = party.front().id;
+    std::map<EntityId, EntityId> carriers;
+    std::vector<EntityId> members;
+    for (const auto& member : party) {
+        members.push_back(member.id);
+        for (const auto rider : gameplay::detail::travel::riders(member)) carriers.emplace(rider, member.id);
+    }
     for (auto& member : party) {
         const auto id = member.id;
-        if (id != lead) gameplay::detail::travel::ride_along(lv.entities.at(lead), member, turned);
+        if (const auto carrier = carriers.find(id); carrier != carriers.end())
+            gameplay::detail::travel::ride_along(lv.entities.at(carrier->second), member, turned);
         if (member.kind != EntityKind::item) {
             gameplay::detail::travel::enter_level(member, level);
             gameplay::detail::order_mob(lv.presences, lv.section_occupants(), member, member.position, true);
@@ -2256,13 +2257,14 @@ void Oracle::settle_party(DimensionId level, Party& party, float turned, std::ve
         appearances_.emplace(std::pair{level, id}, it->second);
         gameplay::detail::record_arrival(*ctx_, it->second);
     }
-    const auto& hull = lv.entities.at(lead);
-    if (hull.kind == EntityKind::item) return;
-    for (const auto key : gameplay::detail::travel::seated_players(hull)) {
-        const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
-        if (waiting) waiting->push_back(p);
-        else if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
-            throw std::logic_error("oracle: duplicate seated player");
+    for (const auto member : members) {
+        const auto& hull = lv.entities.at(member);
+        for (const auto key : gameplay::detail::travel::seated_players(hull)) {
+            const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
+            if (waiting) waiting->push_back(p);
+            else if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
+                throw std::logic_error("oracle: duplicate seated player");
+        }
     }
 }
 

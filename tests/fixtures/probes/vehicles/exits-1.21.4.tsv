@@ -1,0 +1,37 @@
+# Where a player ends who gets off a mount at 8.5 -60 8.5, by what stands around it. From the probe vehicles/exits, Java 1.21.4, official server.
+horse	ceiling all	7.501752800579197	-58.0	8.5
+horse	ceiling one	7.501752800579197	-58.0	8.5
+horse	lava all	7.501752800579197	-60.0	8.5
+horse	lava one	7.501752800579197	-60.0	8.5
+horse	open	7.501752800579197	-60.0	8.5
+horse	stone_slab[type=bottom] all	7.501752800579197	-59.5	8.5
+horse	stone_slab[type=bottom] one	7.501752800579197	-59.5	8.5
+horse	wall all	8.5	-60.0	8.5
+horse	wall one	9.498247199420803	-60.0	8.5
+pig	ceiling all	7.5	-60.0	8.5
+pig	ceiling one	9.5	-60.0	8.5
+pig	lava all	7.5	-60.0	8.5
+pig	lava one	7.5	-60.0	8.5
+pig	open	7.5	-60.0	8.5
+pig	stone_slab[type=bottom] all	7.5	-59.5	8.5
+pig	stone_slab[type=bottom] one	7.5	-59.5	8.5
+pig	wall all	8.5	-59.10000002384186	8.5
+pig	wall one	9.5	-60.0	8.5
+camel	ceiling all	7.3499949642373394	-58.0	8.5
+camel	ceiling one	7.3499949642373394	-58.0	8.5
+camel	lava all	7.3499949642373394	-60.0	8.5
+camel	lava one	7.3499949642373394	-60.0	8.5
+camel	open	7.3499949642373394	-60.0	8.5
+camel	stone_slab[type=bottom] all	7.3499949642373394	-59.5	8.5
+camel	stone_slab[type=bottom] one	7.3499949642373394	-59.5	8.5
+camel	wall all	8.5	-60.0	8.5
+camel	wall one	9.65000503576266	-60.0	8.5
+strider	ceiling all	8.5	-60.0	9.5
+strider	ceiling one	8.5	-60.0	9.5
+strider	lava all	8.5	-58.299999952316284	8.5
+strider	lava one	9.5	-60.0	9.5
+strider	open	8.5	-60.0	9.5
+strider	stone_slab[type=bottom] all	8.5	-59.5	9.5
+strider	stone_slab[type=bottom] one	8.5	-59.5	9.5
+strider	wall all	8.5	-58.299999952316284	8.5
+strider	wall one	9.5	-60.0	9.5
