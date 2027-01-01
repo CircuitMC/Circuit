@@ -94,7 +94,9 @@ void fork(Growth& g) {
         base = base.relative(second);
         if (g.log(up(base, y))) last = up(base, y + 1);
     }
-    if (last) g.tip(*last);
+    // In both tree_acacia recordings the side branch grows a crown one
+    // block narrower in each row. Leave terrain decoration unchanged.
+    if (last) g.tip(*last, g.rng.level && g.tree.cap.kind == Form::acacia ? -1 : 0);
 }
 
 void dark(Growth& g) {

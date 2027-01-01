@@ -18,7 +18,6 @@
   ],
   "deviations": [
     "scaffolding's distance is not seen by leaves",
-    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)",
-    "bone meal leaves 27 extra acacia leaves in growth/tree_acacia on both releases"
+    "1.21.4's decay and its saplings in random ticks are not compared (its random ticks run only near players, and the harness has none)"
   ]
 }
