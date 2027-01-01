@@ -245,9 +245,12 @@ class Watch:
             for one in value.values():
                 self.name_items(one)
 
-    def frames(self):
+    def frames(self, count=None):
         if self.server.kind == "circuit":
-            return data(self.server, f"{LOG} frames")
+            if count is None:
+                return data(self.server, f"{LOG} frames")
+            # One answer holds no whole fight.
+            return [data(self.server, f"{LOG} frames[{n}]") for n in range(count)]
         # As in TickRecorder, avoid a console line containing the entire fight.
         self.server.setup("save-all flush")
         path = self.server.world / self.context.version.path("command_storage").format(namespace="watch")
@@ -266,13 +269,27 @@ class Watch:
             try:
                 server.step(ticks)
             finally:
-                server.setup(f"data remove {LOG} on")
-        server.setup("function watch:sample")
-        views = {name: self.packets(client, ticks, chat) for name, client in self.players.items()}
-        frames = self.frames()
+                if server.kind != "circuit":
+                    server.setup(f"data remove {LOG} on")
+        def views():
+            return {name: self.packets(client, ticks, chat) for name, client in self.players.items()}
+
+        if server.kind == "circuit":
+            # A frozen Circuit answers after its next tick. That tick takes the last sample at its start and passes
+            # unseen between two intervals.
+            views = views()
+            server.setup(f"data modify {LOG} on set value 1b")
+            server.step(1)
+            self.discard()
+            server.setup(f"data remove {LOG} on")
+        else:
+            server.setup("function watch:sample")
+            views = views()
+        frames = self.frames(ticks + 1)
         if len(frames) != ticks + 1 or any(frame.get("time") != frames[0].get("time", -1) + n
                                            for n, frame in enumerate(frames)):
-            raise ProbeError(f"missing or nonconsecutive world samples for {ticks} ticks")
+            raise ProbeError(f"missing or nonconsecutive world samples for {ticks} ticks: "
+                             f"{[frame.get('time') for frame in frames]}")
         return {"frames": frames, "views": views}
 
     def clear(self, *commands):

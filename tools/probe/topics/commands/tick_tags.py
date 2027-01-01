@@ -31,6 +31,7 @@ def pack(server, tick, load, **functions):
         "seven": row("seven") + row("seven").splitlines()[0] + "\n" + "\n".join(["time query day"] * 3) + "\n",
         "long": "".join(f'data modify {LOG} e append value {{w:"{n}"}}\n' for n in range(30)),
         "broken": row("broken") + "no such command\n", "high": row("high") + "tick query\n",
+        "outer": f'data modify {LOG} e append value {{w:"outer"}}\nfunction t:long\n',
         **functions}
     server.pack("ticking", {"function_tag:minecraft/tick.json": {"values": tick}, "function_tag:minecraft/load.json": {"values": load},
                             **{f"function:t/{name}.mcfunction": text for name, text in names.items()}})
@@ -65,6 +66,8 @@ def run(context):
         pack(server, tick, load, **functions)
         server.start()
         server.freeze()
+        if server.kind == "circuit":
+            server.step(1)    # it may stop its clock before its first tick, the official servers never do
 
     context.case("start", lambda: dated(rows()[:5]))
 
@@ -110,6 +113,29 @@ def run(context):
         server.setup("gamerule maxCommandChainLength 65536")
         return result
     context.case("limit", limit)
+
+    def callers():
+        """The same limit for a scheduled function, a command block and a typed command, 30 lines each, alone and by a tag."""
+        again([], [])
+        server.setup("gamerule maxCommandChainLength 10")
+        result = {}
+        for name in ("t:long", "t:outer"):
+            clear()
+            server.setup(f"schedule function {name} 1t")
+            server.step(2)
+            result["scheduled " + name] = [w for w, *_ in rows()]
+            clear()
+            server.setup(f'setblock 12 -60 8 command_block{{auto:1b,Command:"function {name}"}}')
+            server.step(2)
+            server.setup("setblock 12 -60 8 air")
+            result["block " + name] = [w for w, *_ in rows()]
+            clear()
+            server.ask(f"function {name}")
+            server.step(1)
+            result["typed " + name] = [w for w, *_ in rows()]
+        server.setup("gamerule maxCommandChainLength 65536")
+        return result
+    context.case("limit of other callers", callers)
 
     for name, tick in (("missing function", ["t:tick", "t:none", "t:second"]),
                        ("optional function", ["t:tick", {"id": "t:none", "required": False}, "t:second"]),
