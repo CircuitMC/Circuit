@@ -29,6 +29,7 @@
     "text_component": "snbt",
     "item": "components",
     "sneaking": "player_input",
+    "enchantments": "map",
     "window_click_carried": "optional_hash"
   },
   "names": {
@@ -47,6 +48,12 @@
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
+    },
+    "play_input": {
+      "place_recipe": 38,
+      "rename_item": 47,
+      "jigsaw_generate": 26,
+      "player_abilities": 39
     },
     "entity": {
       "thrown_splash_potion": "minecraft:splash_potion",
@@ -70,6 +77,7 @@
   },
   "capabilities": {
     "tick_command": true,
+    "trim_provider": true,
     "inline_predicates": true,
     "entity_component_predicates": true,
     "split_potion_entities": true,

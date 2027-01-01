@@ -29,6 +29,7 @@
     "text_component": "json_string",
     "item": "components",
     "sneaking": "entity_action",
+    "enchantments": "levels",
     "window_click_carried": "item"
   },
   "names": {
@@ -47,6 +48,12 @@
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
+    },
+    "play_input": {
+      "place_recipe": 37,
+      "rename_item": 46,
+      "jigsaw_generate": 25,
+      "player_abilities": 38
     },
     "entity": {
       "thrown_splash_potion": "minecraft:potion",
@@ -70,6 +77,7 @@
   },
   "capabilities": {
     "tick_command": true,
+    "trim_provider": false,
     "inline_predicates": true,
     "entity_component_predicates": false,
     "split_potion_entities": false,

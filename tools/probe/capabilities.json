@@ -6,6 +6,10 @@
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
     },
+    "trim_provider": {
+      "question": "Can a stack supply its own trim material?",
+      "detect": {"command": "give @a stone[provides_trim_material=\"minecraft:gold\"]", "accepted": true, "refused": false}
+    },
     "inline_predicates": {
       "question": "Does `execute if predicate` take a predicate written in the command?",
       "detect": {"command": "execute if predicate {condition:\"minecraft:all_of\",terms:[]}", "accepted": true, "refused": false}
@@ -63,6 +67,11 @@
       "values": ["entity_action", "player_input"],
       "manual": "The protocol library's definition of entity_action: whether it has start_sneaking."
     },
+    "enchantments": {
+      "question": "Does the enchantments component wrap its map in levels?",
+      "values": ["levels", "map"],
+      "manual": "Compare the sword and enchanted book in the component recordings."
+    },
     "window_click_carried": {
       "question": "How does a click tell the server what the cursor holds: as an item or as an optional hash?",
       "values": ["item", "optional_hash"],
@@ -74,6 +83,11 @@
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
       "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+    },
+    "play_input": {
+      "question": "Which serverbound play packet carries this input?",
+      "manual": "Read the packet table in src/protocol and the corresponding layout in src/view/input_codec.cpp.",
+      "keys": ["place_recipe", "rename_item", "jigsaw_generate", "player_abilities"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

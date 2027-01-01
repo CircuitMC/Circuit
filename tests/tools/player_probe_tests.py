@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Drive the player probes without sockets. Check commands against the recorded declarations.
+
+tree-*.txt has the permission roots and sub-tree digests. The nodes themselves are the
+recorded command packets in src/view. Walk their literals, argument widths and redirects.
+This catches a misplaced keyword or a missing argument. Registry lookup, SNBT codecs and
+effects of commands still need a server.
+"""
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools/probe"))
+from probekit import ProbeError, probes, runner, scene, server, versions
+
+SCENES = (
+    "menus/handwork", "menus/workshops", "menus/interrupted", "progress/pickup",
+)
+
+
+def words(line):
+    stack, word, quoted, escaped = [], "", "", False
+    for c in line + " ":
+        if escaped:
+            escaped = False
+        elif quoted:
+            if c == quoted:
+                quoted = ""
+            elif c == "\\":
+                escaped = True
+        elif c in ("'", '"'):
+            quoted = c
+        elif c in "{[":
+            stack.append(c)
+        elif c in "]}":
+            assert stack.pop() == {"]": "[", "}": "{"}[c], line
+        elif c == " " and not stack:
+            if word:
+                yield word
+            word = ""
+            continue
+        word += c
+    assert not quoted and not stack, line
+
+
+class Tree:
+    def __init__(self, version):
+        roots = ROOT / f"tests/fixtures/commands/tree-{version}.txt"
+        self.allowed = {(int(level), name) for line in roots.read_text().splitlines() if not line.startswith("#")
+                        for level, name, _ in [line.split()]}
+        path = ROOT / ("src/view/command_tree_" + str(version).replace(".", "_") + ".inc")
+        self.nodes = [line.split() for line in path.read_text().splitlines() if line[:1].isdigit()]
+        self.message = next(parser for _, name, parser, *_ in self.nodes if name == "action" and parser in ("19", "20"))
+        self.checked = set()
+
+    def accepts(self, line, level=4):
+        if (line, level) in self.checked:
+            return True
+        tokens = list(words(line))
+
+        def walk(parent, at):
+            if at == len(tokens):
+                return int(self.nodes[parent][0]) & 4
+            redirect = self.nodes[parent][5]
+            if redirect != ".":
+                parent = int(redirect)
+            if not parent and (level, tokens[at]) not in self.allowed:
+                return False
+            for group in self.nodes[parent][7].split(","):
+                if group == ".":
+                    continue
+                bounds = group.split("-")
+                for i in range(int(bounds[0]), int(bounds[-1]) + 1):
+                    _, name, parser, properties, _, _, required, _ = self.nodes[i]
+                    if required != "." and int(required) > level:
+                        continue
+                    size = 1
+                    if parser == ".":
+                        if name != tokens[at]:
+                            continue
+                    elif parser == "0":
+                        if tokens[at] not in ("true", "false"):
+                            continue
+                    elif parser == "3" and not re.fullmatch(r"-?\d+", tokens[at]):
+                        continue
+                    elif parser == self.message or (parser == "5" and properties == "02"):
+                        size = len(tokens) - at
+                    elif parser in ("8", "9", "10", "11", str(int(self.message) + 9)):
+                        size = 3 if parser in ("8", "10") else 2
+                        if not all(re.fullmatch(r"[~^]?(?:-?\d+(?:\.\d*)?|-?\.\d+)?", value)
+                                   for value in tokens[at:at + size]):
+                            continue
+                    if at + size <= len(tokens) and walk(i, at + size):
+                        return True
+            return False
+
+        if tokens and walk(0, 0):
+            self.checked.add((line, level))
+            return True
+        return False
+
+
+class Client:
+    def __init__(self, host, name):
+        self.server, self.name = host, name
+        self.entity, self.sequence = 7, 0
+
+    def rows(self):
+        return [["rx", "window_items", {"windowId": 1, "stateId": 7, "items": []}],
+                ["rx", "open_window", {"windowId": 1, "inventoryType": 0}],
+                ["rx", "statistics", {"entries": []}],
+                ["rx", "recipe_book_add", {"entries": [{"recipe": {"displayId": 200}}]}]]
+
+    def request(self, **request):
+        if request["op"] == "raw":
+            packet = bytes.fromhex(request["hex"])[0]
+            assert packet in self.server.version.names["play_input"].values()
+
+    def send(self, packet, **params):
+        if packet == "chat_command":
+            self.server.ask(params["command"])
+
+    def quit(self):
+        self.server.clients.remove(self)
+
+    batch = server.Client.batch
+    click = server.Client.click
+    close = server.Client.close
+    use = server.Client.use
+    use_on = server.Client.use_on
+    look = server.Client.look
+
+
+class Console:
+    kind = "official"
+    rules = server.Server.rules
+
+    def __init__(self, version, tree, work):
+        self.version, self.tree, self.directory = version, tree, work
+        self.world = work / "world"
+        self.clients = []
+        self.settings = {}
+        self.ticks = 0
+
+    def join(self, name="ProbeOp", **options):
+        client = Client(self, name)
+        self.clients.append(client)
+        return client
+
+    def ask(self, command, level=4):
+        assert self.tree.accepts(command, level), (self.version.version, level, command)
+        return ["Test passed"]
+
+    def answers(self, commands, **options):
+        return [self.ask(command) for command in commands]
+
+    def setup(self, *commands):
+        self.answers(line.lstrip("?") for line in commands)
+
+    def pack(self, name, files):
+        for path, text in files.items():
+            if path.endswith(".mcfunction"):
+                for line in text.splitlines():
+                    if line and not line.startswith(("#", "$")):
+                        self.ask(line, 2)
+        server.write_pack(self.world / "datapacks" / name, name, self.version, files)
+
+    def load(self, *coords):
+        self.ask("forceload add " + " ".join(map(str, coords)))
+
+    def freeze(self):
+        self.ask("tick freeze")
+
+    def step(self, ticks=1):
+        self.ask(f"tick step {ticks}")
+        self.ticks += ticks
+
+    def names(self, registry):
+        return {0: "speed" if registry == "mob_effect" else "chest"}
+
+
+class Dry(unittest.TestCase):
+    def test_inputs_match_packet_tables(self):
+        for v in versions.load().values():
+            packets = (ROOT / f"src/protocol/packets_{v.protocol}.cpp").read_text()
+            for name, number in v.names["play_input"].items():
+                self.assertIn(f'play, Bound::serverbound, {number:#04x}, "{name}"', packets)
+        self.assertEqual(scene.varint(200), b"\xc8\x01")
+
+    def test_display(self):
+        display = probes.load()["menus/handwork"].module().display
+        self.assertEqual(display([["recipe_book_add", {"entries": [{"recipe": {"displayId": 300}}]}]]), 300)
+        self.assertIsNone(display([]))
+        with self.assertRaises(ProbeError):
+            display([["recipe_book_add", {"entries": [{"recipe": {"other": 1}}]}]])
+
+    def test_commands(self):
+        definitions = probes.load()
+        for version in versions.load().values():
+            tree = Tree(version)
+            self.assertFalse(tree.accepts("execute if block 1 2 stone"))
+            self.assertFalse(tree.accepts("tick freeze", 2))
+            for name in SCENES:
+                probe = definitions[name]
+                with self.subTest(version=str(version), scene=name), tempfile.TemporaryDirectory() as tmp:
+                    self.assertLessEqual(probe.data["minutes"], 10)
+                    if version.missing(probe.requires):
+                        continue
+                    host = Console(version, tree, Path(tmp))
+                    host.settings.update(probe.data.get("world", {}))
+                    self.seen = set()
+                    context = probes.Context(probe, version, host, self, host)
+                    module = probe.module()
+                    if hasattr(module, "prepare"):
+                        module.prepare(context)
+                    runner.execute(module, context)
+                    self.assertTrue(self.seen)
+
+    def row(self, name, status, value=None, sample=0, reason=None):
+        self.assertIn(status, ("observed", "not-applicable"), reason)
+        self.assertNotIn((name, sample), self.seen)
+        self.seen.add((name, sample))
+        json.dumps(value, sort_keys=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
