@@ -164,8 +164,11 @@ CIRCUIT_TEST("the collision rule of a team decides who is pushed and who counts 
             for (const auto* team : {"red", "blue"}) h.program({40 + place++, 4, 40}, std::format("team add {}", team));
             if (r.rule != "always") h.program({40 + place++, 4, 40}, "team modify red collisionRule " + r.rule);
             const int count = crowd ? 6 : 2;
-            for (int i = 0; i < count; ++i)
-                h.command(std::format("summon zombie {} -60 {} {{NoAI:1b,NoGravity:1b,PersistenceRequired:1b,Tags:[\"b{}\"]}}", i == 1 && !crowd ? .7 : .5, .5, i));
+            // Three blocks apart until each is on its team.
+            for (int i = 0; i < count; ++i) {
+                h.command(std::format("summon zombie {}.5 0.0 0.5 {{NoAI:1b,NoGravity:1b,PersistenceRequired:1b}}", 3 * i));
+                h.sessions.process(h.network, h.out, *h.engine);
+            }
             h.tick();
             std::vector<EntityId> ids;
             (void)h.engine->visit_loaded_entities(level, [&](const Entity& e) { if (e.kind == EntityKind::zombie) ids.push_back(e.id); });
@@ -173,11 +176,11 @@ CIRCUIT_TEST("the collision rule of a team decides who is pushed and who counts 
             require(static_cast<int>(ids.size()) == count, std::format("{} bodies", ids.size()));
             for (int i = 0; i < count; ++i)
                 if (const auto& team = (crowd ? i % 2 == 1 : i == 0) ? r.first : r.second; team != "none")
-                    h.program({40 + place++, 4, 40}, std::format("team join {} @e[tag=b{}]", team, i));
+                    h.program({40 + place++, 4, 40}, std::format("team join {} @e[type=zombie,x={}.5,y=0,z=.5,sort=nearest,limit=1]", team, 3 * i));
             h.rewrite([&](WorldDump& state) {
                 for (auto& e : state.level(level).entities)
                     if (std::ranges::contains(ids, e.id)) {
-                        e.position = {std::ranges::find(ids, e.id) - ids.begin() == 1 && !crowd ? .7 : .5, -60, .5};
+                        e.position = {std::ranges::find(ids, e.id) - ids.begin() == 1 && !crowd ? .7 : .5, 0, .5};
                         e.velocity = {};
                         e.undead().health = 20;
                     }
