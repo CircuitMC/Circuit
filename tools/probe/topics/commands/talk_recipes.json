@@ -1066,7 +1066,86 @@
           "type": "minecraft:crafting_decorated_pot",
           "category": "misc"
         },
-        "recipe:lab/cut_off.json": "{\"type\":"
+        "recipe:lab/cut_off.json": "{\"type\":",
+        "recipe:lab/made_shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:bread"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3,
+            "components": {
+              "minecraft:custom_name": {
+                "text": "x",
+                "color": "red"
+              },
+              "minecraft:lore": [
+                "a"
+              ],
+              "minecraft:custom_data": {
+                "a": 1
+              },
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 3
+              }
+            }
+          }
+        },
+        "recipe:lab/made_shapeless.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:bone",
+            "minecraft:flint"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3,
+            "components": {
+              "minecraft:custom_name": {
+                "text": "x",
+                "color": "red"
+              },
+              "minecraft:lore": [
+                "a"
+              ],
+              "minecraft:custom_data": {
+                "a": 1
+              },
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 3
+              }
+            }
+          }
+        },
+        "recipe:lab/made_smelting.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:feather",
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3,
+            "components": {
+              "minecraft:custom_name": {
+                "text": "x",
+                "color": "red"
+              },
+              "minecraft:lore": [
+                "a"
+              ],
+              "minecraft:custom_data": {
+                "a": 1
+              },
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 3
+              }
+            }
+          },
+          "experience": 1,
+          "cookingtime": 20
+        }
       }
     }
   },
@@ -1220,19 +1299,29 @@
       ]
     },
     {
-      "name": "crafter",
+      "name": "made by crafters",
       "lines": [
-        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:apple\",count:1},{Slot:1b,id:\"minecraft:apple\",count:1}]}",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:bread\",count:1},{Slot:1b,id:\"minecraft:bread\",count:1}]}",
         "> setblock 2 -60 1 redstone_block",
         ". 8",
-        "> execute as @e[type=item,sort=nearest,limit=1] run data get entity @s Item"
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:flint\",count:1},{Slot:1b,id:\"minecraft:bone\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air"
       ]
     },
     {
-      "name": "furnace",
+      "name": "made by a furnace",
       "lines": [
-        "> setblock 4 -60 0 furnace{Items:[{Slot:0b,id:\"minecraft:apple\",count:1},{Slot:1b,id:\"minecraft:coal\",count:1}]}",
-        ". 210",
+        "> setblock 4 -60 0 furnace{Items:[{Slot:0b,id:\"minecraft:feather\",count:1},{Slot:1b,id:\"minecraft:coal\",count:1}]}",
+        ". 30",
         "> data get block 4 -60 0 Items"
       ]
     }
