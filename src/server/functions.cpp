@@ -1515,10 +1515,13 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     const bool session_action = error && permission >= 2 && std::ranges::all_of(step.modifiers, store_modifier) &&
         (args.front() == "reload" || args.front() == "datapack" ||
          (args.front() == "recipe" && args.size() == 4 && (args[1] == "give" || args[1] == "take") &&
-          args[2] == "@s" && protocol::valid_identifier(args[3])) ||
-         (args.front() == "advancement" && (args.size() == 5 || args.size() == 6) &&
-          (args[1] == "grant" || args[1] == "revoke") && args[2] == "@s" && args[3] == "only" &&
-          protocol::valid_identifier(args[4])));
+          valid_execution_target(args[2], true) && (args[3] == "*" || protocol::valid_identifier(args[3]))) ||
+         (args.front() == "advancement" && args.size() >= 4 && (args[1] == "grant" || args[1] == "revoke") &&
+          valid_execution_target(args[2], true) &&
+          (args[3] == "everything" ? args.size() == 4 :
+           (args.size() == 5 || (args.size() == 6 && args[3] == "only")) &&
+               (args[3] == "only" || args[3] == "from" || args[3] == "through" || args[3] == "until") &&
+               protocol::valid_identifier(args[4]))));
     const bool grant = !error && !expanded && step.modifiers.empty() && args.size() == 6 &&
         args[0] == "advancement" && args[1] == "grant" && args[2] == "@s" && args[3] == "only" &&
         protocol::valid_identifier(args[4]);

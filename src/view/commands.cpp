@@ -801,14 +801,14 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     if (!has_book() || !replies || !text.ends_with(query) ||
                         !commands_.can_admit(args.size() + 3)) return {};
                     const auto words = server::command_words(query);
-                    bool changed{};
+                    std::int32_t changed{};
                     if (verb == "recipe" && recipe_commands(*config_.command_help))
                         recipe_command(sender, query, words, out, &changed);
                     else if (verb == "advancement" && config_.data->recipe_book->journal)
                         advancement_command(sender, query, words, out, &changed);
                     else return {};
                     book_command = query;
-                    return changed ? 1 : 0;
+                    return changed;
                 }
                 if (query == "help" || query.starts_with("help ")) {
                     const auto& filtered = config_.permission_help.at(permission(sender));

@@ -194,7 +194,7 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
 }
 
 void Sessions::recipe_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
-                              net::Outbox& out, bool* preview) {
+                              net::Outbox& out, std::int32_t* preview) {
     using namespace command_feedback;
     if (!has_book() || permission(p) < 2) return;
     const bool expanded = config_.command_help && recipe_commands(*config_.command_help);
@@ -268,12 +268,12 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
             };
             if (give) {
                 for (const auto& group : server::award(book, next, ids)) {
-                    if (preview && !group.empty()) *preview = true;
+                    if (preview) *preview += static_cast<std::int32_t>(group.size());
                     account(group);
                 }
             } else {
                 const auto removed = server::forget(next, ids);
-                if (preview && !removed.empty()) *preview = true;
+                if (preview) *preview += static_cast<std::int32_t>(removed.size());
                 account(removed);
             }
             const bool named = book.journal && next.dirty;
@@ -285,7 +285,7 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
             }
             if (count > max_known_recipes || !commands_.can_admit(admissions) ||
                 (named && !server::save_book(book, next))) {
-                if (preview) { *preview = false; return; }
+                if (preview) { *preview = 0; return; }
                 out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Cannot queue all recipe changes.", "red")));
                 return;
             }

@@ -855,8 +855,8 @@ private:
     bool attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
     void spectate_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);
-    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, bool* preview = nullptr);
-    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, bool* preview = nullptr);
+    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, std::int32_t* preview = nullptr);
+    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, std::int32_t* preview = nullptr);
     bool book_action(const Player&, const server::Intent&, net::Outbox&);
     void recipe_event(const contracts::TraceRecord&, net::Outbox&);
     void book_tick(const Player&, Client&, net::Outbox&, const runtime::Engine&);
