@@ -1570,6 +1570,28 @@ struct PigRide {
 };
 
 // Kind gives the species. The entity header owns the random stream.
+// What a farm animal does when nothing else calls (farm_leisure.hpp): it
+// strolls, a young one keeps to an adult, and a hurt one runs. Empty for an
+// animal that stands still and has had no player near for a while.
+struct AnimalLeisure {
+    enum class Way : std::uint8_t { none, stroll, follow, flight };
+    static constexpr std::uint8_t company_turns = 100, walk_turns = 120;
+    BlockPos goal{};
+    std::uint8_t company{}; // turns it still strolls after the last player near
+    std::uint8_t left{};    // turns this way may still take, or before the young look again for an adult
+    std::uint8_t heading{}; // the next cell, as in GroundRoam
+    std::uint8_t panic{};   // turns before it forgets the last blow
+    Way way{};
+    [[nodiscard]] bool present() const noexcept { return company || left || panic || way != Way::none; }
+    void stop() noexcept { goal = {}; left = heading = 0; way = Way::none; }
+    [[nodiscard]] bool valid() const noexcept {
+        if (way > Way::flight || company > company_turns || left > walk_turns || heading > 9 || panic > company_turns) return false;
+        if (way == Way::none) return goal == BlockPos{} && !heading;
+        return contracts::within_border(goal) && goal.y >= -4096 && goal.y <= 4096;
+    }
+    bool operator==(const AnimalLeisure&) const = default;
+};
+
 struct AnimalPayload {
     animal::Timers timers;
     AnimalInjury injury{};
@@ -1594,6 +1616,7 @@ struct AnimalPayload {
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
     animal::BreedActivity activity{};
+    AnimalLeisure leisure{};
     ActorState<PigRide> pig{};
     constexpr AnimalPayload() = default;
     constexpr AnimalPayload(animal::Timers counters, bool floating = false, std::int32_t growth = 0,

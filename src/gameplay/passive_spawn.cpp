@@ -211,6 +211,7 @@ void place_passive(RuleContext& ctx, SpawnSite site, bool cage, bool baby) {
         // with the state of a birth.
         AnimalTraits traits;
         traits.mobile = true;
+        traits.persistent = false;
         traits.yaw = p.activity.yaw;
         p.activity.origin = BreedOrigin::born;
         p.activity.yaw = 0.f;

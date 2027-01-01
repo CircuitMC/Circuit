@@ -1049,6 +1049,8 @@ std::string text(const Entity& e) {
                                   r.rider.hi, r.rider.lo, r.remaining, r.boost, r.drop, r.silent);
         }
         if (fields.animal->timers.grazing) result += std::format(" grazing={}", fields.animal->timers.grazing);
+        if (const auto& l = fields.animal->leisure; l.present())
+            result += std::format(" leisure={} goal={} {} {} company={} left={} heading={} panic={}", std::to_underlying(l.way), l.goal.x, l.goal.y, l.goal.z, l.company, l.left, l.heading, l.panic);
         if (const auto f = fields.animal->food_follow; f.present())
             result += std::format(" food_follow={} cooldown={} route={}", f.active, f.cooldown, f.waypoint);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
@@ -2855,6 +2857,10 @@ std::uint64_t digest(const WorldDump& d) {
                           (std::uint64_t{injury.arrow_damage} << 9) |
                           (std::uint64_t{fields.animal->timers.arrow_fire} << 16));
                 }
+                if (const auto& l = fields.animal->leisure; l.present()) {
+                    h.add(UINT64_MAX); h.add(0x6c656973U); h.add(l.goal);
+                    h.add(l.company); h.add(l.left); h.add(l.heading); h.add(l.panic); h.add(std::to_underlying(l.way));
+                }
                 if (const auto f = fields.animal->food_follow; f.present()) {
                     // Feeding has one sentinel, injury two. A third cannot
                     // be a damage counter or the next entity identity.
@@ -3917,6 +3923,8 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
     if (payload.wool_color && (kind != EntityKind::sheep || payload.wool_color > 15)) return false;
     if (payload.sheared && (kind != EntityKind::sheep || payload.timers.age < 0)) return false;
     if (payload.food_follow.present() && !payload.activity.walking()) return false;
+    if (const auto& l = payload.leisure; l.present() &&
+        (!l.valid() || (!payload.activity.walking() && (payload.activity.origin != animal::BreedOrigin::born || l.way != AnimalLeisure::Way::none)))) return false;
     if (payload.activity != animal::BreedActivity{}) {
         e.kind = kind; // During decode the header still has the old variant.
         return animal::valid_breeding_activity(e, payload, traits.floating);

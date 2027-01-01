@@ -53,6 +53,7 @@
 #include "mob_reward.hpp"
 #include "fall.hpp"
 #include <circuit/gameplay/attributes.hpp>
+#include "farm_leisure.hpp"
 #include "ground_walk.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
@@ -311,14 +312,16 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p, bool
     case BreedOrigin::wild_cow:
     case BreedOrigin::cage_cow:
     case BreedOrigin::egg_cow:
-        if (e.kind != EntityKind::cow || p.no_gravity != floating || p.timers.age < 0) return false;
+        if (e.kind != EntityKind::cow || p.no_gravity != floating ||
+            (p.timers.age < 0 && brain.origin != BreedOrigin::walking_born)) return false;
         break;
     case BreedOrigin::walking_flock:
     case BreedOrigin::flock_born:
     case BreedOrigin::wild_flock:
     case BreedOrigin::cage_flock:
     case BreedOrigin::egg_flock:
-        if (e.kind == EntityKind::cow || p.no_gravity != floating || p.timers.age < 0) return false;
+        if (e.kind == EntityKind::cow || p.no_gravity != floating ||
+            (p.timers.age < 0 && brain.origin != BreedOrigin::flock_born)) return false;
         break;
     case BreedOrigin::born:
         if (p.no_gravity != floating) return false;
@@ -1677,11 +1680,14 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
             brain.cancel();
             self.animal().timers.grazing = 0;
             self.animal().food_follow = {};
+            self.animal().leisure = {};
             if (brain.walking()) coast_adult(ctx, self);
             else move_calf(ctx, self);
             CowUpdate next{self.animal(), self.own_random};
             return commit_turn(ctx, self, start, next, effects);
         }
+        if (ctx.bundle().rules->id == contracts::portal_rules && (brain.walking() || brain.origin == BreedOrigin::born))
+            detail::leisure::attend(ctx, self, self.animal().leisure);
         if (brain.walking()) return advance_walking_adult(ctx, self, slot, started, effects);
         if (brain.origin == BreedOrigin::stationary) {
             const auto species = *animal_species(self.kind);
@@ -1725,7 +1731,12 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
     const auto peers = herd.empty() ? std::span(local).first(count) : std::span(herd);
     auto next = plan_breed_turn(self, peers, slot, ctx.game_rule("doMobLoot") != 0, ctx.data());
     if (!next) return std::unexpected(next.error());
-    move_calf(ctx, self);
+    // It stands until it first strolls or follows; from then on it walks like
+    // the others.
+    if (ctx.bundle().rules->id == contracts::portal_rules && brain.origin == BreedOrigin::born && !next->after.timers.in_love &&
+        ctx.final_ids() && breeding_host(self.kind, self.kind == EntityKind::cow ? BreedOrigin::walking_born : BreedOrigin::flock_born, ctx.dimension()) &&
+        detail::leisure::advance(ctx, self, next->after, brain.next != BreedDecision::skip)) drift(ctx, self);
+    else move_calf(ctx, self);
     if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, *animal_species(self.kind));
     graze(ctx, self, start, *next, brain.next != BreedDecision::skip);
     return commit_turn(ctx, self, start, *next, effects);
@@ -1806,7 +1817,7 @@ void apply_motion(RuleContext& ctx, Entity& body, const CowMotion& move) {
 // Momentum, gravity and water over the real shapes of blocks.
 void drift(RuleContext& ctx, Entity& body) {
     const auto start = body.position;
-    const auto size = *dimensions(*animal_species(body.kind), 0);
+    const auto size = *dimensions(*animal_species(body.kind), body.animal().timers.age);
     const auto water = detail::water_at(ctx, detail::entity_box(body));
     auto& v = body.velocity;
     for (auto* part : {&v.x, &v.y, &v.z})
@@ -1843,6 +1854,8 @@ void drift(RuleContext& ctx, Entity& body) {
 }
 
 void coast_adult(RuleContext& ctx, Entity& self) {
+    // The calibrated coast has the size of an adult.
+    if (self.animal().timers.age < 0) return drift(ctx, self);
     // A missing floor stops a pursuit, not gravity. Unsupported material
     // or an unknown swept column still prevents speculative movement.
     const CowMotion motion{self.position, self.velocity, self.on_ground, self.animal().activity.yaw,
@@ -2043,6 +2056,7 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
         // the same turn with food pursuit or mate navigation.
         animal.food_follow = {};
         animal.activity.cancel();
+        animal.leisure.stop();
         CowUpdate idle{animal, self.own_random};
         (void)evaluate(idle.after.activity, slot);
         const auto finished = finish_turn(idle, {}, Pairing{}, ctx.data());
@@ -2058,6 +2072,9 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
     const auto& brain = self.animal().activity;
     const auto v = self.velocity;
     if (self.animal().timers.in_love || brain.target != entity::Uuid{}) {
+        // Without a mate in sight it strolls on.
+        const auto before = animal.leisure;
+        animal.leisure.stop();
         if (std::max({std::abs(v.x), std::abs(v.y), std::abs(v.z)}) <= 1) {
             // Use the current turn's injury countdown, not the pre-turn record.
             const auto active = pursue(ctx, self, slot, started, stored_steering(self), effects);
@@ -2070,6 +2087,7 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
             if (!courted) return std::unexpected(courted.error());
             if (*courted) return {};
         }
+        animal.leisure = before;
     }
 
     CowUpdate idle{self.animal(), self.own_random};
@@ -2078,9 +2096,10 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
     const auto finished = finish_turn(idle, {}, Pairing{}, ctx.data());
     if (!finished) return std::unexpected(finished.error());
     const auto start = self.position;
-    if ((!eligible || !approach_food(ctx, self, idle.after, decision)) &&
-        !finish_way(ctx, self, idle.after.activity.yaw))
-        coast_adult(ctx, self);
+    if ((eligible && approach_food(ctx, self, idle.after, decision)) || finish_way(ctx, self, idle.after.activity.yaw)) idle.after.leisure.stop();
+    else if (ctx.bundle().rules->id == contracts::portal_rules && detail::leisure::advance(ctx, self, idle.after, decision)) drift(ctx, self);
+    else coast_adult(ctx, self);
+    if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, *animal_species(self.kind));
     graze(ctx, self, start, idle, decision);
     return commit_turn(ctx, self, start, idle, effects);
 }
