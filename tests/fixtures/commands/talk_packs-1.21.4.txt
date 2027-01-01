@@ -480,7 +480,7 @@
 # reload with a waiting function
 > schedule function t:value 40t
 = 1 1735
-< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":[0, 1735]L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":1735L}]}
 > reload
 = 1 0
 < {translate:"commands.reload.success"}

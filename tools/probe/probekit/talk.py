@@ -39,6 +39,9 @@ def snbt(tag):
         return "[" + {"byteArray": "B", "intArray": "I", "longArray": "L"}[kind] + ";" + ",".join(map(str, value)) + "]"
     if kind in ("float", "double"):
         return f"{int(value) if float(value).is_integer() else value}{kind[0]}"
+    if kind == "long" and isinstance(value, list):   # the protocol library reads a long as its two halves
+        value = (value[0] << 32 | value[1] & 0xFFFFFFFF)
+        value = value - (1 << 64) if value >= 1 << 63 else value
     return f"{value}" + {"byte": "b", "short": "s", "int": "", "long": "L"}[kind]
 
 

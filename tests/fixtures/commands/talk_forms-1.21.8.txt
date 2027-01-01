@@ -850,12 +850,15 @@
 > damage @e[tag=c,limit=1] 1
 = 1 1
 < {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+. 20
 > damage @e[tag=c,limit=1] 1 generic
 = 0 0
 < {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
+. 20
 > damage @e[tag=c,limit=1] 1 generic at 1 -60 1
 = 1 1
 < {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+. 20
 > damage @e[tag=c,limit=1] 1 generic by @s
 = 0 0
 < {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
@@ -2877,13 +2880,13 @@
 < {color:"red",extra:[{translate:"commands.schedule.cleared.failure",with:["t:one"]}],text:""}
 @ schedule function t:one 10
 = 1 8558
-< {translate:"commands.schedule.created.function",with:[{"":"t:one"},{"":10},{"":[0, 8558]L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:one"},{"":10},{"":8558L}]}
 @ schedule function t:one 10 append
 = 1 8567
-< {translate:"commands.schedule.created.function",with:[{"":"t:one"},{"":10},{"":[0, 8567]L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:one"},{"":10},{"":8567L}]}
 @ schedule function t:one 10 replace
 = 1 8576
-< {translate:"commands.schedule.created.function",with:[{"":"t:one"},{"":10},{"":[0, 8576]L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:one"},{"":10},{"":8576L}]}
 # seed
 ~ setblock 1 -60 1 air
 ~ setblock 1 -60 1 chest{Items:[{Slot:0b,id:"stick",count:3}]}

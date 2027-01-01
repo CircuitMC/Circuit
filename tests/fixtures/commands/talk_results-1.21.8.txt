@@ -49,7 +49,7 @@
 < {translate:"commands.forceload.added.single",with:["[100, 100]","minecraft:overworld"]}
 > forceload add 0 0 100000 100000
 = 0 0
-< {color:"red",extra:[{translate:"commands.forceload.toobig",with:[{"":256},{"":[0, 39075001]L}]}],text:""}
+< {color:"red",extra:[{translate:"commands.forceload.toobig",with:[{"":256},{"":39075001L}]}],text:""}
 ~ forceload remove all
 # boss bars
 ~ bossbar add t:a "x"
