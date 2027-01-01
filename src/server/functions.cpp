@@ -525,6 +525,12 @@ CommandFailure misread_transport(std::string_view text, std::span<const std::str
 }
 
 // The official diagnostic of a refused entity argument inside the command.
+// An entry of a pack's registry that a command names and no pack has.
+CommandFailure unknown_entry(bool modern, const std::string& name, std::string registry, std::size_t cursor) {
+    if (modern) return {"argument.resource_or_id.no_such_element", {name, std::move(registry)}, cursor};
+    return {"argument.resource_or_id.failed_to_parse", {"Failed to get element ResourceKey[" + registry + " / " + name + "]"}, cursor};
+}
+
 void explain_target(std::string_view text, std::string_view token, const protocol::ContentTables& tables,
                     bool multiple, bool players, CommandSource::ItemError* error) {
     if (!error) return;
@@ -1288,10 +1294,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 if (!files || !files->contains(*id)) {
                     if (error) {
                         const auto end = static_cast<std::size_t>(args[2].data() - text.data()) + args[2].size();
-                        if (bundle.protocol == 772)
-                            error->failure = CommandFailure{"argument.resource_or_id.no_such_element", {*id, "minecraft:predicate"}, end};
-                        else error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
-                            {"Failed to get element ResourceKey[minecraft:predicate / " + *id + "]"}, end};
+                        error->failure = unknown_entry(bundle.protocol == 772, *id, "minecraft:predicate", end);
                     }
                     return std::unexpected("unknown predicate");
                 }
@@ -1616,6 +1619,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
             line.table = id.contains(':') ? std::string(id) : "minecraft:" + std::string(id);
             if (args.size() != next + 1 || !valid_storage_id(line.table))
                 return std::unexpected("invalid loot table identifier");
+            if (const auto* files = packs ? packs->resources("loot_table") : nullptr; files && !files->contains(line.table)) {
+                if (error) error->failure = unknown_entry(bundle.protocol == 772, line.table, "minecraft:loot_table",
+                                                          static_cast<std::size_t>(args[next].data() - text.data()) + args[next].size());
+                return std::unexpected("unknown loot table");
+            }
         }
         step.action = std::move(line);
         return step;

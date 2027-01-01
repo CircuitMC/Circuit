@@ -498,8 +498,11 @@ void Sessions::loot_command(Player& sender, std::string_view text, Fields args, 
     auto& table = body.tables.emplace_back(id.contains(':') ? std::string(id) : "minecraft:" + std::string(id));
     if (!valid_storage_id(table)) return wrong(i);
     if (!config_.data->game->reward_tables.contains(table)) {
-        return fail({translated("argument.resource_or_id.no_such_element", strings({table, "minecraft:loot_table"})),
-                     static_cast<std::size_t>(args[i].data() - text.data())});
+        const auto end = static_cast<std::size_t>(args[i].data() - text.data()) + args[i].size();
+        if (bundle_.protocol == 772)
+            return fail({translated("argument.resource_or_id.no_such_element", strings({table, "minecraft:loot_table"})), end});
+        return fail({translated("argument.resource_or_id.failed_to_parse",
+                                strings({"Failed to get element ResourceKey[minecraft:loot_table / " + table + "]"})), end});
     }
     if (!body.valid() || !commands_.can_admit(1)) return fail({Tag::string("Cannot queue loot command.")});
     Action request{sender.id};
