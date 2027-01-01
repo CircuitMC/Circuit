@@ -27,6 +27,8 @@ public:
     // One tick. Nothing is told between the turns of the interval, except
     // after an event that cannot wait.
     [[nodiscard]] Update advance(const server::Wire&, std::int32_t number, const Pose&, unsigned interval, bool urgent = false);
+    // For a body that is not advanced in every tick: the ticks since its birth.
+    void grow(std::uint32_t age) noexcept { age_ = age; }
     // What a new viewer is shown, before the update of the same tick.
     [[nodiscard]] const contracts::Vec3& base() const noexcept { return base_; }
     [[nodiscard]] float yaw() const noexcept { return angle(yaw_); }

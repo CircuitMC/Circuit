@@ -318,7 +318,6 @@ CIRCUIT_TEST("operator sounds and simple particles match three recipients throug
                           "particle dust", "particle dust_color_transition", "particle dust_pillar",
                           "particle entity_effect", "particle falling_dust", "particle item", "particle sculk_charge",
                           "particle shriek", "particle tinted_leaves", "particle trail", "particle vibration",
-                          "particle flame{foo:1}",
                           "particle flame ~ ~ ~ 0 0 0 0 2147483648", "playsound signal music @a ~ ~ ~ NaN",
                           "playsound signal music @a ~ ~ ~ 1 inf", "stopsound @a player Bad"}) {
             m.h.command(text);

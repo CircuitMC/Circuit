@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/sound_seed.hpp"
 #include "avatar_fixture.hpp"
 #include "../../src/view/throwable.hpp"
 #include "../support/engine_under_test.hpp"
@@ -168,7 +169,7 @@ CIRCUIT_TEST("ender pearl feedback uses the last free position before damage, re
         }
         std::vector<Bytes> expected{h.wire.pearl_sound(4, 0, 4, pitch, 0), h.wire.player_position(2, last, 0, 0, 504)};
         if (injury) expected.push_back(h.wire.damage_event(owner, 8));
-        expected.push_back(h.wire.player_sound(Sound::pearl_teleport, last, 1, 1, 1));
+        expected.push_back(h.wire.player_sound(Sound::pearl_teleport, last, 1, 1, server::scatter(1)));
         expected.push_back(h.wire.remove_entities({projectile}));
         if (injury) {
             expected.push_back(h.wire.set_health(15, 20, 5));
@@ -299,7 +300,7 @@ CIRCUIT_TEST("ender pearl witnesses hear the wound and see the death before the 
                 require(i < frames.size() && protocol::open_packet(frames[i])->id == kind, "ordered pearl feedback");
                 return frames[i++];
             };
-            require(take(h.packet("sound")) == h.wire.pearl_sound(4, 0, 4, pitch, 0), "shared throw sound");
+            require(take(h.packet("sound")) == h.wire.pearl_sound(4, 0, 4, pitch, server::scatter(1)), "shared throw sound");
             const int id = protocol::open_packet(take(h.packet("add_entity")))->fields.varint().value();
             if (!witness) require(take(h.packet("player_position")) == h.wire.player_position(2, ball.position, 0, 0, 504),
                                   "only the owner gets an absolute position");
@@ -319,7 +320,7 @@ CIRCUIT_TEST("ender pearl witnesses hear the wound and see the death before the 
                 require(fall(take(h.packet("system_chat"))) && take(h.packet("entity_event")) == h.wire.entity_event(owner, 3),
                         "one public fall death before teleport sound");
             }
-            require(take(h.packet("sound")) == h.wire.player_sound(Sound::pearl_teleport, ball.position, 1, 1, 2) &&
+            require(take(h.packet("sound")) == h.wire.player_sound(Sound::pearl_teleport, ball.position, 1, 1, server::scatter(3)) &&
                     take(h.packet("remove_entities")) == h.wire.remove_entities({id}), "sound before retirement");
             if (!witness) require(take(h.packet("set_health")) == h.wire.set_health(lethal ? 0 : 15, 20, 5),
                                   "the private vital update follows retirement");

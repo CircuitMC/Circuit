@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/sound_seed.hpp"
 #include "avatar_fixture.hpp"
 #include "../oracle/oracle_engine.hpp"
 #include <circuit/storage/checkpoint.hpp>
@@ -87,7 +88,7 @@ CIRCUIT_TEST("sheep dye reaches nearby witnesses only and precedes the one final
                     "one consumed from the correct hand, repeated red cost nothing");
         }
         std::vector<Bytes> expected;
-        if (audible) for (int i : {0, 1}) expected.push_back(h.wire.sheep_dye_sound(h.sheep, i));
+        if (audible) for (int i : {0, 1}) expected.push_back(h.wire.sheep_dye_sound(h.sheep, server::scatter(i)));
         expected.push_back(h.coat(11));
         require(h.effects(false) == expected, "two successful sounds within sixteen blocks, no shared slots");
         h.use(1);
@@ -111,7 +112,7 @@ CIRCUIT_TEST("sheep dye preserves the wool color through shearing and checkpoint
         require(std::ranges::any_of(drops, [](const Entity& e) {
             return e.kind == EntityKind::item && e.item().stack.item == items::red_wool;
         }), "shearing a red sheep really drops red wool");
-        require(h.effects(false) == std::vector<Bytes>{h.wire.shear_sound(h.sheep, false, 1), h.coat(30)},
+        require(h.effects(false) == std::vector<Bytes>{h.wire.shear_sound(h.sheep, false, server::scatter(1)), h.coat(30)},
                 "the normal cut sound and red shorn flag");
         h.effects(true);
         h.use(0);
@@ -179,7 +180,7 @@ CIRCUIT_TEST("sheep dye under a frozen clock validates linked colors before publ
             publish();
             const auto coat = h.coat(hand ? 11 : 14);
             require(h.effects(true) == std::vector<Bytes>{coat} &&
-                    h.effects(false) == std::vector<Bytes>{h.wire.sheep_dye_sound(h.sheep, hand), coat},
+                    h.effects(false) == std::vector<Bytes>{h.wire.sheep_dye_sound(h.sheep, server::scatter(hand)), coat},
                     "one audience event and both colors without a world step");
             publish();
             require(h.effects(true).empty() && h.effects(false).empty(), "no idle resends");

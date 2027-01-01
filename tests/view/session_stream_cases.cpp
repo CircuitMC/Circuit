@@ -38,10 +38,11 @@ CIRCUIT_TEST("arrivals and departures are translated yellow lines with the name 
         Pair s(version);
         auto& h = s.h;
         const std::vector chat{h.packet("system_chat")};
-        require(h.selected(s.bob, s.read, chat) == Frames{presence(h.wire, {1, 6}, "Bob", true)}, "bob reads his arrival");
+        require(h.selected(chat) == Frames{presence(h.wire, {1, 6}, "Bob", true)}, "alice reads that bob came");
+        require(h.selected(s.bob, s.read, chat).empty(), "and bob does not");
         h.network.leave(h.id);
         h.tick();
-        require(h.selected(s.bob, s.read, chat) == Frames{presence(h.wire, {1, 5}, "Alice", false)}, "and the departure of alice");
+        require(h.selected(s.bob, s.read, chat) == Frames{presence(h.wire, {1, 5}, "Alice", false)}, "bob reads that alice left");
     }
 }
 

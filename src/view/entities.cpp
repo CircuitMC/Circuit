@@ -616,6 +616,7 @@ void EntityView::tell_tracks(net::Outbox& out) {
             out.send(audience, out.share(wire_.entity_motion(number, track.pose.speed)));
             track.told = track.pose.speed;
         }
+        track.trail.grow(static_cast<std::uint32_t>(publication_ - track.start));
         const auto update = track.trail.advance(wire_, number, track.pose, 1);
         if (!update.move.empty()) out.send(audience, out.share(update.move));
         return true;

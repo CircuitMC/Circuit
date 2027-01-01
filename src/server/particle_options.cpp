@@ -176,7 +176,7 @@ struct Encoder {
                 // Circuit keeps wear outside the components, so the older
                 // release has no form of it there.
                 const auto& item = given->items()[i];
-                if (key == "damage" && !modern && number(item) && whole(item) >= 0) {
+                if (key == "damage" && !modern && particle_options::number(item) && whole(item) >= 0) {
                     added.push_back({*type, Writer().varint(whole(item)).take()});
                     continue;
                 }

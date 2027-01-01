@@ -41,7 +41,7 @@ struct Strip {
 void replay(const std::string& version, std::int32_t protocol) {
     int compared{};
     replay_probe("seen/steps", version, [&](const std::string& scene, const auth::Json& value) -> std::string {
-        const Strip strip(scene, "java-" + version);
+        const Strip strip(scene, version);
         const auto& rows = value.items();
         const auto cell = [](const auth::Json& row, std::size_t i) { return row.items()[i].as_number(); };
         for (std::size_t i = 0; i < rows.size();) {

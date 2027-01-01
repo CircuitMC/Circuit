@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/sound_seed.hpp"
 #include "avatar_fixture.hpp"
 #include "../support/engine_under_test.hpp"
 #include <algorithm>
@@ -118,7 +119,7 @@ CIRCUIT_TEST("player arrow launch bundles preserve hand breakage and repeat only
             const auto sound = std::ranges::find(records, TraceKind::arrow_shot_sound, &TraceRecord::kind);
             require(sound != records.end() && sound->a == origin.id.value, "the recorded release names this arrow");
             const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(sound->c));
-            expected.push_back(h.wire.arrow_sound(false, 4, 0, 4, pitch, 0));
+            expected.push_back(h.wire.arrow_sound(false, 4, 0, 4, pitch, server::scatter(1)));
             expected.push_back(advance(h, number, origin, origin.position));
             if (critical) expected.push_back(mark);
             for (auto frames : {observed, witness}) {
