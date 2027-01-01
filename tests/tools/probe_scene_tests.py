@@ -196,6 +196,8 @@ class Dry(server.Server):
             self.summoned.clear()
         if match := re.search(r"UUID:\[I;7,0,0,(\d+)\]", line):
             self.summoned.append(f"00000007-0000-0000-0000-{int(match[1]):012x}")
+        if "data get storage stage:log e" in line:
+            return ['Storage stage:log has the following contents: [{n: "credit", t: 5, p: "alice"}]']
         if "data get storage" in line:
             return ["Storage x has the following contents: [{state:0,t:0}]"]
         if "data get block" in line:
