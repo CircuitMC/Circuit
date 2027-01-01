@@ -1912,3 +1912,119 @@ CIRCUIT_TEST("armadillo metadata ignores scute time but publishes a changed stat
         s.both({});
     }
 }
+
+// The turns of bodies as official servers tell them (tools/probe/topics/seen/walkers).
+struct Pen {
+    explicit Pen(const char* version) : bundle(**BundleRegistry::select_for_replay(version, portal_rules)), scene(bundle), view(bundle, 2), c(bundle) {
+        view.allocate_shared();
+    }
+    const VersionBundle& bundle;
+    Scene scene;
+    EntityView view;
+    Client c;
+    int age{-1};
+
+    Entity& add(EntityKind kind, double x) {
+        Entity e{kind};
+        e.id = {first.value + scene.entities.size()};
+        e.uuid = {saved.high, saved.low + scene.entities.size()};
+        e.position = {x, 4, .5};
+        e.on_ground = true;
+        scene.entities.push_back(e);
+        return scene.entities.back();
+    }
+    // One tick in which these bodies changed, and the packets it brought.
+    std::vector<std::string> tick(bool all = true, bool frozen = false) {
+        if (!frozen) {
+            scene.changed({});
+            if (all)
+                for (const auto& e : scene.entities) scene.feed.entities.emplace_back(world, e.id);
+        }
+        view.publish(scene, c.out);
+        ++age;
+        std::vector<std::string> names;
+        for (const auto& packet : c.take(a))
+            for (const auto* name : {"move_entity_pos", "move_entity_pos_rot", "move_entity_rot", "entity_position_sync",
+                                     "rotate_head", "set_entity_motion", "set_entity_data"})
+                if (protocol::open_packet(packet)->id == c.packet(name)) names.emplace_back(name);
+        return names;
+    }
+    void watch() {
+        view.join(c.connect(), camera(.5));
+        (void)tick();
+    }
+};
+
+CIRCUIT_TEST("creatures are told of their ways in every third tick, allays in every second") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"})
+        for (const auto& [kind, interval] : {std::pair{EntityKind::zombie, 3}, {EntityKind::cow, 3}, {EntityKind::spider, 3},
+                                             {EntityKind::boat, 3}, {EntityKind::minecart, 3}, {EntityKind::allay, 2}}) {
+            Pen pen(v);
+            pen.add(kind, .5);
+            pen.watch();
+            for (int age = 1; age < 60; ++age) {
+                auto& e = pen.scene.entities.front();
+                e.position.x += .01;
+                const auto told = pen.tick();
+                const bool turn = age % interval == 1;
+                require(told == (turn ? std::vector<std::string>{"move_entity_pos"} : std::vector<std::string>{}), "the turns of the kind");
+            }
+        }
+}
+
+CIRCUIT_TEST("a body at rest moves by nothing every sixty ticks, in a frozen world too") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::zombie, EntityKind::cow, EntityKind::boat, EntityKind::minecart, EntityKind::armor_stand})
+            for (bool frozen : {false, true}) {
+                Pen pen(v);
+                pen.add(kind, .5);
+                pen.watch();
+                std::vector<int> moves, full;
+                for (int age = 1; age <= 1261; ++age)
+                    for (const auto& name : pen.tick(false, frozen)) (name == "move_entity_pos" ? moves : full).push_back(age);
+                require(moves.size() == 20 && moves.front() == 61 && moves[1] == 121 && moves.back() == 1261, "one in sixty");
+                require(full == std::vector{1201}, "the whole position after 400 turns");
+            }
+}
+
+CIRCUIT_TEST("a jump and a wound do not wait for the turn, a landing and the head do") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        Pen pen(v);
+        pen.add(EntityKind::zombie, .5);
+        pen.watch();
+        using Names = std::vector<std::string>;
+        auto& e = pen.scene.entities.front();
+        require(pen.tick().empty(), "nothing in the first turn");
+        e.position.y += .42;
+        e.velocity.y = .33;
+        e.on_ground = false;
+        require(pen.tick() == Names{"set_entity_motion", "entity_position_sync"}, "the jump, at once");
+        e.undead().head_yaw = 90;
+        e.position.y += .33;
+        require(pen.tick().empty(), "in the air");
+        require(pen.tick() == Names{"move_entity_pos", "rotate_head"}, "the next turn");
+        e.position.y = 4;
+        e.velocity = {};
+        e.on_ground = true;
+        require(pen.tick().empty(), "the landing waits");
+        e.undead().health -= 1;
+        require(pen.tick() == Names{"set_entity_motion", "entity_position_sync", "set_entity_data", "set_entity_motion"},
+                "a wound tells the place too");
+    }
+}
+
+CIRCUIT_TEST("who sits on a body is not told to move") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        Pen pen(v);
+        const auto pig = pen.add(EntityKind::zombie, .5).id;
+        pen.add(EntityKind::boat, .5).boat().ride.edit().seats[0].creature = pig;
+        pen.watch();
+        for (int age = 1; age < 130; ++age) {
+            for (auto& e : pen.scene.entities) e.position.x += .01;
+            require(pen.tick().size() == (age % 3 == 1), "the boat alone");
+        }
+        pen.scene.entities.back().boat().ride.edit().seats[0] = {};
+        pen.scene.entities.front().position.z += 1;
+        require(pen.tick() == std::vector<std::string>{"move_entity_pos", "move_entity_pos"}, "the place of the rider too after the ride");
+    }
+}

@@ -293,6 +293,7 @@ private:
         std::map<contracts::EntityId, Candidate> candidates{};
         std::map<std::int32_t, contracts::EntityId> visible{};
         std::map<contracts::EntityId, Mount> mounts{};
+        std::set<contracts::EntityId> seated{}; // the creatures on them, which are not told of moves
         std::map<Target, WitherBar> withers{};
         std::map<contracts::EntityId, Link> links{};
         // What the client was last told of creatures with attributes of their own.
@@ -325,8 +326,9 @@ private:
     void equipped_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&,
                        const server::Wire::EquippedData&);
     void display_cart(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&,
-                      std::span<const gameplay::CartStep>);
-    void display_boat(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&);
+                      std::span<const gameplay::CartStep>, bool summoned, std::vector<BirthUpdate>*);
+    void display_boat(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool summoned,
+                      std::vector<BirthUpdate>*);
     void passengers(Observer&, net::Outbox&, const Shooter&) const;
     void display_crystal(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
     void display_dragon(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
@@ -388,19 +390,57 @@ private:
         Trail::Pose pose;
         entity::Uuid identity;
         contracts::Vec3 told{}; // the last velocity the viewers got
-        std::uint64_t start;
+        std::uint64_t start, shown; // publications: turns are counted from the first one
         unsigned interval;
         bool stirred{}; // waits in stirred_ for its turn
+        bool urgent{};  // and does so no longer
     };
     std::map<Target, Track> tracks_;
     std::vector<Target> stirred_;
     // Takes note of the present place. None for kinds with an own display.
-    Track* follow(Target, const gameplay::Entity&);
+    Track* follow(Target, const gameplay::Entity&, bool born = false);
     void tell_tracks(net::Outbox&);
+    // Creatures, boats, minecarts and eyes of ender are told of their moves
+    // in turns that all viewers share (seen/walkers). The first one is a
+    // tick after the body appeared. A change of data does not wait for it.
+    // A new body has made its first step when this view shows it, which
+    // official servers tell in the second tick after the appearance.
+    static constexpr std::uint64_t first_step = 2;
+    struct Beat {
+        entity::Uuid identity;
+        contracts::Vec3 at;            // the place the viewers know
+        std::uint64_t start, told;     // publications
+        std::uint64_t full;            // of the last full position
+        unsigned interval, extra{};    // updates out of turn since then
+        std::uint64_t checked{}, waits{};
+        bool whole{};                  // the full position is due now
+    };
+    struct Turn {
+        bool told{true}, regular{true}; // send moves now; also those of the head
+        bool rest{}, full{};            // even a move by nothing; the whole position
+        Beat* beat{};
+    };
+    std::map<Target, Beat> beats_;
+    std::array<std::set<Target>, 60> rests_;
+    std::map<std::uint64_t, std::vector<Target>> waiting_;
+    Turn take_turn(const Observer&, const gameplay::Entity&, unsigned interval, bool urgent, bool born = false);
+    void told(const Turn&, contracts::Vec3 at, bool full);
+    // Where a new viewer sees a body: where the others know it to be.
+    contracts::Vec3 known_place(const Turn&, contracts::Vec3 present);
+    void seat(Observer&, const gameplay::Entity& carrier);
+    void roll(const Observer&, Candidate&, const gameplay::Entity&, const Turn&, float yaw, float pitch, net::Outbox&);
+    // How a body got from the place that a viewer knows to the present one.
+    struct Place {
+        contracts::Vec3 at;
+        float yaw{}, pitch{};
+        bool grounded{};
+    };
+    protocol::Bytes travel(const Turn&, std::int32_t number, const Place& old, const Place& now,
+                           contracts::Vec3 velocity, bool seated = false);
     static constexpr std::size_t arrow_interval = 20;
     std::map<Target, std::uint64_t> arrow_starts_;
     std::array<std::set<Target>, arrow_interval> arrow_updates_;
-    std::uint64_t publication_{};
+    std::uint64_t publication_{60}; // a multiple of all intervals, so that older starts exist
 
     // Hold a committed change for at most one viewer update. The
     // primary packet can be metadata or a movement. An optional
