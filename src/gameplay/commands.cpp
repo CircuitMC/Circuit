@@ -2074,6 +2074,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
     }
     if (detail::growth::live(ctx) && detail::block_items::in_water(ctx.block(target)))
         if (const auto wet = detail::with_water(*state, true)) state = *wet;
+    const auto oriented = *state;
     if (current && !held.components.empty()) {
         state = detail::item_placement(ctx, *state, held.components);
         if (!state) return std::unexpected(ErrorCode::unsupported);
@@ -2088,7 +2089,15 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         // without issuing an extra comparator update.
         if (!box && current) return std::unexpected(ErrorCode::unsupported);
     }
-    return [&ctx, target, s = *state, c, held, box = std::move(box)] {
+    // The initial neighbor check precedes the item's chest type and hopper
+    // enable flag. A powered rail keeps its supplied power on 1.21.8 only
+    // (clicking_contents). Leave a changed shape or a replacement alone.
+    auto first = *state;
+    if (held.item == items::chest && oriented.level() == static_cast<std::uint8_t>(blocks::ChestType::single))
+        first = first.with_level(oriented.level());
+    if (held.item == items::hopper || (held.item == items::powered_rail && ctx.bundle().protocol == 772))
+        first = first.with_flag(oriented.flag());
+    return [&ctx, target, first, s = *state, c, held, box = std::move(box)] {
         // In survival the item is used up.
         if (c.survival) {
             auto& inv = ctx.player(c.player);
@@ -2097,7 +2106,8 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
             detail::record_slot(ctx, inv, c.slot);
         }
         if (s.is(BlockType::door)) clear_upper(ctx, target.relative(Direction::up));
-        detail::place_by_player(ctx, target, s, c.player);
+        detail::place_by_player(ctx, target, first, c.player);
+        if (first != s && ctx.block(target) == first) detail::set_block_quiet(ctx, target, s);
         detail::play_block_sound(ctx, target, contracts::SoundEvent::block_placed, s, 1.0f, c.player);
         if (!vibration::dampens(s)) vibration::block(ctx, vibration::Event::block_place, target, c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules)
