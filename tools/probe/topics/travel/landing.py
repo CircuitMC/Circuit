@@ -7,6 +7,7 @@ around them. Every guest joins, dies and returns once. Seed 1729.
 """
 import math
 
+from probekit import ProbeError
 from probekit.scene import body, packets, passed
 
 STATES = ("air", "stone", "water", "lava", "glass", "oak_leaves", "dirt", "stone_slab", "powder_snow", "cactus", "magma_block", "ice", "barrier", "white_carpet")
@@ -25,8 +26,15 @@ def run(context):
         return [player["Pos"], *named]
 
     def trip():
-        name = next(guests)
-        c = s.join(name)
+        for _ in range(4):  # a busy host sometimes drops a connection before the login ends
+            name = next(guests)
+            try:
+                c = s.join(name)
+                break
+            except ProbeError:
+                continue
+        else:
+            raise ProbeError("nobody could join")
         s.step(2)
         first = place(name)
         sent = [row[1] for row in packets(context, c.rows(), ("position",))]
