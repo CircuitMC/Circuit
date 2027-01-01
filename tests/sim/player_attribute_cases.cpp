@@ -107,12 +107,13 @@ CIRCUIT_TEST("attribute commands change the bases and modifiers of creatures") {
         require(c.write({target, Key::max_health, Write::modifier_remove, 0, "ev:x"}) == none &&
                 c.write({target, Key::max_health, Write::modifier_remove, 0, "ev:x"}) == modifier_none &&
                 c.write({target, Key::max_health, Write::base_reset}) == none && health() == usual, name + " is as before");
-        require(c.write({target, Key::luck, Write::base_set, 1}) == attribute_none &&
-                c.write({target, Key::tempt_range, Write::base_set, 1}) == (kind == "cow" || kind == "horse" ? none : attribute_none), name);
+        require(c.write({target, Key::luck, Write::base_set, 1}) == attribute_none, name + " has no luck");
+        const auto tempted = c.write({target, Key::tempt_range, Write::base_set, 1});
+        require(tempted == (kind == "cow" || kind == "horse" ? none : attribute_none), std::format("{}: {}", name, static_cast<int>(tempted)));
     }
     Court c(games[0]);
-    c.step({SummonEntity{"minecraft:egg", {6.5, 70, 6.5}, {}}});
-    const auto egg = c.strict->dump().overworld().entities.front();
-    require(c.write({BoundActor{egg.id, egg.uuid.high, egg.uuid.low, level}, Key::scale, Write::base_set, 1}) == attribute_entity, "not alive");
+    c.step({SummonEntity{"minecraft:snowball", {6.5, 70, 6.5}, {}}});
+    const auto ball = c.strict->dump().overworld().entities.front();
+    require(c.write({BoundActor{ball.id, ball.uuid.high, ball.uuid.low, level}, Key::scale, Write::base_set, 1}) == attribute_entity, "not alive");
 }
 } // namespace

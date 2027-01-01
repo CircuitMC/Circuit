@@ -33,12 +33,14 @@ struct Court {
         seed.entity_namespace = circuit::entity::Uuid{161, 83};
         seed.next_entity_id = 1;
         open(seed);
-        std::vector<CommandBody> floor{ticket(11, {0, 0}, 2), SetGameRule{"randomTickSpeed", 0},
+        step({ticket(11, {0, 0}, 2)});
+        std::vector<CommandBody> floor{SetGameRule{"randomTickSpeed", 0},
                                        SetGameRule{"naturalRegeneration", 0}, SetDifficulty{2}, SetGameRule{"doMobSpawning", 0}};
         for (int x = 4; x < 12; ++x) for (int z = 4; z < 12; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
         floor.push_back(PlayerPresence{subject, feet});
         floor.push_back(PlayerMode{subject, 0});
         step(std::move(floor));
+        require(strict->block(level, {4, 63, 4}) == blocks::stone(), "the floor");
     }
     void open(const WorldDump& state) {
         strict = rt::strict_engine_factory()(bundle, 41, options, &state);
@@ -85,6 +87,7 @@ struct Court {
     // A creature with the given type name, as a command or an opened save makes it.
     Entity birth(std::string_view kind, Vec3 at) {
         if (kind == "cow") step({SpawnAnimal{.species = AnimalSpecies::cow, .position = at, .mobile_cow = true}});
+        else if (kind == "chicken") step({SpawnAnimal{.species = AnimalSpecies::chicken, .position = at, .egg_lay_time = 6000, .mobile_livestock = true}});
         else if (kind == "zombie") step({SpawnZombie{.position = at, .persistent = true}});
         else {
             auto state = step();

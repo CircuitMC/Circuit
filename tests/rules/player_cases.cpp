@@ -113,6 +113,9 @@ struct Scene final : test::rules::RuleStub {
     }
     std::int32_t game_rule(std::string_view name) override { return name != off; }
     std::uint8_t difficulty() override { return level; }
+    // Nobody else stands here.
+    std::vector<Presence> presences() override { return {}; }
+    std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override { return {}; }
     std::optional<contracts::Generation> chunk_generation(ChunkPos pos) override {
         if (pos.x != 0 || pos.z != 0) return {};
         return contracts::Generation{1};
@@ -253,7 +256,7 @@ CIRCUIT_TEST("avatar: soft blocks shorten a fall and dripstone makes it worse") 
                             {"slime_block", 20, 20}};
         for (const auto& row : rows) for (const bool far : {false, true}) for (const bool sneaking : {false, true}) {
             Scene s(b);
-            s.blocks[{0, 63, 0}] = s.block_named(row.block);
+            s.blocks[{0, 63, 0}] = row.block == "slime_block" ? blocks::slime() : s.block_named(row.block);
             s.p.fall_distance = far ? 18 : 11;
             require(player::move(s, s.inv, s.p, s.p.position, 90, 0, true, false, {0, sneaking}).has_value() && !s.p.fall_distance, "land");
             require(s.p.living.health == (far ? row.eighteen : row.eleven), std::string(row.block));
@@ -488,12 +491,13 @@ CIRCUIT_TEST("item modifiers change health, falls and burning as recorded") {
             Scene t(b, &gear.data);
             t.inv.slots[45] = gear.one(Attribute::fall_damage_multiplier, f.multiplier);
             t.tick();
-            // The scene takes steps of 0.9 blocks.
-            const double top = 64 + f.blocks;
+            // The scene takes steps of 0.9 blocks. It falls to the recorded
+            // height, because the sum of the steps is rounded up in 1.21.4.
+            const double floor = -60, top = floor + f.blocks;
             t.p.position.y = top;
-            for (double y = top; y > 64;) {
-                y = std::max(64., y - .9);
-                require(t.move({.5, y, .5}, y == 64).has_value(), "step");
+            for (double y = top; y > floor;) {
+                y = std::max(floor, y - .9);
+                require(t.move({.5, y, .5}, y == floor).has_value(), "step");
             }
             require(t.p.living.health == (later ? f.late : f.early), "fall of " + std::to_string(f.blocks) + " by " +
                     std::to_string(f.multiplier) + " left " + std::to_string(t.p.living.health));
