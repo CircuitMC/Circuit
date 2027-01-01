@@ -201,6 +201,75 @@ CIRCUIT_TEST("a live chest minecart loses its window when the entity disappears"
         require(h.selected({h.packet("container_close")}).size() == 1, "the dead cart has no addressable menu");
     }
 }
+
+CIRCUIT_TEST("breaking a frozen minecart releases its player or creature across a column edge") {
+    constexpr PlayerKey guest{7, 11};
+    enum class Seat { player, cow, crossing };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto seat : {Seat::player, Seat::cow, Seat::crossing}) {
+        Host h(game, portal_rules, nullptr, 1, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        const bool person = seat == Seat::player;
+        const bool crossing = seat == Seat::crossing;
+        SummonEntity cart{"minecraft:minecart", {2.5, 0., crossing ? .5 : 2.5}, {}};
+        if (person) h.tick({cart, PlayerPresence{guest, {3.5, 0., 2.5}}});
+        else h.tick({cart, SpawnAnimal{.species = AnimalSpecies::cow, .position = {8.5, 0., 8.5}}});
+        const auto shown = h.selected({h.packet("add_entity")});
+        require(!shown.empty(), "the cart appears first");
+        const auto number = protocol::open_packet(shown.front())->fields.varint().value();
+        const auto world = h.engine->dump();
+        const auto actor = [&](EntityKind kind) {
+            const auto& bodies = world.overworld().entities;
+            const auto it = std::ranges::find(bodies, kind, &Entity::kind);
+            require(it != bodies.end(), "present in the level");
+            return BoundActor{it->id, it->uuid.high, it->uuid.low, level};
+        };
+        const auto hull = actor(EntityKind::minecart);
+        const auto rider = person ? BoundActor{{}, guest.hi, guest.lo, level} : actor(EntityKind::cow);
+        StoredPlacement board{{1, 1, 1}, {1, 1, 1}, 0, false, {}, {}};
+        board.return_only = true;
+        board.operation = WorldOperation{RideAction{rider, hull}};
+        h.tick({board});
+        require(h.engine->entity(level, hull.id)->minecart().ride.read().seats[0].occupied(), "one passenger");
+        h.selected({});
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -1;
+        const auto initial = h.engine->dump();
+        const auto baseline = restore_engine(h.bundle, 7, initial, options);
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        h.input(h.play("interact").varint(number).varint(1).boolean(false).take());
+        h.sessions.process(h.network, h.out, *baseline);
+        const auto commands = h.queue.drain();
+        require(commands.size() == 1 && contracts::get<PlayerCart>(commands.front().body).attack, "creative hit");
+        const auto receipt = h.engine->apply_command_prefix(commands);
+        require(receipt == oracle::oracle_engine_factory()(h.bundle, 7, options, &initial)->apply_command_prefix(commands),
+                "same release and passenger on both engines");
+        const auto release = person ? TraceKind::boat_leave : TraceKind::boat_release;
+        require(std::ranges::count(receipt.events, release, &TraceRecord::kind) == 1 &&
+                std::ranges::count(receipt.events, TraceKind::entity_changed_chunk, &TraceRecord::kind) == crossing,
+                "only the creature at the edge changes columns");
+        auto wrong = receipt;
+        const auto event = crossing ? TraceKind::entity_changed_chunk : release;
+        ++std::ranges::find(wrong.events, event, &TraceRecord::kind)->a;
+        bool refused{};
+        try { h.sessions.commit_prefix(commands, wrong); }
+        catch (const std::logic_error&) { refused = true; }
+        require(refused, "the release must match the cart and the crossing passenger");
+        h.sessions.commit_prefix(commands, receipt);
+        h.sessions.publish(*baseline, h.out);
+        h.out.flush();
+        require(h.selected({h.packet("remove_entities")}).size() == 1, "one removal while frozen");
+        h.engine->advance({});
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        require(!h.engine->entity(level, hull.id) && h.selected({h.packet("remove_entities")}).empty(),
+                "the cart stays gone");
+        if (person) require(!h.engine->player(guest)->avatar->vehicle.value, "the player is free");
+        else require(h.engine->entity(level, rider.id).has_value(), "the cow stays in the world");
+    }
+}
+
 CIRCUIT_TEST("frozen device cart placement reports the correct kind and delays fuel and fuse feedback until motion") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool furnace : {false, true}) {
         Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());

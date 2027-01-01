@@ -342,22 +342,31 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
             !removed.insert(target).second) invalid_cart();
         updates.erase(target);
         events = events.subspan(1);
-        if (boat) {
-            std::set<PlayerKey> riders;
-            std::set<std::uint64_t> creatures;
-            bool stopped{};
-            while (!events.empty() && events.front().kind != entity_spawned) {
-                const auto& e = events.front();
-                if (e.a != hit.a || e.pos != hit.pos) invalid_cart();
-                if (e.kind == boat_paddles && e.b && e.b <= 3 && !e.c && !stopped) stopped = true;
-                else if (e.kind == boat_leave) {
-                    if (PlayerKey{e.b, e.c} == PlayerKey{} || !riders.emplace(e.b, e.c).second) invalid_cart();
-                } else if (e.kind == boat_release) {
-                    if (!e.b || e.c || !creatures.insert(e.b).second) invalid_cart();
-                } else invalid_cart();
-                if (riders.size() + creatures.size() > 2) invalid_cart();
-                events = events.subspan(1);
-            }
+        // A cart puts a creature down beside the track before releasing it.
+        // The landing cell can be in the next column.
+        if (!boat && !events.empty() && events.front().kind == entity_changed_chunk) {
+            const auto& move = events.front();
+            if (events.size() < 2 || events[1].kind != boat_release || events[1].b != move.a ||
+                move.a == hit.a || move.b == move.c || move.b != pack_chunk(chunk_of(hit.pos)) ||
+                move.c != pack_chunk(chunk_of(move.pos)) ||
+                std::abs(std::int64_t{move.pos.x} - hit.pos.x) > 1 ||
+                std::abs(std::int64_t{move.pos.z} - hit.pos.z) > 1) invalid_cart();
+            events = events.subspan(1);
+        }
+        std::set<PlayerKey> riders;
+        std::set<std::uint64_t> creatures;
+        bool stopped{};
+        while (!events.empty() && events.front().kind != entity_spawned) {
+            const auto& e = events.front();
+            if (e.a != hit.a || e.pos != hit.pos) invalid_cart();
+            if (boat && e.kind == boat_paddles && e.b && e.b <= 3 && !e.c && !stopped) stopped = true;
+            else if (e.kind == boat_leave) {
+                if (PlayerKey{e.b, e.c} == PlayerKey{} || !riders.emplace(e.b, e.c).second) invalid_cart();
+            } else if (e.kind == boat_release) {
+                if (!e.b || e.b == hit.a || e.c || !creatures.insert(e.b).second) invalid_cart();
+            } else invalid_cart();
+            if (riders.size() + creatures.size() > (boat ? 2U : 1U)) invalid_cart();
+            events = events.subspan(1);
         }
         if (!events.empty()) spawn(Kind::item);
         if (!events.empty()) invalid_cart();
