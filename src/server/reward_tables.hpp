@@ -12,6 +12,12 @@ namespace circuit::server {
 void compile_reward_tables(gameplay::GameData&, const data::DataPacks&, const protocol::ContentTables&,
                            const protocol::ComponentCodec&, const protocol::ComponentContext&);
 
+// A loot table that is no file of a pack. None when a part of it is not
+// supported or not valid.
+[[nodiscard]] std::shared_ptr<const gameplay::RewardTable> compile_loot_table(
+    const auth::Json&, const gameplay::GameData&, const data::DataPacks&, const protocol::ContentTables&,
+    const protocol::ComponentCodec&, const protocol::ComponentContext&);
+
 // An item modifier: a function or a list of functions. No program when a
 // part of it is not supported or not valid.
 [[nodiscard]] std::shared_ptr<const gameplay::ItemModifier> compile_item_modifier(

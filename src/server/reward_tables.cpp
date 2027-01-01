@@ -232,6 +232,20 @@ std::expected<void, std::string> check_files(data::DataPacks& packs, const GameD
 }
 } // namespace rewards
 
+std::shared_ptr<const gameplay::RewardTable> compile_loot_table(
+    const auth::Json& node, const gameplay::GameData& game, const data::DataPacks& packs,
+    const protocol::ContentTables& tables, const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {
+    rewards::Compiler compiler{packs, tables, codec, context, game};
+    compiler.remaining = 32768;
+    try {
+        return compiler.table(node, 0);
+    } catch (const rewards::Unavailable&) {
+        return {};
+    } catch (const std::logic_error&) {
+        return {};
+    }
+}
+
 void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& packs,
                            const protocol::ContentTables& tables, const protocol::ComponentCodec& codec,
                            const protocol::ComponentContext& context) {

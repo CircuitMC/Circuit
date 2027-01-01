@@ -1028,6 +1028,7 @@ struct SpawnPointLine {
 struct LootLine {
     LootGrant::Mode mode;
     std::string player{}, table{};
+    std::shared_ptr<const auth::Json> own{}; // The table itself in place of its name.
     std::array<std::string, 3> axes{};
     std::optional<Position> mine{};
     std::uint16_t first{};
@@ -1597,7 +1598,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 if (ec != std::errc{} || stop != end || *line.count > StoredPlacement::max_cells)
                     return std::unexpected("invalid loot slot count");
             }
-            if (args.size() != next + 2) return std::unexpected("expected a named loot table");
+            if (args.size() < next + 2) return std::unexpected("expected a loot table");
         } else if ((args[1] == "spawn" || args[1] == "insert") && args.size() >= 7) {
             line.mode = args[1] == "spawn" ? Mode::spawn : Mode::insert;
             for (unsigned i = 0; i < 3; ++i) line.axes[i] = args[i + 2];
@@ -1613,13 +1614,12 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (args[next++] != "loot") return std::unexpected("expected a loot table source");
         auto id = args[next];
         if (id.starts_with('{')) {
-            if (line.mode == Mode::replace_entity) return std::unexpected("expected a named loot table");
-            auto literal = storage_literal(text.substr(id.data() - text.data()), bundle.protocol == 772);
-            const auto* pools = literal ? literal->find("pools") : nullptr;
-            if (!literal || literal->type() != protocol::nbt::TagType::compound ||
-                (!literal->keys().empty() && (literal->keys().size() != 1 || !pools ||
-                 pools->type() != protocol::nbt::TagType::list || !pools->items().empty())))
-                return std::unexpected("expected a known table or an empty inline table");
+            auto own = inline_predicate(text, static_cast<std::size_t>(id.data() - text.data()), bundle.protocol == 772);
+            if (!own || own->second != text.size()) return std::unexpected("expected a loot table");
+            const auto* pools = own->first.find("pools");
+            if (line.mode == Mode::replace_entity || (!own->first.members().empty() && (own->first.members().size() != 1 || !pools ||
+                pools->kind() != auth::Json::Kind::array || !pools->items().empty())))
+                line.own = std::make_shared<const auth::Json>(std::move(own->first));
         } else {
             if (id.starts_with(':')) id.remove_prefix(1);
             line.table = id.contains(':') ? std::string(id) : "minecraft:" + std::string(id);
@@ -5287,6 +5287,20 @@ struct Plan {
                                                          frame.entity->uuid.low, frame.entity->dimension};
             else if (actor) grant.executor = BoundActor{{}, actor->key.hi, actor->key.lo, actor->dimension};
         } else if (actor && !frame.entity) grant.source = actor->key;
+        if (line.own) {
+            if (!source.live) {
+                if (source.item_error) source.item_error->live = true;
+                return std::unexpected("This loot table needs the running world.");
+            }
+            static const data::DataPacks none;
+            if (!source.inventory_data || !source.summon_wire) return std::unexpected("Loot needs the data of the world.");
+            auto table = compile_loot_table(*line.own, *source.inventory_data, source.packs ? *source.packs : none,
+                                            *protocol::ContentTables::for_protocol(source.bundle.protocol),
+                                            *protocol::ComponentCodec::for_protocol(source.bundle.schema.component_schema),
+                                            source.summon_wire->component_context());
+            if (!table) return std::unexpected("Circuit cannot use this loot table.");
+            grant.own = std::move(table);
+        }
         if (!line.table.empty()) {
             if (!source.inventory_data || !source.inventory_data->reward_tables.contains(line.table))
                 return std::unexpected("Unknown loot table.");

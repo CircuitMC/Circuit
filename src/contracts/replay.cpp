@@ -1065,6 +1065,7 @@ bool decode_resident(Reader& r, Command& c, bool infected) {
 }
 
 void encode_grant(Writer& w, const LootGrant& body) {
+    if (body.own) throw std::logic_error("a loot table of a running command in a log");
     w.player(body.source);
     w.put(static_cast<std::uint8_t>(body.mode));
     w.put(static_cast<std::uint16_t>(body.tables.size()));
@@ -1102,6 +1103,7 @@ bool decode_grant(Reader& r, LootGrant& grant, bool framed) {
 
 // Tag 325. Only the recorded source/destination pairs have encodings.
 void encode_loot_request(Writer& w, const LootGrant& grant) {
+    if (grant.own) throw std::logic_error("a loot table of a running command in a log");
     w.put(static_cast<std::uint8_t>(grant.executor.has_value()));
     if (grant.executor) w.actor(*grant.executor);
     w.put(static_cast<std::uint8_t>(grant.mine.has_value()));

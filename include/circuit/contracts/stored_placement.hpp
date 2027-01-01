@@ -140,6 +140,9 @@ struct LootGrant {
     std::optional<BoundActor> executor{};
     std::optional<Mine> mine{};
     std::optional<Slots> slots{};
+    // A table spelled out in the command instead of a name. Only a line that
+    // the world runs itself has one: no log and no save can hold it.
+    std::shared_ptr<const void> own{};
 
     [[nodiscard]] bool extended() const noexcept { return mine || slots; }
     [[nodiscard]] bool valid_request() const noexcept;
