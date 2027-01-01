@@ -366,6 +366,8 @@ struct Yard {
             for (const std::string held : {"NoAI:1b", "NoGravity:1b", "Silent:1b"}) {
                 // A suspended stand does not tread on a plate placed at its feet.
                 if (kind == "armor_stand" && held == "NoGravity:1b") continue;
+                // With its weight a falling block would land in the grass and replace it.
+                if (kind == "falling_block" && held == "NoGravity:1b") continue;
                 for (const auto& text : {held + ",", "," + held, held})
                     if (const auto cut = rest.find(text); cut != std::string::npos) rest.erase(cut, text.size());
             }

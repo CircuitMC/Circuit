@@ -14,11 +14,11 @@ from probekit.end import prepare
 def run(context):
     server = context.server
     watch = encounter.Watch(context)
-    entry = {}
-    context.case("first entry", lambda: entry.setdefault("fight", end.enter(watch)))
+    context.case("first entry", lambda: end.enter(watch))
 
     def hit():
-        server.setup(f"?damage {end.BOSS} 40 player_attack by alice")
+        if server.kind == "official":
+            server.setup(f"damage {end.BOSS} 40 player_attack by alice")
         end.arrow(watch, 4)
         result = {"healing": watch.take(180)}
         server.setup(f"execute at {end.BOSS} run damage @e[type=end_crystal,sort=nearest,limit=1] 1 player_attack by alice")
@@ -44,11 +44,8 @@ def run(context):
                              f"execute at {end.BOSS} run tp alice ~ ~1 ~2")
                 view = watch.take(0)
                 result.append(view)
-                seen = [v["entityId"] for part in entry.get("fight", {}).get("entry", []) + result
-                        for _, k, v in part["views"]["alice"]["events"]
-                        if k == "spawn_entity" and v["type"] == "ender_dragon"]
-                if seen:
-                    watch.players["alice"].send("use_entity", target=seen[-1] + 3, mouse=1, sneaking=False)
+                if target := watch.latest.get("ender_dragon"):
+                    watch.players["alice"].send("use_entity", target=target + 3, mouse=1, sneaking=False)
             if interval["frames"][-1].get("area_effect_cloud"):
                 server.setup("item replace entity bob weapon.mainhand with glass_bottle",
                              "execute at @e[type=area_effect_cloud,limit=1] run tp bob ~ ~ ~")

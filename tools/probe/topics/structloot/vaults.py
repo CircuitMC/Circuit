@@ -13,6 +13,7 @@ from probekit.scene import body, check, drops, packets, passed, restart
 from probekit.stage import Stage
 
 AT = "160 -60 2"
+KEPT = "150 -60 -12"  # a copy of the generated vault, out of reach of the players
 
 
 def find(s):
@@ -44,7 +45,7 @@ def find(s):
         source = " ".join(map(str, lo))
         if not passed(s.ask(f"execute if block {source} vault[ominous=true]")):
             raise ProbeError(f"lost generated vault at {source}")
-        return {"placed": placed, "at": source, "block": contents(s, *lo)}
+        return {"placed": placed, "at": source, "source": lo, "block": contents(s, *lo)}
     raise ProbeError(f"no ominous vault in the trial chamber search volume: {placed}")
 
 
@@ -58,6 +59,9 @@ def run(context):
         return origin
     context.case("generated source", locate)
     s.load(144, -16, 191, 31)
+    if origin:
+        s.load(origin["source"][0], origin["source"][2], origin["source"][0], origin["source"][2])
+        s.setup(f"clone {origin['at']} {origin['at']} {KEPT}")
     s.setup("fill 156 -61 -1 165 -61 6 stone", "?fill 156 -60 -1 165 -54 6 air")
     stage = Stage(context, "alice", "bob")
 
@@ -69,8 +73,7 @@ def run(context):
                 "tp alice 160.5 -60 0.5", "tp bob 161.5 -60 0.5", "?clear alice", "?clear bob",
                 "?kill @e[type=item]", f"?setblock {AT} air")
         if source:
-            x = origin["at"]
-            s.setup(f"clone {x} {x} {AT}")
+            s.setup(f"clone {KEPT} {KEPT} {AT}")
         else:
             s.setup(f"setblock {AT} vault[ominous=true]")
         s.step(30)

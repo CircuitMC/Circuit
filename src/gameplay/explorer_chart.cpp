@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "explorer_chart.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/sequence_hash.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -72,7 +74,24 @@ void LootCharts::bind(RewardContext& environment, RuleContext& ctx, BlockPos ori
     };
 }
 
+std::vector<contracts::ItemStack> LootCharts::open(RuleContext& ctx, const DeferredLoot& loot, std::size_t capacity,
+                                                   const RewardContext& environment, const RandomSequence* after) {
+    if (loot.seed) return bonus_contents(ctx.data(), loot, capacity, &environment);
+    shared_ = Shared{shared_sequence(ctx.data(), loot), {}, {ctx.preview_level_random(), {}}};
+    if (!shared_->key.empty()) {
+        shared_->hash = sequence_id_hash(shared_->key);
+        shared_->next.named = after ? *after : ctx.preview_random_sequence(shared_->key, shared_->hash);
+    }
+    return reward_contents(ctx.data(), loot, capacity, shared_->next, &environment);
+}
+
 void LootCharts::publish(RuleContext& ctx) const {
+    if (shared_) {
+        const auto& [key, hash, next] = *shared_;
+        if (next.named) ctx.random_sequence(key, hash) = *next.named;
+        else if (next.level.draws() != ctx.preview_level_random().draws())
+            ctx.random_draws([&](LevelRandom& stream) { stream = next.level; return true; });
+    }
     for (const auto& [id, pos] : sites_) {
         if (std::int64_t{ctx.last_map_id()} + 1 != id) throw std::logic_error("stale treasure chart plan");
         MapData map;

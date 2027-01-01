@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
+#include "rider_stack.hpp"
 #include "entity_travel.hpp"
 #include "entity_turn.hpp"
 #include "mount.hpp"
@@ -39,15 +40,11 @@ OperationFault admission(RuleContext& ctx, std::span<const LoadedEntity> party) 
         if (const auto fault = admission(ctx, body); fault != OperationFault::none) return fault;
         if (!ctx.can_refer(body)) return OperationFault::unsupported;
         if (!i) continue;
-        // Seats are taken in the order of the data. What rides carries
-        // nobody itself.
+        // Seats are taken in the order of the data.
         const auto hull = party[i].vehicle;
         std::size_t before{};
         for (std::size_t j = 1; j < i; ++j) before += party[j].vehicle == hull;
-        const auto& carrier = party[hull].body;
-        const bool fits = !hull && (carrier.is_vehicle() ? detail::boats::seats_another(carrier, body, before) :
-            !before && detail::mounts::valid_jockey(carrier, body) && detail::mounts::adult(carrier));
-        if (!fits) return OperationFault::unsupported;
+        if (!detail::stacks::carries(party[hull].body) || before >= RiderList::most) return OperationFault::unsupported;
     }
     return OperationFault::none;
 }

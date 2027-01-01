@@ -329,11 +329,19 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         Play s(version);
         const auto a = s.join(1, "alice"), b = s.join(2, "bob");
         const auto poll = [&] { s.take(); s.out.flush(); };
+        // A single long turn would count as one second.
+        const auto pass = [&](std::chrono::milliseconds time) {
+            for (; time > 500ms; time -= 500ms) {
+                s.now += 500ms;
+                poll();
+            }
+            s.now += time;
+        };
         const auto reply = [&](ConnId id, std::int64_t value) { s.network.receive(id, s.play("keep_alive").i64(value).take()); };
         poll();
         s.packets(a);
         s.packets(b);
-        s.now += 14999ms;
+        pass(14999ms);
         poll();
         require(s.packets(a).empty(), "no early ping");
         s.now += 1ms;
@@ -342,7 +350,7 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
                 "per-connection challenge");
         reply(a, 1);
         poll();
-        s.now += 14999ms;
+        pass(14999ms);
         poll();
         require(s.sessions.find(b) && s.packets(a).empty(), "one millisecond is left");
         s.now += 1ms;
@@ -354,7 +362,7 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         poll();
         reply(a, 3);
         poll();
-        s.now += 15s;
+        pass(15s);
         poll();
         reply(c, 4);
         poll();
@@ -363,10 +371,10 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         const auto fresh = s.join(1, "alice");
         poll();
         require(fresh.slot == a.slot && fresh.generation > a.generation, "reuse");
-        s.now += 15s;
+        pass(15s);
         poll();
         reply(fresh, 5);
-        s.now += 15s;
+        pass(15s);
         poll();
         require(!s.sessions.find(fresh) && s.engine->time() == 0, "old challenge cannot keep replacement alive while frozen");
     }

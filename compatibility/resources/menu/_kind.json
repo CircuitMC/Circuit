@@ -1,0 +1,13 @@
+{
+  "defaults": {
+    "impl": "missing",
+    "evidence": "none",
+    "note": "A row counts the window opening with its slots and properties. Chest sizes other than three and six rows are opened by nothing in the game."
+  },
+  "classification": [
+    [
+      "V25",
+      ".*"
+    ]
+  ]
+}

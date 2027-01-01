@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "reinforcements.hpp"
+#include <circuit/contracts/game_mode.hpp>
 #include "criteria.hpp"
 #include "animal_attacker.hpp"
 #include "animal_environment.hpp"
@@ -230,7 +232,10 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{})
             announce(ctx, old->position, cause, source);
         const bool fresh = !hurting(*old);
+        // The wound below makes one with a target call help.
+        const bool calls = old->zombie_family() && source.actor.id != entity::Uuid{} && !old->undead().activity.hunting();
         const auto before = health(*old);
+        const auto aim = detail::aim_of(*old);
         const auto feet = old->position;
         const auto victim = detail::criteria::describe(*old);
         if (source.actor.human) remember_player(ctx, *ctx.entity(id), {source.actor.id.high, source.actor.id.low});
@@ -243,6 +248,12 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
             detail::targets::provoke(ctx, *live, *culprit);
         if (fresh && push && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
+        if (calls && health(*live) < before) {
+            const auto* human = source.actor.human ? ctx.peek_player(killer) : nullptr;
+            const bool prey = human && !source.dead_player && (!human->avatar || survival_like(human->avatar->game_mode));
+            detail::call_reinforcements(ctx, id, true, aim, prey ? killer : PlayerKey{});
+            live = ctx.entity(id);
+        }
         if (!source.actor.human || before <= 0) return;
         const bool lethal = health(*live) <= 0;
         if (source.dead_player) {

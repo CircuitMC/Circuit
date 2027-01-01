@@ -57,6 +57,8 @@ def parser():
     run.add_argument("--modules", default=os.environ.get("CIRCUIT_PROBE_NODE_MODULES"),
                      help="node_modules with minecraft-protocol, for probes with a client (CIRCUIT_PROBE_NODE_MODULES)")
     run.add_argument("--retries", type=int, default=2, help="further attempts of a failed run")
+    run.add_argument("--turns", action="store_true",
+                     help="let a frozen Circuit run the ticks it needs to take a client's input and to answer")
     run.add_argument("--keep", action="store_true", help="keep worlds and logs of the runs")
     against = commands.add_parser("compare", parents=[common, select])
     against.add_argument("--between", nargs=2, metavar=("A", "B"))
@@ -102,7 +104,7 @@ def settings(arguments):
     work = Path(arguments.work or tempfile.mkdtemp(prefix="circuit-probe-"))
     return runner.Settings(arguments.recordings, work, jars, getattr(arguments, "modules", None),
                            java=arguments.java, memory=arguments.memory, port=arguments.port,
-                           keep=getattr(arguments, "keep", False)), not arguments.work
+                           keep=getattr(arguments, "keep", False), turns=getattr(arguments, "turns", False)), not arguments.work
 
 
 def command_list(arguments):

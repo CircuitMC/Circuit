@@ -543,7 +543,7 @@ CIRCUIT_TEST("persistent view waits for the movement verdict before reach checks
         h.input(h.play("use_item_on").varint(0).position({8, -1, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
                      .boolean(false).boolean(false).varint(8).take());
         h.tick();
-        require(h.engine->block(level, {8, 0, 2}) == blocks::air(), "a second move cannot clear the admission barrier");
+        require(h.engine->block(level, {8, 0, 2}) != blocks::air(), "both ends of the moves reach the block");
         h.move(20.5);
         h.tick();
         const auto correction = h.selected({h.packet("player_position")});

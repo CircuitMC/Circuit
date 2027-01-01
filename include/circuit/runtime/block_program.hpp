@@ -119,7 +119,16 @@ struct BlockSource {
     bool server{};
     // A player who runs the command, or none.
     contracts::PlayerKey player{};
+    // It runs before the clock steps and sees the game time of the last tick.
+    bool early{};
 };
 
-using BlockInterpreter = std::function<gameplay::command_cell::Reply(BlockSource&, const contracts::CommandMemory&)>;
+// Runs one command line. It also knows the members of the two function tags
+// that the server calls by itself: #minecraft:load when the levels start and
+// after a reload, #minecraft:tick in every tick. A tag with a member that did
+// not load has none.
+struct BlockInterpreter : std::function<gameplay::command_cell::Reply(BlockSource&, const contracts::CommandMemory&)> {
+    using function::function;
+    std::vector<std::string> on_load{}, on_tick{};
+};
 } // namespace circuit::runtime

@@ -2,6 +2,7 @@
 #include "boat.hpp"
 #include "mount.hpp"
 #include "player_spawn.hpp"
+#include "rider_stack.hpp"
 #include "world_operation.hpp"
 
 namespace circuit::gameplay::operation {
@@ -40,10 +41,13 @@ Planned ride(RuleContext& ctx, const RideAction& op) {
     if (user && (user->avatar->game_mode == 3 || user->avatar->living.dead || user->avatar->awaiting_credits))
         return refused(OperationFault::unsupported);
     auto board = [&]() -> detail::boats::Plan {
+        detail::boats::Plan own = std::unexpected(ErrorCode::unsupported);
         if (vehicle->is_vehicle())
-            return user ? detail::boats::seat_user(ctx, target.id, key) : detail::boats::seat_creature(ctx, target.id, op.rider.id);
-        if (user && detail::mounts::rideable(vehicle->kind)) return detail::mounts::board(ctx, *vehicle, key);
-        return std::unexpected(ErrorCode::unsupported);
+            own = user ? detail::boats::seat_user(ctx, target.id, key) : detail::boats::seat_creature(ctx, target.id, op.rider.id);
+        else if (user && detail::mounts::rideable(vehicle->kind)) own = detail::mounts::board(ctx, *vehicle, key);
+        if (own) return own;
+        // Anything else sits down all the same, without control over it.
+        return user ? detail::stacks::mount(ctx, target.id, key) : detail::stacks::mount(ctx, target.id, op.rider.id);
     }();
     if (!board) return refused(OperationFault::unsupported);
     Plan plan{true, 1};

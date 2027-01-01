@@ -1,0 +1,13 @@
+{
+  "defaults": {
+    "impl": "partial",
+    "evidence": "none",
+    "note": "The server compiles every table of the built-in pack (content_tests: official loot inventory). Recorded contents are linked per table."
+  },
+  "classification": [
+    [
+      "V25",
+      ".*"
+    ]
+  ]
+}

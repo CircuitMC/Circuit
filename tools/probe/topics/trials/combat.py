@@ -21,12 +21,12 @@ def run(context):
     watch = encounter.Watch(context)
     alice = watch.players["alice"]
     server.setup("gamemode spectator bob", "tp bob 12.5 -59 10.5", "time set midnight",
-                 "attribute alice max_health base set 200")
+                 encounter.robust(server, "alice", 200))
     owner = encounter.uuid(server, "alice")
 
     def reset():
         watch.clear("?fill 0 -60 0 16 -53 16 air", "?clear alice", "?effect clear alice",
-                    "effect give alice instant_health 1 9", "tp alice 8.5 -60 14.5 180 0",
+                    "?effect give alice instant_health 1 9", "tp alice 8.5 -60 14.5 180 0",
                     "setblock 7 -60 9 oak_door[half=lower]", "?setblock 7 -59 9 oak_door[half=upper]",
                     "setblock 9 -60 8 stone_button[face=floor]")
 
@@ -79,7 +79,7 @@ def run(context):
         result = {}
         for label in ("first", "returned"):
             result[label] = watch.take(4)
-            target = next((v["entityId"] for _, k, v in result[label]["views"]["alice"]["events"]
+            target = next((v["entityId"] for _, k, v, *_ in result[label]["views"]["alice"]["events"]
                            if k == "spawn_entity" and v["type"] == "bogged"), None)
             if target is None:
                 raise encounter.ProbeError("no archer in view")
@@ -87,6 +87,10 @@ def run(context):
             result[label + " shear"] = watch.take(12)
             if label == "first":
                 watch.restart()
+                # The client takes in the archer while it joins. Going away and coming back shows its number.
+                server.setup("tp alice 300 -60 6.5")
+                watch.take(4)
+                server.setup("tp alice 8.5 -60 6.5 180 0")
         return result
 
     context.case("shears across restart", shear)
