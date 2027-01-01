@@ -61,6 +61,30 @@ CIRCUIT_TEST("team-only boards retain one owner per member and selectors disting
     }
 }
 
+CIRCUIT_TEST("team joins reserve enough membership slots for the entire selector") {
+    Scoreboard::Image image;
+    auto& members = image.teams["red"].members;
+    image.teams["blue"].display.text = "Blue";
+    for (std::size_t i = 0; i < Scoreboard::max_scores - 2; ++i) members.emplace(std::to_string(i));
+    auto board = Scoreboard::restore(image).value();
+    const auto& bundle = **contracts::BundleRegistry::select_for_replay("java-1.21.8", contracts::portal_rules);
+    const std::array online{CommandPlayer{{1, 1}, "alice", {}, 0}, CommandPlayer{{1, 2}, "bob", {}, 0}};
+    const auto group = [&](std::string_view text) {
+        return std::get<ScoreWrites>(roster_team(text, bundle, online, {}, &board).value());
+    };
+    const auto join = group("team join blue @a");
+    require(fits_score_group(board, join, 0) && !fits_score_group(board, join, 1), "reserve pending writes");
+    require(board.apply(group("team join red carol").entries.front()) && !fits_score_group(board, join, 0),
+            "one free slot cannot admit two new members");
+    require(board.apply(group("team join red alice").entries.front()) && !fits_score_group(board, join, 0),
+            "one move and one new member still need one slot");
+    require(board.apply(group("team leave carol").entries.front()) && fits_score_group(board, join, 0),
+            "only the new member needs a slot");
+    for (const auto& entry : join.entries) require(board.apply(entry).has_value(), "apply the entire join");
+    require(fits_score_group(board, group("team join red @a"), 0) &&
+            fits_score_group(board, group("team leave @a"), UINT64_MAX), "moves and leaves at capacity");
+}
+
 CIRCUIT_TEST("team packets use protocol-specific visibility, collision, reset color and membership modes") {
     for (const auto protocol : {769, 772}) {
         const ScoreWire wire(protocol);

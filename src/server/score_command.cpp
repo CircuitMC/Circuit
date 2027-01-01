@@ -7,6 +7,7 @@
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <charconv>
+#include <set>
 #include <utility>
 
 namespace circuit::server {
@@ -355,10 +356,23 @@ std::expected<ScoreBatch, ScoreError> parse_score_batch(Text command, ScoreSourc
 bool fits_score_group(const Scoreboard& board, const ScoreWrites& writes, std::uint64_t pending) {
     const auto& group = writes.entries;
     if (group.empty() || !writes.sources || group.size() % writes.sources) return false;
-    if (std::holds_alternative<contracts::TeamWrite>(group.front().write))
-        return writes.sources == 1 && std::ranges::all_of(group, [](const auto& entry) {
-            return std::holds_alternative<contracts::TeamWrite>(entry.write);
-        });
+    if (const auto* team = std::get_if<contracts::TeamWrite>(&group.front().write)) {
+        if (writes.sources != 1 || !std::ranges::all_of(group, [&](const auto& entry) {
+            const auto* op = std::get_if<contracts::TeamWrite>(&entry.write);
+            return op && op->action == team->action && op->team == team->team;
+        })) return false;
+        if (group.size() == 1 || team->action != contracts::TeamWrite::Action::join) return true;
+        // Membership has its own budget. A move reuses the old slot.
+        const auto room = Scoreboard::max_scores - board.member_count();
+        if (room >= group.size() && pending <= room - group.size()) return true;
+        if (pending) return false;
+        std::set<Text> missing;
+        for (const auto& entry : group) {
+            const auto& member = std::get<contracts::TeamWrite>(entry.write).member;
+            if (board.membership(member).empty()) missing.insert(member);
+        }
+        return missing.size() <= room;
+    }
     if (group.size() == 1 || std::holds_alternative<Mutation::Reset>(group.front().write)) return true;
     // A prior operation may have created two entries even on failure.
     // Include uncommitted entries after a frozen queue drains.
