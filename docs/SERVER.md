@@ -80,7 +80,7 @@ On both releases the first-day test starts a fresh world at seed `20261223` and 
 The later checks start from separate small saves with the materials, creatures or workstations for that activity. They cover mining and smelting, armor and a shield, buckets, sleep, wheat and bread, breeding, fishing, a zombie spawner, enchanting, repairs, a Nether crossing, a trade, riding and recovery of dropped tools. Each uses survival client packets and checks the inventory again after reloading. This leaves some gaps for a player starting empty-handed.
 
 - The farm uses bone meal. The checks do not time a crop grown by random ticks alone. Fishing still lacks the full approach trail before a bite.
-- Nearby hostile mobs do not yet prevent sleep. A successful night in a sheltered bed does not establish that a nearby cave is safe.
+- Monsters near a bed keep players out of it, through walls and floors too. Light up the caves below a bedroom.
 - The spawner, farmer with a trade, obsidian frame, boat and tame saddled horse are already present in their respective saves. Finding all of them in one generated world remains untested. The periodic passive spawning pass skips horses and donkeys.
 - The death check follows the dropped items to recover them. Their precise landing spots after a fatal fall have not been verified against either release.
 
@@ -1428,7 +1428,7 @@ In the Nether, use glowstone to add up to four charges to a respawn anchor. Use 
 
 Using a bed outside the Overworld or triggering a charged anchor outside the Nether causes an explosion. It injures players and creatures and starts fires. A wall can stop the push while leaving some damage. Water directly above the anchor or a neighboring water source can protect the surrounding blocks. Side flows also protect them when they contain at least two units of water and the block below that flow contains no water. Players in range can still take damage.
 
-Bed safety does not yet account for nearby hostile mobs. Exact ignition patterns, flying-player impulses and the full range of possible stand-up collisions still need verification. Keep a backup before trying v15 in an existing world.
+Exact ignition patterns, flying-player impulses and the full range of possible stand-up collisions still need verification. Keep a backup before trying v15 in an existing world.
 
 For a new v14 world, pass **both** `--player-rules` and `--entity-namespace` to select v14 and checkpoint format 55. Generate a namespace once for each world. In this example, replace the sample UUID with your own. Keep both options unchanged on every restart. The three rule sets use distinct save histories, so changing these flags cannot upgrade a save.
 

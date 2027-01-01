@@ -57,6 +57,9 @@ def run(context):
             "covered": [((2, 75, 0), stone), ((2, 76, 0), stone), ((-2, 70, 0), stone)],
             "two of air above": [((2, 75, 0), stone), ((2, 78, 0), "bedrock"), ((-2, 70, 0), stone)]}.items():
         context.case(name, lambda: landing(blocks))
+    for lid in ("bedrock", "stone_slab[type=bottom]", "white_carpet", "water", "short_grass", "oak_fence", "end_gateway"):
+        for h in (76, 77, 78):
+            context.case(f"{lid} at {h} over 75", lambda: landing([((2, 75, 0), stone), ((2, h, 0), lid), ((-2, 70, 0), stone)]))
     for block in ("bedrock", "obsidian", "glass", "oak_leaves", "stone_slab[type=bottom]", "stone_slab[type=top]", "water", "lava", "white_carpet",
                   "oak_fence", "chorus_plant", "chest", "ice", "magma_block", "cobweb", "end_gateway", "iron_bars", "snow[layers=8]", "farmland", "soul_sand"):
         context.case(f"on {block}", lambda: landing([((2, 75, 0), block), ((-2, 70, 0), stone)]))
