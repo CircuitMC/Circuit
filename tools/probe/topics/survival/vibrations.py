@@ -135,9 +135,9 @@ def run(context):
     # entities
     def on_entity(name, kind, item=None, tags="", at="10.5 -60 9.5", mouse=0, wait=1.2):
         def body():
-            # Nobody survives a crystal otherwise, and in water it breaks no sensor.
+            # Nobody survives a creeper or a crystal otherwise, and in water it breaks no sensor.
             scene(*(["effect give alice resistance 60 4 true", "fill 9 -60 8 11 -60 10 glass", "setblock 10 -60 9 water"]
-                    if kind == "end_crystal" else []))
+                    if kind == "end_crystal" else ["effect give alice resistance 60 4 true"] if kind == "creeper" else []))
             target = entity(kind, at, tags)
             if item:
                 s.hold(item)

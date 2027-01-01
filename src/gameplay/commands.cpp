@@ -3238,6 +3238,7 @@ std::optional<Worn> dressing(RuleContext& ctx, const contracts::Command& command
     contracts::PlayerKey player{};
     if (const auto* click = contracts::get_if<contracts::ContainerClick>(&command.body)) player = click->player;
     else if (const auto* set = contracts::get_if<contracts::SetPlayerSlot>(&command.body)) player = set->player;
+    else if (const auto* use = contracts::get_if<contracts::PlayerUseItem>(&command.body)) player = use->player;
     const auto* inv = player == contracts::PlayerKey{} ? nullptr : ctx.peek_player(player);
     if (!inv || !inv->avatar) return {};
     return Worn{player, worn_items(*inv)};
