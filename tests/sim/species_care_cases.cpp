@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "species_scene.hpp"
+#include <circuit/gameplay/living.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -66,6 +67,41 @@ CIRCUIT_TEST("a fatal cookie credits the player who fed the parrot once") {
         const auto again = s.step({use});
         require(!fact(s, "minecraft:player_killed_entity") &&
                 again.players.front().slots[36] == ItemStack{items::cookie, 3}, "no second kill during death");
+    }
+}
+
+CIRCUIT_TEST("axolotl help caps the bonus and keeps stronger regeneration on top") {
+    for (const auto game : games) for (const auto before : {effects::Level{0, 100}, {0, 2380}, {2, 100}, {0, INT32_MAX}}) {
+        Scene s(game);
+        s.step({place({56, 64, 10}, blocks::water_source()), place({56, 64, 11}, blocks::water_source())});
+        auto state = s.with_player();
+        auto& life = state.players.front().avatar->living;
+        const auto regen = effects::id("regeneration").value();
+        require(living::give(life, regen, before), "the helper already has regeneration");
+        if (!before.amplifier && before.duration == 100)
+            require(living::give(life, effects::id("mining_fatigue").value(), {1, 2000}), "mining fatigue");
+        // Start between the fatal hit and the hunter's turn (progress/event_facts).
+        auto& fish = put(state, EntityKind::tropical_fish, {56.5, 64., 11.5}, 4411, true);
+        fish.fish().health = 0;
+        require(fish.set_animal_attacker({.owner = visitor, .player = true, .mob = true,
+                                         .live_769 = s.bundle.protocol == 769}), "the player just killed the fish");
+        const auto prey = fish.uuid;
+        put(state, EntityKind::axolotl, {56.5, 64., 10.5}).mob().victim = prey;
+        s.save(state);
+        const auto after = s.step();
+        const auto& active = after.players.front().avatar->living.effects;
+        require(active.size() == 1 && active.front().id == regen, "only regeneration remains");
+        const auto& levels = active.front().levels;
+        require(levels.front().amplifier == before.amplifier, "keep the stronger level");
+        if (before.amplifier)
+            require(levels.size() == 2 && !levels.back().amplifier &&
+                    levels.back().duration == levels.front().duration + 100, "a longer hidden level");
+        else {
+            const int expected = before.duration == INT32_MAX ? INT32_MAX : before.duration == 2380 ? 2400 : 200;
+            require(levels.front().duration >= expected - 1 && levels.front().duration <= expected,
+                    "extend by five seconds up to two minutes without shortening an existing effect");
+        }
+        s.save(after);
     }
 }
 } // namespace
