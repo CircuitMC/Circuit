@@ -98,13 +98,16 @@ void bodies(const std::string& name, bool modern) {
             const auto given = value(std::string_view(command).substr(static_cast<std::size_t>(words[4].data() - command.data())));
             auto next = body ? loader.edit(bundle, {{{7}, 3, 4, contracts::DimensionId::overworld}, network(given)}, *body, origin)
                              : std::unexpected(gameplay::OperationFault::missing);
-            if (next) *body = std::move(*next);
+            if (next) *body = std::move(next->body);
             else got = "refused";
         } else if (words[1] == "get") {
             const auto* body = tagged(words[3]);
             const auto root = body ? read(*body, words[4]) : std::nullopt;
             const auto* field = root ? root->find(words[4]) : nullptr;
-            const auto official = value(line.substr(2), true); // the recorder writes lists of mixed kinds
+            // The recorder writes lists of mixed kinds and the empty names of the network form.
+            auto said = line.substr(2);
+            for (std::size_t from = 0; (from = said.find("{\"\":", from)) != said.npos;) said.replace(from, 4, "{text:");
+            const auto official = value(said, true);
             const bool there = stored.starts_with('1');
             std::optional<Tag> wanted;
             if (there) wanted = value(plain(official.find("with")->items().at(1)));

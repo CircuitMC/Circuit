@@ -300,6 +300,13 @@ struct Loader {
             if (const auto* normal = base->find(field)) saved.set(field, *normal);
             else saved = without(saved, field);
         }
+        if (const auto* tags = saved.find("Tags"); tags && tags->type() == TagType::list) {
+            auto names = Tag::list(TagType::string); // each name once, and nothing but names
+            for (const auto& name : tags->items())
+                if (name.type() == TagType::string && std::ranges::find(names.items(), name) == names.items().end() &&
+                    names.items().size() < 1024) names.push(name);
+            saved.set("Tags", std::move(names));
+        }
         if (id == "minecraft:falling_block")
             if (const auto* block = saved.find("BlockState"); block && !enderman_data::carried(bundle.schema.content_release, *block)) {
                 auto sand = Tag::compound(); // recorded for a block without a name
@@ -461,7 +468,7 @@ std::optional<Tag> network(const std::string& bytes) {
     return std::move(*tag);
 }
 
-std::expected<gameplay::Entity, gameplay::OperationFault> edited(
+std::expected<gameplay::EditedEntity, gameplay::OperationFault> edited(
     const contracts::VersionBundle& bundle, const protocol::ComponentContext& components, const contracts::EditEntity& op,
     const gameplay::Entity& live, const gameplay::EntityOrigin& origin) {
     using enum gameplay::OperationFault;
@@ -500,9 +507,9 @@ std::expected<gameplay::Entity, gameplay::OperationFault> edited(
         else continue;
         known.set(key, value);
     }
-    // Recorded: attributes outlive their removal, on 1.21.4 tags and effects do as well.
+    // Recorded: attributes outlive their removal, on 1.21.4 tags and effects do as well, on 1.21.8 the pose of a stand.
     const auto lasting = [&](std::string_view key) {
-        return fixed(key) || key == "attributes" || (bundle.protocol == 769 && (key == "Tags" || key == "active_effects"));
+        return fixed(key) || key == "attributes" || (bundle.protocol == 772 ? key == "Pose" : key == "Tags" || key == "active_effects");
     };
     for (const auto& key : op.removed) {
         if (lasting(key) || !saved.find(key)) continue;
@@ -511,12 +518,14 @@ std::expected<gameplay::Entity, gameplay::OperationFault> edited(
             put(key, &zero);
         } else put(key, normal->find(key));
     }
-    if (changed.empty()) return live;
+    if (changed.empty()) return gameplay::EditedEntity{live};
+    if (const auto* health = saved.find("Health"); changed.contains("Health") && normal->find("Health") && numeric(*health) &&
+        as(TagType::float_, *health).real() <= 0) return gameplay::EditedEntity{live, kind != "minecraft:item"};
     const Loader loader{bundle, components, origin, live.position};
     loader.tidy(kind, known, saved, &*before);
     auto body = loader.keep(known, saved, *before);
     if (!body || body->kind != live.kind) return std::unexpected(unsupported);
-    return changed_entity(live, std::move(*body), changed);
+    return gameplay::EditedEntity{changed_entity(live, std::move(*body), changed)};
 }
 } // namespace
 
@@ -533,7 +542,26 @@ gameplay::EntityLoader entity_loader(const ServerData& data) {
                     const gameplay::EntityOrigin& origin) { return edited(bundle, data.components, op, live, origin); }};
 }
 
-std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view field, const contracts::VersionBundle& bundle,
+namespace {
+// The official servers keep tags in a hash set of strings and write them in its order, which a list index can show.
+void order_tags(Tag& data) {
+    const auto* tags = data.find("Tags");
+    if (!tags || tags->type() != TagType::list || tags->items().size() < 2) return;
+    std::size_t buckets = 16;
+    while (tags->items().size() > buckets / 4 * 3) buckets *= 2;
+    const auto bucket = [&](const Tag& tag) {
+        std::uint32_t hash{};
+        for (const unsigned char c : tag.text()) hash = hash * 31 + c; // command tags are ASCII words
+        return (hash ^ (hash >> 16)) & (buckets - 1);
+    };
+    auto names = tags->items();
+    std::ranges::stable_sort(names, {}, bucket);
+    auto sorted = Tag::list(TagType::string);
+    for (auto& name : names) sorted.push(std::move(name));
+    data.set("Tags", std::move(sorted));
+}
+
+std::optional<Tag> projected(const gameplay::Entity& body, std::string_view field, const contracts::VersionBundle& bundle,
                                const protocol::ComponentContext& components, const EntityReader& known,
                                const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
     const auto read = [&](const gameplay::Entity& e) -> std::optional<Tag> {
@@ -580,6 +608,15 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
     if (body.is_vehicle()) for (const auto& seat : body.vehicle_ride().read().seats) add(seat.creature);
     else add(body.jockey());
     if (!riders.items().empty()) root->set("Passengers", std::move(riders));
+    return root;
+}
+} // namespace
+
+std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view field, const contracts::VersionBundle& bundle,
+                               const protocol::ComponentContext& components, const EntityReader& known,
+                               const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
+    auto root = projected(body, field, bundle, components, known, find);
+    if (root) order_tags(*root);
     return root;
 }
 } // namespace circuit::server

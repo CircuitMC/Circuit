@@ -30,6 +30,7 @@
 #include "structure_query.hpp"
 #include "function_macro.hpp"
 #include "item_argument.hpp"
+#include "item_text.hpp"
 #include "item_modify.hpp"
 #include "block_argument.hpp"
 #include "container_command.hpp"
@@ -3680,7 +3681,10 @@ struct Plan {
             if (actor_target(frame, store->token)) {
                 const auto selected = actors(frame, store->token, false);
                 if (!selected) return std::unexpected(selected.error());
-                if (!selected->size()) return false;
+                if (!selected->size()) {
+                    inventory_error.key = "argument.entity.notfound.entity";
+                    return std::unexpected("No entity takes this result.");
+                }
                 if (!selected->user) body = selected->mobs.front();
             } else {
                 const auto player = target(frame, store->token, false);
@@ -4181,6 +4185,14 @@ struct Plan {
         const auto root = read_root(whole, {}, frame, &answer);
         if (std::holds_alternative<PlayerKey>(answer.subject)) {
             inventory_error = {};
+            // Recorded: a path that finds nothing to remove is the first thing to fail.
+            if (op.command.edit.action == storage_edit::Operation::remove && !op.command.target.steps.empty()) {
+                const auto fields = read_root({DataTest::Kind::entity, op.entity, op.command.target.steps}, {}, frame, nullptr);
+                inventory_error = {};
+                if (fields)
+                    if (auto result = edited(*fields, op, {}); !result && result.error().reason.type() != protocol::nbt::TagType::string)
+                        return refuse_text(std::move(result.error().reason), frame, top);
+            }
             return refuse({"commands.data.entity.invalid"}, frame, top, fork);
         }
         if (!root) {
@@ -4202,10 +4214,18 @@ struct Plan {
     }
 
     // Recorded: 1.21.4 drops a name that is no text. 1.21.8 reads a list as its first part with the others behind it.
-    static protocol::nbt::Tag with_block_name(const protocol::nbt::Tag& data, const protocol::nbt::Tag& name, int protocol) {
+    [[nodiscard]] bool readable_name(const protocol::nbt::Tag& name) const {
+        if (source.bundle.protocol == 772 || !source.components) return true;
+        const auto* codec = protocol::ComponentCodec::for_protocol(source.bundle.protocol);
+        const auto type = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
+        return name.type() == protocol::nbt::TagType::string && type && item_metadata::text_value(*codec, *type, name, *source.components).has_value();
+    }
+    [[nodiscard]] protocol::nbt::Tag with_block_name(const protocol::nbt::Tag& data, const protocol::nbt::Tag& name, bool readable) const {
         using namespace protocol::nbt;
+        const auto protocol = source.bundle.protocol;
         std::optional<Tag> read;
-        if (name.type() == TagType::string) read = name;
+        if (!readable) read = {};
+        else if (name.type() == TagType::string) read = name;
         else if (protocol == 772 && name.type() == TagType::compound) read = name;
         else if (protocol == 772 && name.type() == TagType::list && !name.items().empty() &&
                  (name.element() == TagType::string || name.items().front().find("text"))) {
@@ -4256,7 +4276,7 @@ struct Plan {
         const auto* next = &result->data;
         if (!editable) {
             if (const auto* name = next->find("CustomName"); name && (!root->find("CustomName") || *root->find("CustomName") != *name))
-                result->data = with_block_name(result->data, *name, version);
+                result->data = with_block_name(result->data, *name, readable_name(*name));
             if (!source.write_contents) {
                 if (source.item_error) source.item_error->live = true;
                 return std::unexpected("This command needs the running world.");
@@ -5333,7 +5353,27 @@ struct Plan {
         return defer_operation(std::move(body), frame, top, fork);
     }
 
-    std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top) {
+    bool title_reply(std::string_view text, const Frame& frame, std::int32_t count) {
+        const auto words = command_words(text);
+        if (words.size() < 3) return true;
+        const bool modern = source.bundle.protocol == 772;
+        const auto verb = std::string(words[2]);
+        std::string key = "commands.title.";
+        key += verb == "clear" ? "cleared" : verb == "reset" || verb == "times" ? verb : "show." + verb;
+        auto who = Tag::int_(count);
+        if (count == 1) {
+            const auto players = player_group(frame, words[1]);
+            if (!players || players->empty()) return true;
+            const auto& one = *players->front();
+            who = view::player_label(source.scores, {one.key.hi, one.key.lo}, std::string(one.name), modern);
+        }
+        auto reply = view::command_feedback::typed_arguments(key + (count == 1 ? ".single" : ".multiple"), {std::move(who)}, modern);
+        if (!feedback_budget.spend(reply)) return false;
+        report.feedback.push_back(std::move(reply));
+        return true;
+    }
+
+    std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.summon_wire || !source.open_inventory ||
             source.sender.online.size() > max_source_modifiers - inventory_work)
             return std::unexpected("Inventory changes need a settled player list.");
@@ -5394,6 +5434,17 @@ struct Plan {
                 remaining -= take;
                 if (!remaining) break;
             }
+        }
+        if ((top || fork) && source.spoken && request->give && !players->empty()) {
+            const bool modern = source.bundle.protocol == 772;
+            const auto& first = *players->front();
+            auto reply = view::command_feedback::typed_arguments("commands.give.success.single",
+                {Tag::int_(request->count),
+                 view::stack_label(*request->give, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire),
+                 players->size() == 1 ? view::player_label(source.scores, {first.key.hi, first.key.lo}, std::string(first.name), modern)
+                                      : Tag::int_(static_cast<std::int32_t>(players->size()))}, modern);
+            if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
+            report.feedback.push_back(std::move(reply));
         }
         if (top && source.spoken && !request->give && players->size() == 1) {
             const auto& target = *players->front();
@@ -6387,6 +6438,8 @@ struct Plan {
             const auto count = prepare_message(source, recipients, frame.entity, *call->text, report.notifications, &words, &failure);
             if (!count) return std::unexpected("Message capacity exceeded or invalid text.");
             if (!failure.key.empty()) return refuse(std::move(failure), frame, top, fork);
+            if ((top || fork) && source.spoken && *count > 0 && call->text->starts_with("title "))
+                if (!title_reply(*call->text, frame, *count)) return std::unexpected("Title reply too large.");
             if (top) report.reply = Reply::group;
             if (source.block_source && root_invocation == frame.invocation)
                 report.silent_return = !call->text->starts_with("title ");
@@ -6395,7 +6448,7 @@ struct Plan {
         if (const auto* loot = std::get_if<LootLine>(&step.action))
             return loot_action(*loot, frame, top, fork);
         if (const auto* inventory = std::get_if<InventoryLine>(&step.action))
-            return inventory_action(*inventory, frame, top);
+            return inventory_action(*inventory, frame, top, fork);
         if (const auto* summon = std::get_if<SummonLine>(&step.action)) {
             if (!source.sender.allowed || !source.summon_wire || frame.uncertain ||
                 report.writes >= max_writes)
@@ -6505,7 +6558,10 @@ struct Plan {
                 if (!input) {
                     auto selected = arguments(program, std::get<DataRead>(*step.arguments), frame, top);
                     if (!selected) return std::unexpected(selected.error());
-                    if (!*selected) return fail();
+                    if (!*selected) {
+                        if (top) report.reply = Reply::group; // it never ran
+                        return fail();
+                    }
                     loaded = std::move(*selected);
                     input = &*loaded;
                 }

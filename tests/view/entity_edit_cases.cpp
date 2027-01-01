@@ -47,7 +47,7 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
                 find(state, zombie).undead().health == 3.f && find(state, zombie).uuid == uuid, "flags and health, but no other identity");
         s.save(state);
 
-        state = s.step({edit(find(state, cow), "{CustomName:\"Bob\",Glowing:1b,Invulnerable:1b}")});
+        state = s.step({edit(find(state, cow), "{CustomName:'\"Bob\"',Glowing:1b,Invulnerable:1b}")});
         require(!find(state, cow).animal_name().empty() && find(state, cow).animal().no_gravity, "the cow has a name and floats on");
         s.save(state);
         state = s.step({edit(find(state, cow), "{}", {"CustomName"})});
@@ -92,7 +92,12 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         says("data modify entity @e[tag=s,limit=1] Pos[1] set value -58d", "commands.data.entity.modified");
         says("data modify entity @e[tag=s,limit=1] Tags append value \"t\"", "commands.data.entity.modified");
         says("data remove entity @e[tag=t,limit=1] Tags", "commands.data.entity.modified");
-        says("data merge entity @e[tag=t,limit=1] {Silent:0b}", "argument.entity.notfound.entity");
+        // Recorded: 1.21.4 keeps the tags that an edit leaves out.
+        says("data merge entity @e[tag=t,limit=1] {Silent:0b}", modern ? "argument.entity.notfound.entity" : "commands.data.entity.modified");
+        says("data remove entity @s Tags", "commands.data.merge.failed");
+        (void)server.command("summon zombie 5 -60 5 {Tags:[\"z\"],NoAI:1b}");
+        says("data modify entity @e[tag=z,limit=1] Health set value 0f", "commands.data.entity.modified");
+        says("data get entity @e[tag=z,limit=1] Health", "argument.entity.notfound.entity");
         says("data merge entity @s {Silent:1b}", "commands.data.entity.invalid");
         (void)server.command("scoreboard objectives add n dummy");
         (void)server.command("scoreboard players set #a n 90");

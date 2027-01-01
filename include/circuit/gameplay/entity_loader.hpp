@@ -29,11 +29,15 @@ struct EntityOrigin {
     // Whether the level has a raid with this number.
     std::function<bool(std::int32_t)> raid;
 };
+struct EditedEntity {
+    Entity body;
+    bool dead{}; // the edit left it no health
+};
 struct EntityLoader {
     std::function<std::expected<std::vector<LoadedEntity>, OperationFault>(
         const contracts::VersionBundle&, const contracts::SummonData&, const EntityOrigin&)> summon{};
     // The entity as an edit of its saved form leaves it, with its identity, its seat and its passengers.
-    std::function<std::expected<Entity, OperationFault>(
+    std::function<std::expected<EditedEntity, OperationFault>(
         const contracts::VersionBundle&, const contracts::EditEntity&, const Entity&, const EntityOrigin&)> edit{};
     explicit operator bool() const noexcept { return bool(summon); }
 };

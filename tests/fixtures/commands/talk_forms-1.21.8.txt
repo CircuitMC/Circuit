@@ -850,7 +850,6 @@
 > damage @e[tag=c,limit=1] 1
 = 1 1
 < {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
-. 20
 > damage @e[tag=c,limit=1] 1 generic
 = 0 0
 < {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
@@ -858,7 +857,6 @@
 > damage @e[tag=c,limit=1] 1 generic at 1 -60 1
 = 1 1
 < {translate:"commands.damage.success",with:[{"":1f},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
-. 20
 > damage @e[tag=c,limit=1] 1 generic by @s
 = 0 0
 < {color:"red",extra:[{translate:"commands.damage.invulnerable"}],text:""}
