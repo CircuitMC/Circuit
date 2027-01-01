@@ -51,7 +51,8 @@ AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profi
     // .23 speed, this same release distinction gives the observed
     // post-friction magnitudes .028305737774353114 and .028883404402804506.
     const auto effects = AnimalMotionEffects::read(e.animal_effects(), 0,
-                                                    e.contact.frost_modifier ? e.frozen_ticks : 0);
+                                                    e.contact.frost_modifier ? e.frozen_ticks : 0)
+                             .leaping(e.attribute(contracts::AttributeKey::jump_strength, .42f));
     const auto attribute = effects.movement_speed(profile.speed + footsteps::speed_bonus(ctx, e));
     const float forward = std::min(1.f, ctx.bundle().protocol == 769 ? attribute * .98f : attribute);
     // After takeoff the incoming walk input is retained. The reduced

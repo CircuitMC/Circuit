@@ -123,6 +123,23 @@ CIRCUIT_TEST("the tempt range attribute of a cow decides who it follows") {
     }
 }
 
+CIRCUIT_TEST("the jump strength of a cow is the speed of its jump") {
+    // survival/leaps: a cow that follows food onto a block.
+    struct Row { double strength, top; };
+    for (auto game : games) for (const auto& [strength, top] : {Row{.42f, 1.2522}, Row{0, 0}, Row{.3, .7003}, Row{.6, 2.3676}, Row{1, 5.9197}}) {
+        Court c(game);
+        c.step({SetPlayerSlot{subject, hotbar_first, {items::by_name("minecraft:wheat").value(), 1}}});
+        for (int z = 1; z < 16; ++z) c.step({place({6, 64, z}, blocks::stone())}); // too long to walk around
+        c.birth("cow", {4.5, 64, 8.5});
+        auto state = c.strict->dump();
+        require(state.level(level).entities.front().set_saved_attributes(SavedAttributes::make({{Key::jump_strength, strength, {}}}).value()), "a cow has it");
+        c.open(state);
+        double highest = 0;
+        for (int i = 0; i < 80; ++i) highest = std::max(highest, c.step().overworld().entities.front().position.y - 64);
+        require(std::abs(highest - top) < 1e-4, std::format("{}: a strength of {} rises {}", game, strength, highest));
+    }
+}
+
 CIRCUIT_TEST("cows take the falls that the official servers recorded on other floors") {
     // survival/animal_falls, five and a half blocks above the floor.
     struct Row {

@@ -13,6 +13,7 @@ namespace circuit::gameplay {
 struct AnimalMotionEffects {
     std::uint16_t speed{}, slowness{}, jump_boost{};
     std::uint8_t frost{};
+    float jump{.42f}; // the jump_strength attribute without Jump Boost
     bool operator==(const AnimalMotionEffects&) const = default;
 
     [[nodiscard]] static AnimalMotionEffects read(std::span<const effects::Effect> active,
@@ -51,7 +52,13 @@ struct AnimalMotionEffects {
         return static_cast<float>(std::max(0., value) * goal);
     }
 
-    [[nodiscard]] float jump_velocity() const noexcept { return .42f + .1f * jump_boost; }
+    // The attribute is the speed of a jump (survival/leaps).
+    [[nodiscard]] AnimalMotionEffects leaping(double strength) const noexcept {
+        auto result = *this;
+        result.jump = static_cast<float>(strength);
+        return result;
+    }
+    [[nodiscard]] float jump_velocity() const noexcept { return jump + .1f * jump_boost; }
 
     // What Jump Boost adds to the distance that a fall may have.
     [[nodiscard]] double safe_fall_bonus() const noexcept {

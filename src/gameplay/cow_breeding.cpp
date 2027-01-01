@@ -1994,7 +1994,8 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     const auto terrain = terrain_at(ctx, true, &rough);
     const CowMotion motion{feet, self.velocity, self.on_ground, next.activity.yaw, waypoint,
                            AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
-                                                     self.contact.frost_modifier ? self.frozen_ticks : 0),
+                                                     self.contact.frost_modifier ? self.frozen_ticks : 0)
+                               .leaping(self.attribute(contracts::AttributeKey::jump_strength, .42f)),
                            gravity(self), self.contact.drag, saved_speed(self)};
     const auto move = follow_food(terrain, motion, goal, input, species);
     if (!move || rough || !has_walking_floor(terrain, move->position, species)) {
@@ -2176,7 +2177,8 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
     const CowTurn turn{evaluate(next.after.activity, slot), ctx.game_rule("doMobLoot") != 0};
     const CowMotion body{self.position, self.velocity, self.on_ground, steering.yaw, steering.waypoint,
                          AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
-                                                   self.contact.frost_modifier ? self.frozen_ticks : 0),
+                                                   self.contact.frost_modifier ? self.frozen_ticks : 0)
+                             .leaping(self.attribute(contracts::AttributeKey::jump_strength, .42f)),
                          gravity(self), self.contact.drag, saved_speed(self)};
     const auto input = bundle.protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
     const auto move = plan_cow_approach(terrain, pose(self), peers, body, prior, turn, input);
