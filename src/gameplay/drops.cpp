@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "growth.hpp"
+#include "loot_grant.hpp"
 #include "pottery.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
@@ -98,12 +99,13 @@ std::optional<ItemStack> own_item(BlockState s) {
 // Drops of a block by its loot table, when the data packs have one the rules
 // evaluate (nullopt otherwise).
 std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos, BlockState s, const ItemStack& tool,
-                                                   bool by_entity, DestructionDrops* cause) {
+                                                   bool by_entity, DestructionDrops* cause, MineRoll* preview = nullptr) {
     const auto* data = ctx.data();
     const auto state = data ? physics::registry_state_of(s) : std::nullopt;
     const auto block = state ? registry::block_of(*state) : std::nullopt;
     const auto table = block ? data->block_loot.find(*block) : decltype(data->block_loot.end()){};
     if (!block || table == data->block_loot.end()) return std::nullopt;
+    if (preview) preview->table = &table->second;
     loot::BreakContext context{registry::properties(*state), tool,
                                [&](std::uint32_t enchantment) { return data->enchantment_level ? data->enchantment_level(tool, enchantment) : 0L; },
                                nullptr, {}, by_entity};
@@ -111,7 +113,10 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
     std::optional<RandomSequence> named;
     if (!table->second.sequence.empty()) {
         named = ctx.preview_random_sequence(table->second.sequence, table->second.sequence_hash);
-        if (!named) return std::vector<ItemStack>{};
+        if (!named) {
+            if (preview) return std::nullopt;
+            return std::vector<ItemStack>{};
+        }
         context.random = &*named;
     } else {
         level = ctx.preview_level_random();
@@ -135,6 +140,7 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
     std::string id;
     std::optional<ItemStack> box;
     std::vector<ItemStack> spilled;
+    bool failed{};
     if (table->second.program) {
         const auto* be = ctx.peek_block_entity(pos);
         id = "minecraft:" + std::string(registry::game_name(*block));
@@ -150,6 +156,22 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         env.queries.components = [&, be](RewardSource from) -> std::optional<contracts::ComponentPatch> {
             if (!be || from != RewardSource::block) return {};
             if (s.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {
+                // A mine never opens or spills the source inventory. In particular
+                // no exploration maps can be published during this preview.
+                if (preview) {
+                    if (!be->loot) {
+                        auto patch = data->with_container(be->components, be->slots);
+                        failed = !patch;
+                        return patch;
+                    }
+                    if (be->valid_loot() && data->with_container_loot) {
+                        auto patch = data->with_container_loot(be->components, be->loot.id(), be->loot.seed);
+                        failed = !patch;
+                        return patch;
+                    }
+                    failed = true;
+                    return {};
+                }
                 if (!box) box = shulker_box_item(ctx, pos, s, spilled, cause && cause->keep_sealed);
                 return box->components;
             }
@@ -160,6 +182,13 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         context.data = data;
     }
     auto drops = loot::drops(table->second, context);
+    if (preview) {
+        if (!drops || failed) return {};
+        preview->level = level;
+        preview->named = named;
+        std::erase_if(*drops, [](const auto& stack) { return stack.empty(); });
+        return drops;
+    }
     if (!drops) return std::vector<ItemStack>{};
     if (named) ctx.random_sequence(table->second.sequence, table->second.sequence_hash) = *named;
     if (context.level_random && level.draws() != ctx.preview_level_random().draws())
@@ -168,6 +197,21 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
     return drops;
 }
 } // namespace
+
+std::optional<std::vector<ItemStack>> preview_mine(RuleContext& ctx, const contracts::LootGrant::Mine& mine,
+                                                    MineRoll& roll) {
+    const auto state = ctx.block(mine.pos);
+    // kept_data records the intact pot, even with a pickaxe. No strike,
+    // harvest check, block removal or loose container drops take place.
+    if (is_decorated_pot(state)) return pottery::drops(ctx, mine.pos, state);
+    auto drops = table_drops(ctx, mine.pos, state, mine.tool, false, nullptr, &roll);
+    if (roll.table) return drops;
+    const auto name = growth::name_of(state);
+    if (name == "beehive") return std::vector<ItemStack>{{items::beehive, 1}};
+    if (name == "bee_nest" || name == "vault" || name == "spawner" || name == "suspicious_sand")
+        return std::vector<ItemStack>{};
+    return {};
+}
 
 namespace {
 bool names_drop(BlockState s) {

@@ -62,6 +62,13 @@ Tag 202 records enabled command blocks with forced default game modes. Its singl
 
 Tag 199 records a loot command in a resolved execution frame. It stores the origin block followed by the tag 143 grant fields. A zero source denotes no player, a table count of zero denotes the empty inline table, and reward mode is invalid. The next byte records conditional stores in bit zero and block destinations in bit one. The destination list uses the existing deferred command format. The command rolls the table once at commit before distributing its results.
 
+Tag 325 extends framed loot under v15. Tags 143 and 199 retain their encodings. After the origin block comes a presence byte and, if present, the executor. Each bound actor occupies 25 bytes with the runtime id (zero for a player), UUID halves and dimension. The source and destination follow, then the same flags and ordered stores as tag 199. The two supported pairs are
+
+- Source 0 carries one table id with a two-byte length. Destination 5 carries a two-byte target count, 1–4,096 distinct bound actors in selector order, a two-byte first slot and a presence byte for an optional four-byte unsigned count. An omitted count is distinct from zero.
+- Source 1 carries a block position, tool kind 3 and a single replay stack including its component patch. Destination 2 carries three binary64 spawn coordinates.
+
+Other pairs and tool kinds are rejected. No rolled stacks or random states enter this input. Readers without tag 325 reject the record through the existing unknown command path.
+
 Tag 198 assigns one personal ender slot in v15. It has the player, slot and stack layout of tag 10 but accepts only slots 75–101. Tags 10 and 127 retain their original scopes. No open chest or menu id is stored.
 
 Tag 197 carries a stored placement with one or more numeric block destinations. The byte after the optional spawner records conditional callbacks in bit 0 and command block memory in bit 1. The memory, if present, precedes the callback count. Destination flag 32 selects block position, 64-bit insertion order, field and number codes and binary64 scale. Removing the host before the callback invalidates that binding. Immediate assignments to command blocks and comparators use the existing typed changes.
