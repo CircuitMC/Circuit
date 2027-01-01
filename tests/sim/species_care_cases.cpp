@@ -45,4 +45,27 @@ CIRCUIT_TEST("matching collar dye counts for a cat alone and leaves both pets st
             s.save(after);
         }
 }
+
+CIRCUIT_TEST("a fatal cookie credits the player who fed the parrot once") {
+    for (const auto game : games) for (const auto& [owned, hurt] : {std::pair{false, false}, {true, false}, {true, true}}) {
+        Scene s(game);
+        auto state = s.with_player();
+        auto& bird = beside_player(state, EntityKind::parrot, hurt);
+        if (owned) wildlife::as<wildlife::Parrot>(bird.mob().edit_equipped().profile).owner = visitor;
+        const PlayerUseAnimal use{visitor, bird.id, 0, true};
+        s.open(state);
+        const ItemStack cookies{items::cookie, 4};
+        const auto after = s.step({SetPlayerSlot{visitor, 36, cookies}, use});
+        require(!after.overworld().entities.front().mob().health &&
+                after.players.front().slots[36] == ItemStack{items::cookie, 3}, "one cookie killed the bird");
+        const auto* action = fact(s, "minecraft:player_interacted_with_entity");
+        require(action && action->stack == cookies, "the interaction saw the full stack");
+        const auto* kill = fact(s, "minecraft:player_killed_entity");
+        require(kill && kill->player == visitor && kill->type == "minecraft:parrot", "the feeder gets the kill");
+        s.save(after);
+        const auto again = s.step({use});
+        require(!fact(s, "minecraft:player_killed_entity") &&
+                again.players.front().slots[36] == ItemStack{items::cookie, 3}, "no second kill during death");
+    }
+}
 } // namespace
