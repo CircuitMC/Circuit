@@ -4,7 +4,7 @@
 Every kind lies still in the way of an empty minecart on its own track, or beside an empty boat. `rides` names what ends on
 what, `moved` tells how far the way was cleared. The last cases hand a cart what already carries others. Seed 1729.
 """
-from probekit.scene import entities, samples
+from probekit.film import Film
 
 SKIP = {"player", "fishing_bobber", "ender_dragon", "wither", "lightning_bolt", "evoker_fangs", "eye_of_ender", "ominous_item_spawner",
         "area_effect_cloud", "painting", "leash_knot", "item_frame", "glow_item_frame", "giant"}
@@ -16,14 +16,18 @@ def tree(row):
     return {"tags": row.get("Tags"), "Pos": row["Pos"], "Passengers": [tree(one) for one in row.get("Passengers", [])]}
 
 
+def prepare(context):
+    context.film = Film(context.server)
+
+
 def run(context):
     s = context.server
     kinds = sorted(set(context.reports.names("entity_type").values()) - SKIP)
     s.setup("tick rate 200")
 
-    def census():
+    def census(rows):
         found = {}
-        for row in entities(s.ask("execute as @e[type=!player] run data get entity @s")):
+        for row in rows:
             if row.get("Tags"):
                 found[row["Tags"][0]] = tree(row)
         return found
@@ -36,9 +40,8 @@ def run(context):
         for i, kind in enumerate(all_kinds):
             x, z = 8 * (i % 11), 8 * (i // 11)
             build(i, kind, x, z)
-        before = census()
-        s.step(12)
-        after = census()
+        film = context.film.record(12, census)
+        before, after = film[0][1], film[-1][1]
         return {kind: [before.get(f"k{i}"), after.get(f"k{i}"), after.get(f"h{i}")] for i, kind in enumerate(all_kinds)}
 
     def cart(i, kind, x, z):
@@ -59,7 +62,7 @@ def run(context):
                     f"summon {carrier} {x + (3.5 if hull == 'minecart' else 1.5)} -60 {z}.5 {{NoAI:1b,Tags:[k{i}],{data}}}",
                     f"summon {hull} {x + (.5 if hull == 'minecart' else .7)} -59.9375 {z}.5 {{Motion:[{'.39' if hull == 'minecart' else '0'}d,0d,0d],Tags:[h{i}]}}")
         result = meet(hull, [carrier], build)
-        return [result, samples(s, 4, lambda t: census())]
+        return [result, context.film.record(4, census)]
     for hull in ("minecart", "oak_boat"):
         for carrier, rider in (("pig", "chicken"), ("oak_boat", "cow"), ("oak_boat", "villager"), ("chicken", "zombie"), ("armor_stand", "pig")):
             context.case(f"{hull} meets a {carrier} with a {rider}", lambda: loaded(hull, carrier, rider))

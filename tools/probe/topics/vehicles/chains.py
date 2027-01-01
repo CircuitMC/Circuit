@@ -7,10 +7,14 @@ in the train, tick by tick. Hopper carts run above and below containers, TNT car
 on a slope. The boats start with the same push on every slippery block, and lie in streams that run along, across and down.
 Seed 1729. No block changes by chance in these courses: only the spill of a broken cart is left to luck.
 """
-from probekit.scene import entities, samples
+from probekit.film import Film
 
 KEYS = "Pos Motion Rotation OnGround Fuel PushX PushZ fuse TransferCooldown Enabled Items".split()
 Y = -60
+
+
+def prepare(context):
+    context.film = Film(context.server)
 
 
 def run(context):
@@ -24,12 +28,12 @@ def run(context):
         s.step(2)
         s.setup("?kill @e[type=!player]")
 
-    def read(_):
+    def read(rows):
         found = {}
-        for row in entities(s.ask("execute as @e[tag=probe] run data get entity @s")):
+        for row in (row for row in rows if "probe" in row.get("Tags", ())):
             tag = next(t for t in row["Tags"] if t != "probe")
             found[tag] = {k: row[k] for k in KEYS if k in row}
-        loose = entities(s.ask("execute as @e[type=!player,tag=!probe] run data get entity @s"))
+        loose = [row for row in rows if "probe" not in row.get("Tags", ())]
         return [found, sorted(row.get("id", "?") for row in loose)]
 
     def ring():
@@ -52,7 +56,7 @@ def run(context):
         for i, kind in enumerate(kinds):
             more = ",Fuel:400s,PushX:1d,PushZ:0d" if kind == "furnace_minecart" else ""
             s.setup(f"summon {kind} {18.5 - i * gap} {Y + .0625} 14.5 {{Tags:[probe,n{i}],Motion:[{push}d,0d,0d]{more}}}")
-        return samples(s, ticks, read)
+        return context.film.record(ticks, read)
 
     plain = ("minecart",) * 4
     for gap in (1.0, 1.3):
@@ -76,7 +80,7 @@ def run(context):
         for i in range(2):
             more = ",Fuel:400s,PushX:1d,PushZ:0d" if kind == "furnace_minecart" else ",Items:[{Slot:0b,id:stone,count:3}]" if kind == "hopper_minecart" else ""
             s.setup(f"summon {kind} {6.5 - 1.2 * i} {Y + .0625} 8.5 {{Tags:[probe,n{i}],Motion:[{push}d,0d,0d]{more}}}")
-        return samples(s, 90, read)
+        return context.film.record(90, read)
     for powered in ("plain", "powered", "braking", "detector", "activator"):
         context.case(f"two carts up a slope of {powered} rails", lambda: slope(powered, .39))
     for kind in ("furnace_minecart", "hopper_minecart", "tnt_minecart"):
@@ -92,9 +96,11 @@ def run(context):
                 f"summon hopper_minecart 4.5 {Y + 1.0625} 8.5 {{Tags:[probe,n0],Motion:[.2d,0d,0d],Items:[{{Slot:0b,id:stone,count:9}}]}}",
                 f"summon hopper_minecart 3.4 {Y + 1.0625} 8.5 {{Tags:[probe,n1],Motion:[.2d,0d,0d]}}",
                 f"summon item 9.5 {Y + 1.1} 8.5 {{Item:{{id:sand,count:5}},PickupDelay:0s}}")
-        def look(t):
-            return [read(t), [s.ask(f"data get block {x} {y} 8 Items") for x, y in ((6, Y), (8, Y + 2), (10, Y))] if t % 8 == 0 else None]
-        return samples(s, 80, look)
+        rows = context.film.record(80, read)
+        s.patient = True   # the carts are at rest by now
+        rows.append([s.ask(f"data get block {x} {y} 8 Items") for x, y in ((6, Y), (8, Y + 2), (10, Y))])
+        s.patient = False
+        return rows
     context.case("hopper carts between containers", freight)
 
     def slide(floor, push):
@@ -102,7 +108,7 @@ def run(context):
         s.setup(f"fill 2 {Y - 1} 2 38 {Y - 1} 14 {floor}", f"fill 30 {Y} 2 30 {Y + 1} 14 stone")
         s.setup(*(f"summon {kind} 5.5 {Y} {4.5 + 3 * i} {{Tags:[probe,{tag}],Rotation:[{angle}f,0f],Motion:[{push}d,0d,0.05d]}}"
                   for i, (kind, tag, angle) in enumerate((("oak_boat", "along", -90), ("oak_boat", "across", 0), ("bamboo_chest_raft", "raft", 30)))))
-        return samples(s, 60, read)
+        return context.film.record(60, read)
     for floor in ("ice", "packed_ice", "blue_ice", "slime_block", "soul_sand", "honey_block", "stone"):
         for push in (.3, 2):
             context.case(f"boats on {floor}, push {push}", lambda: slide(floor, push))
@@ -118,6 +124,6 @@ def run(context):
         s.step(80)
         at = {"along": (4.5, Y + .6, 8.5), "across": (8.5, Y + .6, 5.5), "down": (4.5, Y + 4.6, 8.5)}[which]
         s.setup(f"summon oak_boat {at[0]} {at[1]} {at[2]} {{Tags:[probe,hull],Rotation:[30f,0f]}}")
-        return samples(s, 120, read)
+        return context.film.record(120, read)
     for which in ("along", "across", "down"):
         context.case(f"a boat in a stream {which}", lambda: stream(which))

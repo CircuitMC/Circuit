@@ -7,7 +7,7 @@ health, fire, motion and effects, and whether the projectile is still there: gon
 A target listed as null no longer exists. Seed 1729, one copy each; what a potion or a shulker bullet does depends only
 on the fields given here.
 """
-from probekit.scene import entities
+from probekit.film import Film
 
 SHOTS = {
     "arrow": "damage:4d", "spectral_arrow": "damage:4d", "trident": "", "snowball": "", "egg": "", "ender_pearl": "", "experience_bottle": "",
@@ -32,15 +32,19 @@ TARGETS = {**{kind: (height, STILL) for kind, height in {
 KEYS = "id Pos Motion Health HurtTime DeathTime Fire active_effects HasVisualFire fuse inGround Invul wasOnFire".split()
 
 
+def prepare(context):
+    context.film = Film(context.server)
+
+
 def run(context):
     s = context.server
     s.setup("tick rate 200")
     kinds = set(context.reports.names("entity_type").values())
     potion = "splash_potion" if "splash_potion" in kinds else "potion"
 
-    def census():
+    def census(rows):
         found = {}
-        for row in entities(s.ask("execute as @e[type=!player] run data get entity @s")):
+        for row in rows:
             x, z = row["Pos"][0], row["Pos"][2]
             name = (row.get("Tags") or ["new"])[0]
             found.setdefault(round((z - 8.5) / 14) * 7 + int((x + 3) // 14), []).append([name, {k: row[k] for k in KEYS if k in row}])
@@ -54,17 +58,14 @@ def run(context):
         kind = potion if shot == "potion" else shot
         if kind not in kinds:
             return None
+        commands = []
         for i, name in enumerate(names):
             x, z = 14 * (i % 7), 14 * (i // 7) + 8
             height, data = TARGETS[name]
-            s.setup(f"?summon {name} {x}.5 100 {z}.5 {{Tags:[target]{',' + data if data else ''}}}",
-                    f"?summon {kind} {x - 2}.0 {100 + height / 2 - .1:.3f} {z}.5 {{Tags:[shot],NoGravity:1b,Motion:[1d,0d,0d]{',' + more if more else ''}}}")
+            commands += [f"?summon {name} {x}.5 100 {z}.5 {{Tags:[target]{',' + data if data else ''}}}",
+                    f"?summon {kind} {x - 2}.0 {100 + height / 2 - .1:.3f} {z}.5 {{Tags:[shot],NoGravity:1b,Motion:[1d,0d,0d]{',' + more if more else ''}}}"]
         result = {}
-        for t in range(1, 13):
-            s.step(1)
-            if t not in (2, 3, 4, 6, 12):
-                continue
-            rows = census()
+        for t, rows in context.film.record(12, census, commands, keep=(2, 3, 4, 6, 12)):
             for i, name in enumerate(names):
                 result.setdefault(name, {})[t] = rows.get(i, [])
         return result

@@ -41,7 +41,8 @@ struct Saved {
         e.last_tick = state.time;
         if (kind == EntityKind::cow || kind == EntityKind::pig || kind == EntityKind::chicken)
             e.animal().no_gravity = e.animal().timers.no_ai = true;
-        else e.seeded = true;
+        if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = 6000;
+        e.seeded = true;
         if (kind == EntityKind::item) e.item().stack = items.parse("stone");
         return e.id;
     }

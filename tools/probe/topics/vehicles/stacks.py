@@ -6,8 +6,8 @@ positions is the seat of the carrier plus that of the rider, so the cow's own pa
 (NoAI, NoGravity). The other cases follow towers tick by tick: `tree` lists id, position, motion and riders, from the
 saved data. Seed 1729, one copy each.
 """
-from probekit import ProbeError
-from probekit.scene import RIDING, data, entities, load, packets, passed, portal, restart, samples
+from probekit.film import Film
+from probekit.scene import data, entities, load, packets, passed, portal, restart
 
 # What a command cannot place, or ends the scene by itself.
 SKIP = {"player", "fishing_bobber", "ender_dragon", "wither", "lightning_bolt", "evoker_fangs", "eye_of_ender",
@@ -25,8 +25,13 @@ def tree(entity):
             **({"Passengers": [tree(one) for one in entity["Passengers"]]} if entity.get("Passengers") else {})}
 
 
+def prepare(context):
+    context.film = Film(context.server)
+
+
 def run(context):
     s = context.server
+    s.patient = True   # what stands still may be read later; the film holds what moves
     kinds = sorted(set(context.reports.names("entity_type").values()) - SKIP)
     s.setup("tick rate 200")
 
@@ -53,7 +58,8 @@ def run(context):
                 for role, kind, lift in (("low", below, 0), ("top", above, 4)):
                     kind, _, more = kind.partition("{")
                     s.setup(f"?summon {kind} {x}.5 {lift} {z}.5 {{Rotation:[{angle}f,0f],{STILL},Tags:[{role}{i}]{',' + more if more else ''}}}")
-                s.setup(f"?ride @e[tag=top{i},limit=1] mount @e[tag=low{i},limit=1]")
+            s.step(1)
+            s.setup(*(f"?ride @e[tag=top{i},limit=1] mount @e[tag=low{i},limit=1]" for i in range(len(part))))
             s.step(2)
             for i, (name, *_) in enumerate(part):
                 lines = s.ask(f"data get entity @e[tag=low{i},limit=1]")
@@ -88,21 +94,21 @@ def run(context):
             text = f'{{{inner}}}' if not level else f'{{id:"minecraft:{kind}",{inner}}}'
         return parts[0].partition("{")[0], text
 
-    def watch(t):
-        # A rider is part of its carrier's record. `free` lists those without a carrier.
-        rows = entities(s.ask("execute as @e[type=!player] run data get entity @s"))
+    def free(rows):
+        """A rider is part of its carrier's record. These have no carrier."""
         below = {tuple(one["UUID"]) for row in rows for one in row.get("Passengers", [])}
-        return {"free": [tree(row) for row in rows if tuple(row["UUID"]) not in below]}
+        return [tree(row) for row in rows if tuple(row["UUID"]) not in below]
+
+    def watch():
+        return free(entities(s.ask("execute as @e[type=!player] run data get entity @s")))
 
     def tower(ticks, *parts, at="8.5 -60 8.5", before=(), then=()):
         clear()
         s.setup(*before)
         kind, nbt = nest(*parts)
-        s.setup(f"summon {kind} {at} {nbt}")
-        result = [samples(s, 3, watch)]
+        result = [context.film.record(3, free, [f"summon {kind} {at} {nbt}"])]
         for command in then:
-            s.setup(*([command] if isinstance(command, str) else command))
-            result.append(samples(s, ticks, watch))
+            result.append(context.film.record(ticks, free, [command]))
         return result
 
     still = "NoAI:1b,Silent:1b"
@@ -122,27 +128,24 @@ def run(context):
         clear()
         s.setup(f"summon cow 8.5 -60 8.5 {{{still},Tags:[base]}}", *(f"summon {k} {3 + 2 * i}.5 -60 3.5 {{{still},Tags:[one,r{i}]}}"
                                                                      for i, k in enumerate(("pig", "chicken", "sheep"))))
+        s.step(1)
         rows = []
         for i in range(3):
-            s.setup(f"ride @e[tag=r{i},limit=1] mount @e[tag=base,limit=1]")
-            rows.append(samples(s, 2, watch))
-        s.setup("ride @e[tag=r0,limit=1] dismount")
-        rows.append(samples(s, 2, watch))
+            rows.append(context.film.record(2, free, [f"ride @e[tag=r{i},limit=1] mount @e[tag=base,limit=1]"]))
+        rows.append(context.film.record(2, free, ["ride @e[tag=r0,limit=1] dismount"]))
         for hull in ("minecart", "oak_boat", "oak_chest_boat", "hopper_minecart", "horse{Tame:1b," + still):
             clear()
             kind, _, more = hull.partition("{")
             s.setup(f"summon {kind} 8.5 -60 8.5 {{Tags:[base]{',' + more if more else ''}}}",
                     *(f"summon {k} {3 + 2 * i}.5 -60 3.5 {{{still},Tags:[one,r{i}]}}" for i, k in enumerate(("pig", "chicken", "sheep"))))
             s.step(2)
-            replies = [s.ask(f"ride @e[tag=r{i},limit=1] mount @e[tag=base,limit=1]") for i in range(3)]
-            rows.append([hull, replies, samples(s, 2, watch)])
+            rows.append([hull, *(context.film.record(2, free, [f"?ride @e[tag=r{i},limit=1] mount @e[tag=base,limit=1]"]) for i in range(3))])
         return rows
     context.case("several on one carrier", several)
 
     def players():
         clear()
         alice = s.join("alice")
-        s.patient = True   # her packets wait for the next tick
         s.step(2)
         rows = []
         for hull in ("cow", "zombie", "armor_stand", "item_display", "boat", "spider", "hopper_minecart", "pig", "villager", "arrow"):
@@ -154,7 +157,7 @@ def run(context):
             s.step(2)
             more = s.ask("ride @e[tag=bird,limit=1] mount @e[tag=base,limit=1]")
             s.step(2)
-            seat = [s.ask("data get entity alice Pos"), watch(0)]
+            seat = [s.ask("data get entity alice Pos"), watch()]
             s.setup("tp @e[tag=base] 12.5 -58 12.5")
             s.step(1)
             moved = s.ask("data get entity alice Pos")
@@ -165,32 +168,31 @@ def run(context):
             rows.append([hull, reply, more, seat, moved, dead, s.ask("data get entity alice Pos"),
                          s.ask("ride alice dismount"), packets(context, alice.rows(), ("set_passengers", "position"))])
         alice.quit()
-        s.patient = False
         return rows
     context.case("players on any kind", players)
 
     def away():
         clear()
         seat = f"summon cow 15.95 -60 8.5 {{{still},Rotation:[0f,0f],Tags:[base]}}"
-        s.setup(seat, f"summon pig 3.5 -60 3.5 {{{still},Tags:[r0]}}", "ride @e[tag=r0,limit=1] mount @e[tag=base,limit=1]",
-                f"summon oak_boat 6.5 -60 12.5 {{Rotation:[0f,0f],Tags:[raft]}}",
+        s.setup(seat, f"summon pig 3.5 -60 3.5 {{{still},Tags:[r0]}}", f"summon oak_boat 6.5 -60 12.5 {{Rotation:[0f,0f],Tags:[raft]}}",
                 "summon minecart 2.5 -60 12.5 {Tags:[cart],Passengers:[{id:\"minecraft:pig\",Tags:[rail],NoAI:1b,Passengers:[{id:\"minecraft:chicken\",NoAI:1b}]}]}")
+        s.step(1)
+        s.setup("ride @e[tag=r0,limit=1] mount @e[tag=base,limit=1]")
         s.step(3)
-        result = {"before": watch(0)}
+        result = {"before": watch()}
         s.setup("forceload remove all")
         s.step(400)
         result["unloaded"] = not passed(s.ask("execute if loaded 8 -60 8"))
         s.load(-32, -32, 111, 111)
         s.step(10)
-        result["back"] = watch(0)
+        result["back"] = watch()
         restart(s)
         s.step(3)
-        result["restart"] = watch(0)
+        result["restart"] = watch()
         load(s, "the_nether", -16, -16, 15, 15)
         s.setup("execute in minecraft:the_nether run fill -5 63 -4 10 73 6 air", *portal(0, 64, 0, "the_nether"), *portal(19, -59, 14))
         clear()
         kind, nbt = nest(f"pig{{{still}", f"cow{{{still}", f"chicken{{{still}")
-        s.setup(f"summon {kind} 20.5 -58.9 14.5 {nbt}")
-        result["portal"] = samples(s, 6, watch)
+        result["portal"] = context.film.record(6, free, [f"summon {kind} 20.5 -58.9 14.5 {nbt}"])
         return result
     context.case("unloading, a restart and a portal", away)
