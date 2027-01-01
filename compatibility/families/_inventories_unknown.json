@@ -50,12 +50,6 @@
       "note": "Point-of-interest types"
     },
     {
-      "id": "game_events",
-      "family": "V14",
-      "milestone": "C4",
-      "note": "Vibration game events"
-    },
-    {
       "id": "statistics",
       "family": "V31",
       "milestone": "C9",
