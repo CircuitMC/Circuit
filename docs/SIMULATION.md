@@ -524,7 +524,7 @@ The [recorded registries](../tests/fixtures/registries) list 52 ordinary rules i
 | `doLimitedCrafting`, `announceAdvancements` | The server sends the crafting setting and checks recipe knowledge. The announcement rule controls advancement messages. |
 | `disableElytraMovementCheck`, `disablePlayerMovementCheck` | Change the movement distance check for gliding or for all movement. |
 | `playersNetherPortalCreativeDelay`, `playersNetherPortalDefaultDelay` | Set portal charge times for Creative and other modes. |
-| `spawnChunkRadius`, `spawnRadius` | Control the world spawn ticket and the player spawn search respectively. Circuit limits the search radius to 0–64 blocks. |
+| `spawnChunkRadius`, `spawnRadius` | Control the world spawn ticket and the player spawn search respectively. The search tries every loaded column of the square once, from a random one on, and takes the first with a dry, full top. The world border cuts the radius to its distance from the spawn. Circuit searches at most 256 blocks away. |
 | `globalSoundEvents` | Sets the broadcast flag for End portal opening and dragon death. |
 | `commandModificationBlockLimit`, `maxCommandChainLength`, `maxCommandForkCount` | Limit block edits, chain execution and selector expansion, subject to [server limits](SERVER.md#work-limits). |
 | `commandBlockOutput`, `sendCommandFeedback`, `logAdminCommands` | Control command block reports, successful command replies and console reporting of access changes. |

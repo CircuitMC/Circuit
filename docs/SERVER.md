@@ -195,7 +195,7 @@ The following bounds apply even if a command requests the largest integer. They 
 | `commandModificationBlockLimit`, `/fill`, `/clone`, `/fillbiome` | The rule normally permits 32,768 blocks. A placement batch has a separate budget of 32,768 cells. The box must fit before the server visits the interior. For biomes the corners are first rounded down to multiples of four. |
 | `snowAccumulationHeight` | Precipitation stops adding layers at eight. |
 | `playersSleepingPercentage` | Counts present players. Above 100 the night cannot be skipped by sleeping. |
-| `spawnChunkRadius`, `spawnRadius` | The spawn ticket accepts 0–32 chunks. The player spawn search uses 0–64 blocks. |
+| `spawnChunkRadius`, `spawnRadius` | The spawn ticket accepts 0–32 chunks. The player spawn search uses at most 256 blocks. |
 | `minecartMaxSpeed` | The experimental rule accepts 1–1,000. |
 | Scheduled block and fluid ticks | Each level takes at most 65,536 due entries from each list in a tick. Each level processes up to 1,000,000 block events per tick. |
 | `/tick sprint`, `/tick step` | A counter of up to 2,147,483,647 advances. Each advance runs a separate tick. |
@@ -1441,7 +1441,7 @@ The server restores a living overworld player's position, rotation, selected hot
 
 Movement goes through the simulation's distance, loaded-column and collision checks. A rejected position sends the player back to the last accepted location. A block action submitted together with a position change may need a retry after the move resolves. If a player reconnects before the last movement has been checked, the new session waits for confirmation of the final position before accepting movement or block interactions. The chosen hotbar slot survives disconnects even when a move is rejected.
 
-The death screen persists across disconnects. New players and respawns use the world's `spawnRadius` rule, initially 10. The server checks up to 16 loaded columns within a radius capped at 64 and falls back to the world spawn. Set `game-rule.spawnRadius=0` in a new world's configuration to use the center. Inventory and experience follow the world's death rules. The server supports spectator sessions in the overworld and refuses players saved in another dimension. Keep a backup of your trial world.
+The death screen persists across disconnects. New players and respawns use the world's `spawnRadius` rule, initially 10. The server tries every loaded column within the radius, at most 256 blocks, and falls back to the world spawn, raised out of any block there. Set `game-rule.spawnRadius=0` in a new world's configuration to use the center. Inventory and experience follow the world's death rules. The server supports spectator sessions in the overworld and refuses players saved in another dimension. Keep a backup of your trial world.
 
 ### Workstation feedback
 

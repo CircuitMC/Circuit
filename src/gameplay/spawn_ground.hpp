@@ -12,7 +12,8 @@
 // travel/landing). `cell` returns nothing for a column that is not loaded.
 namespace circuit::gameplay::detail::spawn_ground {
 
-inline constexpr int widest_radius = 64;
+// The game sets no limit (200 is recorded). This one bounds the search.
+inline constexpr int widest_radius = 256;
 
 // The top of the highest block with a collision shape. A fluid above it, or a
 // block there without a full top such as a slab, a carpet or a fence, rules the column out.

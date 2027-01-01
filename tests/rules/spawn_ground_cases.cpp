@@ -78,13 +78,14 @@ CIRCUIT_TEST("without a radius a new body stands on the surface of the spawn col
 }
 
 CIRCUIT_TEST("the world border cuts the radius to its distance from the spawn") {
-    // Borders of 14 around the origin and of 256 with a spawn at x 120, both with a radius of 10.
-    struct Row { double half; int x, reach; };
-    for (const auto& [half, x, reach] : {Row{7, 0, 7}, {128, 120, 8}, {128, 0, 10}}) {
+    // Recorded with a radius of 10 and a spawn at x. `worldborder center 0 0` means 0.5.
+    struct Row { double middle, half; int x, reach; };
+    for (const auto& [middle, half, x, reach] : {Row{0, 7, 0, 7}, {0, 128, 120, 8}, {0, 128, 0, 10}, {.5, 1.5, 0, 1}, {.5, 4, 0, 3},
+                                                 {3.5, 4, 0, 1}, {.5, 15, 0, 10}, {40.5, 5, 40, 4}}) {
         auto world = yard("java-1.21.4");
         double low = 1e9, high = -1e9;
         for (int i = 0; i < 2000; ++i) {
-            const auto at = world.land(10, {-half, -half, half, half}, {x, 64, 0});
+            const auto at = world.land(10, {middle - half, .5 - half, middle + half, .5 + half}, {x, 64, 0});
             low = std::min(low, at.x), high = std::max(high, at.x);
         }
         require(low == x - reach + .5 && high == x + reach + .5, std::format("{} to {}", low, high));
