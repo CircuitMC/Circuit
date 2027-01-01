@@ -38,12 +38,13 @@ def run(context):
         return stage.summon("villager", x + .5, FLOOR, z + .5, f'Silent:1b,Xp:{xp},{extra}VillagerData:{{profession:"minecraft:{profession}",level:1,type:"minecraft:plains"}}')
 
     def look(handles):
-        rows = server.answers([f"data get entity {one} {path}" for one in handles for path in ("Pos", "Brain.memories", "VillagerData.profession", "SleepingX")])
+        paths = ("Pos", "Brain.memories", "VillagerData.profession", "SleepingX", "sleeping_pos")
+        rows = server.answers([f"data get entity {one} {path}" for one in handles for path in paths])
         seen = []
-        for number in range(len(handles)):
-            pos, memories, profession, asleep = (snbt.answer(row) for row in rows[number * 4:number * 4 + 4])
+        for start in range(0, len(rows), len(paths)):
+            pos, memories, profession, x, bed_pos = (snbt.answer(row) for row in rows[start:start + len(paths)])
             seen.append({"at": pos, "remembers": sorted(key.removeprefix("minecraft:") for key in memories or {}), "memories": memories or {},
-                         "profession": (profession or "").removeprefix("minecraft:"), "asleep": asleep is not None})
+                         "profession": (profession or "").removeprefix("minecraft:"), "asleep": x is not None or bed_pos is not None})
         return seen
 
     def follow(handles, places, ticks, every=20):
@@ -83,6 +84,17 @@ def run(context):
     for number in (1, 2):
         context.case(f"a day from 0, run {number}", lambda: day(0))
 
+    def dawn():
+        reset(0, time=23980)
+        stage.setup(*bed(1, 1))
+        one = villager(2, 1)
+        server.step(400)
+        stage.setup(f"gamerule {cycle} true")
+        log = follow([one], [{"bed": (1, 1)}], 80, 1)[0]
+        stage.setup(f"gamerule {cycle} false")
+        return log
+    context.case("a villager at its bed from 20 ticks before dawn", dawn)
+
     # The bed and the bell break just before the hours change; what does the villager remember?
     def broken(what, at):
         reset(0, time=at, day=True)
@@ -109,8 +121,9 @@ def run(context):
         one = villager(5, 1)
         stage.setup(*(f"setblock {x} {FLOOR} {z} loom" for x, z in spots))
         if opened is not None:
-            server.step(opened)
-            stage.setup(f"setblock 5 {FLOOR} 7 air")
+            if opened:
+                server.step(opened)
+            stage.setup(f"fill 5 {FLOOR} 7 5 {FLOOR + 1} 7 air")
         claimed = None
         for _ in range(240):
             server.step(5)
@@ -118,7 +131,8 @@ def run(context):
             if now["profession"] == "shepherd":
                 claimed = [server.game_time() - begin, now["memories"]["minecraft:job_site"]["value"]["pos"]]
                 break
-        return claimed
+        return {"claimed": claimed}
+    context.case("one job behind a wall that stays closed", lambda: search(1, None))
     for blocked in (1, 2, 4, 5, 6):
         for opened in (0, 60, 200, 400):
             context.case(f"{blocked} jobs behind a wall, the nearest free after {opened}", lambda: search(blocked, opened))
