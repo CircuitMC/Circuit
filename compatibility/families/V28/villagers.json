@@ -6,7 +6,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Schedules, gossip, breeding, flight and golem calls have recorded checks.",
+  "note": "Schedules, gossip, breeding, flight, golem calls and gifts to heroes have recorded checks.",
   "cases": [
     "observation/village_life",
     "observation/village_gifts"
@@ -17,6 +17,7 @@
     "tests/view/settlement_cases.cpp"
   ],
   "deviations": [
-    "A hero receives no gift. Bell range, later gossip intervals, panic duration and golem anger after leaving a village need recordings."
+    "On 1.21.4 a villager sometimes resumed the wait for a gift after a short absence. Circuit restarts the wait whenever the column reloads.",
+    "Bell range, later gossip intervals, panic duration and golem anger after leaving a village need recordings."
   ]
 }

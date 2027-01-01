@@ -288,6 +288,37 @@ CIRCUIT_TEST("a villager that comes back with its column has forgotten the wait 
     }
 }
 
+CIRCUIT_TEST("villagers give gifts to creative heroes and skip spectators and resting hours") {
+    // villages/hero_gifts, with the wait shortened to the first possible throw.
+    auto game = std::make_shared<GameData>();
+    const std::string table = "minecraft:gameplay/hero_of_the_village/unemployed_gift";
+    game->reward_tables.emplace(table, std::make_shared<const GiftTable>(table, 1));
+    const auto hero = effects::id("hero_of_the_village").value();
+    struct Scene { int time; std::uint8_t mode; bool gives; };
+    for (const auto* version : versions)
+        for (const auto scene : {Scene{6000,1,true}, Scene{6000,3,false}, Scene{0,0,false}, Scene{13000,0,false}}) {
+            Village h(version);
+            h.options.data = game;
+            h.open(h.strict->dump());
+            SpawnResident giver{.position = {7.5,64.,8.5}};
+            giver.profile.data.level = 2;
+            giver.profile.data.xp = 20;
+            h.tick({SetDayTime{scene.time}, giver, PlayerPresence{customer,{5.5,64.,8.5},scene.mode == 3},
+                    PlayerMode{customer,scene.mode}});
+            h.tick({PlayerEffect{customer, hero, 0, -1}});
+            auto ready = h.strict->dump();
+            auto& actor = ready.level(level).entities.front();
+            actor.edit_resident().gift_delay = VillageState::gift_attempt - 19;
+            h.open(ready);
+            h.tick();
+            const auto after = h.strict->dump();
+            const auto count = std::ranges::count_if(after.overworld().entities, [&](const Entity& e) {
+                return e.kind == EntityKind::item && e.item_thrower() == actor.uuid;
+            });
+            require(count == (scene.gives ? 1 : 0), std::format("gift at {} in mode {}", scene.time, scene.mode));
+        }
+}
+
 CIRCUIT_TEST("villagers resume the wait for a gift and throw it to the hero they see") {
     auto game = std::make_shared<GameData>();
     std::uint8_t made{};
