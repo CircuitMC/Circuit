@@ -82,10 +82,12 @@ public:
             r.kind = recipes::Recipe::Kind::transmute;
             r.ingredients.push_back(ingredient(j.find("input")));
             r.ingredients.push_back(ingredient(j.find("material")));
-            // An item id before 1.21.5, then a stack template.
+            // An item id before 1.21.5, then also a stack template.
             const auto* res = j.find("result");
             if (bundle_.schema.data_pack_format >= format_1_21_5) {
-                r.result = result(res);
+                // The id alone names one item.
+                if (res && res->kind() == Json::Kind::string) r.result = {item(res->as_string()), 1};
+                else r.result = result(res);
             } else {
                 if (!res || res->kind() != Json::Kind::string) invalid("result is not an item id");
                 r.result = {item(res->as_string()), 1};

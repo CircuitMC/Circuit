@@ -392,7 +392,9 @@ private:
                      state->is(gameplay::BlockType::beacon) || state->is(gameplay::BlockType::lectern))
                 line.contents->set("id", Tag::string(block->id));
             else if (state->is(gameplay::BlockType::chest) || state->is(gameplay::BlockType::furnace) ||
-                     state->is(gameplay::BlockType::chiseled_bookshelf)) {
+                     state->is(gameplay::BlockType::chiseled_bookshelf) || block->id == "minecraft:barrel" ||
+                     block->id == "minecraft:crafter" || block->id == "minecraft:dispenser" || block->id == "minecraft:dropper" ||
+                     block->id == "minecraft:hopper" || block->id == "minecraft:brewing_stand") {
                 line.contents->set("id", Tag::string(block->id));
                 // The old release reads an omitted last slot as zero when
                 // loading a shelf. A shelf placed without data starts at -1.
