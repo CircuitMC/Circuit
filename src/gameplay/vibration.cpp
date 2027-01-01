@@ -154,4 +154,18 @@ void avoided(RuleContext& ctx, Vec3 at, PlayerKey player) {
         return;
     }
 }
+void harmed(RuleContext& ctx, contracts::EntityId id, Vec3 feet, PlayerKey source) {
+    const auto* body = ctx.peek_entity(id);
+    const auto health = [&]() -> std::optional<float> {
+        if (!body) return 0.f;
+        if (body->fish_family()) return body->fish().health;
+        if (body->undead_family()) return body->undead().health;
+        if (body->has_ground_body()) return body->hostile_mob().health;
+        if (body->kind == EntityKind::endermite) return body->endermite().health;
+        if (animal_species(body->kind)) return body->animal_health();
+        return {};
+    }();
+    player_event(ctx, health && *health <= 0 ? Event::entity_die : Event::entity_damage, feet, source);
+}
+
 } // namespace circuit::gameplay::vibration

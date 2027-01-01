@@ -236,6 +236,7 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
             owner.on_ground = false;
             owner.fall_distance = 0;
             ctx.relocate_player(seat.player, owner.position);
+            vibration::player_event(ctx, vibration::Event::entity_dismount, boat.position, seat.player);
         }
     }
     ctx.record(TraceKind::boat_leave, cell, boat.id.value, seat.player.hi, seat.player.lo);

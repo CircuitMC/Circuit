@@ -24,4 +24,6 @@ inline void player_event(RuleContext& ctx, Event event, contracts::Vec3 pos, con
 // A sneaking player was quiet where a sensor could have heard them. Both
 // servers told them for a throw and a landing, not for a step or a block.
 void avoided(RuleContext&, contracts::Vec3, contracts::PlayerKey);
+// A creature, a stand or a vehicle took harm at `feet`; whether it lived is read from what is left of it.
+void harmed(RuleContext&, contracts::EntityId id, contracts::Vec3 feet, contracts::PlayerKey source = {});
 } // namespace circuit::gameplay::vibration

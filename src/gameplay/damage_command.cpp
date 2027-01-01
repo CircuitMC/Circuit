@@ -5,6 +5,7 @@
 #include "animal_resistance.hpp"
 #include "creature_targets.hpp"
 #include "player_internal.hpp"
+#include "sensor.hpp"
 #include "statistics.hpp"
 #include "wither_rose.hpp"
 #include "zombie_combat.hpp"
@@ -238,6 +239,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         else if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)
             detail::roses::wounded(ctx, id, *culprit); // the wound is certain, and can be the last
         animal::wound(ctx, id, wound, amount);
+        vibration::harmed(ctx, id, feet, {source.actor.id.high, source.actor.id.low});
         auto* live = ctx.entity(id);
         if (!live) return;
         if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)

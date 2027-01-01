@@ -144,6 +144,7 @@ void leave(RuleContext& ctx, Entity& body, PlayerKey key, bool dismount) {
             owner.on_ground = false;
             owner.fall_distance = 0;
             ctx.relocate_player(key, owner.position);
+            vibration::player_event(ctx, vibration::Event::entity_dismount, body.position, key);
         }
     }
     ctx.record(TraceKind::mount_leave, block_of(body.position), body.id.value, key.hi, key.lo);
