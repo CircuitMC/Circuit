@@ -251,6 +251,26 @@ CIRCUIT_TEST("interact opens the real seller, selection moves payment, closing r
     }
 }
 
+CIRCUIT_TEST("summoned villagers use the recorded pickup defaults unless given a flag") {
+    for (auto release : releases) {
+        Host h(release, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.tick();
+        h.command("summon villager 3 0 2");
+        h.command(R"(summon villager 5 0 2 {Tags:["d_villager"]})");
+        h.command("summon villager 7 0 2 {CanPickUpLoot:1b}");
+        h.command("summon villager 9 0 2 {CanPickUpLoot:0b}");
+        h.tick();
+        const auto state = h.engine->dump();
+        const auto& people = state.overworld().entities;
+        require(people.size() == 4 && people[0].resident().can_pick_up && !people[1].resident().can_pick_up,
+                "n_villager and d_villager in both official Anvil worlds");
+        require(people[2].resident().can_pick_up && !people[3].resident().can_pick_up,
+                "an explicit pickup flag wins");
+    }
+}
+
 CIRCUIT_TEST("summoned villagers carry inventories, work memories and custom offers into the selected dimension") {
     for (auto release : releases) {
         Host h(release, portal_rules, nullptr, 1, true, {}, false, 2, false, engine_under_test());
