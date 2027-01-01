@@ -36,8 +36,10 @@ void land(RuleContext& ctx, BlockPos floor, double distance, PlayerKey who) {
 }
 
 namespace {
-// survival/animal_falls and survival/egg_creatures. A turtle and a bat spare the eggs.
-bool tramples_eggs(EntityKind kind) { return kind != EntityKind::turtle && kind != EntityKind::bat; }
+// survival/egg_creatures: a bat spares the eggs, a turtle only under its feet.
+// The zombies crack none by falling; they take eggs on purpose.
+bool falls_on_eggs(const Entity& body) { return body.kind != EntityKind::bat && !body.zombie_family(); }
+bool stands_on_eggs(EntityKind kind) { return kind != EntityKind::turtle && kind != EntityKind::bat; }
 
 std::optional<BlockPos> creature_floor(RuleContext& ctx, const Entity& body) {
     const auto& feet = body.position;
@@ -55,7 +57,7 @@ void land(RuleContext& ctx, EntityId id, double distance) {
     const bool soil = is_farmland(s);
     if ((!soil && growth::name_of(s) != "turtle_egg") || !ctx.game_rule("mobGriefing")) return;
     if (!soil) {
-        if (tramples_eggs(body.kind) && ctx.random_int(3) == 0) crack(ctx, *floor, s);
+        if (falls_on_eggs(body) && ctx.random_int(3) == 0) crack(ctx, *floor, s);
         return;
     }
     const auto box = entity_box(body);
@@ -67,7 +69,7 @@ void stand(RuleContext& ctx, const Entity& body) {
     const auto floor = creature_floor(ctx, body);
     if (!floor) return;
     const auto s = ctx.block(*floor);
-    if (growth::name_of(s) == "turtle_egg" && tramples_eggs(body.kind) && ctx.game_rule("mobGriefing") && ctx.random_int(100) == 0)
+    if (growth::name_of(s) == "turtle_egg" && stands_on_eggs(body.kind) && ctx.game_rule("mobGriefing") && ctx.random_int(100) == 0)
         crack(ctx, *floor, s);
 }
 

@@ -170,4 +170,24 @@ CIRCUIT_TEST("large creatures trample fields where mobGriefing lets them") {
     }
 }
 
+CIRCUIT_TEST("zombies and bats spare the eggs they fall on") {
+    // survival/egg_creatures: a third of the falls cracks an egg under the
+    // others, and hardly one under a zombie, who stands on them.
+    for (auto game : games) for (const auto& [kind, cracks] : {std::pair{"cow", true}, std::pair{"turtle", true}, std::pair{"armor_stand", true},
+                                                              std::pair{"zombie", false}, std::pair{"zombified_piglin", false}, std::pair{"bat", false}}) {
+        Court c(game);
+        const auto egg = named(c.bundle, "turtle_egg");
+        std::vector<BlockPos> nests;
+        for (int x = 1; x <= 13; x += 3) for (int z = 1; z <= 13; z += 3) nests.push_back({x, 64, z});
+        for (const auto at : nests) {
+            c.step({place(at, egg)});
+            c.step({SummonEntity{std::string("minecraft:") + kind, {at.x + .5, 66., at.z + .5}, {}}});
+        }
+        for (int i = 0; i < 12; ++i) c.step();
+        int left = 0;
+        for (const auto at : nests) left += c.strict->block(level, at) == egg;
+        require(cracks ? left < 23 && left > 5 : left > 20, std::format("{}: {} nests are whole", kind, left));
+    }
+}
+
 } // namespace
