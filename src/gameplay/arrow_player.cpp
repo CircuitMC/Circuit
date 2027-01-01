@@ -116,10 +116,7 @@ void block_projectile(RuleContext& ctx, const Entity& projectile, PlayerInventor
     const auto& components = inv.slots[slot].components;
     if (damage >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
         player::damage_slot(ctx, inv, slot, std::min(damage, contracts::max_held_wear - 1) + 1);
-    if (a.living.hurt_cooldown <= 10) {
-        a.living.hurt_cooldown = 20;
-        a.living.last_hurt = 0;
-    }
+    living::block(a.living, ctx.bundle().protocol);
     ctx.credit(inv.player, {.trigger = "minecraft:entity_hurt_player", .direct = entity_kind_name(projectile.kind),
                             .damage = projectile.kind == EntityKind::trident ? "minecraft:trident" : "minecraft:arrow",
                             .dealt = static_cast<float>(damage), .taken = 0.f, .blocked = true});
@@ -333,10 +330,7 @@ void hit_player_blast(RuleContext& ctx, PlayerInventory& inv, const Entity& sour
         const auto& parts = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(parts.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, static_cast<int>(amount) + 1);
-        if (a.living.hurt_cooldown <= 10) {
-            a.living.hurt_cooldown = 20;
-            a.living.last_hurt = 0;
-        }
+        living::block(a.living, ctx.bundle().protocol);
         flags |= contracts::hurt_event::blocked;
     } else {
         auto actor = ball ? caster(ctx, actor_id) : (crystal || cart) ? player::LivingSource::shooter(ctx, owner) :
@@ -399,10 +393,7 @@ static void incendiary_hit(RuleContext& ctx, PlayerKey victim, const Entity& sou
         const auto& parts = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(parts.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, std::min(static_cast<int>(amount) + 1, static_cast<int>(contracts::max_held_wear)));
-        if (a.living.hurt_cooldown <= 10) {
-            a.living.hurt_cooldown = 20;
-            a.living.last_hurt = 0;
-        }
+        living::block(a.living, ctx.bundle().protocol);
         flags |= contracts::hurt_event::blocked;
     } else {
         const auto attrs = player::attributes(inv, ctx.data());
@@ -520,10 +511,7 @@ void touch_pufferfish(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, p
             const auto& components = inv.slots[*shield].components;
             if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
                 player::damage_slot(ctx, inv, *shield, static_cast<int>(amount) + 1);
-            if (a.living.hurt_cooldown <= 10) {
-                a.living.hurt_cooldown = 20;
-                a.living.last_hurt = 0;
-            }
+            living::block(a.living, ctx.bundle().protocol);
             flags |= contracts::hurt_event::blocked;
         } else {
             const auto type = slime ? entity_kind_name(actor->kind) : "minecraft:pufferfish";
@@ -661,10 +649,7 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
         const auto& components = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
             player::damage_slot(ctx, inv, *slot, static_cast<int>(amount) + 1);
-        if (a.living.hurt_cooldown <= 10) {
-            a.living.hurt_cooldown = 20;
-            a.living.last_hurt = 0;
-        }
+        living::block(a.living, ctx.bundle().protocol);
         flags |= contracts::hurt_event::blocked;
         const auto* weapon = attacker.kind == EntityKind::vindicator ?
             items::info(attacker.mob().equipped().profile.gear[0].item) : nullptr;

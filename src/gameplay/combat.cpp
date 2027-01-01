@@ -250,10 +250,7 @@ struct Attack {
                     if (info && std::string_view(info->name).ends_with("_axe")) flags |= strike::disabled;
                     if (amount >= 3) player::damage_slot(ctx, to, shield,
                         static_cast<int>(std::min(1.0f + amount, static_cast<float>(max_held_wear))));
-                    if (victim.living.hurt_cooldown <= 10) {
-                        victim.living.hurt_cooldown = 20;
-                        victim.living.last_hurt = 0;
-                    }
+                    living::block(victim.living, ctx.bundle().protocol);
                     motion.knock(victim, 0.4 * scale, dx, dz);
                     statistics::award(ctx, to, "minecraft:damage_blocked_by_shield", living::damage_units(amount));
                     report(from, to, flags | strike::blocked, {}, motion);

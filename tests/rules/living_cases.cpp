@@ -22,6 +22,17 @@ EffectTick tick(LivingState& state) {
     return result;
 }
 
+CIRCUIT_TEST("living: a blocked hit starts the clock of 1.21.4 alone") {
+    for (const int protocol : {769, 772}) {
+        LivingState s;
+        living::block(s, protocol);
+        // survival/guards: four points of magic in the same turn hurt in both
+        // releases, but only the newer one shows a fresh wound.
+        const auto next = hurt(s, Harm::magic, 4);
+        require(s.health == 16 && next.fresh == (protocol == 772) && s.hurt_cooldown == 20, "the hit after the block");
+    }
+}
+
 CIRCUIT_TEST("living: instant damage, regeneration, poison and a single death in the observed order") {
     // client/effects_heal, both target versions. Only the rule-visible state.
     LivingState s;
