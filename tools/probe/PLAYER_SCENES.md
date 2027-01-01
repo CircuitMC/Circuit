@@ -54,6 +54,15 @@ encoded in the scripts.
 | `record_player_scene commands/shadow commands/traces` | Broken overrides and repairs, nested debug files, results and feedback | 3, 2 |
 | `record_player_scene commands/tests commands/create` | Test permission and completion on both. Instance actions and pack creation on 1.21.8 | 4, 3 |
 
+The next scenes speak the protocol directly (`probekit/bare.py`), which needs the packet report of the release, and keep what they receive as bytes. The dry run does not cover them.
+
+| Scenes | What to compare | Minutes |
+| --- | --- | --- |
+| `join/early join/limits` | Broken, misplaced and repeated packets from the first byte to the game, silence in the configuration, samples of the tick, targets that end the connection and the largest click action | 4, 7 |
+| `join/inputs` | The answer to some 180 unusual packets each from an operator and another player, and to damaged frames | 5 |
+| `seen/particles` | Every particle with options, as bytes, and the errors of missing or wrong options | 3 |
+| `seen/sessions seen/rare` | Every packet of an ordinary session of two players, and when the rarest packets come | 4, 3 |
+
 ## Reading the evidence
 
 * Every world uses seed zero. Each draw scene resets with seeds 5 through 28, once each.
