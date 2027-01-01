@@ -31,6 +31,41 @@ struct Catalogue {
     }
 };
 
+CIRCUIT_TEST("execute if predicate uses the winning pack and the release's missing resource diagnostic") {
+    using test::exchange::Server;
+    const fs::path root = CIRCUIT_SOURCE_DIR "/tests/fixtures/commands/talk_packs";
+    constexpr auto command = "execute store result score r zR store success score s zS run execute if predicate t:value";
+    const Catalogue files;
+    const auto dir = files.root / "base/data/t/predicate";
+    fs::create_directories(dir);
+    std::ofstream(dir / "half.json") << R"({"condition":"minecraft:random_chance","chance":0.5})";
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        const auto check = [&](data::PackOptions options, std::optional<int> value) {
+            auto data = std::make_shared<const server::ServerData>(server::load_server_data(bundle, options).value());
+            Server host(version, data);
+            (void)host.command("scoreboard objectives add zR dummy");
+            (void)host.command("scoreboard objectives add zS dummy");
+            const auto lines = host.command(command);
+            require(host.score("s", "zS") == value && host.score("r", "zR") == value, "success and result");
+            if (value) {
+                require(lines.size() == 1 && lines.front().contains(*value ? "commands.execute.conditional.pass" :
+                        "commands.execute.conditional.fail"), "terminal predicate");
+            } else {
+                const auto reason = bundle.protocol == 772 ? "argument.resource_or_id.no_such_element" :
+                                                            "argument.resource_or_id.failed_to_parse";
+                require(lines.size() == 2 && lines[0].contains(reason) && lines[0].contains("minecraft:predicate") &&
+                        lines[0].contains("t:value") && lines[1].contains("te t:value"), "diagnostic at the end of the id");
+                (void)host.command("execute store result score r zR run execute unless predicate t:half");
+                require(!host.score("r", "zR"), "an unsupported chance cannot become a stored result");
+            }
+        };
+        check({{}, {root / "one", root / "two"}}, 0);
+        check({{}, {root / "one"}}, 1);
+        check(files.options, {});
+    }
+}
+
 CIRCUIT_TEST("pack commands change only configured names and prepare client updates between ticks") {
     using namespace test::exchange;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

@@ -61,6 +61,7 @@
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/enchantment_names.hpp>
+#include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
@@ -729,12 +730,28 @@ struct DataTest {
     nbt_path::Path path;
 };
 
+// The two random_chance endpoints in talk_packs have a known result
+// independent of the draw. Other chances need the command's random stream.
+struct PredicateTest {
+    bool passed;
+
+    static std::optional<PredicateTest> parse(std::string_view text) {
+        const auto node = auth::Json::parse(text);
+        if (!node || node->members().size() != 2) return {};
+        const auto* kind = node->string("condition");
+        const auto* chance = node->find("chance");
+        if (!kind || (*kind != "minecraft:random_chance" && *kind != "random_chance") ||
+            !chance || chance->kind() != auth::Json::Kind::number) return {};
+        if (chance->as_number() != 0 && chance->as_number() != 1) return {};
+        return PredicateTest{chance->as_number() == 1};
+    }
+};
+
 struct FunctionTest { std::size_t id; };
 struct Condition {
     Position pos;
-    // A loaded-position check, block, dimension, score, inventory, data or online player test.
     std::variant<std::monostate, evidence::StateSpec, std::shared_ptr<const BlockArgument>, DimensionId, ScoreCondition, EntityTest,
-                 InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest> target;
+                 InventoryTest, DataTest, BiomeTest, AreaTest, PredicateTest, FunctionTest> target;
     bool unless{};
 };
 
@@ -1257,7 +1274,25 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "function") {
+            if (args[1] == "predicate") {
+                const auto id = function_name(args[2]);
+                if (!current || !id) return std::unexpected("expected a named predicate under v15");
+                const auto* files = packs ? packs->resources("predicate") : nullptr;
+                if (!files || !files->contains(*id)) {
+                    if (error) {
+                        const auto end = static_cast<std::size_t>(args[2].data() - text.data()) + args[2].size();
+                        if (bundle.protocol == 772)
+                            error->failure = CommandFailure{"argument.resource_or_id.no_such_element", {*id, "minecraft:predicate"}, end};
+                        else error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
+                            {"Failed to get element ResourceKey[minecraft:predicate / " + *id + "]"}, end};
+                    }
+                    return std::unexpected("unknown predicate");
+                }
+                const auto test = PredicateTest::parse(files->at(*id));
+                if (!test) return std::unexpected("unsupported execute predicate");
+                condition.target = *test;
+                args = args.subspan(3);
+            } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
                 if (!current || !id || args.size() == 3)
                     return std::unexpected("expected a known v15 function and a following modifier or run");
@@ -2809,6 +2844,11 @@ struct Plan {
     }
 
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
+        if (const auto* predicate = std::get_if<PredicateTest>(&guard.target)) {
+            if (!source.packs || source.packs->fingerprint() != source.fingerprint)
+                return std::unexpected("Predicate data does not match the active world.");
+            return predicate->passed != guard.unless;
+        }
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
             const auto& program = programs[call->id];
