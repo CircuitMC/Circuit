@@ -464,11 +464,14 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     auto bytes = encode(*column, *encoding, !sampled && implicit_light(engine, *column));
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
-    if (!column->light_tick) unlit_.insert(key);
     auto [it, fresh] = sent_.try_emplace(key);
     if (fresh || it->second.generation != column->generation)
         it->second = {column->generation, column->tick,
                       retain(std::move(column->light), gameplay::has_skylight(bundle_, key.dimension))};
+    if (!column->light_tick) {
+        it->second.fallback_sent = true;
+        unlit_.insert(key);
+    }
     ChunkPacket packet{key, column->generation, std::move(bytes)};
     packet.entities.reserve(column->entities.size());
     for (const auto& entity : column->entities) packet.entities.push_back(entity.id);
@@ -511,7 +514,10 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
         for (std::size_t i = 0; i < count; ++i) {
             const auto& previous = i < sent.sections.size() ? sent.sections[i] : baseline;
             const auto& current = i < column->light.size() ? column->light[i] : baseline;
-            if (current != previous) changed.push_back(static_cast<std::int32_t>(i));
+            // Repair both the old watchers' sample and the fallback
+            // sent to any new watchers while light was unavailable.
+            if (current != previous || (sent.fallback_sent && current != baseline))
+                changed.push_back(static_cast<std::int32_t>(i));
         }
         if (!changed.empty()) {
             Writer out;
@@ -520,6 +526,7 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
             updates.push_back({key, sent.generation, out.take()});
             sent.sections = retain(std::move(column->light), skylight);
         }
+        sent.fallback_sent = false;
         sent.tick = column->tick;
     }
     return updates;
