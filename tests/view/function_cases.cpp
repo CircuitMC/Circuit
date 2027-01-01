@@ -985,13 +985,14 @@ CIRCUIT_TEST("function loading isolates bad dependencies and refuses invalid cal
     pack.add("recur", "function probe:good\nfunction probe:loop");
     pack.add("not_utf8", std::string("# ") + static_cast<char>(0xff));
     pack.add("zero", std::string(1, '\0'));
-    pack.add("long", std::string(1025, '#'));
+    pack.add("long", std::string(2000001, '#'));
     pack.add("empty", "  # allowed\n");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version);
         const auto report = server::describe(*data);
-        require(data->functions.size() == 2 && report.contains("functions available: 2") &&
-                report.contains("function probe:bad disabled (line 2") && report.contains("recursive function chain"),
+        // A function that calls itself or a broken one is only found out when it runs.
+        require(data->functions.size() == 6 && report.contains("functions available: 6") &&
+                report.contains("function probe:bad disabled (line 2") && !report.contains("function probe:loop"),
                 "load reports failures and leaves independent programs available");
         Host h(version, player_rules, nullptr, 1, true, data);
         h.join();
@@ -1028,7 +1029,7 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
     pack.add("spill", "function probe:leaf\nsetblock ~2147483647 3 1 stone");
     pack.add("oversize", "function probe:leaf\nfill 0 3 1 32767 3 1 stone");
     pack.add("depth1", "function probe:leaf");
-    for (int i = 2; i <= 32; ++i)
+    for (int i = 2; i <= 64; ++i)
         pack.add(std::format("depth{}", i), std::format("function probe:depth{}", i - 1));
     pack.add("repeat0", "# empty");
     for (int i = 1; i <= 12; ++i)
@@ -1058,13 +1059,13 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
         require(!invoke("probe:leaf", wrong, data->fingerprint(), {}) &&
                 !invoke("probe:leaf", legacy, data->fingerprint(), {}) &&
                 !invoke("probe:leaf", bundle, "wrong", {}), "reject stale programs");
-        require(!run("probe:depth32") && !run("probe:repeat12") && !run("probe:excess"), "depth or instruction limit exceeded");
+        require(!run("probe:depth64") && !run("probe:repeat12") && !run("probe:excess"), "depth or instruction limit exceeded");
         require(run("probe:repeat11").value() == 0 && run("probe:exact").value() == 0, "bounded repeated calls");
         require(!run("probe:spill") && !run("probe:oversize"), "no partial effects before a dynamic failure");
         require(!run("probe:pair", {{"maxCommandChainLength", 2}}) &&
                 !run("probe:pair", {{"commandModificationBlockLimit", 3}}), "check effective limits on each invocation");
         require(!run("probe:pair") && queue.size() == 1 && queue.next_admission() == 102, "five writes need five free slots");
-        require(run("probe:depth31").value() == 1 && queue.next_admission() == 103, "depth 32 is allowed");
+        require(run("probe:depth63").value() == 1 && queue.next_admission() == 103, "depth 64 is allowed");
         const auto writes = queue.drain();
         require(writes.size() == 2 && writes[0].admission == 101 && writes[1].admission == 102 &&
                 contracts::get<SetBlock>(writes[0].body).pos == BlockPos{3, 3, 3}, "failed calls preserve prior work");
@@ -1325,11 +1326,8 @@ CIRCUIT_TEST("function tags isolate invalid members, mixed cycles and expanded w
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version);
         const auto report = server::describe(*data);
-        require(report.contains("functions available: 3\n") && report.contains("function tags available: 1\n") &&
-                report.contains("function #probe:mixed disabled (member 2 calls a rejected function)") &&
-                report.contains("function #probe:loop disabled (recursive function chain)") &&
-                report.contains("function #probe:excess disabled (member 1 exceeds the expanded instruction limit)"),
-                "diagnostics separate programs from tags and identify a failing member");
+        require(report.contains("functions available: 5\n") && report.contains("function tags available: 4\n") &&
+                report.contains("function probe:reject disabled (line 1"), "diagnostics separate programs from tags");
         const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
         auto engine = function_engine(bundle);
         CommandQueue queue(4, 201);

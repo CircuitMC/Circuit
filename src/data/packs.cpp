@@ -307,7 +307,7 @@ struct SourceBudget {
 };
 
 struct ExternalBudget {
-    SourceBudget programs, tags, structure_tags, structures{4096, 16u << 20};
+    SourceBudget programs{65536, 64u << 20}, tags, structure_tags, structures{4096, 16u << 20};
     // All other resources of the packs together.
     SourceBudget resources{1u << 18, 256u << 20};
 };
@@ -354,7 +354,7 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
             if (structure && !budget.structures.charge(e->size)) return std::unexpected("structure source budget exceeded");
             if (!function && !tag && !structure && !structure_tag_file(key) && !budget.resources.charge(e->size))
                 return std::unexpected("resource budget exceeded");
-            const auto limit = structure ? structure_limit : (function || tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
+            const auto limit = structure ? structure_limit : (tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
             auto content = zip->read(*e, limit);
             if (!content) return std::unexpected(content.error());
             if (!layer.empty()) out.overlays.emplace(key, layer);
@@ -395,7 +395,7 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
                     return std::unexpected("symlink in function source");
                 if ((structure || structure_tag_file(key)) && (entry.is_symlink() || fs::is_symlink(data)))
                     return std::unexpected("symlink in structure source");
-                const auto limit = structure ? structure_limit : (function || tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
+                const auto limit = structure ? structure_limit : (tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
                 auto content = read_file(entry.path(), limit);
                 if (!content) return std::unexpected(content.error());
                 if (function && !budget.programs.charge(content->size())) return std::unexpected("function source budget exceeded");

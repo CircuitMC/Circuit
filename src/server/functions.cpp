@@ -98,7 +98,7 @@ using Words = std::vector<std::string_view>;
 
 // Additional resource limits for operator-supplied command programs.
 // A function may have as many lines as one chain runs. A pack may have more.
-constexpr std::size_t max_steps = 4096, max_lines = 65536, max_source_steps = 262144;
+constexpr std::size_t max_steps = 4096, max_lines = 65536, max_line = 2000000, max_source_steps = 262144;
 constexpr std::size_t max_writes = 32768;
 // Parse each external file at most once, including malformed resources.
 // Bound the decoded index independently of the compressed pack limit.
@@ -1883,6 +1883,48 @@ const FunctionTest* function_test(const Modifier& modifier) {
     return condition ? std::get_if<FunctionTest>(&condition->target) : nullptr;
 }
 
+// The commands of a function file. A backslash at the end of a line joins the
+// next one to it, without the spaces around the break.
+struct SourceLines {
+    std::string_view rest;
+    std::size_t line{};   // where the command begins
+    bool open{};          // the file ended behind a backslash
+    explicit SourceLines(std::string_view text) : rest(text) {}
+
+    std::optional<std::string_view> next() {
+        auto text = take();
+        if (!text) return {};
+        line = taken;
+        if (!text->ends_with('\\')) return text;
+        joined.clear();
+        while (text && text->ends_with('\\')) {
+            joined.append(text->substr(0, text->size() - 1));
+            text = take();
+        }
+        open = !text;
+        if (text) joined.append(*text);
+        return joined;
+    }
+
+private:
+    std::size_t taken{};
+    bool done{};
+    std::string joined;
+
+    std::optional<std::string_view> take() {
+        if (done) return {};
+        ++taken;
+        const auto end = rest.find('\n');
+        auto text = rest.substr(0, end);
+        done = end == rest.npos;
+        if (!done) rest.remove_prefix(end + 1);
+        constexpr std::string_view blank = " \t\v\f\r";
+        const auto first = text.find_first_not_of(blank);
+        if (first == text.npos) return std::string_view();
+        return text.substr(first, text.find_last_not_of(blank) - first + 1);
+    }
+};
+
 struct Program {
     std::string name;
     std::vector<Step> steps;
@@ -2044,12 +2086,15 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             program.error = "invalid UTF-8 or embedded NUL";
             continue;
         }
-        std::size_t line = 0;
-        for (auto part : std::views::split(source, '\n')) {
-            ++line;
-            std::string_view text(part.begin(), part.end());
-            if (text.ends_with('\r')) text.remove_suffix(1);
-            if (text.size() > 1024) {
+        SourceLines source_lines(source);
+        while (const auto next = source_lines.next()) {
+            const auto line = source_lines.line;
+            const auto text = *next;
+            if (source_lines.open) {
+                program.reject(line, "continues on a line that does not exist");
+                break;
+            }
+            if (text.size() > 3 * max_line || contracts::utf16_length(text) > max_line) {
                 program.reject(line, "exceeds the line limit");
                 break;
             }
@@ -6638,7 +6683,7 @@ std::expected<CommandReport, std::string> Functions::deliver(
 std::expected<CommandReport, std::string> Functions::execute(
     std::string_view command, const CommandSource& source, CommandQueue& queue) const {
     if (source.item_error) *source.item_error = {};
-    if (command.size() > (source.block_source || source.spoken ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
+    if (command.size() > (source.split_calls ? 3 * max_line : source.block_source || source.spoken ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
     const auto words = command_words(command);
     if (words.empty() || (!source.block_source && words.front() != "function" && words.front() != "execute" && words.front() != "place" &&
                           !(words.front() == "return" && source.sender.allowed) &&

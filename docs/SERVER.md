@@ -189,7 +189,7 @@ The following bounds apply even if a command requests the largest integer. They 
 
 | Setting or command | What limits the work |
 | --- | --- |
-| `maxCommandChainLength`, `/summon` in functions | The rule limits a walk through chain blocks to 65,536 links. Pack loading rejects recursive calls. Planning allows 32 nested calls and 4,096 steps. Functions running line by line share a budget of 65,536 lines a tick, with room to finish the current call. |
+| `maxCommandChainLength`, `/summon` in functions | The rule limits a walk through chain blocks to 65,536 links. A function may call itself. Its lines run until the rule's number is used up, or 65,536 if the rule is higher. All functions of a tick share a budget of 65,536 lines, with room to finish the current call. |
 | `maxCommandForkCount` | Each expansion of a selector group is limited to 4,096 branches. |
 | `maxEntityCramming` | A threshold compared with the number of nearby bodies. Only actual occupants are counted. |
 | `commandModificationBlockLimit`, `/fill`, `/clone`, `/fillbiome` | The rule normally permits 32,768 blocks. A placement batch has a separate budget of 32,768 cells. The box must fit before the server visits the interior. For biomes the corners are first rounded down to multiples of four. |
@@ -440,7 +440,7 @@ The argument source may also be `with entity <target> [path]` or `with block <x>
 
 Start a macro line with `$` and refer to a field with `$(name)`. Names use letters, decimal digits and underscores, checked one UTF-16 unit at a time. Integers lose their type suffixes. Floating-point values use up to 15 decimal places. Lists, arrays and compounds use compact SNBT. Strings are inserted verbatim, once, without added quotes or automatic escaping. A replacement can change command syntax. Use trusted inputs. The entire function is expanded and parsed before its first instruction runs. Missing arguments or malformed replacements fail that call. Earlier members of a tag keep their changes and later members are skipped. A failed nested call can leave the caller free to continue.
 
-Expansion uses the existing command parser and records the resulting operations in the replay. The 1,024-byte source line limit still applies. One expanded line may occupy up to 65,535 bytes. Across a command and its forks, expansion allows 4,096 lines, 65,536 substitutions, 65,536 bound fields and 1 MiB of expanded text. Static call chains retain their 32-level limit. Calls with dynamic bodies also check a 64-level execution depth. The ordinary command, score and storage budgets apply throughout. Exceeding a limit cancels the plan before admission.
+Expansion uses the existing command parser and records the resulting operations in the replay. A line of a function file holds up to 2,000,000 characters after its continued lines are joined. One expanded line may occupy up to 65,535 bytes. Across a command and its forks, expansion allows 4,096 lines, 65,536 substitutions, 65,536 bound fields and 1 MiB of expanded text. A function in an `if function` condition may nest up to 64 levels deep. Other calls have no limit of depth. The ordinary command, score and storage budgets apply throughout. Exceeding a limit cancels the plan before admission.
 
 ### Returning values from functions
 
