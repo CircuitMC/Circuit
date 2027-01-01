@@ -591,7 +591,8 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
             return server::registry_index(registry, "minecraft:damage_type", name).value_or(0);
         };
         const auto index = config_.data ? damage_id(config_.data->registries) :
-            harm == Harm::ender_pearl || harm == Harm::lightning_bolt || harm == Harm::fly_into_wall || cauldron ?
+            bundle_.rules->id == portal_rules || harm == Harm::ender_pearl || harm == Harm::lightning_bolt ||
+            harm == Harm::fly_into_wall || cauldron ?
             damage_id(*server::synced_registries(bundle_.protocol)) : 0;
         std::optional<Vec3> source;
         if (harm == Harm::bad_respawn_point) source = Vec3{cell.x + 0.5, cell.y + 0.5, cell.z + 0.5};

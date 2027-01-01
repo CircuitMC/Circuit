@@ -335,6 +335,26 @@ CIRCUIT_TEST("avatar presentation publishes every swing in a batch and suppresse
     }
 }
 
+CIRCUIT_TEST("player damage uses the synchronized registry without loaded packs for both viewers") {
+    // tests/fixtures/registries: magic is 27 and player_attack is 34 on both releases.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        const auto bob = join_peer(h, other, "Bob", 2.5, .5);
+        const auto alice_id = h.sessions.find(h.id)->number, bob_id = h.sessions.find(bob)->number;
+        const auto events = std::vector{h.packet("damage_event")};
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob, offset, {});
+        h.tick({PlayerHurt{player, 2, static_cast<std::uint8_t>(Harm::magic)}});
+        h.tick({PlayerAttack{player, other, 40}});
+        const std::vector expected{h.wire.damage_event(alice_id, 27), h.wire.damage_event(bob_id, 34, alice_id, alice_id)};
+        require(h.selected(events) == expected && h.selected(bob, offset, events) == expected,
+                "the same magic wound and attributed melee hit reach both players");
+    }
+}
+
 CIRCUIT_TEST("avatar presentation associates swings with hits within and across input batches") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);
