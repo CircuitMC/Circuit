@@ -4,7 +4,7 @@
   "families": ["V26", "V28"],
   "needs": ["client", "ticks"],
   "requires": ["entity_data"],
-  "minutes": 15,
+  "minutes": 10,
   "seed": 467,
   "samples": 1,
   "world": {"load": [-112, -112, 127, 127]},
