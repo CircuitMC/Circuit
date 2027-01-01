@@ -104,6 +104,9 @@ CIRCUIT_TEST("only the current rules keep a grid that cannot hold the placed rec
             seen = seen * 31 + digest(state);
             const bool kept = slots[1] == (turned ? sugar : pumpkin) && slots[3] == (turned ? pumpkin : sugar);
             if (rules == portal_rules && !kept) changes.text += " the current rules take the grid apart;";
+            if (rules != portal_rules) continue;
+            const auto again = p.step({PlaceRecipe{user, std::nullopt, 0, 0, all}});
+            require(again.players == state.players && of_kind(p.strict->trace(), TraceKind::recipe_ghost).empty(), "nor does a second request");
         }
         changes.compare(rules, seen, &Pinned::recipes);
     }
