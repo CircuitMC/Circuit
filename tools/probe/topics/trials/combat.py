@@ -26,7 +26,7 @@ def run(context):
 
     def reset():
         watch.clear("?fill 0 -60 0 16 -53 16 air", "?clear alice", "?effect clear alice",
-                    "effect give alice instant_health 1 9", "tp alice 8.5 -60 14.5 180 0",
+                    "?effect give alice instant_health 1 9", "tp alice 8.5 -60 14.5 180 0",
                     "setblock 7 -60 9 oak_door[half=lower]", "?setblock 7 -59 9 oak_door[half=upper]",
                     "setblock 9 -60 8 stone_button[face=floor]")
 
@@ -79,7 +79,7 @@ def run(context):
         result = {}
         for label in ("first", "returned"):
             result[label] = watch.take(4)
-            target = next((v["entityId"] for _, k, v in result[label]["views"]["alice"]["events"]
+            target = next((v["entityId"] for _, k, v, *_ in result[label]["views"]["alice"]["events"]
                            if k == "spawn_entity" and v["type"] == "bogged"), None)
             if target is None:
                 raise encounter.ProbeError("no archer in view")

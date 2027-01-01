@@ -69,7 +69,9 @@ def kill(watch, leave=False):
         result["flight"].append(part)
         dragons = part["frames"][-1].get("ender_dragon", [])
         if not dragons:
-            raise ProbeError("dragon vanished before the death animation")
+            seen = [(f["time"], {k: d.get(k) for k in ("Pos", "Health", "DragonPhase", "DragonDeathTime", "Motion")})
+                    for p in result["flight"] for f in p["frames"] for d in f.get("ender_dragon", [])]
+            raise ProbeError(f"dragon vanished before the death animation: {part['frames'][-1]['time']} {seen[-3:]}")
         boss = dragons[0]
         if boss.get("DragonDeathTime", 0) > 0 or boss.get("Health", 1) <= 0:
             break

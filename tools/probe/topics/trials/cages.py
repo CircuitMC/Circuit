@@ -62,7 +62,7 @@ def run(context):
             server.setup(f"item replace entity alice weapon.mainhand with {kind}_spawn_egg{component}")
             alice.use_on(x, -61, 8, cursor=(.5, 1., .5))
             result[variant] = watch.take(2)
-        parents = [v["entityId"] for part in result.values() for _, k, v in part["views"]["alice"]["events"]
+        parents = [v["entityId"] for part in result.values() for _, k, v, *_ in part["views"]["alice"]["events"]
                    if k == "spawn_entity" and v["type"] == kind]
         if len(parents) != 2:
             raise ProbeError("expected two parents")

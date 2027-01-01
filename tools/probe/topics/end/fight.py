@@ -45,7 +45,7 @@ def run(context):
                 view = watch.take(0)
                 result.append(view)
                 seen = [v["entityId"] for part in entry.get("fight", {}).get("entry", []) + result
-                        for _, k, v in part["views"]["alice"]["events"]
+                        for _, k, v, *_ in part["views"]["alice"]["events"]
                         if k == "spawn_entity" and v["type"] == "ender_dragon"]
                 if seen:
                     watch.players["alice"].send("use_entity", target=seen[-1] + 3, mouse=1, sneaking=False)
