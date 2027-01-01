@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# These functions test line ends and blanks; every byte of them counts.
+tests/fixtures/commands/talk_joined/** -text -whitespace
