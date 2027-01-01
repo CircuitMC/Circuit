@@ -67,9 +67,15 @@ CIRCUIT_TEST("bow release refuses an exhausted entity sequence before spending t
         Range range(game);
         auto state = range.step({PlayerPresence{archer, {1.5, 64, 1.5}}, PlayerMode{archer, 0},
                                  SetPlayerSlot{archer, hotbar_first, bow}, SetPlayerSlot{archer, offhand_slot, arrow}});
+        const PlayerBow release{archer, hotbar_first, 20, 0, 0, 4198};
+        const auto fired = range.step({release});
+        require(fired.players.at(0).slots[hotbar_first].empty() && fired.players.at(0).slots[offhand_slot].empty() &&
+                of_kind(range.strict->events(), TraceKind::arrow_shot_sound).size() == 1 &&
+                of_kind(range.strict->events(), TraceKind::player_bow_broken).size() == 1,
+                "the same release with an available id spends both stacks");
         state.next_entity_id = UINT64_MAX;
         range.open(state);
-        state = range.step({PlayerBow{archer, hotbar_first, 20, 0, 0, 4198}});
+        state = range.step({release});
         const auto& slots = state.players.at(0).slots;
         const auto& events = range.strict->events();
         require(state.next_entity_id == UINT64_MAX && state.level(level).entities.empty() &&
