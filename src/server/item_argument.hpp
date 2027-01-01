@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "command_reader.hpp"
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
 #include <expected>
@@ -16,6 +17,7 @@ struct ItemArgument {
 struct ItemArgumentError {
     enum Kind { unknown_item, malformed, separator } kind;
     std::size_t offset;
+    CommandFailure failure{}; // of a malformed stack, with a cursor in the input
 };
 [[nodiscard]] std::expected<ItemArgument, ItemArgumentError> item_argument(
     std::string_view input, const protocol::ContentTables&, const protocol::ComponentCodec&,

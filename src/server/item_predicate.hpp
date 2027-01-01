@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "command_reader.hpp"
 #include <circuit/contracts/ids.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +40,7 @@ struct ItemFilter {
     // the packs of each invocation, since they may name tags.
     using Test = std::function<bool(const contracts::ItemStack&)>;
     std::vector<std::pair<std::string, std::string>> parts;
+    std::vector<CommandFailure> faults; // what to say when one cannot be built
     std::function<bool(const contracts::ItemStack&, const std::vector<Test>& parts)> accept;
 };
 
@@ -58,6 +60,8 @@ struct ItemPredicate {
     std::optional<std::uint8_t> count;
     std::string tag;
     std::shared_ptr<const ItemFilter> filter{};
+    // Why the packs do not bind a predicate that reads from `start` to `end`.
+    [[nodiscard]] CommandFailure unbound(std::size_t start, std::size_t end) const;
     [[nodiscard]] std::optional<ItemMatcher> bind(const data::DataPacks*,
                                                   const protocol::ComponentContext* = nullptr) const;
 };
@@ -66,6 +70,10 @@ struct ItemPredicateError {
     std::string_view key;
     std::size_t offset;
     std::string name{};
+    CommandFailure failure{}; // instead of the fields above when it has a key
+
+    // The failure for a predicate that starts there in the command.
+    [[nodiscard]] CommandFailure at(std::size_t start) const;
 };
 
 [[nodiscard]] std::expected<ItemPredicate, ItemPredicateError>

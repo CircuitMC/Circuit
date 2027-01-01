@@ -1361,12 +1361,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 std::size_t consumed{};
                 auto item = parse_item_filter(text.substr(start), *tables, context, consumed);
                 if (!item) {
-                    const auto& reason = item.error();
-                    if (error) *error = {reason.key, predicate.data() - text.data() + reason.offset, reason.name};
+                    if (error) error->failure = item.error().at(start);
                     return std::unexpected("invalid item predicate");
                 }
                 if (!item->bind(packs, context)) {
-                    if (error) *error = {"arguments.item.tag.unknown", start + consumed, item->tag};
+                    if (error) error->failure = item->unbound(start, start + consumed);
                     return std::unexpected("unknown item tag");
                 }
                 condition.target = InventoryTest{block ? std::string{} : std::string(args[3]), *range, std::move(*item)};
@@ -6267,7 +6266,8 @@ struct Plan {
             const auto before = report.feedback.size();
             if (read->grant_criterion && !frame.invocation->grants_only)
                 return std::unexpected("Expected a direct call granting criteria to the sender.");
-            const auto value = source.read_session(read->text, !read->grant_criterion && (top || fork) ? &report.feedback : nullptr);
+            const auto value = source.read_session(read->text, !read->grant_criterion && (top || fork) ? &report.feedback : nullptr,
+                                                   text_source(frame));
             for (std::size_t i = before; i < report.feedback.size(); ++i)
                 if (!feedback_budget.spend(report.feedback[i])) return std::unexpected("Query output too large.");
             if (!value && (read->text == "help" || read->text.starts_with("help ")))

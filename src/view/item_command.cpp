@@ -79,14 +79,11 @@ std::expected<ClearRequest, CommandError> parse_clear(std::string_view text, Fie
         ? server::parse_item_filter(text.substr(at(2)), tables, context, consumed)
         : server::parse_item_predicate(args[2], tables);
     if (!predicate) {
-        const auto& error = predicate.error();
-        auto message = translated(std::string(error.key), error.name.empty() ? Tag{} : strings({error.name}));
-        return std::unexpected(CommandError{std::move(message), at(2) + error.offset});
+        return std::unexpected(command_failure(predicate.error().at(at(2)), modern));
     }
     const auto filter = predicate->bind(packs, context);
     if (!filter)
-        return std::unexpected(CommandError{translated("arguments.item.tag.unknown", strings({predicate->tag})),
-                                            at(2) + consumed});
+        return std::unexpected(command_failure(predicate->unbound(at(2), at(2) + consumed), modern));
     query.matcher = *filter;
     if (const auto gap = text.find("  ", at(2) + consumed); gap != text.npos) return unexpected(gap + 1);
     std::size_t amount_index = 3;
@@ -118,6 +115,11 @@ std::expected<Quantity, CommandError> read_item(std::string_view text, std::size
             const auto id = input.substr(0, input.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._:/-"));
             const auto name = (id.contains(':') ? "" : "minecraft:") + std::string(id);
             return std::unexpected(CommandError{translated("argument.item.id.invalid", strings({name})), start});
+        }
+        if (!error.failure.key.empty()) {
+            auto failure = error.failure;
+            if (failure.cursor) *failure.cursor += start;
+            return std::unexpected(command_failure(failure, tables.protocol() == 772));
         }
         auto reason = error.kind == server::ItemArgumentError::separator
             ? translated("command.expected.separator")

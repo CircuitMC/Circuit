@@ -7,6 +7,8 @@
 #include "item_metadata.hpp"
 #include "consumption_actions.hpp"
 #include "item_text.hpp"
+#include "component_fault.hpp"
+#include <circuit/data/packs.hpp>
 #include "nested_argument.hpp"
 #include "instrument_argument.hpp"
 #include "potion_components.hpp"
@@ -375,6 +377,12 @@ struct ComponentTest {
     std::vector<std::pair<std::uint32_t, std::int32_t>> enchantments;
 };
 
+bool has_component_test(std::string_view key) {
+    constexpr std::string_view all[]{"damage", "enchantments", "stored_enchantments", "potion_contents", "custom_data", "container", "bundle_contents",
+        "firework_explosion", "fireworks", "writable_book_content", "written_book_content", "attribute_modifiers", "trim", "jukebox_playable"};
+    return std::ranges::contains(all, key);
+}
+
 // Compiled functions can outlive the data pack stack used to parse them.
 // Record every named holder so bind() can reject a changed registry.
 bool remember_holders(ItemFilter& filter, const ComponentCodec& codec, const ComponentContext& context,
@@ -466,6 +474,9 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
     const auto bad = [&](std::size_t offset) {
         return std::unexpected(ItemPredicateError{"command.unknown.argument", offset});
     };
+    const auto refuse = [&](std::string key, std::vector<CommandArgument> arguments, std::size_t cursor) {
+        return std::unexpected(ItemPredicateError{{}, cursor, {}, {std::move(key), std::move(arguments), cursor}});
+    };
     if (!codec || text.size() > 32767 || !contracts::utf16_length(text)) return bad(0);
     consumed = text.substr(0, start).size();
     auto result = parse_item_predicate(text.substr(0, start), tables);
@@ -490,11 +501,31 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
             const auto at = input.pos;
             ComponentTest test;
             test.negated = input.take('!');
+            const auto named = input.pos;
             auto key = input.resource();
+            if (key.empty()) return refuse("argument.id.invalid", {}, named);
+            const auto full = qualified(key);
             if (key.starts_with("minecraft:")) key.remove_prefix(10);
+            const auto named_to = input.pos;
+            const bool tested = has_component_test(key);
+            if (key != "count" && !tested && (!codec->type_id(key) || key == "creative_slot_lock" || key == "map_post_processing"))
+                return refuse("arguments.item.component.unknown", {full}, named_to);
             input.space();
             const bool equal = input.take('=');
             const bool partial = !equal && input.take('~');
+            if (!equal && input.pos < text.size() && ((partial && key != "count" && !tested) || (!partial && !std::string_view("],|").contains(text[input.pos]))))
+                return refuse("argument.literal.incorrect", {"="}, named_to);
+            if (!equal && !partial && input.pos == text.size()) return refuse("argument.literal.incorrect", {"="}, named_to);
+            input.space();
+            const auto begin = input.pos;
+            // The value again, as far as it can be read, for the reason.
+            const auto refused = [&] {
+                const auto read = snbt::read(text, begin, codec->protocol() == 772);
+                if (!read) return std::unexpected(ItemPredicateError{{}, begin, {}, read.error()});
+                const ComponentContext none;
+                const auto& names = context ? *context : none;
+                return std::unexpected(ItemPredicateError{{}, read->end, {}, component_fault(key, read->tag, *codec, names, read->end)});
+            };
             const auto next = [&] {
                 tests.back().push_back(std::move(test));
                 input.space();
@@ -527,7 +558,16 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
             if (partial && type) {
                 input.space();
                 auto value = inline_json(text, input.pos, codec->protocol() == 772);
-                if (!value) return bad(input.pos);
+                if (!value) return refused();
+                // Without the packs only a test that they cannot repair fails.
+                if (context && context->part_test && !context->part_test(key, value->first, data::DataPacks{})) {
+                    const auto read = snbt::read(text, begin, codec->protocol() == 772);
+                    auto fault = read ? component_test_fault(key, read->tag, *codec, *context, read->end) : std::nullopt;
+                    const bool tag = fault && std::get<std::string>(fault->arguments[1]).starts_with("Missing tag");
+                    if (fault && !tag) return std::unexpected(ItemPredicateError{{}, value->second, {}, std::move(*fault)});
+                    filter->faults.push_back(fault ? std::move(*fault) : CommandFailure{"arguments.item.predicate.malformed",
+                        {full, "Invalid or unsupported value"}, value->second});
+                }
                 test.kind = ComponentTest::part;
                 test.type = *type;
                 test.part_index = filter->parts.size();
@@ -553,14 +593,14 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
                 const bool custom = key == "custom_data" || key == "block_state" || key == "food" ||
                                     key == "intangible_projectile" || item_metadata::firework(key) || item_metadata::has_actions(key);
                 auto value = input.value(custom || entity, 0, item_metadata::text(key) || entity);
-                if (!value) return bad(input.pos);
+                if (!value) return refused();
                 if (key == "damage") {
-                    if (value->type() != TagType::int_ || value->integer() < 0) return bad(at);
+                    if (value->type() != TagType::int_ || value->integer() < 0) return refused();
                     test.amount = static_cast<int>(value->integer());
                     test.kind = ComponentTest::damage;
                 } else {
                     auto encoded = form ? nested.encode(*form, *value) : encode(*codec, context ? *context : empty, *type, *value, filter.get());
-                    if (!encoded) return bad(at);
+                    if (!encoded) return refused();
                     test.kind = ComponentTest::exact;
                     test.value = std::move(*encoded);
                     if (key == "enchantments") {
@@ -693,6 +733,9 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
     Input input(text);
     using Error = ItemArgumentError;
     const auto malformed = [&] { return std::unexpected(Error{Error::malformed, input.pos}); };
+    const auto refuse = [&](std::string key, std::vector<CommandArgument> arguments, std::optional<std::size_t> cursor) {
+        return std::unexpected(Error{Error::malformed, input.pos, {std::move(key), std::move(arguments), cursor}});
+    };
     if (tables.protocol() != codec.protocol() || text.size() > 32767 || !contracts::utf16_length(text)) return malformed();
     const auto name = qualified(input.resource());
     const auto item = items::by_name(name);
@@ -707,11 +750,18 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
         if (!input.take(']')) {
             do {
                 input.space();
+                // A list may end in a comma, but not be open.
+                if (!seen.empty() && input.pos < text.size() && text[input.pos] == ']') break;
+                if (input.pos == text.size()) return refuse("parsing.expected", {"]"}, input.pos);
                 const bool remove = input.take('!');
+                const auto named = input.pos;
                 auto key = input.resource();
+                const auto full = qualified(key);
                 if (key.starts_with("minecraft:")) key.remove_prefix(10);
                 const auto type = codec.type_id(key);
-                if (!type || std::ranges::find(seen, *type) != seen.end()) return malformed();
+                if (!type || key == "creative_slot_lock" || key == "map_post_processing")
+                    return refuse("arguments.item.component.unknown", {full}, named);
+                if (std::ranges::find(seen, *type) != seen.end()) return refuse("arguments.item.component.repeated", {full}, {});
                 seen.push_back(*type);
                 input.space();
                 const auto form = anvil::nested::layout(key);
@@ -733,7 +783,15 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                         removed.push_back(*type);
                     continue;
                 }
-                if (!input.take('=')) return malformed();
+                if (!input.take('=')) return refuse("parsing.expected", {"="}, input.pos);
+                input.space();
+                const auto begin = input.pos;
+                // The value again, as far as it can be read, for the reason.
+                const auto refused = [&] {
+                    const auto read = snbt::read(text, begin, codec.protocol() == 772);
+                    return std::unexpected(Error{Error::malformed, begin,
+                        read ? component_fault(key, read->tag, codec, context, begin) : read.error()});
+                };
                 input.modern = codec.protocol() == 772;
                 input.nested_items = form.has_value() || block_predicate_key(key);
                 input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
@@ -742,13 +800,13 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 const bool custom = key == "custom_data" || key == "block_state" || key == "food" ||
                                     key == "intangible_projectile" || item_metadata::firework(key) || item_metadata::has_actions(key);
                 auto value = input.value(custom || entity, 0, item_metadata::text(key) || entity);
-                if (!value) return malformed();
+                if (!value) return refused();
                 if (key == "damage") {
-                    if (value->type() != TagType::int_ || value->integer() < 0) return malformed();
+                    if (value->type() != TagType::int_ || value->integer() < 0) return refused();
                     damage = static_cast<std::int32_t>(value->integer());
                 } else {
                     auto bytes = form ? nested.encode(*form, *value) : encode(codec, context, *type, *value, nullptr, *item);
-                    if (!bytes) return malformed();
+                    if (!bytes) return refused();
                     if ((item_metadata::accepts(key) && item_metadata::default_value(*item, key, codec.protocol()) == bytes) ||
                         nested_argument::matches_default(*item, key, *bytes, codec.protocol()) ||
                         (key == "use_cooldown" && instrument_argument::matches_cooldown(*item, *bytes))) {
@@ -768,7 +826,7 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 }
                 input.space();
             } while (input.take(','));
-            if (!input.take(']')) return malformed();
+            if (!input.take(']')) return refuse("parsing.expected", {"]"}, input.pos);
         }
         // Read the complete patch once before testing limits. A custom
         // maximum may follow damage in the same argument.
@@ -780,6 +838,8 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
         auto patch = codec.read(reader, context);
         if (!patch || patch->damage || reader.remaining()) return malformed();
         stack.components = std::move(patch->rest);
+        if (items::max_stack(stack) > 1 && items::max_damage(stack))
+            return refuse("arguments.item.malformed", {"Item cannot be both damageable and stackable"}, input.pos);
         if (!items::assign_damage(stack, codec.protocol(), damage)) return malformed();
         if (!item_components(stack, tables, codec, context)) return malformed();
     }
