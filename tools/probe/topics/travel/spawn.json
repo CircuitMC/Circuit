@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "First join, death and End return near water, leaves, cliffs and a narrow border",
+  "families": ["V10", "V22", "V32"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-32, -32, 31, 31]},
+  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0,"spawn_radius": 10}
+}

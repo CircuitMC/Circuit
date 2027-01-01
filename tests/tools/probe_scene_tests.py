@@ -149,6 +149,7 @@ class Dry(server.Server):
 
     def __init__(self, tree, version, probe):
         self.tree, self.version, self.probe = tree, version, probe
+        self.world = ROOT / "tests/fixtures"
         self.clients, self.time = [], 0
         self.summoned = []
 
@@ -193,7 +194,7 @@ class Dry(server.Server):
         if "data get storage" in line:
             return ["Storage x has the following contents: [{state:0,t:0}]"]
         if "data get block" in line:
-            return ["Block at 1, 2, 3 has the following block data: []"]
+            return ["Block at 1, 2, 3 has the following block data: {exit_portal:[I;100,80,0]}"]
         if line.endswith("get entity @s"):
             return ["Pig has the following entity data: {Tags:[probe]}"]
         if "data get entity" in line:
