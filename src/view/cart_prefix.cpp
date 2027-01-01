@@ -605,7 +605,7 @@ void Sessions::frozen_menu(const MenuNotice& notice, const runtime::Engine& engi
                    (e.kind >= donkey_chest && e.kind <= pack_slot) ||
                    (e.kind >= ghast_harness && e.kind <= goggles_up) ||
                    (e.kind >= lead_tie && e.kind <= knot_break) ||
-                   e.kind == strider_saddle || e.kind == strider_boost || e.kind == strider_eat) {
+                   e.kind == armor_shear || e.kind == strider_saddle || e.kind == strider_boost || e.kind == strider_eat) {
             mount_event(e, engine, out, staged);
         } else if (e.kind == merchant_open || e.kind == merchant_slots || e.kind == merchant_trade || e.kind == merchant_closed) {
             if (player) {

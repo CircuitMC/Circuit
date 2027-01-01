@@ -143,6 +143,7 @@ CIRCUIT_TEST("opening a sealed chest raft while frozen publishes its generated c
         rules->reward_tables["lab:raft"] = std::make_shared<RaftReward>();
         auto data = std::make_shared<server::ServerData>();
         data->game = rules;
+        data->registries = *server::synced_registries(BundleRegistry::select_for_replay(game, portal_rules).value()->protocol);
         Host h(game, portal_rules, nullptr, 0, false, data, false, 2, false, engine_under_test());
         h.join();
         h.tick();

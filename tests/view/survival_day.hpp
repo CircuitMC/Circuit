@@ -55,7 +55,13 @@ struct FirstDay : Live {
         const auto slots = inventory().slots;
         for (int i = 9; i <= 44; ++i)
             if (slots[i].item == kind) return i;
-        throw std::runtime_error("missing " + std::string(items::info(kind)->name));
+        std::string ground;
+        for (const auto& l : world->engine().dump().levels)
+            for (const auto& e : l.entities)
+                if (e.kind == EntityKind::item)
+                    ground += " " + std::string(items::info(e.item().stack.item)->name) + " at " + std::to_string(e.position.x) +
+                              " " + std::to_string(e.position.y) + " " + std::to_string(e.position.z);
+        throw std::runtime_error("missing " + std::string(items::info(kind)->name) + "; on the ground:" + ground);
     }
     void hold(std::uint16_t kind) {
         const int hotbar = find(kind) - 36;

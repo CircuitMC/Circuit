@@ -381,20 +381,24 @@ CIRCUIT_TEST("a camera in transit cannot attach or report to a reused connection
             h.network.receive(fresh, h.play("accept_teleportation").varint(1).take());
             test.pump();
             std::size_t read{};
-            for (int i = 0; i < 2; ++i) {
+            // The body of the viewer is still on its way: the new connection waits for the tick that settles it.
+            const int joins = retired == 1;
+            for (int i = 0; i < 2 + joins; ++i) {
+                if (i) test.pump();
                 test.advance();
-                require(test.sessions.find(fresh) &&
+                require(bool(test.sessions.find(fresh)) == (i >= joins) &&
                         h.selected(fresh, read, {h.packet("set_camera"), h.packet("system_chat")}).empty(),
                         "no redirected view or private reply on reconnect");
                 if (retired != 1) require(h.selected(test.peers[1], test.read[1], {h.packet("set_camera")}).empty(),
                                           "the original viewer cannot acquire a stale subject");
                 if (retired != 0) {
                     std::vector<Bytes> expected;
-                    if (i == 0) {
-                        const std::string name(test.names[retired]);
-                        for (auto text : {" left the game", " joined the game"})
-                            expected.push_back(h.wire.system_chat(protocol::nbt::colored_text(name + text, "yellow")));
-                    }
+                    const auto announce = [&](std::string_view text) {
+                        expected.push_back(h.wire.system_chat(
+                            protocol::nbt::colored_text(std::string(test.names[retired]).append(text), "yellow")));
+                    };
+                    if (i == 0) announce(" left the game");
+                    if (i == joins) announce(" joined the game");
                     require(test.take(0) == expected, "only the public departure and return, no stale success");
                 }
             }
