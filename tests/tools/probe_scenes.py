@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Dry execution of recording scenes, without a jar, client modules, sockets or subprocesses.
 
-The command trees record permission levels and subtree digests, not Brigadier nodes. Check
-roots against those files and separately check the restricted command forms the scenes use.
+Check the recorded packet against the level-four digests and walk its literals, arguments and
+redirects. Only the argument forms used here are covered. Registry membership still needs a server.
 Answers here exercise the scripts, never serve as evidence for gameplay.
 """
 import json
 from pathlib import Path
 import re
 import unittest
+import struct
+from functools import lru_cache
 
 from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
@@ -17,55 +19,94 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SCENES = ("creatures/feeding", "creatures/parents")
 
 
+@lru_cache
 def commands(version):
-    return {line.split()[1] for line in (FIXTURES / f"commands/tree-{version}.txt").read_text().splitlines()
-            if line.startswith("4 ")}
+    packet = FIXTURES.parents[1] / "src/view" / ("command_tree_" + version.replace(".", "_") + ".inc")
+    nodes = []
+    for line in packet.read_text().split('R"tree(\n')[1].split(')tree"')[0].splitlines():
+        flags, name, parser, props, hint, redirect, _, children = ("" if v == "." else v for v in line.split())
+        edges = []
+        for span in children.split(",") if children else ():
+            bounds = span.split("-")
+            edges.extend(range(int(bounds[0]), int(bounds[-1]) + 1))
+        nodes.append((int(flags), name, parser, props, hint, int(redirect) if redirect else None, edges))
+
+    # Same description and FNV-1a as tests/view/command_level_cases.cpp.
+    def describe(i):
+        flags, name, parser, props, hint, redirect, children = nodes[i]
+        target = nodes[redirect][1] if redirect is not None else "-"
+        fields = (name, str(flags), parser, props, "minecraft:" + hint if hint else "", target)
+        return "|".join(fields) + "(" + ",".join(map(describe, children)) + ")"
+
+    expected = dict(line.split()[1:] for line in (FIXTURES / f"commands/tree-{version}.txt").read_text().splitlines()
+                    if line.startswith("4 "))
+    for i in nodes[0][-1]:
+        digest = 0xcbf29ce484222325
+        for byte in describe(i).encode():
+            digest = ((digest ^ byte) * 0x100000001b3) & 0xffffffffffffffff
+        assert expected[nodes[i][1]] == f"{digest:016x}", nodes[i][1]
+    return nodes, next(int(p) - 41 for _, name, p, *_ in nodes if name == "gamemode" and p)
 
 
-POS = r"-?\d+(?:\.\d+)? -?\d+(?:\.\d+)? -?\d+(?:\.\d+)?"
-FORMS = {
-    "tick": r"freeze|rate \d+|step \d+",
-    "gamerule": r"\w+ (?:true|false|\d+)",
-    "forceload": r"(?:add|remove) -?\d+ -?\d+(?: -?\d+ -?\d+)?|remove all",
-    "kill": r"\S+",
-    "gamemode": r"(?:survival|creative|spectator) \w+",
-    "tp": rf"\S+ {POS}(?: -?\d+ -?\d+)?",
-    "time": r"set (?:noon|midnight|\d+)|query (?:daytime|gametime)",
-    "ride": r"\w+ dismount",
-    "item": r"replace entity \S+ (?:weapon\.(?:mainhand|offhand)|container\.(?:[12]?\d|3[0-5])) with \S+(?: \d+)?",
-    "clear": r"\w+",
-    "effect": r"clear \w+|give \S+ \w+ (?:infinite|\d+) \d+ true",
-    "advancement": r"revoke \S+ (?:everything|only \S+)",
-    "fill": rf"{POS} {POS} \S+(?: (?:hollow|replace \S+))?",
-    "setblock": rf"{POS} \S+",
-    "summon": rf"\w+ {POS}(?: \{{.*\}})?",
-    "scoreboard": r"objectives add scene dummy|players set #on scene [01]",
-    "function": r"\w+:\w+",
-    "data": r"get (?:storage|entity) \S+(?: \S+)?|remove storage \S+ \S+|"
-            r"modify (?:storage|entity) \S+ \S+ (?:append|set) (?:from (?:entity|storage) \S+(?: \S+)?|value .+)",
-}
-CLAUSE = (r"(?:as \S+|if (?:entity \S+|loaded " + POS + r"|score #\w+ scene matches \d+)|"
-          r"store (?:success|result) (?:storage \S+ \S+ int 1|score #\w+ scene))")
+def argument(kind, props, word):
+    if kind in (1, 2, 3):
+        if not re.fullmatch(r"-?\d+" if kind == 3 else r"-?\d+(?:\.\d+)?", word):
+            return False
+        bounds = bytes.fromhex(props)
+        number = {1: ">f", 2: ">d", 3: ">i"}[kind]
+        return (not bounds[0] & 1 or float(word) >= struct.unpack_from(number, bounds, 1)[0]) and (
+                not bounds[0] & 2 or float(word) <= struct.unpack_from(number, bounds, len(bounds)-struct.calcsize(number))[0])
+    if kind == 6:
+        if not re.fullmatch(r"@[asep](?:\[.*\])?|[\w-]+", word):
+            return False
+        return not int(props, 16) & 1 or not word.startswith(("@e", "@a")) or "limit=1" in word
+    if kind in (20, 21):
+        return (kind != 20 or word.startswith("{")) and snbt.read(word) is not None
+    if kind in (12, 13, 14):
+        return re.fullmatch(r"[\w:]+(?:\[.*\])?(?:\{.*\})?", word)
+    if kind in (35, 36, 40, 45, 46):
+        return re.fullmatch(r"[a-z0-9_:/.-]+", word)
+    forms = {0: "true|false", 5: r"\w+", 17: r".+", 22: r"[\w.:\[\]\"-]+", 23: r"\w+", 24: r"[\w:.]+",
+             30: r"[#@\w]+", 33: r"(?:weapon|armor|container|hotbar|horse)\.\w+", 38: r"-?\d+(?:\.\.\d*)?",
+             41: "survival|creative|spectator", 42: r"\d+"}
+    return kind in forms and re.fullmatch(forms[kind], word)
 
 
-def verify(command, roots):
-    root, _, args = command.partition(" ")
-    assert root in roots, command
-    if root == "execute":
-        clauses, _, nested = args.partition(" run ")
-        assert re.fullmatch(rf"{CLAUSE}(?: {CLAUSE})*", clauses), command
-        if nested:
-            verify(nested, roots)
-        return
-    assert re.fullmatch(FORMS[root], args), command
-    if root == "summon" and "{" in command:
-        snbt.read(command[command.index("{"):])
-    if root == "data" and " value " in command:
-        snbt.read(command.split(" value ", 1)[1])
-    if root == "data" and "entity @e" in command:
-        assert "limit=1" in command, command
-    if root == "fill":
-        a, b, c, d, e, f = map(int, args.split()[:6])
+def verify(command, tree):
+    nodes, shift = tree
+    # Scene commands use compact SNBT (no embedded spaces).
+    words = command.split()
+
+    def accepts(i, at):
+        flags, name, parser, props, _, redirect, children = nodes[i]
+        if i:
+            if at >= len(words):
+                return False
+            if not parser:
+                if name != words[at]:
+                    return False
+                at += 1
+            else:
+                kind = int(parser) - (shift if int(parser) > 16 else 0)
+                if kind in (8, 9, 10, 28):
+                    n = 3 if kind in (8, 10) else 2
+                    form = r"-?\d+" if kind in (8, 9) else r"-?\d+(?:\.\d+)?"
+                    if at+n > len(words) or not all(re.fullmatch(form, v) for v in words[at:at+n]):
+                        return False
+                    at += n
+                elif argument(kind, props, words[at]):
+                    at += 1
+                else:
+                    return False
+        if at == len(words):
+            return bool(flags & 4)
+        if redirect is not None:
+            children = nodes[redirect][-1]
+        return any(accepts(child, at) for child in children)
+
+    assert accepts(0, 0), command
+    if words[0] == "fill":
+        a, b, c, d, e, f = map(int, words[1:7])
         assert (abs(a-d)+1)*(abs(b-e)+1)*(abs(c-f)+1) <= 32768, command
 
 
@@ -89,7 +130,7 @@ class Client:
 class Dry(server.Server):
     def __init__(self, version):
         self.version = version
-        self.roots = commands(version)
+        self.roots = commands(str(version))
         self.calls, self.players, self.cases = set(), [], set()
         self.now = 0
 
@@ -164,6 +205,14 @@ class SceneTests(unittest.TestCase):
                         module.prepare(context)
                     runner.execute(module, context)
                     self.assertTrue(dry.cases)
+
+    def test_invalid_commands(self):
+        for version in versions.load():
+            for command in ("execute if loaded 1 2", "item replace entity alice weapon.mainhand with wheat 0",
+                            "data get entity @e[type=cow] Age", "execute as @s run time query missing",
+                            "gamerule mobGriefing maybe", "tick rate 20000", "summon cow 1 2 3 {Age:"):
+                with self.assertRaises((AssertionError, IndexError, ValueError), msg=command):
+                    verify(command, commands(version))
 
     def test_recorded_replies(self):
         for version in versions.load():
