@@ -3631,6 +3631,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     sound.hostile ? server::Wire::SoundCategory::hostile : server::Wire::SoundCategory::neutral)));
             break;
         }
+        case door_crack:
+            if (!current_projection) break;
+            if (!e.a || e.b > 11 || e.c) throw std::logic_error("invalid door crack");
+            // As far as the cracks of a player's block: from its corner.
+            for (const auto viewer : nearby({double(pos.x), double(pos.y), double(pos.z)}, 32, level))
+                if (const auto number = view_.network_id(viewer, {level, {e.a}}))
+                    out.send(viewer, wire_.block_destruction(*number, wire_pos(pos), static_cast<std::int32_t>(e.b) - 1));
+            break;
         case wolf_shake: case wolf_stop_shaking:
             if (!current_projection) break;
             if (e.key.phase != Phase::entities || !e.a || e.b || e.c)
