@@ -7,6 +7,7 @@
 #include "../../src/server/block_interpreter.hpp"
 #include "../../src/server/entity_data.hpp"
 #include "../../src/server/command_data.hpp"
+#include "../../src/server/editor_data.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/storage_edit.hpp"
 #include <circuit/runtime/strict.hpp>
@@ -68,6 +69,7 @@ struct Machine {
         options.block_interpreter = host::command_interpreter(data);
         options.load_entity = host::entity_loader(data);
         options.store_number = host::storage_edit::assign;
+        if (data.packs) options.templates = host::template_host(bundle, &*data.packs, data.components, data.game);
         WorldDump initial;
         initial.entity_namespace = circuit::entity::Uuid{27, 51};
         initial.next_entity_id = 1;

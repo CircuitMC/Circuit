@@ -260,6 +260,25 @@ void spectated_benches(Menus& h) {
             "contents and property after a refused click");
 }
 
+// As recorded by structloot/access: one sound from between the two halves.
+void double_lid(Menus& h) {
+    using gameplay::blocks::ChestType;
+    for (const bool pair : {false, true}) {
+        h.tick({place(station, blocks::chest(Direction::north, pair ? ChestType::left : ChestType::single)),
+                place(station.relative(Direction::east), pair ? blocks::chest(Direction::north, ChestType::right) : blocks::air())});
+        h.clear();
+        use(h);
+        h.tick();
+        const auto frames = h.selected({h.packet("sound")});
+        require(frames.size() == 1, "one lid sound");
+        // The position stands before the volume, the pitch and the seed.
+        const auto expected = protocol::Writer{}.i32(pair ? 8 : 4).i32(4).i32(20).f32(.5f).take();
+        require(frames[0].size() > 28 && std::ranges::equal(std::span(frames[0]).last(28).first(16), expected), "the middle of the chest");
+        h.network.receive(h.id, h.play("container_close").varint(1).take());
+        h.tick();
+    }
+}
+
 // Property 0 of the smithing table crosses out the arrow: three inputs that make nothing.
 void crossed_out(Menus& h) {
     h.tick({place(station, registry_block("smithing_table"))});
@@ -307,6 +326,7 @@ CIRCUIT_TEST("workstation users and reopened windows each keep their own cutter 
 CIRCUIT_TEST("workstation sound and local event audiences use different distance origins") { releases(audience); }
 CIRCUIT_TEST("workstation output takes share table feedback with nearby players") { releases(other_results); }
 CIRCUIT_TEST("a spectator looks into every work bench") { releases(spectated_benches); }
+CIRCUIT_TEST("a double chest sounds from between its halves") { releases(double_lid); }
 CIRCUIT_TEST("a smithing table says when three inputs make nothing") { releases(crossed_out); }
 CIRCUIT_TEST("workstation enchanting feedback follows payment without advancing offer randomness") { releases(enchant_offer); }
 
