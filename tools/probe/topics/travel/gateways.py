@@ -38,7 +38,7 @@ def run(context):
         links = data(s.ask(f"{END}data get block {x} {y} {z} exit_portal"), optional=True)
         for (dx, h, dz), _ in blocks:
             s.setup(f"?{END}setblock {300 + dx} {h} {dz} air")
-        return {"at": seen, "exit": links}
+        return {"at": seen, "exit": links, "built": [[300 + dx, h, dz, block] for (dx, h, dz), block in blocks]}
 
     stone = "end_stone"
     context.case("nothing below", lambda: landing([]))
