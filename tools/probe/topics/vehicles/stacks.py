@@ -51,8 +51,8 @@ def run(context):
         """Each pair stands on its own spot, 4 blocks from the next."""
         clear()
         result = {}
-        for start in range(0, len(pairs), 50):
-            part = pairs[start:start + 50]
+        for start in range(0, len(pairs), 40):   # Circuit takes 128 commands in a tick
+            part = pairs[start:start + 40]
             for i, (name, below, above) in enumerate(part):
                 x, z = -28 + 12 * (i % 10), 30 + 12 * (i // 10)
                 for role, kind, lift in (("low", below, 0), ("top", above, 4)):
