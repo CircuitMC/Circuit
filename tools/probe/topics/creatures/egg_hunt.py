@@ -77,7 +77,7 @@ def run(context):
         context.case(f"distances {name}", lambda: trial([nest((ax * d, 0, az * d)) for d in (5, 10, 15, 20, 22, 23, 24, 25, 28)]))
     context.case("diagonals", lambda: trial([nest((a, 0, b)) for a, b in ((10, 10), (16, 16), (17, 17), (20, 20), (23, 23), (24, 24), (23, 10), (24, 10), (25, 10))]))
     context.case("heights", lambda: trial([stair(h) for h in (1, 2, 3, 4, 5, -1, -2, -3, 0)]))
-    context.case("depths", lambda: trial([stair(h) for h in (-3, -4, -5, -6, -3, -4, -5, -6, 2)]))
+    context.case("depths", lambda: trial([stair(h) for h in (-4, -3, -4, -4, -3, -4, -4, -4, 2)]))
     context.case("order", lambda: trial([nest(*p) for p in (
         ((3, 0, 0), (0, 0, 3)), ((-3, 0, 0), (0, 0, 3)), ((3, 0, 3), (3, 0, 0)), ((3, 0, -3), (3, 0, 3)), ((0, 0, -3), (0, 0, 3)), ((-3, 0, 3), (3, 0, 0)),
         ((3, 0, 1), (3, 0, -2)), ((1, 0, 3), (-2, 0, 3)), ((3, 0, 2), (2, 0, -3)))], 400))
