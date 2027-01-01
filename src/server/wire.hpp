@@ -561,6 +561,7 @@ public:
     Bytes player_info_hat(Uuid player, bool visible) const;
     // A player's new game mode for the player list (player_info_update, that action alone).
     Bytes player_info_game_mode(Uuid player, std::int32_t game_mode) const;
+    Bytes player_info_latency(std::span<const std::pair<Uuid, std::int32_t>> players) const;
     // What the client's view follows (set_camera): an entity, or its own player.
     Bytes set_camera(std::int32_t entity) const;
     // An item cooldown group's cooldown (an item's id on both protocols), in ticks.

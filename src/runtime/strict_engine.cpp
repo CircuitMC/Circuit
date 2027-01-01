@@ -198,7 +198,7 @@ public:
     std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
                                                             const gameplay::SequenceIdHash& hash) const override {
         require_complete();
-        return world_.sequence_of(id, hash);
+        return world_.sequence_of(world_.level(contracts::DimensionId::overworld), id, hash);
     }
     std::vector<std::string> scheduled_functions() const override {
         require_complete();
