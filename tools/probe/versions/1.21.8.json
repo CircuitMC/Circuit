@@ -26,6 +26,7 @@
     "language": "assets/minecraft/lang/en_us.json"
   },
   "forms": {
+    "enchantments": "direct",
     "text_component": "snbt",
     "item": "components",
     "sneaking": "player_input",
@@ -46,7 +47,9 @@
       "trader_spawning": "doTraderSpawning",
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
-      "command_blocks_changed": "commandModificationBlockLimit"
+      "command_blocks_changed": "commandModificationBlockLimit",
+      "natural_regeneration": "naturalRegeneration",
+      "snow_height": "snowAccumulationHeight"
     },
     "entity": {
       "thrown_splash_potion": "minecraft:splash_potion",

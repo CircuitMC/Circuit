@@ -3,6 +3,7 @@
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
   "capabilities": {
     "tick_command": {
+      "probes": ["survival/mining"],
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
     },
@@ -48,6 +49,11 @@
     }
   },
   "forms": {
+    "enchantments": {
+      "question": "Do enchantments on an item have a levels field?",
+      "values": ["levels", "direct"],
+      "manual": "The enchanted book in the official component fixture. Used for Aqua Affinity and Fortune."
+    },
     "text_component": {
       "question": "How is a text component written in a command and in entity data?",
       "values": ["json_string", "snbt"],
@@ -73,7 +79,7 @@
     "rule": {
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
-      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed", "natural_regeneration", "snow_height"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

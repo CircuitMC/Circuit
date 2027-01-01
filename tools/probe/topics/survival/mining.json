@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Player mining, tool wear, interruptions, tile drops and burning or digging with submerged eyes",
+  "families": ["V11", "V12", "V22", "V23", "V24"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 7,
+  "sources": ["scene.py"],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

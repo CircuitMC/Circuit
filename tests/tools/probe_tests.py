@@ -22,6 +22,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOL))
 from probekit import ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
 from probekit.rcon import Rcon
+from survival_probes import SurvivalProbes
 
 # Answers like the console of an official server. `crash` ends it, `trace` prints a stack trace.
 CONSOLE = r'''#!/usr/bin/env python3
