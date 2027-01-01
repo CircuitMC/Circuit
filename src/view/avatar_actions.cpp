@@ -162,7 +162,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             a.spawn && !a.respawning && !a.waiting_for_spawn) {
             if (dead) {
                 auto eye = p.position;
-                eye.y += gameplay::player::tall(1.62, a.scale());
+                eye.y += gameplay::player::tall(1.62, {0, a.scale()});
                 admit(CloseContainer{p.key(), eye, {}, true, client.window ? client.window->location() : std::nullopt}, {p.id});
                 client.window.reset();
             }

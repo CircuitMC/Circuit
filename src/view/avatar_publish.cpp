@@ -765,7 +765,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     } else if (life.dead && a.dead_ticks < 20 && ++a.dead_ticks == 20) {
         avatar_hide(p, true, out);
         auto eye = p.position;
-        eye.y += player::tall(1.62, a.scale());
+        eye.y += player::tall(1.62, {0, a.scale()});
         admit(CloseContainer{key, eye, {}, true, client.window ? client.window->location() : std::nullopt}, {p.id});
         client.window.reset();
     }

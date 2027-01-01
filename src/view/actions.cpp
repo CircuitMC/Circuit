@@ -1044,9 +1044,9 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
         const auto pos = entity.position;
         const double width = orb ? 0.5 : 0.25;
         const auto size = scale(*p);
-        const auto side = gameplay::player::tall(0.3, size) + 1 + width / 2;
+        const auto side = gameplay::player::tall(0.3, {0, size}) + 1 + width / 2;
         if (std::abs(pos.x - p->position.x) >= side || std::abs(pos.z - p->position.z) >= side ||
-            pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + gameplay::player::tall(1.8, size) + 0.5) return false;
+            pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + gameplay::player::tall(1.8, {0, size}) + 0.5) return false;
         // A queued pickup reserves the drop for this turn. Leave it for
         // the next viewer if even a partial insertion cannot fit.
         if (!orb && p->profile.game_mode != 1) {
