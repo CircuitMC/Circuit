@@ -387,7 +387,7 @@ private:
             using protocol::nbt::TagType;
             if (block->id.ends_with("_sign"))
                 line.contents->set("id", Tag::string(block->id.ends_with("_hanging_sign") ? "minecraft:hanging_sign" : "minecraft:sign"));
-            else if (block->id == "minecraft:decorated_pot" || block->id == "minecraft:jukebox" ||
+            else if (block->id == "minecraft:decorated_pot" || block->id == "minecraft:jukebox" || block->id == "minecraft:end_gateway" ||
                      state->is(gameplay::BlockType::beacon) || state->is(gameplay::BlockType::lectern))
                 line.contents->set("id", Tag::string(block->id));
             else if (state->is(gameplay::BlockType::chest) || state->is(gameplay::BlockType::furnace) ||
