@@ -238,8 +238,8 @@ std::string Config::query_map() const {
 }
 
 namespace {
-// Objects may have single quotes and bare names ({text:'x'}), as the official
-// servers read them in properties.
+// Objects may have single quotes and bare names ({text:'x'}) in the
+// properties of an official 1.21.4 server.
 std::string strict_json(std::string_view text) {
     std::string out;
     for (std::size_t i = 0; i < text.size();) {
@@ -288,7 +288,7 @@ std::optional<net::ResourcePackOffer> Config::ClientPack::resolve(std::int32_t p
     std::optional<protocol::nbt::Tag> form;
     if (given(prompt)) {
         auto component = Json::parse(*prompt);
-        if (!component && prompt->starts_with('{')) component = Json::parse(strict_json(*prompt));
+        if (!component && protocol == 769 && prompt->starts_with('{')) component = Json::parse(strict_json(*prompt));
         if (!component) throw std::invalid_argument("expected a JSON text component in resource-pack-prompt");
         if (component->kind() == Json::Kind::string) message = component->as_string();
         else if (component->kind() == Json::Kind::object && component->members().size() == 1) {
