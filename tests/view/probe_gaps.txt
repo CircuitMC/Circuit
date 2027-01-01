@@ -139,8 +139,3 @@ a hero 12 blocks away for 900 ticks
 column away after 300 ticks, run 2
 column away after 300 ticks, run 3
 column away after a gift, run 2
-
-[villages/offers-1.21.4]
-fletcher 5 plains
-mason 4 plains
-shepherd 2 plains

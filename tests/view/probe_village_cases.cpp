@@ -155,7 +155,9 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
     int tier{};
     words >> job >> tier >> type;
     const bool trader = name == "wandering trader";
-    const int samples = trader ? 400 : job == "librarian" ? 300 : 60;
+    const bool wide = job == "librarian" || (job == "fletcher" && tier == 5) || (job == "mason" && tier == 4) ||
+                      (job == "shepherd" && (tier == 2 || tier == 3));
+    const int samples = trader ? 400 : wide ? 300 : 60;
     std::set<std::string> seen;
     std::string problem;
     for (int n = 0; n < samples; n += 20) {
@@ -230,16 +232,19 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
     return problem;
 }
 
-CIRCUIT_TEST("villager offers probe compares the stock of each job, level and village type") {
-    const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_4");
+void offers(const std::string& version) {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-" + version, portal_rules);
+    const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
     if (!jar) return;
-    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
     const auto data = server::load_server_data(bundle, {jar, {}}).value();
-    replay_probe("villages/offers", "1.21.4", [&](const std::string& name, const auth::Json& value) {
+    replay_probe("villages/offers", version, [&](const std::string& name, const auth::Json& value) {
         Hall h(bundle, data);
         return catalogue(h, name, value);
     });
 }
+
+CIRCUIT_TEST("the offers probe compares the stock of each job, level and village type (1.21.4)") { offers("1.21.4"); }
+CIRCUIT_TEST("the offers probe compares the stock of each job, level and village type (1.21.8)") { offers("1.21.8"); }
 
 } // namespace
 } // namespace circuit::test

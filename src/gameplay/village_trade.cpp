@@ -32,10 +32,10 @@ struct Quote {
     std::uint16_t ticks{};
 };
 
-// villages/offers sampled the regular plains farmer on 1.21.4.
+// villages/offers sampled the regular plains farmer on both releases.
 constexpr Quote stew(std::string_view effect, std::uint16_t ticks) {
     return {Job::farmer, 4, items::emerald, 1, items::suspicious_stew, 1, 0, 0, 12, 15, .05f,
-            Style::stew, 769, 1, effect, ticks};
+            Style::stew, 0, 1, effect, ticks};
 }
 
 // Observations of individual profession tiers on protocols 769 and 772.
