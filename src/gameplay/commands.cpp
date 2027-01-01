@@ -356,7 +356,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerHorn& c) {
     const auto horn = data->instrument_of(hand);
     if (!horn || horn->duration < 0 || !std::isfinite(horn->range) || horn->range < 0)
         return std::unexpected(ErrorCode::not_usable);
-    return [&ctx, user = c.player, at = who->position] {
+    return [&ctx, user = c.player, at = who->position, survival = survival_like(inv->avatar->game_mode)] {
+        if (survival) statistics::item(ctx, ctx.player(user), statistics::used, items::goat_horn);
         vibration::offer(ctx, {vibration::Event::instrument_play, at, {user.hi, user.lo}});
     };
 }
@@ -2916,6 +2917,16 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
         return std::unexpected(ErrorCode::not_usable);
     if (c.fish_bucket && (c.slot >= contracts::player_slots || !fish_bucket_kind(inv->slots[c.slot].item)))
         return std::unexpected(ErrorCode::not_usable);
+    const auto held = c.slot < contracts::player_slots ? inv->slots[c.slot] : ItemStack{};
+    // Opening the book or raising the glass is one use, independent of
+    // the session's hand animation and its eventual release.
+    if (!c.extra && c.survival && ctx.bundle().rules->id == contracts::portal_rules && !held.empty() &&
+        (held.item == items::written_book || held.item == items::spyglass)) {
+        if (a.sleeping_at || a.awaiting_credits) return std::unexpected(ErrorCode::not_usable);
+        return [&ctx, player = c.player, item = held.item] {
+            statistics::item(ctx, ctx.player(player), statistics::used, item);
+        };
+    }
     // Position and forced pose belong to the simulation. The use packet
     // supplies its own rotation, independent of the last movement packet.
     const auto pose = poses->get(c.player).pose.id();
@@ -2932,7 +2943,6 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
         equipment::on_use(inv->slots[c.slot], ctx.data()))
         return equip_player(ctx, live, *inv, admission);
     // Lily pads and frogspawn go on the water in view.
-    const auto held = c.slot < contracts::player_slots ? inv->slots[c.slot] : ItemStack{};
     static const auto pad = items::by_name("minecraft:lily_pad"), spawn = items::by_name("minecraft:frogspawn");
     if (!held.empty() && (held.item == *pad || held.item == *spawn) && detail::growth::live(ctx)) {
         const auto surface = detail::surface_in_view(ctx, live);
