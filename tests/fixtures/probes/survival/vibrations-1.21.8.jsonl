@@ -1,0 +1,144 @@
+{"probe": "survival/vibrations", "revision": "2cecaa8259587015", "version": "1.21.8"}
+{"case": "nothing", "value": 0}
+{"case": "use lever[face=floor]", "value": 10}
+{"case": "use stone_button[face=floor]", "value": 10}
+{"case": "use oak_trapdoor", "value": 10}
+{"case": "use oak_fence_gate", "value": 10}
+{"case": "use oak_door", "value": 10}
+{"case": "use chest", "value": 10}
+{"case": "use barrel", "value": 10}
+{"case": "use ender_chest", "value": 10}
+{"case": "use note_block", "value": 10}
+{"case": "use repeater", "value": 0}
+{"case": "use comparator", "value": 0}
+{"case": "use daylight_detector", "value": 11}
+{"case": "use cake", "value": 0}
+{"case": "use bell[attachment=floor]", "value": 0}
+{"case": "use composter", "value": 11}
+{"case": "use jukebox", "value": 0}
+{"case": "use crafting_table", "value": 0}
+{"case": "use decorated_pot", "value": 11}
+{"case": "use shulker_box", "value": 10}
+{"case": "use trapped_chest", "value": 10}
+{"case": "use hopper", "value": 0}
+{"case": "use open trapdoor", "value": 9}
+{"case": "use lever on", "value": 9}
+{"case": "close chest", "value": 0}
+{"case": "stone on stone", "value": 13}
+{"case": "oak_door on stone", "value": 13}
+{"case": "string 2 on stone", "value": 13}
+{"case": "flint_and_steel on stone", "value": 13}
+{"case": "flint_and_steel on tnt", "value": 10}
+{"case": "water_bucket on stone", "value": 0}
+{"case": "bone_meal on grass_block", "value": 3}
+{"case": "iron_hoe on dirt", "value": 11}
+{"case": "iron_shovel on grass_block", "value": 11}
+{"case": "iron_axe on oak_log", "value": 11}
+{"case": "honeycomb on copper_block", "value": 11}
+{"case": "iron_axe on waxed_copper_block", "value": 11}
+{"case": "shears on pumpkin", "value": 6}
+{"case": "music_disc_cat on jukebox", "value": 11}
+{"case": "ender_eye on end_portal_frame", "value": 0}
+{"case": "glowstone on respawn_anchor", "value": 11}
+{"case": "glass_bottle on water_cauldron[level=3]", "value": 12}
+{"case": "bucket on water_cauldron[level=3]", "value": 12}
+{"case": "water_bucket on cauldron", "value": 13}
+{"case": "brush on suspicious_sand", "value": 0}
+{"case": "armor_stand on stone", "value": 14}
+{"case": "item_frame on stone", "value": 14}
+{"case": "oak_boat on stone", "value": 0}
+{"case": "minecart on rail", "value": 0}
+{"case": "firework_rocket on stone", "value": 2}
+{"case": "cow_spawn_egg on stone", "value": 14}
+{"case": "end_crystal on obsidian", "value": 14}
+{"case": "glow_ink_sac on oak_sign", "value": 0}
+{"case": "candle on stone", "value": 13}
+{"case": "flint_and_steel on candle", "value": 11}
+{"case": "flint_and_steel on campfire[lit=false]", "value": 11}
+{"case": "iron_shovel on campfire", "value": 11}
+{"case": "potion on dirt", "value": 0}
+{"case": "compass on lodestone", "value": 0}
+{"case": "lead on oak_fence", "value": 0}
+{"case": "book on lectern", "value": 0}
+{"case": "writable_book on lectern", "value": 11}
+{"case": "sea_pickle on stone", "value": 13}
+{"case": "slime_ball on stone", "value": 0}
+{"case": "minecart on rail over stone", "value": 14}
+{"case": "oak_boat on stone over stone", "value": 0}
+{"case": "firework_rocket on stone over stone", "value": 2}
+{"case": "armor_stand on stone over stone", "value": 14}
+{"case": "string between hooks", "value": 13}
+{"case": "string broken", "value": 12}
+{"case": "use ender_pearl", "value": 3}
+{"case": "use snowball", "value": 3}
+{"case": "use egg", "value": 3}
+{"case": "use splash_potion", "value": 3}
+{"case": "use wind_charge", "value": 3}
+{"case": "use experience_bottle", "value": 3}
+{"case": "use fishing_rod", "value": 3}
+{"case": "use goat_horn", "value": 3}
+{"case": "use iron_helmet", "value": 5}
+{"case": "use elytra", "value": 5}
+{"case": "use apple", "value": 8}
+{"case": "use honey_bottle", "value": 8}
+{"case": "use potion", "value": 8}
+{"case": "use milk_bucket", "value": 8}
+{"case": "use shield", "value": 0}
+{"case": "use spyglass", "value": 0}
+{"case": "use ender_eye", "value": 0}
+{"case": "use writable_book", "value": 0}
+{"case": "use map", "value": 0}
+{"case": "use knowledge_book", "value": 0}
+{"case": "use bundle", "value": 0}
+{"case": "bow", "value": 3}
+{"case": "trident", "value": 3}
+{"case": "crossbow loaded", "value": 3}
+{"case": "crossbow fired", "value": 3}
+{"case": "equip by key", "value": 5}
+{"case": "unequip by key", "value": 4}
+{"case": "offhand swap", "value": 0}
+{"case": "select shield", "value": 0}
+{"case": "equipped by command", "value": 5}
+{"case": "unequipped by command", "value": 4}
+{"case": "drop an item", "value": 2}
+{"case": "mount a minecart", "value": 6}
+{"case": "mount a boat", "value": 6}
+{"case": "mount a pig", "value": 6}
+{"case": "saddle a pig", "value": 6}
+{"case": "shear a sheep", "value": 6}
+{"case": "dye a sheep", "value": 6}
+{"case": "milk a cow", "value": 6}
+{"case": "feed a cow", "value": 6}
+{"case": "name a cow", "value": 6}
+{"case": "leash a cow", "value": 0}
+{"case": "shear a snow golem", "value": 6}
+{"case": "shear a mooshroom", "value": 6}
+{"case": "trade with a villager", "value": 6}
+{"case": "sit a wolf", "value": 0}
+{"case": "light a creeper", "value": 6}
+{"case": "collect an axolotl", "value": 6}
+{"case": "repair an iron golem", "value": 6}
+{"case": "put on an armor stand", "value": 0}
+{"case": "turn an item frame", "value": 11}
+{"case": "hit a cow", "value": 7}
+{"case": "kill a chicken", "value": 15}
+{"case": "hit an armor stand", "value": 7}
+{"case": "hit a minecart", "value": 7}
+{"case": "hit a boat", "value": 7}
+{"case": "hit a crystal", "value": 15}
+{"case": "dismount a minecart", "value": 5}
+{"case": "fall on stone", "value": 0}
+{"case": "lightning", "value": 7}
+{"case": "explosion", "value": 15}
+{"case": "teleport", "value": 0}
+{"case": "damage", "value": 7}
+{"case": "cow dies", "value": 15}
+{"case": "setblock", "value": 0}
+{"case": "setblock destroy", "value": 12}
+{"case": "gamemode", "value": 0}
+{"case": "arrow lands", "value": 3}
+{"case": "item lands", "value": 2}
+{"case": "redstone door", "value": 10}
+{"case": "piston", "value": 10}
+{"case": "dispenser", "value": 3}
+{"case": "glide", "value": 4}

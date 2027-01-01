@@ -752,7 +752,6 @@ entity 98 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0
 entity-order 99 entities e1
 slot 99 328 1 2 0 minecraft:redstone 5
 slot 99 344 1 2 0 minecraft:redstone 5
-slot 99 360 1 2 0 empty 0
 entity 99 e1 331.5 1 2.5 0 -0.04 0 item=minecraft:stone count=1 age=60 pickup-delay=0 on-ground=true
 entity 99 e2 347.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false
 entity 99 e3 363.5 6 2.5 0 0 0 item=minecraft:stone count=1 age=0 pickup-delay=0 on-ground=false

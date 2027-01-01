@@ -73,7 +73,9 @@ Plan place(RuleContext& ctx, const contracts::PlayerUse& use, const ItemStack& h
         return std::unexpected(ErrorCode::not_usable);
     return [&ctx, use, e] {
         record_spawn(ctx, ctx.spawn_entity(e), e);
-        vibration::block(ctx, vibration::Event::entity_place, use.pos, use.player);
+        // Wool under the rail keeps the cart quiet (survival/vibrations).
+        if (!vibration::dampens(ctx.block(use.pos.relative(contracts::Direction::down))))
+            vibration::block(ctx, vibration::Event::entity_place, use.pos, use.player);
         if (use.survival) {
             auto& inv = ctx.player(use.player);
             auto& stack = inv.slots[use.slot];

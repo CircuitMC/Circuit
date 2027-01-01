@@ -216,4 +216,3 @@ at 60 set 353 1 2 minecraft:air
 at 100 command forceload remove 320 0
 slot 99 328 1 2 0 empty 0
 slot 99 344 1 2 0 empty 0
-slot 99 360 1 2 0 empty 0
