@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/view/sound_cue.hpp"
 #include <circuit/gameplay/items.hpp>
 #include "../support/engine_under_test.hpp"
 #include <array>
@@ -278,6 +279,44 @@ CIRCUIT_TEST("horse and camel riding uses live identities, controller actions an
         require(!h.engine->player(player)->avatar->vehicle.value &&
                 h.engine->entity(level, id)->mob().equipped().riders[0] == PlayerKey{}, "both sides detach");
     }
+}
+
+CIRCUIT_TEST("a frozen horse armor removal plays the 1.21.8 sound once") {
+    Host h("java-1.21.8", portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+    h.join();
+    h.tick();
+    h.selected({});
+    SpawnGroundMob horse{.species = GroundSpecies::horse, .position = {.5, 0., 2.5}, .health = 53.f, .no_ai = true};
+    auto& gear = horse.equipment.emplace(EquipmentProfile::initial(horse.species));
+    std::get<MountData>(gear.data).tame = true;
+    gear.at(GearSlot::body) = {items::iron_horse_armor, 1};
+    gear.drop[6] = 2.f;
+    h.tick({horse, SetPlayerSlot{player, hotbar_first, {items::shears, 1}}});
+    const auto shown = h.selected({h.packet("add_entity")});
+    require(shown.size() == 1, "one armored horse");
+    const auto number = protocol::open_packet(shown.front())->fields.varint().value();
+    runtime::EngineOptions options;
+    options.overworld_floor_y = -1;
+    const auto baseline = restore_engine(h.bundle, 7, h.engine->dump(), options);
+    h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+    h.input(h.play("interact").varint(number).varint(0).varint(0).boolean(false).take());
+    h.sessions.process(h.network, h.out, *baseline);
+    const auto commands = h.queue.drain();
+    const auto receipt = h.engine->apply_command_prefix(commands);
+    require(std::ranges::count(receipt.events, TraceKind::armor_shear, &TraceRecord::kind) == 1,
+            "the shears remove the armor");
+    h.sessions.commit_prefix(commands, receipt);
+    const auto sounds = [&](const runtime::Engine& world) {
+        h.sessions.publish(world, h.out);
+        h.out.flush();
+        return std::ranges::count_if(h.selected({h.packet("sound")}), [&](const Bytes& packet) {
+            return protocol::open_packet(packet)->fields.varint() ==
+                   view::sound_cue("", "item.horse_armor.unequip").holder(h.bundle.protocol);
+        });
+    };
+    require(sounds(*baseline) == 1, "heard while frozen");
+    h.engine->advance({});
+    require(sounds(*h.engine) == 0, "no echo on the completed tick");
 }
 
 CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and settle only once") {

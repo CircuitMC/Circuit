@@ -21,7 +21,7 @@
     "machine/carts_and_stands",
     "machine/full_carts_meet"
   ],
-  "note": "Minecarts of every kind off rails and on them: falling, the 0.4 (0.2 in water) speed limit, halving on the ground, 5% drag in the air, following the rail's line, slopes, curves, powered, detector and activator rails, blocks and line ends; carts with containers, a furnace, TNT and a hopper at work; carts push each other by their yaw, take creatures along and push those they do not take. With the minecart improvements they push on contact, step by step",
+  "note": "Ordinary physics limits each horizontal step to 0.4 blocks per axis per tick (0.2 in water). For furnace carts the limit is 0.2 (0.15 in water). Momentum can exceed the step limit. Off rails, carts fall, halve their velocity on the ground and lose 5% in the air. They follow slopes and curves, respond to powered, detector and activator rails and meet blocks and line ends. The cases cover containers, furnaces, TNT and hoppers at work. Carts push each other according to yaw, take creatures along and push those they do not take. With the minecart improvements they push on contact, step by step.",
   "deviations": [
     "a moving minecart does not pick up boats",
     "yaw from an exact arctangent (the official servers use an approximation; only the push test reads it)",

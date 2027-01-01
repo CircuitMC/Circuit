@@ -336,6 +336,38 @@ CIRCUIT_TEST("experimental carts consume speed once and publish intermediate det
     }
 }
 
+CIRCUIT_TEST("a ridden horse can approach the shifted face of a bamboo stalk") {
+    for (auto game : games) {
+        dispenser::Rack t(game, surface);
+        const auto block = [&](std::string_view name) {
+            const auto id = registry::find_block(t.bundle.schema.content_release, name).value();
+            return BlockState::registered(registry::block(id).default_state);
+        };
+        t.step({SetGameRule{"randomTickSpeed", 0}, place({4, 0, 1}, stone()), place({4, 0, 2}, stone()),
+                place({4, 0, 3}, stone()), place({4, 0, 4}, block("dirt"))});
+        SpawnGroundMob horse{.species = GroundSpecies::horse, .position = {4.4, 1., 2.5},
+                             .health = 53.f, .no_ai = true};
+        auto& gear = horse.equipment.emplace(EquipmentProfile::initial(horse.species));
+        std::get<MountData>(gear.data).tame = true;
+        gear.at(GearSlot::saddle) = {items::saddle, 1};
+        gear.drop[7] = t.bundle.protocol == 769 ? 0.f : 2.f;
+        t.step({place({4, 1, 4}, block("bamboo")), horse, PlayerPresence{rider, {4.4, 1., 1.5}}, PlayerMode{rider, 0}});
+        constexpr EntityId id{1};
+        t.step({PlayerUseAnimal{rider, id, 0, true}});
+        require(t.strict->player(rider)->avatar->vehicle == id, "mounted on the horse");
+        // In both offset_shapes recordings e44 stops at z=4.497916668653488.
+        // Its half width is .125, so the stalk starts at z=4.622916668653488.
+        const auto ride = [&](double z) {
+            t.step({PlayerMount{rider, id, PlayerMount::Action::move, 1, {4.4, 1., z}}});
+            return t.strict->entity(surface, id)->position.z;
+        };
+        require(ride(3.8) == 3.8 && of_kind(t.strict->events(), TraceKind::command_rejected).empty(),
+                "the horse fits in the gap before the stalk");
+        require(ride(4.) == 3.8 && of_kind(t.strict->events(), TraceKind::command_rejected).size() == 1,
+                "the horse cannot enter the stalk");
+    }
+}
+
 CIRCUIT_TEST("passenger drag, activator ejection and mutually exclusive seats") {
     for (auto game : games) for (bool newer : {false, true}) {
         Track t(game);
@@ -367,6 +399,30 @@ CIRCUIT_TEST("passenger drag, activator ejection and mutually exclusive seats") 
         auto conflict = state;
         conflict.level(surface).entities.front().minecart().ride.edit().seats[1].creature = {8};
         require(entity_payload_fault(conflict.level(surface).entities.front()).has_value(), "second seat is invalid");
+    }
+}
+
+CIRCUIT_TEST("a restored furnace cart keeps its momentum through the first limited step") {
+    // carts_at_work, e4 at ticks 4 and 5 on both servers.
+    for (auto game : games) {
+        Track t(game);
+        t.step({place({7, 63, 2}, stone()), place({7, 63, 3}, stone()),
+                place({7, 64, 2}, rail()), place({7, 64, 3}, rail())});
+        auto cart = device(FurnaceCart{300, 0., .1});
+        cart.position.z = 2.5;
+        cart.velocity.z = .05;
+        first_cart_turn(t, cart);
+        t.step();
+        const auto before = t.step();
+        const auto& moving = before.overworld().entities.front();
+        require(std::abs(moving.position.z - 2.8409562331436184) < 1.e-12 &&
+                std::abs(moving.velocity.z - .23004512600139063) < 1.e-12, "momentum exceeds the step limit");
+        const auto after = t.step();
+        const auto& next = after.overworld().entities.front();
+        require(std::abs(next.position.z - 3.0409562331436186) < 1.e-12 &&
+                std::abs(next.velocity.z - .27125552985888207) < 1.e-12, "a .2 step with more momentum");
+        t.open(before);
+        require(t.step() == after, "the saved push and rail velocity produce the same step");
     }
 }
 
