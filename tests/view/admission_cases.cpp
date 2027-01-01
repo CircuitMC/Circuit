@@ -126,6 +126,42 @@ struct Admission {
     }
 };
 
+CIRCUIT_TEST("login reserves the data pack name binding before admitting or replacing a player") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(h.bundle, {}).value());
+        data->packs.emplace();
+        Sessions::Config config{2, 2, 1, 64, 1000, start};
+        config.data = data;
+        config.force_game_mode = true;
+        Sessions sessions(h.bundle, config, h.queue);
+        sessions.restore(h.engine->dump());
+        const auto attempt = [&](unsigned room) {
+            h.queue = CommandQueue(room, h.queue.next_admission());
+            h.join();
+            sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+        };
+        attempt(4);
+        require(h.network.delivered(h.id).kicked == "The server is busy" && !sessions.size() &&
+                !h.queue.size() && sessions.next_ticket() == 1000, "no partial arrival");
+        attempt(5);
+        const auto original = h.id;
+        require(sessions.find(original) && h.queue.size() == 5, "exact fit for two tickets, presence, mode and name");
+        h.engine->advance(h.queue.drain());
+        sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        require(h.engine->player(player)->profile.command_name == "Alice", "the pack can resolve the name");
+        attempt(9);
+        require(h.network.delivered(h.id).kicked == "The server is busy" && !h.network.delivered(original).kicked &&
+                sessions.find(original) && sessions.size() == 1 && !h.queue.size() && sessions.next_ticket() == 1002,
+                "a short queue cannot displace the current player");
+        attempt(10);
+        require(h.network.delivered(original).kicked == "translate:multiplayer.disconnect.duplicate_login" &&
+                sessions.find(h.id) && sessions.size() == 1 && h.queue.size() == 10, "departure and full replacement fit together");
+    }
+}
+
 CIRCUIT_TEST("current play admissions order settings, then restore the same world without repeating server data") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool op : {false, true}) {
         const std::string message = op ? "Local" : "";

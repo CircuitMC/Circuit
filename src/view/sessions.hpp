@@ -255,8 +255,10 @@ private:
     }
     // Mixed embedders retain the original roster behavior for profiles
     // whose identity or signing session they manage themselves.
-    [[nodiscard]] bool current_roster(const Player& player) const {
-        return (avatars() || config_.verified_only) && config_.chunk_projection == ChunkProjection::current &&
+    // Live tab lists also carry the hat flag under the default player rules.
+    // Chat and commands keep their own restriction to managed rosters.
+    [[nodiscard]] bool current_roster(const Player& player, bool live_tab = false) const {
+        return (live_tab || avatars() || config_.verified_only) && config_.chunk_projection == ChunkProjection::current &&
                (config_.verified_only ? player.verified : !player.verified && player.profile.properties.empty());
     }
     bool rider_camera(Player&, const gameplay::PlayerAvatar&, bool switched, net::Outbox&, const runtime::Engine&);
@@ -912,11 +914,12 @@ private:
     };
     Landing world_home(contracts::Vec3 home, const runtime::Engine& engine);
     bool load_landing(const Landing&);
-    // New players who wait until their landing is loaded.
+    // Wait for a landing column or for the previous body's last command.
     struct WaitingJoin {
         net::ConnId id;
         net::JoinRequest request;
         int turns;
+        std::optional<contracts::Tick> after{};
     };
     static constexpr int max_landing_turns = 5;
     std::vector<WaitingJoin> waiting_joins_;
@@ -1043,7 +1046,7 @@ private:
     // An old connection can leave before its last commands reach the
     // simulation. Carry the selected slot, mode and need for a position
     // verdict across this boundary, never the proposed coordinates.
-    struct Departure { std::uint8_t held, mode; bool movement; };
+    struct Departure { std::uint8_t held, mode; bool movement, changing_body; };
     std::map<protocol::Uuid, Departure> departures_;
     std::map<protocol::Uuid, std::set<gameplay::attributes::Attribute>> known_attributes_;
     std::map<net::ConnId, Client> clients_;
