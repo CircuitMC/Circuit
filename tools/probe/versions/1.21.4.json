@@ -55,6 +55,7 @@
       "thrown_splash_potion": "minecraft:potion",
       "thrown_lingering_potion": "minecraft:potion"
     },
+    "packet": {"container_button_click": "0f"},
     "pack_folder": {
       "function": "function",
       "function_tag": "tags/function",

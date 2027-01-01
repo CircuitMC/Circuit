@@ -110,11 +110,16 @@ class Player(Client):
         self.entity, self.sequence, self.at = 1, 0, server.now
 
     def request(self, **options):
+        if options.get("packet") == "block_place" and options["params"]["hand"] == 1:
+            self.opened = True
         if options.get("packet") == "chat_command":
             self.server.tree.check(options["params"]["command"])
 
     def rows(self):
         count, self.at = self.server.now - self.at, self.server.now
+        if getattr(self, "opened", False):
+            self.opened = False
+            return [["rx", "open_window", {"windowId": 7}]]
         if self.server.frames:
             return [["rx", "system_chat", {"content": "lab.tick"}]] * count
         return [["rx", "block_change", {"location": dict(x=0, y=0, z=0), "type": 0}]]
@@ -124,7 +129,7 @@ class DryServer(Server):
     """Feed synthetic answers through the real scripts, pack generation and setup checks."""
     def __init__(self, version, tree):
         self.version, self.tree, self.now = version, tree, 0
-        self.frames = False
+        self.kind, self.frames = "official", False
 
     def names(self, registry):
         return {0: "item"}
@@ -156,6 +161,8 @@ class DryServer(Server):
 
     def reply(self, command):
         self.tree.check(command)
+        if command.startswith("scoreboard players get"):
+            return ["alice has 1 [done]"]
         if command == "tick unfreeze":
             self.start_time, self.frames = self.now, True
         if command.startswith("execute ") and " if " in command and " run " not in command:
@@ -165,7 +172,7 @@ class DryServer(Server):
             return [f"Storage lab:dig has the following contents: {{time:{self.start_time + index}}}"]
         if command.startswith("data get entity"):
             return ["alice has the following entity data: " + ("[]" if command.endswith(" Inventory") else "20s")]
-        if command.startswith("data get block"):
+        if "data get block" in command:
             return ["Block has the following block data: {Items:[]}"]
         if command.startswith("data get storage"):
             return ["Storage lab:draw has the following contents: 734"]

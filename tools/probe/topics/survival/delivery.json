@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Crafter destinations, dispenser outlets, crouching wearers and both viewers' effects",
+  "families": ["V16", "V18", "V21", "V24", "V25"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "sources": ["scene.py"],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

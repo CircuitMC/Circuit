@@ -140,3 +140,12 @@ class Scene:
 
     def watch(self, *extra):
         return {client.name: self.packets(client.rows(), extra) for client in self.players}
+
+
+def travel(scene, client, level, position):
+    scene.setup(f"execute in minecraft:{level} run tp {client.name} {position}")
+    client.rows()
+    if scene.version.can("player_loaded_packet"):
+        client.send("player_loaded")
+    client.look(180, 20)
+    scene.step(4)
