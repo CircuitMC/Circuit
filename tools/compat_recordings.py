@@ -157,6 +157,12 @@ def exchanges(root, release):
     return dict(counts), {k: dict(v) for k, v in roots.items()}, marked, stores, block_loot
 
 
+def exact_drop(mode, tool):
+    # The fixture labels the whole table. Shears select a branch which
+    # content_tests additionally runs with no source of random numbers.
+    return mode == "deterministic" or (mode == "random" and tool.removeprefix("minecraft:") == "shears")
+
+
 def loot(root, release):
     text = (root / "tests/content/content_tests.cpp").read_text()
     row = section(text, r'Expected\{"\w+", "java-' + re.escape(release) + r'", "[\d.]+", ([\d, ]+)\}', "block loot totals")
@@ -167,15 +173,17 @@ def loot(root, release):
         if not line.startswith(release + "\t"):
             continue
         version, block, tool, enchantment, drops, mode = line.split("\t")
-        if mode == "random":
-            limited.append(f"{block} {tool} {enchantment}")
-        elif mode != "deterministic":
+        if mode not in ("random", "deterministic"):
             raise ValueError(f"{release}: unknown drop comparison {mode}")
+        if not exact_drop(mode, tool):
+            limited.append(f"{block} {tool} {enchantment}")
+        elif mode == "random" and f'if (f[2] == "{tool}") require(roll(nullptr) == f[4]' not in text:
+            raise ValueError(f"{release}: missing comparison without a draw for {block} {tool}")
         counts[mode] += 1
     expected = re.search(r'require\(exact == (\d+) && random == (\d+)', text)
     if not expected or tuple(map(int, expected.groups())) != (counts["deterministic"], counts["random"]):
         raise ValueError(f"{release}: drop recordings and content test disagree")
-    return dict(tables=blocks, used=used, deterministic=counts["deterministic"], reachable=len(limited)), limited
+    return dict(tables=blocks, used=used, deterministic=sum(counts.values()) - len(limited), reachable=len(limited)), limited
 
 
 def admission(root, protocol):

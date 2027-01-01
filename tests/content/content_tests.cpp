@@ -699,6 +699,9 @@ int main() {
                     // of its complete answer, not equality at an invented seed.
                     require(harvest && table != d->game->block_loot.end() && !table->second.sequence.empty(),
                             "harvest and resolve the random table for " + f[1]);
+                    // Shears select the leaves directly. With no stream a
+                    // requested draw fails the roll, even if its result is ignored.
+                    if (f[2] == "minecraft:shears") require(roll(nullptr) == f[4], "sheared leaves without a draw");
                     bool seen = false;
                     for (int seed = 0; seed < 128; ++seed) {
                         auto sequence = gameplay::RandomSequence::create(seed, table->second.sequence_hash, {});

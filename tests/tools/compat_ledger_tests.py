@@ -140,7 +140,10 @@ class Coverage(unittest.TestCase):
             self.assertNotIn("collision/fuel", rows["item/minecraft:stone"]["cases"])
             self.assertIn("data/item_attributes", rows["item/minecraft:chainmail_boots"]["cases"])
             self.assertIn("data/block_drops", rows["block/minecraft:dirt"]["cases"])
-            self.assertNotIn("data/block_drops", rows["block/minecraft:glowstone"]["cases"])
+            self.assertIn("data/block_drops", rows["block/minecraft:oak_leaves"]["cases"])
+            gaps = INPUTS["recordings"][b]["gaps"]["random_drops"]
+            self.assertEqual("data/block_drops" in rows["block/minecraft:glowstone"]["cases"],
+                             "minecraft:glowstone - -" not in gaps)
             for fid in ("biome/minecraft:the_void", "biome/minecraft:plains", "block/minecraft:potted_cactus",
                         "block/minecraft:command_block", "item/minecraft:bow", "packet/login/clientbound/cookie_request"):
                 self.assertEqual(rows[fid]["impl"], "partial", fid)
@@ -189,7 +192,9 @@ class Coverage(unittest.TestCase):
             for group in ("navigation", "commands"):
                 self.assertEqual(observed[group]["different"], INPUTS["differences"][b][group]["count"])
             self.assertEqual(observed["village_differences"], INPUTS["differences"][b].get("villages", {"count": 0})["count"])
-            self.assertEqual(observed["block_drops"]["reachable"], INPUTS["differences"][b]["random_drops"]["count"])
+            drops = observed["block_drops"]
+            self.assertEqual(drops["reachable"], INPUTS["differences"][b].get("random_drops", {"count": 0})["count"])
+            self.assertEqual(drops["deterministic"] + drops["reachable"], 23)
 
     def test_profile_order_and_status_per_version(self):
         for bundle in self.manifests:
