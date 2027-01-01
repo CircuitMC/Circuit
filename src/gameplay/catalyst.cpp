@@ -116,7 +116,11 @@ struct Live {
     }
 
     void sound(BlockPos p) { ctx.record(TraceKind::sculk_spread,p); }
-    void change(BlockPos p, int amount, std::uint8_t mask) { ctx.record(TraceKind::sculk_charge,p,amount,mask); }
+    void change(BlockPos p, int amount, std::uint8_t mask) {
+        // A death can seed a cursor outside the build height. It still
+        // advances there, but the block effect needs an in-world position.
+        if (in_world(ctx.world(),p)) ctx.record(TraceKind::sculk_charge,p,amount,mask);
+    }
 };
 } // namespace
 
