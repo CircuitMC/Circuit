@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "presence.hpp"
+#include "../../src/server/access.hpp"
 #include "../../src/view/command_help.hpp"
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
@@ -395,7 +396,7 @@ CIRCUIT_TEST("a camera in transit cannot attach or report to a reused connection
                 if (retired != 0) {
                     std::vector<Bytes> expected;
                     const auto announce = [&](bool joined) {
-                        expected.push_back(presence(h.wire, protocol::Uuid::parse(test.ids[retired]).value(),
+                        expected.push_back(presence(h.wire, server::access::uuid(test.ids[retired]).value(),
                                                     std::string(test.names[retired]), joined));
                     };
                     if (i == 0) announce(false);
