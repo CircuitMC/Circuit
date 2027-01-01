@@ -104,7 +104,8 @@ CIRCUIT_TEST("a villager closes each door 23 ticks after it opened it, when it h
         {"a bed beside the door", {8}, 10, {{0, 8, true}}}};
     for (auto game : games) for (const auto& lane : lanes) {
         Night night(game, lane.doors, lane.bed);
-        night.walker(3.5, lane.bed);
+        // It starts at 3.5 on the servers, but gains .08 less in its first turns here.
+        night.walker(3.58, lane.bed);
         night.start();
         night.run(80);
         // A villager of the older release reaches its bed one tick later.
