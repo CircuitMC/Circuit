@@ -6574,6 +6574,10 @@ struct Plan {
                     if (!selected) return std::unexpected(selected.error());
                     if (!*selected) {
                         if (top) report.reply = Reply::group; // it never ran
+                        if (top && source.spoken && report.function_failure && !frame.forwarding) {
+                            auto reason = *std::exchange(report.function_failure, {});
+                            return refuse({std::move(reason.key), {reason.arguments.begin(), reason.arguments.end()}}, frame, top, fork);
+                        }
                         return fail();
                     }
                     loaded = std::move(*selected);
