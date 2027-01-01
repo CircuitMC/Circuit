@@ -22,7 +22,7 @@ PLAYER = ("UUID Pos Rotation Motion Health Fire HurtTime DeathTime active_effect
           "Dimension RootVehicle playerGameType XpTotal foodLevel SpawnDimension SpawnX SpawnY SpawnZ seenCredits")
 SKIP = {"system_chat", "player_chat", "profileless_chat", "declare_recipes", "time_update", "set_time",
         "entity_head_rotation", "entity_look", "rel_entity_move", "entity_move_look", "update_attributes",
-        "experience", "playerlist_header"}
+        "playerlist_header"}
 
 
 def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None):
@@ -220,3 +220,12 @@ class Watch:
         server.setup("?kill @e[type=!player]", *commands)
         server.step(2)
         self.discard()
+
+
+def travel(watch, name, dimension, destination):
+    server = watch.server
+    server.setup(f"execute in {dimension} run tp {name} {destination}")
+    server.step(2)
+    if server.version.can("player_loaded_packet"):
+        watch.players[name].send("player_loaded")
+    watch.players[name].look(0, 0)

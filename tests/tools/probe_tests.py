@@ -202,6 +202,13 @@ class Encounters(Work):
                 tree.check("execute if block 0 1 2 stone run")
             self.assertEqual(len(dry(probes.load()["creatures/lightning"], version, tree)), 16)
 
+    def test_blasts(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["creatures/blast_drops"], version, tree)), 192)
+            self.assertEqual(len(dry(known["creatures/blast_credit"], version, tree, spawns=["fireball"])), 112)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"

@@ -143,7 +143,7 @@ class Commands:
             raise AssertionError(f"{command} ({error})") from error
 
 
-def dry(probe, version, tree, frame=None, answers=None):
+def dry(probe, version, tree, frame=None, answers=None, spawns=()):
     """Run both hooks, including every generated pack command, without starting any process."""
     from unittest.mock import patch
     from probekit import encounter, runner, server
@@ -157,7 +157,9 @@ def dry(probe, version, tree, frame=None, answers=None):
 
         def rows(self):
             count, self.marks = self.marks, 0
-            return [("rx", "system_chat", {"content": encounter.MARK})] * count
+            return [("rx", "system_chat", {"content": encounter.MARK})] * count + [
+                ("rx", "spawn_entity", {"entityId": i + 1, "type": i}) for i in range(len(spawns))
+            ] + [("rx", "explosion", {})]
 
         def __getattr__(self, key):
             if key not in ("use", "use_on", "look", "sneak", "quit", "send"):
@@ -230,7 +232,7 @@ def dry(probe, version, tree, frame=None, answers=None):
             cases.append(name)
             json.dumps(observe(), allow_nan=False)
 
-    reports = SimpleNamespace(names=lambda name: {}, states=lambda: {})
+    reports = SimpleNamespace(names=lambda name: dict(enumerate(spawns)), states=lambda: {})
     context = SimpleNamespace(server=machine, probe=probe, version=version, case=case, data=probe.data, reports=reports)
     module = probe.module()
     with patch.object(encounter.Watch, "frames", frames):
