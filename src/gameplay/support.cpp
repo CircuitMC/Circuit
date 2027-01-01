@@ -396,7 +396,7 @@ bool supported(BlockState s, const Near& near, std::string_view release, const s
 }
 
 bool supported_at(RuleContext& ctx, BlockPos pos, BlockState s) {
-    return supported(s, [&](BlockPos o) { return ctx.block({pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
+    return supported(s, [&](BlockPos o) { return bearing(ctx, {pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
                      [&] { return ctx.light(pos); });
 }
 

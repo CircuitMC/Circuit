@@ -141,7 +141,7 @@ BlockState fresh_wire_shape(RuleContext& ctx, BlockPos pos, BlockState s, bool k
 void wire_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     const auto s = ctx.block(pos);
     if (d == Direction::down) {
-        if (!supports_dust(ctx, ctx.block(pos.relative(Direction::down)))) destroy_block(ctx, pos);
+        if (!supports_dust(ctx, bearing(ctx, pos.relative(Direction::down)))) destroy_block(ctx, pos);
         return;
     }
     BlockState next;
@@ -272,7 +272,7 @@ void tick_repeater(RuleContext& ctx, BlockPos pos, BlockState s) {
 void repeater_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     const auto s = ctx.block(pos);
     if (d == Direction::down) {
-        if (!supports_diode(ctx, ctx.block(pos.relative(Direction::down)))) destroy_block(ctx, pos);
+        if (!supports_diode(ctx, bearing(ctx, pos.relative(Direction::down)))) destroy_block(ctx, pos);
         return;
     }
     // A diode at either side locks the repeater (repeater_lock).

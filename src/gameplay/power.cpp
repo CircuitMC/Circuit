@@ -108,25 +108,25 @@ Direction attachment(BlockState s) noexcept {
 
 bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
     switch (s.type()) {
-    case BlockType::redstone_wire: return supports_dust(ctx, ctx.block(pos.relative(Direction::down)));
-    case BlockType::repeater: case BlockType::comparator: return supports_diode(ctx, ctx.block(pos.relative(Direction::down)));
+    case BlockType::redstone_wire: return supports_dust(ctx, bearing(ctx, pos.relative(Direction::down)));
+    case BlockType::repeater: case BlockType::comparator: return supports_diode(ctx, bearing(ctx, pos.relative(Direction::down)));
     case BlockType::lever: case BlockType::button: case BlockType::redstone_wall_torch: {
         const auto d = attachment(s);
-        return face_sturdy(ctx, ctx.block(pos.relative(d)), contracts::opposite(d));
+        return face_sturdy(ctx, bearing(ctx, pos.relative(d)), contracts::opposite(d));
     }
     // Plates stand where floor torches do, and on a rim.
     case BlockType::pressure_plate: case BlockType::weighted_plate:
-        if (supports_diode(ctx, ctx.block(pos.relative(Direction::down)))) return true;
+        if (supports_diode(ctx, bearing(ctx, pos.relative(Direction::down)))) return true;
         [[fallthrough]];
     case BlockType::redstone_torch:
-        return supports_torch(ctx, ctx.block(pos.relative(Direction::down)));
+        return supports_torch(ctx, bearing(ctx, pos.relative(Direction::down)));
     // A door's lower half needs a sturdy top below it; the upper one its lower half.
-    case BlockType::door: return upper_half(s) || face_sturdy(ctx, ctx.block(pos.relative(Direction::down)), Direction::up);
+    case BlockType::door: return upper_half(s) || face_sturdy(ctx, bearing(ctx, pos.relative(Direction::down)), Direction::up);
     case BlockType::rail: return rail_supported(ctx, pos);
     case BlockType::coral_fan: case BlockType::coral_wall_fan: return coral_supported(ctx, pos, s);
     // Wheat is planted on farmland (both official servers; tests/fixtures/placement).
     case BlockType::wheat: {
-        const auto below = ctx.block(pos.relative(Direction::down));
+        const auto below = bearing(ctx, pos.relative(Direction::down));
         const auto block = below.is(BlockType::other) ? registry::block_of(below.registry_state()) : std::nullopt;
         return block && registry::block(*block).name == "farmland";
     }

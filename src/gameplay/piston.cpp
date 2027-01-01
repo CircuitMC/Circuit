@@ -643,6 +643,17 @@ BlockState as_settled(RuleContext& ctx, BlockPos p) {
     return BlockState::decode(be->moving).value_or(s);
 }
 
+BlockState bearing(RuleContext& ctx, BlockPos p) {
+    if (!live(ctx)) return ctx.block(p);
+    const auto s = as_settled(ctx, p);
+    if (!s.is(BlockType::moving_piston)) return s;
+    const auto* be = ctx.peek_block_entity(p);
+    if (!be) return s;
+    const auto motion = Motion::unpack(be->motion);
+    const auto base = BlockState::decode(be->moving).value_or(s);
+    return motion.source && !motion.extending && is_piston(base.type()) ? base.with_flag(true) : s;
+}
+
 namespace {
 // Whether a block a piston set down can stay where it arrived: a head needs
 // its base, a coral fan and a rail their support (both official servers;

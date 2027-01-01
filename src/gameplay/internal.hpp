@@ -307,6 +307,10 @@ void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, co
 // The block at `p`, or the block a moving piston there carries once its move
 // is complete (its shape by then).
 BlockState as_settled(RuleContext& ctx, BlockPos p);
+// What a block standing on or hanging from `p` finds there: a moved block at
+// the end of its way is there already, and a base that draws its head in
+// bears what an extended one does (both official servers; piston_tops).
+BlockState bearing(RuleContext& ctx, BlockPos p);
 // Whether a piston head still has its base (or the moving piston taking its place).
 bool head_has_base(RuleContext& ctx, BlockPos pos, BlockState head);
 // Block-entity tick of a moving piston: completes the move after two ticks.

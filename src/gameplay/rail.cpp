@@ -253,7 +253,7 @@ bool line_power(RuleContext& ctx, BlockPos pos, BlockState s, bool forward, int 
 
 // A block at the end of its move bears a rail already (carried_machines).
 bool rigid_top(RuleContext& ctx, BlockPos p) {
-    if (ctx.bundle().rules->id == contracts::portal_rules) return supports_diode(ctx, as_settled(ctx, p));
+    if (ctx.bundle().rules->id == contracts::portal_rules) return supports_diode(ctx, bearing(ctx, p));
     return supports_dust(ctx, ctx.block(p));
 }
 
