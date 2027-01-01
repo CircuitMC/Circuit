@@ -198,6 +198,8 @@ class Client:
     def respawn(self, settled=True):
         """Ask for a new body and, as the game does, say when its surroundings have arrived.
         Until then, or for some turns, the server protects the player and ignores their hands."""
+        if self.server.kind == "circuit" and self.server.frozen:
+            self.server.step()  # a death by command waits there for the next tick
         self.send("client_command", actionId="perform_respawn")
         self.request(op="settle")
         if settled:

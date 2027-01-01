@@ -17,7 +17,7 @@ def frame(s, x, y, z, axis="x", level="overworld", width=2, height=3):
         return lambda bottom, top: f"{run} fill {a[0]} {y + bottom} {a[1]} {b[0]} {y + top} {b[1]} {block}"
     s.setup("?" + box(-1, width, "obsidian")(-1, height), box(0, width - 1, "air")(0, height - 1),
             f"{run} setblock {x} {y} {z} fire")
-    if not passed(s.ask(f"execute in minecraft:{level} if block {x} {y} {z} nether_portal[axis={axis}]")):
+    if not passed(s.answers([f"execute in minecraft:{level} if block {x} {y} {z} nether_portal[axis={axis}]"])[0]):
         raise ProbeError("the frame did not light")
 
 

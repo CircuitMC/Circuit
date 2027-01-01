@@ -331,7 +331,7 @@ class CircuitServer(Server):
     kind = "circuit"
     CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
     # Refusals that only say 'not in this tick'.
-    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
+    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source|Placement result capacity exceeded")
 
     def __init__(self, version, work, binary, jar, builtin=None, **options):
         super().__init__(version, work, **options)

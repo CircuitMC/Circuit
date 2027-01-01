@@ -2,7 +2,7 @@
 """Everything a traveller is told when the level or the body changes, in the order it arrives.
 Two watchers stand at both ends. `order` is the list of packets without chunks and movement of
 others, `told` the content of those that describe the traveller. The traveller has experience,
-hunger, effects, a full hotbar slot, a second held slot, armor and a raised maximum health, so a missing or
+hunger, effects that raise the speed and the maximum health, a full hotbar slot, a second held slot and armor, so a missing or
 repeated message shows. Turns are steps of the frozen world. Compare the three ways into the
 same level: a portal, a command and a new body. Seed 1729, one trial each.
 """
@@ -36,7 +36,7 @@ def run(context):
     def dress(name, at):
         s.setup(f"gamemode survival {name}", at, f"clear {name}", f"effect clear {name}", f"xp set {name} 7 levels",
                 f"effect give {name} speed 600 1", f"effect give {name} night_vision infinite 0 true",
-                f"attribute {name} max_health base set 30", f"give {name} apple 5", f"item replace entity {name} armor.chest with iron_chestplate",
+                f"effect give {name} health_boost infinite 2 true", f"give {name} apple 5", f"item replace entity {name} armor.chest with iron_chestplate",
                 f"item replace entity {name} hotbar.3 with diamond_sword", f"spawnpoint {name} 24 -60 24")
 
     def go(name, at, act, to, turns, want=6):

@@ -26,6 +26,7 @@ record_scene() {
 | `record_scene travel/end` | Mounted credits, reconnect, forced End spawn, death drops, island and border links | 6 |
 | `record_scene travel/ground` | Floors, plants, room, height and scattered slabs for a new Nether frame | 6 |
 | `record_scene travel/links` | Reach, order and scale of searches among lit exits | 6 |
+| `record_scene travel/back` | The column of a new Overworld frame for entries at parts of a block | 3 |
 | `record_scene travel/loading` | Protection and ignored input before the game reports a loaded world | 4 |
 | `record_scene travel/neighbors` | Creatures, distances, covers and hours that refuse a bed | 6 |
 | `record_scene travel/passage` | Packets to a traveller and two watchers for portals, commands, new bodies and seats | 5 |

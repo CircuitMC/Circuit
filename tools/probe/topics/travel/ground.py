@@ -43,7 +43,7 @@ def run(context):
         bare(s)
         top = f"fill -19 {y} -19 19 {y} 19 {block}"
         s.setup(*(NETHER + line for line in layout), f"?{NETHER}{top}")
-        there = passed(s.ask(f"execute in minecraft:the_nether if block 0 {y} 0 {block}"))
+        there = passed(s.answers([f"execute in minecraft:the_nether if block 0 {y} 0 {block}"])[0])
         return {"there": there, "built": [*layout, top], **through(s, START["x"])}
     for cover in COVERS:
         if cover.partition("[")[0] in known:
