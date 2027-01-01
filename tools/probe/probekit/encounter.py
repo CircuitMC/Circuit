@@ -66,10 +66,13 @@ def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None)
             f'tellraw @a "{MARK}"', "function watch:sample", *actions, ""]),
         "function:watch/sample.mcfunction": "\n".join(sample) + "\n",
     }
+    # Circuit copies single fields of a player, never the whole.
+    whole = context.server.kind != "circuit"
+    source = "storage watch:now p." if whole else "entity @s "
     for name in context.data.get("players", []):
         pack[f"function:watch/{name}.mcfunction"] = "\n".join([
-            "data modify storage watch:now p set from entity @s",
-            *(f"data modify {FRAME}.{name}.{key} set from storage watch:now p.{key}" for key in PLAYER.split()), ""])
+            *(["data modify storage watch:now p set from entity @s"] if whole else []),
+            *(f"data modify {FRAME}.{name}.{key} set from {source}{key}" for key in PLAYER.split()), ""])
     context.server.pack("watch", pack | (files or {}))
 
 
