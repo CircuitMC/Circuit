@@ -147,7 +147,7 @@ class Dry(server.Server):
                     self.tree.check(line, 2)
 
     def names(self, kind):
-        return {1: "sheep"}
+        return {1: "sheep", 2: "cow"}
 
     def step(self, ticks=1):
         self.tree.check(f"tick step {ticks}")
@@ -163,9 +163,9 @@ class Dry(server.Server):
         if command.startswith("say "):
             for player in self.clients:
                 player.pending.append(["rx", "system_chat", {"content": command[4:]}])
-        if command.startswith("summon sheep"):
+        if command.startswith(("summon sheep", "summon cow")):
             for player in self.clients:
-                player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1}])
+                player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1 if "sheep" in command else 2}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
         if command.startswith("data get storage landing:log"):
@@ -176,7 +176,7 @@ class Dry(server.Server):
             return ["Arrow has the following entity data: {Motion:[0d,0d,3d]}"]
         if command.startswith("data get entity "):
             key = command.split()[-1]
-            if key == "active_effects":
+            if key in ("active_effects", "TicksFrozen", "SpawnX", "SpawnY", "SpawnZ", "respawn", "SleepingX", "sleeping_pos"):
                 return [f"Found no elements matching {key}"]
             fields = {"Inventory": json.dumps([{"Slot": i} for i in range(36)]), "Health": "0f", "Pos": "[0d,-60d,0d]"}
             return [f"alice has the following entity data: {fields.get(key, '0')}"]

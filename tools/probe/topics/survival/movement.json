@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Swimming under a lintel and catching an eight-block fall on three climbs",
+  "families": ["V22", "V23", "V29"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 3,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}
