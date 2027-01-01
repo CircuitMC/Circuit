@@ -103,6 +103,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
+    latency_told_ = Clock::time_point::min();
     if (config_.chunk_feedback) view_.pace_chunks();
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
@@ -911,8 +912,9 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const bool entering = !pearl && !command && from != DimensionId::the_end && avatar.portal.cooldown != 0;
     // The End fixes yaw. Nether portals rotate it relative to the
     // current look. Both preserve pitch and rotate the client's motion.
-    // A command without angles leaves them to the client.
-    if (command) own_angles = !command->turn;
+    // A command without angles leaves them to the client, but a spectator
+    // who follows a target looks straight ahead.
+    if (command) own_angles = !command->turn && !clients_.at(p.id).pending_camera;
     const std::uint32_t flags = pearl ? 504 : own_angles ? 24 : !entering ? 0 : p.dimension == DimensionId::the_end ? 496 : 504;
     const auto yaw = flags & 8 ? std::remainder(facing - p.yaw, 360.f) : facing;
     const auto pitch = flags & 16 ? target_pitch - p.pitch : target_pitch;
@@ -1719,7 +1721,7 @@ void Sessions::pulse(net::Outbox& out) {
         leave(id, out);
     }
     // The player list shows the latency of everybody anew twice a minute.
-    if (listing_order_.empty()) latency_told_ = now_;
+    if (listing_order_.empty() || latency_told_ == Clock::time_point::min()) latency_told_ = now_;
     else if (now_ - latency_told_ >= std::chrono::seconds(30)) {
         latency_told_ = now_;
         std::vector<std::pair<protocol::Uuid, std::int32_t>> latencies;

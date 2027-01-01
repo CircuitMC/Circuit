@@ -353,6 +353,7 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         const auto c = s.join(3, "cara");
         poll();
         reply(a, 3);
+        poll();
         s.now += 15s;
         poll();
         reply(c, 4);

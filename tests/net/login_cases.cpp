@@ -1315,6 +1315,12 @@ CIRCUIT_TEST("resource pack intermediate states and silent clients remain subjec
             }
             const auto asked = co_await client.next();
             require(asked.size() == 9 && asked.front() == std::byte{4}, "a silent client is asked once");
+            const auto disconnect = co_await client.next();
+            protocol::Reader reader(disconnect);
+            require(reader.u8() == 2, "a disconnect of the configuration");
+            const auto shown = protocol::nbt::read_network(reader);
+            const auto* key = shown ? shown->find("translate") : nullptr;
+            require(key && key->text() == "disconnect.timeout" && !reader.remaining(), "the recorded reason (join/latency)");
             co_await client.closed();
             require(host.joins.empty(), "neither finish nor play before timeout");
         });

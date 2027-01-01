@@ -149,6 +149,10 @@ struct Host {
     // a player without permissions, who would else be sent away for spam.
     void calm(int lines = 1) {
         for (int i = 0; i < 20 * lines; ++i) tick();
+        answer();
+    }
+    // Answers the questions of the server whether the client is still there.
+    void answer() {
         for (const auto& ping : selected(id, pings, {packet("keep_alive")})) {
             protocol::Reader in(ping);
             (void)in.varint();
