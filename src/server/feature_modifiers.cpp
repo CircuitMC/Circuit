@@ -57,9 +57,14 @@ std::optional<Site> floor(Window& view, Site p, int layer) {
     return {};
 }
 
+// Generator revision `placement` draws the sites of every layer before the
+// first feature grows, as recorded worlds with a single such feature show:
+// before it, only the first site of a column agreed.
 Action layers(Draw count, Action next) {
     return [count = std::move(count), next = std::move(next)](Window& view, Site p, Stream& random) {
         bool done = false;
+        const bool settle = view.plan.biomes.placement;
+        std::vector<Site> sites;
         for (int layer = 0; layer < view.plan.shape.height; ++layer) {
             const int tries = count(random);
             bool found = false;
@@ -67,11 +72,13 @@ Action layers(Draw count, Action next) {
                 view.consume();
                 if (const auto site = floor(view, spread(p, random), layer)) {
                     found = true;
-                    done |= next(view, *site, random);
+                    if (settle) sites.push_back(*site);
+                    else done |= next(view, *site, random);
                 }
             }
             if (!found) break;
         }
+        for (const auto site : sites) done |= next(view, site, random);
         return done;
     };
 }
@@ -105,7 +112,7 @@ Action stage(const Compiler& compiler, const Json& modifier, const Mask& eligibl
     if (type == "minecraft:count_on_every_layer" && size == 2)
         return layers(provider(field(modifier, "count"), 0, 256), std::move(next));
     if (type == "minecraft:height_range" && size == 2) {
-        auto y = altitude(field(modifier, "height"), compiler.plan.generated);
+        auto y = altitude(field(modifier, "height"), compiler.plan.generated, compiler.plan.biomes.placement);
         return [y = std::move(y), next = std::move(next)](Window& view, Site p, Stream& random) {
             p.y = y(random);
             return next(view, p, random);

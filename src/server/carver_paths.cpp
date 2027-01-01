@@ -141,7 +141,7 @@ public:
                     const auto material = fill(c, x, y, z);
                     if (!material) continue;
                     id = *material;
-                    if (cover && world_.dirt && cells_[i - 256] == world_.dirt && c.kind != Config::Kind::nether)
+                    if (cover && !(world_.dry_cover && *material && *material == world_.water) && world_.dirt && cells_[i - 256] == world_.dirt && c.kind != Config::Kind::nether)
                         cells_[i - 256] = cover;
                 }
             }
