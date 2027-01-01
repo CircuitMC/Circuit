@@ -10,11 +10,13 @@ import json
 import re
 import zlib
 from pathlib import Path
+from uuid import UUID
 
 from . import ProbeError, Unsupported, nbt, snbt
 from .clicking import told
 from .client import simple
 from .placing import TARGET, changed_cells
+from .server import offline_uuid
 
 MARK = "encounter-tick"
 LOG = "storage watch:log"
@@ -120,7 +122,9 @@ def saved_entities(server, *kinds, dimension=""):
 
 
 def uuid(server, name):
-    return "[I;" + ",".join(map(str, data(server, f"entity {name} UUID"))) + "]"
+    """The identity of an offline player, as four numbers."""
+    value = UUID(offline_uuid(name)).bytes
+    return "[I;" + ",".join(str(int.from_bytes(value[n:n + 4], "big", signed=True)) for n in range(0, 16, 4)) + "]"
 
 
 def full(server, name):
