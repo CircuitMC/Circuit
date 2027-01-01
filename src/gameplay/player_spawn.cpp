@@ -284,6 +284,19 @@ float facing_origin(int dx, int dz) {
     return static_cast<float>(angle < -180 ? angle + 360 : angle);
 }
 
+// Nobody is put into these or onto them (both official servers, probe
+// travel/bedside). Blocks around the head are not asked.
+bool unwelcome(BlockState s) {
+    if (is_lava(s)) return true;
+    const auto state = physics::registry_state_of(s);
+    const auto id = state ? registry::block_of(*state) : std::nullopt;
+    if (!id) return false;
+    const auto name = registry::game_name(*id);
+    if (name == "campfire" || name == "soul_campfire") return registry::property_value(*state, "lit") == "true";
+    return name == "fire" || name == "soul_fire" || name == "sweet_berry_bush" || name == "wither_rose" || name == "powder_snow" ||
+           name == "magma_block" || name == "cactus" || name == "end_portal";
+}
+
 // Evaluate the player's actual footprint in the target column. A slab
 // or a bed may supply the floor within the selected block.
 struct SpawnSearch {
@@ -305,21 +318,21 @@ struct SpawnSearch {
             return b.max_x > .2 && b.min_x < .8 && b.max_z > .2 && b.min_z < .8;
         };
         const auto here = read(0);
-        if (missing || here.type() == BlockType::water || is_lava(here)) return {};
+        if (missing || unwelcome(here)) return {};
         double height = -1.;
         for (auto b : physics::collision_boxes(here, release))
             if (covers(b)) height = std::max(height, b.max_y);
         if (height >= 1.) return {};
         if (height < 0.) {
             const auto base = read(-1);
-            if (missing || is_lava(base)) return {};
+            if (missing || unwelcome(base)) return {};
             for (auto b : physics::collision_boxes(base, release))
                 if (covers(b)) height = std::max(height, b.max_y - 1.);
-            if (height <= -1. || height >= 1.) return {};
+            if (height < 0. || height >= 1.) return {}; // full ground, or a fence
         }
         for (int i = 1; i < height + 1.8; ++i) {
             const auto above = read(i);
-            if (missing || is_lava(above)) return {};
+            if (missing) return {};
             for (auto b : physics::collision_boxes(above, release))
                 if (covers(b) && i + b.min_y < height + 1.8) return {};
         }

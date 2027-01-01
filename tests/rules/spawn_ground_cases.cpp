@@ -53,7 +53,7 @@ CIRCUIT_TEST("new bodies stand on full ground anywhere in the radius") {
 CIRCUIT_TEST("new bodies avoid fluids and blocks without a full top, or stay at the spawn") {
     struct Row { const char* name; BlockState block; int feet; };
     for (const auto* release : {"java-1.21.4", "java-1.21.8"}) {
-        for (const auto& [name, block, feet] : {Row{"sea", blocks::water(), 64}, {"lava", registry_block("lava"), 64},
+        for (const auto& [name, block, feet] : {Row{"sea", registry_block("water"), 64}, {"lava", registry_block("lava"), 64},
                                                 {"slabs", registry_block("stone_slab", {{"type", "bottom"}}), 65},
                                                 {"wet slabs", registry_block("stone_slab", {{"type", "bottom"}, {"waterlogged", "true"}}), 65},
                                                 {"carpet", registry_block("white_carpet"), 65}, {"fences", registry_block("oak_fence"), 66}}) {

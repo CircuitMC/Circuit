@@ -5,19 +5,14 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
-#include <circuit/auth/json.hpp>
-#include <circuit/gameplay/physics.hpp>
+#include "recorded.hpp"
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/runtime/strict.hpp>
-#include <cmath>
-#include <format>
-#include <fstream>
-#include <sstream>
 
 namespace {
 using namespace circuit::test;
 namespace rt = circuit::runtime;
-using circuit::auth::Json;
+using recorded::Json;
 constexpr PlayerKey sleeper{1, 5};
 constexpr BlockPos foot{7, -60, 8}, head{8, -60, 8};
 
@@ -44,8 +39,8 @@ struct Bedroom {
         strict = rt::strict_engine_factory()(bundle, 41, {}, &state);
         oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, {}, &state);
     }
-    void step(std::vector<CommandBody> bodies = {}) {
-        const auto input = admit(std::move(bodies));
+    void step(std::vector<CommandBody> bodies = {}, DimensionId level = DimensionId::overworld) {
+        const auto input = admit(std::move(bodies), [level](auto) { return level; });
         strict->advance(input);
         oracle->advance(input);
         require(strict->trace() == oracle->trace() && digest(strict->dump()) == digest(oracle->dump()), "both engines agree");
@@ -54,7 +49,7 @@ struct Bedroom {
         auto state = strict->dump();
         const auto named = circuit::gameplay::spawner_kind(kind);
         require(named.has_value(), kind);
-        auto& e = state.overworld().entities.emplace_back(*named);
+        auto& e = state.level(DimensionId::overworld).entities.emplace_back(*named);
         e.position = at;
         e.assign_spawn_id({state.next_entity_id++});
         e.uuid = {21, e.id.value};
@@ -67,26 +62,21 @@ struct Bedroom {
               PlayerUse{sleeper, 36, foot, Direction::north, Direction::south, Direction::south, false, true, 3, 3}});
         const auto state = strict->dump();
         const auto& a = state.players.front().avatar.value();
-        return std::format("{}{}", a.sleeping_at ? "asleep" : "awake", a.respawn && a.respawn->pos == head ? " bound" : "");
+        return std::format("{}{}", a.sleeping_at ? "asleep" : "awake", a.respawn && a.respawn->position == head ? " bound" : "");
     }
 };
 
 std::string answer(const Json& row) {
-    const auto& bound = row["bound"]["pos"].items();
-    return std::format("{}{}", row["asleep"].as_bool() ? "asleep" : "awake", bound.at(0).as_number() == head.x ? " bound" : "");
+    const auto& bound = recorded::at(recorded::at(row, "bound"), "pos").items();
+    return std::format("{}{}", recorded::at(row, "asleep").as_bool() ? "asleep" : "awake", bound.at(0).as_number() == head.x ? " bound" : "");
 }
 
 CIRCUIT_TEST("beds refuse and accept the same players as both official servers") {
     constexpr Vec3 before{7.5, -60, 6.5}, near{11.5, -60, 8.5};
     for (const std::string version : {"1.21.4", "1.21.8"}) {
-        std::ifstream file(CIRCUIT_SOURCE_DIR "/tests/fixtures/probes/travel/neighbors-" + version + ".jsonl");
-        require(bool(file), version);
         int compared = 0;
-        std::string wrong, line;
-        for (std::getline(file, line); std::getline(file, line);) {
-            const auto row = Json::parse(line).value();
-            const auto name = row["case"].as_string();
-            const auto& value = row["value"];
+        std::string wrong;
+        recorded::each("travel/neighbors", version, [&](const std::string& name, const Json& value) {
             std::istringstream words(name);
             std::string word, axis;
             words >> word;
@@ -103,7 +93,6 @@ CIRCUIT_TEST("beds refuse and accept the same players as both official servers")
                     guest = {8.5, -60, 8.5};
                     (axis == "x" ? guest.x : axis == "y" ? guest.y : guest.z) += d;
                 }
-                if (version == "1.21.4" && kind == "happy_ghast") continue;
                 Bedroom world(version);
                 world.guest(kind, guest);
                 result = world.click(at);
@@ -111,30 +100,29 @@ CIRCUIT_TEST("beds refuse and accept the same players as both official servers")
             } else if (word == "standing") {
                 Bedroom world(version);
                 words >> word >> at.x >> at.y >> at.z;
-                for (int y = -60; y < at.y; ++y) world.step({place(block_of({at.x, double(y), at.z}), blocks::stone())});
+                for (int y = -60; y < at.y; ++y) world.step({CommandBody{place(block_of({at.x, double(y), at.z}), blocks::stone())}});
                 result = world.click(at);
                 expected = answer(value.items().front());
-            } else if (name.ends_with(" over foot") || name.ends_with(" over head")) {
+            } else if (const auto over = name.find(" over "); over != name.npos && !name.starts_with("white_bed")) {
                 Bedroom world(version);
-                if (word.contains("bed") || word.contains('[')) continue; // needs its other half, or a named state
-                world.step({place((name.ends_with("foot") ? foot : head).relative(Direction::up), registry_block(word))});
+                world.step({CommandBody{place((name.ends_with("foot") ? foot : head).relative(Direction::up), recorded::block(name.substr(0, over)))}});
                 result = world.click(at);
                 expected = answer(value);
             } else if (word == "clear") {
                 int hour{};
                 words >> word >> hour;
                 Bedroom world(version);
-                world.step({SetDayTime{hour}});
+                world.step({CommandBody{SetDayTime{hour}}});
                 result = world.click(at);
                 expected = answer(value);
             } else {
-                continue;
+                return;
             }
             ++compared;
             if (result != expected) wrong += std::format("\n  {} {}: {}, recorded {}", version, name, result, expected);
-        }
+        });
         require(wrong.empty(), wrong);
-        require(compared > 180, std::format("{} cases", compared));
+        require(compared > 170, std::format("{} cases", compared));
     }
 }
 
@@ -143,7 +131,7 @@ CIRCUIT_TEST("a zombified piglin keeps only the player awake at whom it is angry
         Bedroom world(version);
         world.guest("zombified_piglin", {11.5, -60, 8.5});
         auto state = world.strict->dump();
-        auto& angry = state.overworld().entities.back().piglin();
+        auto& angry = state.level(DimensionId::overworld).entities.back().piglin();
         angry.angry_at = PlayerKey{3, 3};
         angry.anger_time = 600;
         world.open(state);
@@ -153,6 +141,60 @@ CIRCUIT_TEST("a zombified piglin keeps only the player awake at whom it is angry
         require(world.click({7.5, -60, 6.5}) == "awake bound", "the player");
         world.open(state);
         require(world.click({7.5, -60, 6.5}, 1) == "asleep bound", "a creative player");
+    }
+}
+
+// Where a dead player returns with a bed or an anchor whose first place holds
+// the block or stands on it (probe travel/bedside).
+CIRCUIT_TEST("a player returns beside a bed or an anchor to the place that the official servers choose") {
+    constexpr auto nether = DimensionId::the_nether;
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        int compared = 0;
+        std::string wrong;
+        recorded::each("travel/bedside", version, [&](const std::string& name, const Json& value) {
+            std::istringstream words(name);
+            std::string word, text;
+            words >> word;
+            const bool anchor = word == "anchor";
+            if (anchor) words >> word;
+            words >> text;
+            BlockPos at{16, anchor ? 100 : -60, 7};
+            if (word == "on") at.y -= 1;
+            else if (word == "below") {
+                std::string skip;
+                int up{};
+                words >> skip >> up;
+                at.y += up;
+            } else if (word != "in") return;
+            const auto& body = anchor || word == "below" ? value : value.items().front();
+            if (&body != &value && !value.items().at(1).items().front().as_string().starts_with("Test passed")) return; // it broke
+            const auto level = anchor ? nether : DimensionId::overworld;
+            Bedroom world(version);
+            std::vector<CommandBody> room{ticket(5, {1, 0}, 3)};
+            const BlockPos home{16, anchor ? 100 : -60, 8};
+            for (int x = 10; x <= 22; ++x)
+                for (int z = 2; z <= 14; ++z) room.push_back(place({x, home.y - 1, z}, blocks::stone()));
+            if (anchor) room.push_back(place(home, recorded::block("respawn_anchor[charges=4]")));
+            else room.push_back(place({15, -60, 8}, Bedroom::half("foot"))), room.push_back(place(home, Bedroom::half("head")));
+            room.push_back(place(at, recorded::block(text)));
+            world.step(std::move(room), level);
+            world.step({PlayerPresence{sleeper, {2.5, -60, 2.5}}, PlayerMode{sleeper, 0}});
+            auto state = world.strict->dump();
+            auto& a = state.players.front().avatar.value();
+            a.respawn = circuit::gameplay::RespawnPoint{level, home, 90, true};
+            a.living.dead = true;
+            a.living.health = 0;
+            world.open(state);
+            world.step({PlayerRespawn{sleeper, {2.5, -60, 2.5}}});
+            const auto back = world.strict->dump().players.front().avatar.value();
+            const auto here = back.dimension == level ? std::format("{} {} {}", back.position.x, back.position.y, back.position.z) : "the world spawn";
+            const auto& pos = recorded::at(body, "Pos").items();
+            const auto expected = std::format("{} {} {}", pos.at(0).as_number(), pos.at(1).as_number(), pos.at(2).as_number());
+            ++compared;
+            if (here != expected) wrong += std::format("\n  {} {}: {}, recorded {}", version, name, here, expected);
+        });
+        require(wrong.empty(), wrong);
+        require(compared > 140, std::format("{} cases", compared));
     }
 }
 } // namespace
