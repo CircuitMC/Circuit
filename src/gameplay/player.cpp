@@ -571,9 +571,10 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     auto& s = p.living;
     const auto difficulty = ctx.difficulty();
     const bool natural = ctx.game_rule("naturalRegeneration");
+    const bool current = ctx.bundle().rules->id == contracts::portal_rules;
     // Peaceful feeds before hunger takes its turn, so the first point of food
     // resets a starving player's timer in the same tick (survival/recovery).
-    if (!difficulty && natural && !s.dead) {
+    if (current && !difficulty && natural && !s.dead) {
         if (s.ticks_alive % 20 == 0) {
             living::heal(s, 1);
             p.saturation = std::min(p.saturation + 1, 20.0f);
@@ -601,6 +602,10 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
             p.food_timer = 0;
         }
     } else p.food_timer = 0;
+    if (!current && !difficulty && !s.dead) {
+        if (regenerate && s.ticks_alive % 20 == 0) living::heal(s, 1);
+        if (p.food < 20 && s.ticks_alive % 10 == 0) ++p.food;
+    }
 }
 
 // A motion-blocking roof or a fluid above the player shelters them.
@@ -889,8 +894,8 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         if (distance <= 0) return {};
         if (current && contracts::within_border(below(to))) detail::tread::land(ctx, below(to), distance, inv.player);
         // Slime takes the whole fall, also from who sneaks (survival/egg_steps).
-        if (harmless || floor.is(BlockType::slime_block)) return {};
-        const auto landing = detail::landing_on(name_of(floor), detail::spike(floor), newer(ctx));
+        if (harmless || (floor.is(BlockType::slime_block) && (current || !pose.sneaking))) return {};
+        const auto landing = current ? detail::landing_on(name_of(floor), detail::spike(floor), newer(ctx)) : detail::Landing{};
         const auto safe = living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = detail::fall_points(distance * landing.share + landing.more, safe, newer(ctx),
                                                 living::attribute(p.living, Attribute::fall_damage_multiplier) * landing.times);
