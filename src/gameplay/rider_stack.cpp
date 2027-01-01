@@ -232,13 +232,19 @@ Vec3 player_seat(const Entity& carrier) {
     return feet;
 }
 
+bool beneath(RuleContext& ctx, EntityId low, EntityId id) {
+    for (; id.value; id = ctx.vehicle_of(id)) if (id == low) return true;
+    return false;
+}
+
 Plan mount(RuleContext& ctx, EntityId id, EntityId rider) {
     const auto* hull = ctx.peek_entity(id);
     const auto* body = ctx.peek_entity(rider);
     if (!hull || !body || id == rider || !room(*hull) || body->returns || ctx.vehicle_of(rider).value)
         return std::unexpected(ErrorCode::not_usable);
     std::size_t level = 1;
-    for (auto at = id; at.value; at = ctx.vehicle_of(at), ++level) if (at == rider) return std::unexpected(ErrorCode::not_usable);
+    for (auto at = id; at.value; at = ctx.vehicle_of(at)) ++level;
+    if (beneath(ctx, rider, id)) return std::unexpected(ErrorCode::not_usable);
     const auto height = [&](auto& self, EntityId of) -> std::size_t {
         std::size_t most{};
         if (const auto* e = ctx.peek_entity(of)) for (const auto next : travel::riders(*e)) most = std::max(most, 1 + self(self, next));

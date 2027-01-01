@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "rider_stack.hpp"
 #include "boat.hpp"
 #include "internal.hpp"
 #include "block_path.hpp"
@@ -484,7 +485,7 @@ bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
         }
         // An open one faster than 0.1 also pushes the creatures it does not
         // take along (cart_passengers, full_carts_meet).
-        else if (open && (boats::pushable(*o) || o->kind == EntityKind::boat) && !ctx.vehicle_of(other).value && ctx.vehicle_of(id) != other) {
+        else if (open && (boats::pushable(*o) || o->kind == EntityKind::boat) && !ctx.vehicle_of(other).value && !stacks::beneath(ctx, other, id)) {
             if (taken || !boats::rides_rails(*o)) push_other(ctx, id, other);
             else taken = true;
         }

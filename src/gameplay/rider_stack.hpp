@@ -49,6 +49,8 @@ struct Passenger {
 // Seats anything on anything in the same level, as `/ride` and `Passengers`
 // do. Both are in the world and the rider rides nothing yet. Refused beyond
 // RiderList::most riders of one body and RiderList::deepest levels.
+// Whether `low` is `id` or carries it, at any depth. Nobody takes aboard what carries them.
+[[nodiscard]] bool beneath(RuleContext&, EntityId low, EntityId id);
 [[nodiscard]] Plan mount(RuleContext&, EntityId carrier, EntityId rider);
 [[nodiscard]] Plan mount(RuleContext&, EntityId carrier, contracts::PlayerKey rider);
 // Where a rider that gets off ends: where it is, put down beside or on top

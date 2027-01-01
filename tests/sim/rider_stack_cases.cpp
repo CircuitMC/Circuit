@@ -165,6 +165,21 @@ CIRCUIT_TEST("riders change the level with what they ride, under new ids") {
     }
 }
 
+// A boat takes creatures aboard that it touches, and its carrier touches it always.
+CIRCUIT_TEST("a boat or a cart on a creature does not take its own carrier aboard") {
+    for (auto game : saved::games) for (const char* hull : {"minecraft:oak_boat", "minecraft:minecart"}) {
+        Herd herd(game);
+        herd.state = herd.f.step({SummonEntity{hull, {12.5, 64., 8.5}, {}}});
+        const auto kind = std::string_view(hull).ends_with("boat") ? EntityKind::boat : EntityKind::minecart;
+        herd.ride(EntityKind::cow, EntityKind::pig);
+        herd.ride(kind, EntityKind::cow);
+        for (int i = 0; i < 25; ++i) herd.state = herd.f.saved_step();
+        const auto& vehicle = one(herd.state, kind);
+        require(one(herd.state, EntityKind::cow).aboard.read().seats.front().creature == vehicle.id, "it rides the cow");
+        for (const auto& seat : vehicle.vehicle_ride().read().seats) require(!seat.occupied(), "nobody is in it");
+    }
+}
+
 CIRCUIT_TEST("the passenger of a minecart carries riders of its own") {
     for (auto game : saved::games) {
         Herd herd(game);

@@ -400,7 +400,7 @@ Plan seat_creature(RuleContext& ctx, EntityId id, EntityId creature) {
     const auto* hull = ctx.peek_entity(id);
     const auto* body = ctx.peek_entity(creature);
     const auto index = free_seat(hull);
-    if (!index || !body || body->returns || body->leash() || !can_carry(*body, hull->kind == EntityKind::minecart))
+    if (!index || !body || body->returns || body->leash() || stacks::beneath(ctx, creature, id) || !can_carry(*body, hull->kind == EntityKind::minecart))
         return std::unexpected(ErrorCode::not_usable);
     return [&ctx, id, creature, index = *index] {
         auto& boat = *ctx.entity(id);
@@ -673,7 +673,7 @@ bool pick_up(RuleContext& ctx, EntityId id, EntityId candidate, bool underwater)
     if (underwater || saved.read().seats[0].player != PlayerKey{} || !hull->aboard.read().seats.empty() ||
         saved.read().seats[payload.chest() ? 0 : 1].occupied()) return false;
     const auto* other = ctx.peek_entity(candidate);
-    if (!other || other->returns || other->leash() || !can_board(*other)) return false;
+    if (!other || other->returns || other->leash() || !can_board(*other) || stacks::beneath(ctx, candidate, id)) return false;
     const auto index = static_cast<std::size_t>(saved.read().seats[0].occupied());
     saved.edit().seats[index].creature = candidate;
     ctx.bind_vehicle(candidate, id);
@@ -719,7 +719,7 @@ void rail_seat(RuleContext& ctx, EntityId id, bool eject, bool fast) {
     for (auto rider : all_in_section_order(ctx, entities_intersecting(ctx, area))) {
         if (rider == id || ctx.vehicle_of(rider).value) continue;
         const auto* other = ctx.peek_entity(rider);
-        if (!other || !rides_rails(*other)) continue;
+        if (!other || !rides_rails(*other) || stacks::beneath(ctx, rider, id)) continue;
         if (other->kind == EntityKind::boat) {
             const auto plan = stacks::mount(ctx, id, rider);
             if (!plan) continue;
