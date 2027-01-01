@@ -7,6 +7,6 @@
   "minutes": 6,
   "seed": 439,
   "samples": 1,
-  "world": {"load": [-16, -16, 31, 31]},
+  "world": {"load": [-32, -32, 47, 47]},
   "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
 }

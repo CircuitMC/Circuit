@@ -24,6 +24,7 @@ def run(context):
     def provoke(forgive, universal, action):
         stage.clear((8.5, 7.5), (12.5, 8.5), radius=14)
         server.rules(forgive_dead_players=forgive, universal_anger=universal)
+        stage.setup("fill 2 -60 2 6 -60 5 oak_fence", "fill 3 -60 3 5 -60 4 air")
         slept = server.game_time()-20
         for i in range(5):
             stage.summon("villager", 3.5+i%3, -60, 3.5+i//3,

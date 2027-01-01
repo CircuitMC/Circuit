@@ -7,7 +7,7 @@ column test and disappearance of the UUID, and record the first and last game ti
 """
 from probekit import ProbeError
 from probekit.merchants import resident
-from probekit.scenes import Scene, hall, history, journal, unload
+from probekit.scenes import Scene, entity, hall, history, journal, unload
 
 
 def prepare(context):
@@ -16,7 +16,7 @@ def prepare(context):
 
 def run(context):
     server = context.server
-    stage = Scene(context, "alice")
+    stage = Scene(context, "alice", "bob")
     stage.setup("time set 2500")
 
     def wait(limit):
@@ -28,14 +28,17 @@ def run(context):
         return None
 
     def gift(action):
-        stage.clear((.5, 2.5))
-        hall(server, width=15, depth=5)
+        # Match hero_breaks, including the narrow unfenced hall for column returns.
+        stage.clear((.5, 2.5), (40.5, 40.5), radius=30)
         x = 12 if action == "approach" else 2
-        stage.setup(f"fill {x-1} -60 1 {x+1} -60 3 oak_fence", f"setblock {x} -60 2 air")
-        who = stage.summon("villager", x+.5, -60, 2.5, resident("none"))
+        hall(server, width=x+3 if x == 12 else 3, depth=5)
+        stage.setup("tp alice 0.5 -60 2.5 -90 0")
+        if x == 12:
+            stage.setup(f"fill {x-1} -60 1 {x+1} -60 3 oak_fence", f"setblock {x} -60 2 air")
+        who = stage.summon("villager", x+.5, -60, 2.5, "Xp:20," + resident("none", level=2))
         server.step(5)
         stage.setup("effect give alice hero_of_the_village infinite 0 true")
-        result = {"begin": server.game_time()}
+        result = {"begin": server.game_time(), "villager": entity(server, who, "UUID Pos VillagerData Xp")}
         if action == "approach":
             result["far"] = history(server, 900)
         else:
@@ -47,9 +50,12 @@ def run(context):
             else:
                 server.step(300)
             result["away"] = unload(stage, 0, 0, [who], lambda: server.step(20))
-        stage.setup(f"tp alice {x-1.5} -60 2.5 -90 0")
+            stage.setup("tp bob 40.5 -60 40.5")
+        stage.setup(f"tp alice {x-2.5 if x == 12 else .5} -60 2.5 -90 0")
+        server.step()
         stage.players["alice"].look(-90, 0)
         result["back"] = server.game_time()
+        result["returned"] = entity(server, who, "UUID Pos VillagerData Xp")
         result["next"] = wait(7000)
         return result
 
