@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
 #include "player_spawn.hpp"
+#include "focus.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
@@ -148,6 +149,20 @@ void begin_sleep(RuleContext& ctx, PlayerKey key, BlockPos head, BlockPos foot) 
     report_sleep(ctx, key, head, true, true);
 }
 
+// A monster within eight blocks to the side and five above or below keeps a
+// player awake, walls or not. A zombified piglin only does while it is angry
+// with that player.
+bool guarded(RuleContext& ctx, PlayerKey key, BlockPos head) {
+    const Vec3 at{head.x + .5, double(head.y), head.z + .5};
+    for (const auto id : entities_intersecting(ctx, {at.x - 8, at.y - 5, at.z - 8, at.x + 8, at.y + 5, at.z + 8})) {
+        const auto* e = ctx.peek_entity(id);
+        if (!e || !focus::monster(*e)) continue;
+        if (e->kind == EntityKind::zombified_piglin && e->piglin().angry_at != key) continue;
+        return true;
+    }
+    return false;
+}
+
 bool near_bed(Vec3 at, BlockPos p) {
     return std::abs(at.x - (p.x + 0.5)) <= 3 && std::abs(at.y - (p.y + 0.5)) <= 2 &&
            std::abs(at.z - (p.z + 0.5)) <= 3;
@@ -208,7 +223,9 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
         auto yaw = std::fmod(a.yaw, 360.f);
         if (yaw >= 180) yaw -= 360;
         if (yaw < -180) yaw += 360;
-        const auto flags = ctx.sky().darken < 4 ? spawn_feedback::daylight : 0;
+        // The point is bound even if the player does not get to sleep.
+        const auto flags = ctx.sky().darken < 4 ? spawn_feedback::daylight :
+            a.game_mode != 1 && guarded(ctx, key, head) ? spawn_feedback::unsafe : 0;
         return SpawnPlan{[&ctx, key, head, foot, yaw, flags] {
             bind_point(ctx, key, head, yaw == 0 ? 0 : yaw, flags);
             if (!flags) begin_sleep(ctx, key, head, foot);

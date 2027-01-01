@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../gameplay/spawn_ground.hpp"
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
@@ -272,29 +273,12 @@ bool Sessions::load_landing(const Landing& place) {
 // Draw from the same bounded square for new bodies and respawns. The
 // resolved position is recorded in the command, so replay never draws.
 Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
-    const auto radius = std::clamp(spawn_radius_, 0, 64);
-    if (!radius || !valid_position(home)) return home;
-    const auto offset = [&] { return static_cast<int>(spawn_rng_.bounded(2 * radius + 1)) - radius; };
-    const auto base = block_of(home);
-    for (int attempt = 0; attempt < 16; ++attempt) {
-        const auto x = base.x + offset();
-        const auto z = base.z + offset();
-        for (auto y = bundle_.world.min_y + bundle_.world.height - 1; y >= bundle_.world.min_y; --y) {
-            const auto state = engine.block(level, {x, y, z});
-            if (!state) break;
-            if (state->is(gameplay::BlockType::air)) continue;
-            const auto shape = gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
-            if (shape.empty()) continue;
-            const auto full_top = [](const auto& b) {
-                return b.min_x <= 0 && b.max_x >= 1 && b.min_z <= 0 && b.max_z >= 1 && b.max_y >= 1;
-            };
-            const Vec3 point{x + 0.5, y + 1.0, z + 0.5};
-            if (std::ranges::any_of(shape, full_top) && !gameplay::waterlogged_block(*state) &&
-                fits_tickets(point, config_)) return point;
-            break;
-        }
-    }
-    return home;
+    if (!valid_position(home)) return home;
+    const auto point = gameplay::detail::spawn_ground::landing(
+        bundle_.world, bundle_.schema.content_release, block_of(home), spawn_radius_, edges(border_, level),
+        [&](BlockPos p) { return engine.block(level, p); },
+        [&](std::uint32_t count) { return spawn_rng_.bounded(count); });
+    return fits_tickets(point, config_) ? point : home;
 }
 
 void Sessions::ticking(Ticking state, TickNotice notice, net::Outbox& out) {

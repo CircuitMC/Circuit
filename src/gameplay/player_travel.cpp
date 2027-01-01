@@ -3,6 +3,7 @@
 #include "player_travel.hpp"
 #include "internal.hpp"
 #include "player_internal.hpp"
+#include "spawn_ground.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <algorithm>
@@ -42,26 +43,16 @@ void contact(RuleContext& ctx, PlayerPortalState& portal, const physics::Aabb& b
 
 // Repeat visits return without a respawn command. Resolve that landing
 // from replayable inputs without consuming either dimension's level RNG.
-BlockPos return_target(RuleContext& ctx, contracts::PlayerKey key, BlockPos home) {
-    const auto r = std::clamp(ctx.game_rule("spawnRadius"), 0, 64);
-    if (!r) return arrival_site(home);
+Vec3 world_landing(RuleContext& ctx, contracts::PlayerKey key, BlockPos home) {
     Rng rng(key.hi ^ std::rotl(key.lo, 31) ^ ctx.now());
-    const auto offset = [&] { return static_cast<int>(rng.bounded(2 * r + 1)) - r; };
-    const BlockPos p{home.x + offset(), home.y, home.z + offset()};
-    return arrival_site(p);
-}
-
-Vec3 spawn_surface(RuleContext& ctx, BlockPos p) {
-    const auto top = ctx.column_top(p.x, p.z);
-    if (!top) throw std::logic_error("missing player return column");
-    for (int y = *top; y >= ctx.world().min_y; --y) {
-        const auto cell = ctx.block({p.x, y, p.z});
-        if (cell.is_air()) continue;
-        const auto boxes = physics::collision_boxes(cell, ctx.bundle().schema.content_release);
-        if (boxes.empty()) continue;
-        return {p.x + 0.5, y + 1., p.z + 0.5};
-    }
-    return {p.x + 0.5, double(std::clamp(p.y, ctx.world().min_y, ctx.world().min_y + ctx.world().height - 1)), p.z + 0.5};
+    return spawn_ground::landing(
+        ctx.world(), ctx.bundle().schema.content_release, home, ctx.game_rule("spawnRadius"),
+        arrival_border(ctx, DimensionId::overworld),
+        [&](BlockPos p) {
+            const auto cell = ctx.block(p);
+            return cell.is_unloaded() ? std::nullopt : std::optional{cell};
+        },
+        [&](std::uint32_t count) { return rng.bounded(count); });
 }
 } // namespace
 
@@ -93,7 +84,7 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
             return {};
         }
         if (dim == DimensionId::the_end) {
-            PlayerTrip trip{key, DimensionId::overworld, {}, pose.id(), return_target(ctx, key, spawn)};
+            PlayerTrip trip{key, DimensionId::overworld, {}, pose.id(), arrival_site(spawn)};
             if (const auto& point = a.respawn) {
                 if (can_load_spawn(ctx.bundle(), *point)) {
                     trip.destination = point->dimension;
@@ -168,7 +159,7 @@ Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle
         a.position = {100.5, 49., 0.5};
         a.yaw = 90.f;
     } else {
-        a.position = spawn_surface(ctx, trip.spawn);
+        a.position = world_landing(ctx, trip.key, trip.spawn);
         a.yaw = spawn_angle;
         a.pitch = 0;
     }
