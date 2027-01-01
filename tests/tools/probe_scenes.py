@@ -16,7 +16,7 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = ("creatures/feeding", "creatures/parents")
+SCENES = ("creatures/feeding", "creatures/parents", "creatures/closing", "creatures/breakers", "creatures/door_routes")
 
 
 @lru_cache
@@ -119,6 +119,9 @@ class Client:
         if packet == "client_command":
             self.pending.append(["rx", "statistics", {"entries": []}])
 
+    def look(self, *args):
+        pass
+
     def quit(self):
         pass
 
@@ -133,6 +136,18 @@ class Dry(server.Server):
         self.roots = commands(str(version))
         self.calls, self.players, self.cases = set(), [], set()
         self.now = 0
+
+    kind = "official"
+    away = False
+
+    def stop(self):
+        self.players.clear()
+
+    def start(self):
+        pass
+
+    def states(self):
+        return {}
 
     def names(self, key):
         return {0: "cow"}
@@ -155,11 +170,15 @@ class Dry(server.Server):
     def step(self, ticks=1):
         self.validate(f"tick step {ticks}")
         self.now += ticks
+        if self.now == getattr(self, "crack", None):
+            self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1}])
 
     def game_time(self):
         return self.now
 
     def load(self, x, z, end_x, end_z):
+        if x != 1600:
+            self.away = False
         self.validate(f"forceload add {x} {z} {end_x} {end_z}")
 
     def answers(self, commands, **options):
@@ -172,14 +191,18 @@ class Dry(server.Server):
             for player in self.players:
                 player.pending.append(["rx", "spawn_entity", {"type": 0, "entityId": 7, "x": 0, "y": 0, "z": 0,
                                        "objectUUID": f"00000007-0000-0000-0000-{int(found[1]):012x}"}])
+        if command == "forceload remove all":
+            self.away = True
+        if command == "tp eve 8.5 -39 8.5 0 0":
+            self.crack = self.now + 32
         if command.startswith("data get storage"):
             contents = "1" if command.endswith(" n") else "{game:1,day:2}" if "rows[" in command else "[]"
             return ["Storage scene:log has the following contents: " + contents]
         if command.startswith("data get entity"):
-            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]"}.get(command.split()[-1], "{Age:0}")
+            body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[2d,-40d,8d]"}.get(command.split()[-1], "{Age:0}")
             return ["Cow has the following entity data: " + body]
         if command.startswith("execute if"):
-            return ["Test failed"]
+            return ["Test failed"] if self.away or "type=item" in command else ["Test passed"]
         return []
 
     def row(self, name, status, result=None, **options):

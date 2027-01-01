@@ -186,3 +186,46 @@ def history(server, ticks, batch=200):
     if not rows or any(not r or "game" not in r or "day" not in r for r in rows):
         raise ProbeError("missing tick log or clock")
     return rows
+
+
+def unload(stage, x, z, witnesses, absent):
+    """Move all viewers away. A negative loaded test alone need not mean the entity has gone."""
+    server = stage.server
+    server.load(1600, 1600, 1615, 1615)
+    for name in stage.players:
+        stage.setup(f"tp {name} 1600.5 -60 1600.5")
+    server.step()
+    for client in stage.players.values():
+        client.look(0, 0)
+    stage.setup("forceload remove all", "forceload add 1600 1600")
+    for _ in range(60):
+        server.step(10)
+        if not check(server, f"loaded {x} -60 {z}") and not any(check(server, "entity " + who) for who in witnesses):
+            break
+    else:
+        raise ProbeError("column or subject still present")
+    left = server.game_time()
+    absent()
+    server.load(*stage.context.data["world"]["load"])
+    stage.setup("forceload remove 1600 1600")
+    for _ in range(40):
+        server.step()
+        if all(check(server, "entity " + who) for who in witnesses):
+            return [left, server.game_time()]
+    raise ProbeError("the subjects did not return")
+
+
+def restart(stage):
+    """Reopen this probe's world. Keep both clocks, including any free ticks during startup."""
+    server = stage.server
+    when = server.game_time()
+    server.stop()
+    if server.kind == "circuit":
+        server.operator = None
+    server.start()
+    server.freeze()
+    server.setup("tick rate 1000")
+    stage.players = {name: server.join(name, want=("advancements",)) for name in stage.players}
+    stage.ids.clear()
+    server.step(3)
+    return [when, server.game_time()]

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The cow beside a side door and the wolf at the open trapdoor floor, tick by tick",
+  "families": ["V26"],
+  "needs": ["ticks"],
+  "requires": ["entity_data", "storage_log"],
+  "minutes": 4,
+  "seed": 367,
+  "samples": 1,
+  "world": {"load": [0, 0, 15, 463]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_griefing": false}
+}
