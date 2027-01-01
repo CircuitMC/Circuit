@@ -12,7 +12,7 @@ import json
 import re
 
 from probekit import ProbeError
-from probekit.survival import Trial, move, passed, restart, value
+from probekit.survival import Trial, move, passed, restart, score, value
 
 
 def run(context):
@@ -31,25 +31,31 @@ def run(context):
             trial.events()
             if levitate:
                 server.setup(f"effect give {name} levitation 1")
-            start = server.game_time()
             server.setup("tick unfreeze")
             rows = []
             try:
+                start = server.game_time()
+                initial_turn = trial.clock(name)
+                connected = True
                 for i in range(context.data["defaults"]["turns"]):
-                    sent = i == 0 or again and i == 24
+                    sent = connected and (i == 0 or again and i == 24)
                     if sent:
                         client.batch(move(x, y, .5), move(x, y, .5))
-                    tick, online, loaded, pos, effects, _ = server.answers([
-                        "time query gametime", f"execute if entity @a[name={name}]", neighbor,
+                    tick, turn, online, loaded, pos, effects, _ = server.answers([
+                        "time query gametime", f"scoreboard players get {name} turns",
+                        f"execute if entity @a[name={name}]", neighbor,
                         f"data get entity {name} Pos", f"data get entity {name} active_effects",
                         f"say trial-{i}-end"], asking=True)
                     now = re.search(r"The time is (\d+)", " ".join(tick))
                     if not now:
                         raise ProbeError(f"no game time in {tick}")
-                    row = {"tick": int(now[1]) - start, "sent": sent, "online": passed(online), "loaded": passed(loaded)}
+                    row = {"tick": int(now[1]) - start, "turn": score(turn) - initial_turn, "sent": sent,
+                           "online": passed(online), "loaded": passed(loaded)}
                     rows.append(row)
                     if not row["online"]:
-                        break
+                        # Keep the watcher sampling beyond the disconnect as well.
+                        connected = False
+                        continue
                     row.update(pos=value(pos, optional=True), effects=value(effects, optional=True))
             finally:
                 server.freeze()

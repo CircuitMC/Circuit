@@ -23,7 +23,7 @@ def run(context):
                 gear = "" if name == "hand" else f",equippable={{slot:{name}}}"
                 item = f"iron_pickaxe[damage=50,{repair}{gear}]"
             commands.append(f"item replace entity alice {slot} with {item}")
-        server.setup("?kill @e[type=experience_orb]", "experience set alice 0 levels", "experience set alice 0 points",
+        server.setup("?clear alice", "?kill @e[type=experience_orb]", "experience set alice 0 levels", "experience set alice 0 points",
                      *commands)
         server.step(3)
         trial.events()

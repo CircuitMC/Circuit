@@ -60,11 +60,18 @@ def run(context):
         else:
             path = [[move(.5, -57, z, True)] for z in (.7, .9, 1.1, 1.3, 1.5)]
         path += [[move(.5, -57 - i / 4, 1.5, i == 12)] for i in range(1, 13)]
-        # Walk out at the bottom, stand in fire, step back into powder, then leave to the east.
-        path += [[move(.5, -60, z, True)] for z in (2, 2.5, 3, 3.5, 4, 4.5, 4.5, 4.5, 4, 3.5)]
+        path += [[move(.5, -60, z, True)] for z in (2, 2.5, 3, 3.5)]
+        entry = follow(path + [[], []])
+        # A rejected descent in boots must not prevent the ignition trial. Start on
+        # bare ground and walk through the fire before entering from the side.
+        server.setup("tp alice 0.5 -60 5.5 180 0")
+        alice.rows()
+        path = [[move(.5, -60, z, True)] for z in (5, 4.5)]
+        path += [[] for _ in range(24)]
+        path += [[move(.5, -60, z, True)] for z in (4, 3.5)]
         path += [[] for _ in range(165)]
         path += [[move(x, -60, 3.5, True)] for x in (1., 1.5, 2., 2.5, 3.)]
-        return follow(path + [[] for _ in range(8)])
+        return {"entry": entry, "fire and exit": follow(path + [[] for _ in range(8)])}
 
     for boots in (False, True):
         for fall in (False, True):

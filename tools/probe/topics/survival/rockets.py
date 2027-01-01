@@ -55,7 +55,7 @@ def run(context):
             if last is not None and tick >= last + 36:
                 break
             server.step()
-        result = {**trial.timeline(rows), "target": trial.data("alice", BODY)}
+        result = {"first projectile": last, **trial.timeline(rows), "target": trial.data("alice", BODY)}
         alice.batch(dig())
         if result["target"]["Health"] <= 0:
             respawn(alice)

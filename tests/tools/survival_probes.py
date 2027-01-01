@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import struct
+from types import SimpleNamespace
 import unittest
 
 from probekit import ProbeError, client, probes, runner, server, snbt, survival, versions
@@ -36,6 +37,7 @@ class Declaration:
                          if line and line[0].isdigit() for level, name, digest in [line.split()]}
         self.checked = set()
         suggestions = (COMMANDS / f"suggestions-{version}.txt").read_text()
+        self.custom = set(re.findall(r"^\+ (minecraft.custom:minecraft.\w+)$", suggestions, re.M))
         self.components = set(re.findall(r"^\+ minecraft:(\w+)=$", suggestions, re.M))
 
     def item(self, word):
@@ -96,7 +98,20 @@ class Declaration:
                 return 0
         if kind == 42:
             return int(word.isdigit() and int(word) >= int(prop, 16))
-        if kind == 6 and word.startswith(("@a", "@e")) and int(prop, 16) & 1 and "limit=1" not in word:
+        if kind == 6 and word.startswith("@"):
+            if word.startswith(("@a", "@e")) and int(prop, 16) & 1 and "limit=1" not in word:
+                return 0
+            match = re.fullmatch(r"@[sae](?:\[(.+)\])?", word)
+            if not match:
+                return 0
+            if match[1]:
+                for term in match[1].split(","):
+                    key, _, value = term.partition("=")
+                    if not value or key not in ("name", "type", "distance", "gamemode", "limit", "nbt"):
+                        return 0
+                    if key == "nbt":
+                        snbt.read(value.removeprefix("!"))
+        if kind == 24 and word.startswith("minecraft.custom:") and word not in self.custom:
             return 0
         if kind in (14, 15):
             return int(self.item(word))
@@ -150,6 +165,7 @@ class Player(client.Client):
     def __init__(self, host, name):
         self.server, self.name, self.entity, self.sequence = host, name, len(host.clients) + 1, 0
         self.pending = []
+        self.record = SimpleNamespace(read_text=lambda: '[1,"rx","kick_disconnect",{"reason":"test"}]')
 
     def request(self, **request):
         json.dumps(request)
@@ -172,6 +188,7 @@ class Dry(server.Server):
     def __init__(self, version, tree):
         self.version, self.tree, self.clients, self.now = version, tree, [], 0
         self.settings = {}
+        self.hover_turns = 0
 
     def start(self):
         pass
@@ -209,6 +226,10 @@ class Dry(server.Server):
 
     def reply(self, command):
         self.tree.check(command)
+        if command == "execute if entity @a[name=gap3]":
+            self.hover_turns += 1
+            if self.hover_turns > 80:
+                return ["Test failed"]
         if command == "time query gametime":
             return [f"The time is {self.now}"]
         if command.startswith("say "):
@@ -282,6 +303,10 @@ class Survival(unittest.TestCase):
                                 self.assertEqual([p[0] for p in inputs], ["use_item", "block_dig"] * 2)
                                 self.assertEqual(inputs[0][1]["hand"], hand)
                                 self.assertEqual(row["turns"][draw + 1]["sent"], [survival.dig()])
+                    if probe.id == "survival/hover":
+                        _, row = rows["gap 5", 0]
+                        self.assertEqual(row["disconnect"], [["kick_disconnect", {"reason": "test"}]])
+                        self.assertEqual([t["online"] for t in row["turns"][78:82]], [True, True, False, False])
                     if probe.id == "survival/bolts":
                         status, _ = rows["bow tipped_arrow scale 2 target True", 0]
                         self.assertEqual(status == "observed", version.can("potion_duration_scale"))
@@ -328,7 +353,7 @@ class Survival(unittest.TestCase):
                     tree.check(command)
 
     def test_answers(self):
-        for version in versions.load():
+        for version, description in versions.load().items():
             def first(source, key, contains=""):
                 lines = (COMMANDS / f"{source}-{version}.txt").read_text().splitlines()
                 message = next(line[2:] for line in lines if line.startswith("< ") and contains in line
@@ -339,6 +364,13 @@ class Survival(unittest.TestCase):
             result = survival.value(["alice has the following entity data: " + inventory, "alice fell from a high place"])
             self.assertEqual(result[0]["id"], "minecraft:stick")
             self.assertEqual(survival.value(["Storage t:x has the following contents: " + first("snbt", "storage")]), {"a": 1})
+            passengers = first("ride", "entity", "AbsorptionAmount")
+            packet = "Chicken has the following entity data: {Passengers:" + passengers + "}"
+            rows = survival.Trial.records([packet, packet], ["Passengers"])
+            self.assertEqual(len(rows), 2)
+            for rider in rows[0]["Passengers"]:
+                self.assertIn(description.name("player_field", "fall_distance"), rider)
+                self.assertEqual(len(rider["Motion"]), 3)
             owner = first("adm", "entity", "minecraft:trident")
             self.assertEqual(survival.value(["Trident has the following entity data: " + owner]), [1, 2, 3, 4])
             equipment = survival.value(["Zombie has the following entity data: " + first("irep", "entity")])

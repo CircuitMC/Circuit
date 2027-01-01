@@ -112,10 +112,11 @@ def run(context):
         build = ["fill -1 -49 1 1 -44 1 stone"] if wall else []
         release = prepare_pose(pose, build=build, crowded=crowded)
         path = [release, *([[move(.5, -48, .7, wall=True)]] if wall else [[]]), *([[]] * 23)]
+        ready = {"held": trial.data("alice", STATE), "events": trial.events()}
         if live:
             server.setup("tick unfreeze")
         try:
-            return trial.course(path, STATE)
+            return {"ready": ready, **trial.course(path, STATE)}
         finally:
             if live:
                 server.freeze()
