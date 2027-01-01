@@ -61,6 +61,13 @@ def run(context):
         bob.fence()
         return heard(begin)
 
+    def hop(y):
+        begin = len(bob.rows)
+        at(.5, -60 + y, ground=int(y == 0))
+        time.sleep(.05)
+        bob.fence()
+        return [[y, *row] for row in heard(begin)]
+
     for block in FLOORS:
         if block not in known:
             continue
@@ -78,6 +85,14 @@ def run(context):
     context.case("in deep water", walk)
     server.setup("?fill 0 -60 2 9 -59 2 air", "?fill 0 -60 1 0 -55 1 stone", "?fill 0 -60 2 0 -55 2 ladder[facing=south]")
     context.case("up a ladder", lambda: walk(step=0, rise=.15, ground=0))
+    for rise in (.05, .1, .2, .4):
+        context.case(f"up a ladder by {rise}", lambda: walk(count=int(4 / rise), step=0, rise=rise, ground=0))
+    context.case("down a ladder by 0.1", lambda: walk(y=-56, count=39, step=0, rise=-.1, ground=0))
+    context.case("along a ladder", lambda: walk(y=-58, count=16, step=.02, ground=0))
+    server.setup("?fill 0 -60 2 9 -59 2 air", "?fill 3 -60 2 9 -60 2 stone")
+    context.case("up a block", lambda: walk(count=8) + walk(y=-59, count=8))
+    context.case("jumping", lambda: [row for y in (0, .42, .75, 1, 1.17, 1.25, 1.18, 1, .7, .4, .05, 0) for row in hop(y)])
+    server.setup("?fill 0 -60 1 0 -55 1 stone", "?fill 0 -60 2 9 -60 2 air", "?fill 0 -60 2 0 -55 2 ladder[facing=south]")
     server.setup("?fill 0 -60 1 0 -55 2 air")
     context.case("in the air", lambda: walk(y=-58, ground=0))
     context.case("just above", lambda: walk(y=-59.9))
