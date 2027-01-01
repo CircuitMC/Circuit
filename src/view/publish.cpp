@@ -1330,6 +1330,11 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
             difficulty_ = commands.difficulty;
             broadcast(difficulty_packet(), out);
         }
+        // The clients have the packets already. The time that passed since then still counts.
+        if (commands.border) {
+            border_ = *commands.border;
+            if (border_due_) border_.advance(border_due_);
+        }
         for (const auto& mode : commands.modes) {
             const auto peer = online_.find({mode.player.hi, mode.player.lo});
             if (peer == online_.end()) continue;

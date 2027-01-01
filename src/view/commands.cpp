@@ -701,6 +701,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_attributes = reward || attribute_commands(*config_.command_help);
             source.sound_seed = sound_seed_;
             source.difficulty = difficulty_;
+            if (source.settings) source.border = present_border();
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = spawn_column(sender.id);
             source.allow_experience = reward || experience_settled();
@@ -1212,6 +1213,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             }
         }
         apply_settings(UINT64_MAX);
+        for (const auto& wall : result->borders) {
+            actions_.emplace(wall.admission, Action{sender.id});
+            accept_border(wall.state);
+            if (wall.packet) broadcast(*wall.packet, out);
+        }
         for (const auto& mode : result->modes) {
             auto& target = players_.at(online_.at({mode.player.hi, mode.player.lo}));
             if (target.profile.game_mode != mode.mode) publish_mode(target, mode.mode, out);

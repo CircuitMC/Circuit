@@ -710,6 +710,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };
     caller.settings = caller.allow_default_mode = true;
     caller.force_game_mode = world.force_game_mode();
+    caller.border = world.world_border();
     caller.allow_spawnpoint = caller.allow_experience = true;
     caller.allow_transport = true;
     caller.allow_operations = true;
@@ -929,12 +930,20 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         if (label) message.packet = wire().system_chat(*label);
         if (label) (void)source.effects.send(std::move(message));
     };
-    std::size_t clock{};
+    std::size_t clock{}, wall{};
     const auto describe = [&](const Command& write, const gameplay::PlacementResult* result) {
         using namespace view::command_feedback;
         if (contracts::holds_alternative<SetDayTime>(write.body) || contracts::holds_alternative<SetWeather>(write.body)) {
             while (clock < planned->clocks.size() && !planned->clocks[clock].admission) ++clock;
             if (clock < planned->clocks.size()) report(calendar_reply(planned->clocks[clock++].result, modern));
+        } else if (contracts::holds_alternative<WorldBorderChange>(write.body)) {
+            if (wall < planned->borders.size())
+                if (auto& packet = planned->borders[wall++].packet) {
+                    runtime::BlockMessage message;
+                    message.broadcast = true;
+                    message.packet = std::move(*packet);
+                    (void)source.effects.send(std::move(message));
+                }
         } else if (const auto* setting = contracts::get_if<SetGameRule>(&write.body)) {
             const auto* known = world.bundle().schema.game_rule(setting->name);
             const auto boolean = known && known->type == GameRuleType::boolean;

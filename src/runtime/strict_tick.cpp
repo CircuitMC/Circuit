@@ -285,7 +285,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
 
 BlockProgramState StrictWorld::command_program() {
     return {*this, block_interpreter, header.game_rules, header.day_time, header.weather,
-            pending->weather, header.difficulty, header.default_game_mode, header.world_spawn, scoreboard, command_store,
+            pending->weather, header.difficulty, header.default_game_mode, header.world_spawn, header.border, scoreboard, command_store,
             placement_budget, store_number, score_updates, storage_updates, placement_updates,
             tickets, [this](DimensionId id) {
                 level(id).tickets_changed = true;

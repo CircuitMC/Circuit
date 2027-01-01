@@ -47,6 +47,7 @@ struct BlockEffects {
     std::vector<BlockMessage> messages;
     std::vector<contracts::SetGameRule> rules;
     std::optional<std::uint8_t> difficulty;
+    std::optional<contracts::WorldBorder> border{}; // as the last command of the tick left it
     std::vector<contracts::PlayerMode> modes{};
     std::vector<TransportEffect> transports{};
     std::vector<SavedStructure> structures{};

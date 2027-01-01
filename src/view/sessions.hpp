@@ -872,6 +872,7 @@ private:
     void prepare_border();
     [[nodiscard]] const contracts::WorldBorder& present_border();
     [[nodiscard]] bool inside_border(contracts::DimensionId, contracts::BlockPos);
+    void accept_border(const contracts::WorldBorder&);
     void border_command(const Player&, std::string_view input, contracts::Vec3 origin, net::Outbox&);
     std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
     void forceload_command(const Player&, contracts::DimensionId, contracts::Vec3 origin, std::string_view input, net::Outbox&);

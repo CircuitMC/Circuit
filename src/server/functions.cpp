@@ -12,6 +12,7 @@
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
+#include "../view/border_command.hpp"
 #include "../view/attribute_query.hpp"
 #include "../view/forceload.hpp"
 #include "../view/operation_feedback.hpp"
@@ -916,6 +917,7 @@ struct BarLine {
 };
 
 struct ForceLine { std::string text; };
+struct BorderLine { std::string text; };
 struct EffectLine { std::string text; };
 
 struct BlockLine {
@@ -1053,7 +1055,7 @@ struct Locate {
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, BorderLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
                  std::shared_ptr<const OperationLine>, CommandFailure> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1689,6 +1691,14 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
             std::ranges::any_of(step.modifiers, needs_number) || !view::valid_forceload(tail))
             return std::unexpected("expected a supported forced chunk command");
         step.action = ForceLine{std::string(tail)};
+        return step;
+    }
+    if (args.front() == "worldborder") {
+        const auto tail = text.substr(args.front().data() - text.data());
+        const auto answer = view::border_answer(tail, {}, {}, bundle.protocol >= 770);
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || (!answer && answer.error().cursor))
+            return std::unexpected("expected a world border command");
+        step.action = BorderLine{std::string(tail)};
         return step;
     }
     if (args.front() == "attribute") {
@@ -5658,6 +5668,7 @@ struct Plan {
 
     std::map<std::string, std::int32_t> rule_edits{};
     std::optional<std::uint8_t> new_difficulty{};
+    std::optional<WorldBorder> border{};
 
     std::expected<void, std::string> setting_action(Setting setting, const Frame& frame, bool top) {
         if (!authorized_actor() || !source.settings || report.settings.size() >= max_steps)
@@ -5714,6 +5725,38 @@ struct Plan {
         const auto ok = setting.success;
         report.settings.push_back(std::move(setting));
         return deliver(frame, ok, value);
+    }
+
+    std::expected<void, std::string> border_action(const BorderLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.border || !source.message_wire || frame.uncertain)
+            return std::unexpected("The world border is unavailable.");
+        auto& now = border ? *border : border.emplace(*source.border);
+        auto answer = view::border_answer(line.text, origin(frame), now, source.bundle.protocol >= 770, &source.message_wire());
+        if (!answer) return refuse_text(std::move(answer.error().reason), frame, top);
+        if (answer->next) {
+            if (report.borders.size() >= max_steps || !queue.can_admit(report.admissions + 1))
+                return std::unexpected("Too many world border changes.");
+            now = *answer->next;
+            report.borders.push_back({queue.next_admission() + report.admissions, now, std::move(answer->packet)});
+            changes.emplace_back(Spawn{DimensionId::overworld, std::make_shared<const CommandBody>(WorldBorderChange{0, now})});
+            ++report.admissions;
+        }
+        if (top || fork) {
+            if (!feedback_budget.spend(answer->reply)) return std::unexpected("World border output too large.");
+            report.feedback.push_back(std::move(answer->reply));
+        }
+        if (top) report.reply = Reply::group;
+        return deliver(frame, true, answer->result);
+    }
+
+    // A failure whose reason is at hand as text.
+    std::expected<void, std::string> refuse_text(Tag reason, const Frame& frame, bool top) {
+        if (top) {
+            if (!feedback_budget.spend(reason)) return std::unexpected("World border output too large.");
+            report.feedback.push_back(view::command_feedback::red_line(std::move(reason)));
+            report.reply = Reply::group;
+        }
+        return deliver(frame, false, 0);
     }
 
     // A known failure answers a direct command with its own text. A branch
@@ -6141,6 +6184,7 @@ struct Plan {
             return spawnpoint_action(*spawn, frame, top, fork);
         if (const auto* setting = std::get_if<Setting>(&step.action))
             return setting_action(*setting, frame, top && !fork);
+        if (const auto* wall = std::get_if<BorderLine>(&step.action)) return border_action(*wall, frame, top, fork);
         if (const auto* query = std::get_if<AttributeLine>(&step.action))
             return attribute_action(*query, frame, top, fork);
         if (const auto* forced = std::get_if<ForceLine>(&step.action))

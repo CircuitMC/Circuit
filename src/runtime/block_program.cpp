@@ -94,6 +94,12 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
         effects.difficulty = difficulty;
         return {true, 0};
     }
+    if (const auto* change = contracts::get_if<WorldBorderChange>(&body)) {
+        if (!change->valid()) return {};
+        change->apply(border);
+        effects.border = border;
+        return {true, 0};
+    }
     if (const auto* home = contracts::get_if<SetWorldSpawn>(&body)) {
         world_spawn = *home;
         return {true, 1};
