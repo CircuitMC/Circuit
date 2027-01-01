@@ -36,6 +36,7 @@
 //                 alice reads is compared
 //   ! respawn [name]  the client's request after a death
 //   . n           wait n ticks
+//   $ pack/path value   edit a file of the next reload
 // Entity UUIDs differ between runs and are written as U. The official
 // servers list the fields of a compound, and names of objectives and score
 // holders, in the order of a hash table: their order is not compared.
@@ -177,6 +178,9 @@ inline void settle_line(std::string& line) {
     static const std::regex ticks(R"re((text:"LastExecution"\},\{"[#]?":": "\},\{color:"gold",text:")\d+)re");
     line = std::regex_replace(line, ticks, "$1N");
     if (line.contains("commands.schedule.created")) {
+        // The protocol library used by tools/probe prints a long as two words.
+        static const std::regex words(R"re(\[0, (\d+)\]L)re");
+        line = std::regex_replace(line, words, "$1L");
         static const std::regex time(R"re(\d+(\]\}\]\}|"\},\{color:"red",text:"L"))re");
         line = std::regex_replace(line, time, "N$1");
     }
@@ -199,6 +203,8 @@ struct Server {
         std::vector<std::string> chats{};
     };
     net::ConnId id{};
+    std::function<void(std::string_view)> edit_pack{};
+    bool system_only{};
     std::map<std::string, Client, std::less<>> clients;
     view::Suggestions offer{-1, -1, {}};
 
@@ -285,6 +291,7 @@ struct Server {
             sessions.prepare_tick(*engine);
             engine->advance(queue.drain());
             sessions.publish(*engine, out);
+            if (edit_pack) sessions.apply_pack_request(out);
             out.flush();
             for (auto& [_, client] : clients) receive(client);
         }
@@ -308,7 +315,7 @@ struct Server {
                 // The recordings leave out who joined and when.
                 if (!line.contains("multiplayer.player.") && !line.contains(" joined the game") && !line.contains(" left the game")) client.chats.push_back(std::move(line));
             }
-            else if (kind == disguised) {
+            else if (kind == disguised && !system_only) {
                 // Like the recorder: message, then the author.
                 auto line = "D:undefined:" + snbt(protocol::nbt::read_network(in).value());
                 (void)in.varint().value();
@@ -379,6 +386,9 @@ inline std::shared_ptr<server::access::Book> ranks() {
 }
 
 inline void replay(Server& server, const std::string& name) {
+    // tools/probe/probekit/talk.py records system_chat only. Older
+    // conversations (including replies) also check disguised_chat.
+    server.system_only = name.starts_with("talk_");
     const auto path = std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/" + name + ".txt";
     std::ifstream file(path);
     require(bool(file), "missing " + path);
@@ -402,8 +412,11 @@ inline void replay(Server& server, const std::string& name) {
              text == "data get entity @e[tag=z,limit=1] HandItems");
         const bool gap = !loot_reply && (kind == '-' || lines[i].starts_with("%-"));
         ++i;
-        // A file for the reload that follows. No packs are read again here.
-        if (kind == '$') continue;
+        if (kind == '$') {
+            require(bool(server.edit_pack), "fixture requires editable packs");
+            server.edit_pack(text);
+            continue;
+        }
         if (std::string_view("->~*@^").contains(kind)) ++ordinal; // names the command in a report
         std::vector<std::string> expected, actual;
         std::string stored, found;
@@ -434,6 +447,19 @@ inline void replay(Server& server, const std::string& name) {
                 require(server.score("s", "zS") == -99 && server.score("r", "zR") == -99,
                         std::format("{} #{}: cannot initialize both store scores", name, ordinal));
             }
+            // tools/probe records an absolute deadline in the chat packet.
+            // Start at that game time so the stored score can be checked
+            // exactly, independently of the speed of the recording client.
+            if (store && text.starts_with("schedule function ") && i < lines.size()) {
+                static const std::regex deadline(R"re(\{"":(\d+)\},\{"":\[0, (\d+)\]L\})re");
+                std::smatch fields;
+                if (std::regex_search(lines[i], fields, deadline)) {
+                    const auto when = std::stoll(fields[2]) - std::stoll(fields[1]);
+                    const auto wait = when - static_cast<long long>(server.engine->time());
+                    require(wait >= 0 && wait < 10000, "schedule time outside replay");
+                    server.tick(static_cast<int>(wait));
+                }
+            }
             actual = server.command(store ? "execute store result score r zR store success score s zS run " + text : text);
             if (store) {
                 const auto success = server.score("s", "zS"), result = server.score("r", "zR");
@@ -451,6 +477,8 @@ inline void replay(Server& server, const std::string& name) {
             std::ranges::move(server.messages(), std::back_inserter(actual));
             collect();
         }
+        if (server.system_only)
+            require(server.sessions.find(server.id) != nullptr, std::format("{} #{}: recorder disconnected", name, ordinal));
         if (kind == '~') continue;
         if (kind == '*') {
             const auto mask = [](std::string& text) { std::erase_if(text, [](char c) { return c >= '0' && c <= '9'; }); };

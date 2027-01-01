@@ -32,13 +32,22 @@ struct Origin {
     EntityId body{}; // of an actor that is not a player
     std::optional<Vec3> from{};
     std::string_view direct{"minecraft:player"}; // the kind that touches the victim
+    bool dead_player{};
 };
 
 std::optional<Origin> origin(RuleContext& ctx, const DamageAction& op) {
     Origin result{{}, {}, op.at};
     const auto read = [&](const BoundActor& who, bool cause) {
         const CommandActorLevel scope(ctx, who.level);
-        if (const auto* user = find_user(ctx, who)) {
+        const auto* user = find_user(ctx, who);
+        // A player on the death screen has no presence but can still be
+        // the named source of /damage (progress/statistics).
+        if (!user && !who.id.value && !op.cause && op.type == "minecraft:player_attack") {
+            user = ctx.peek_player({who.high, who.low});
+            if (!user || !user->avatar || user->avatar->dimension != who.level || !user->avatar->living.dead) return false;
+            result.dead_player = true;
+        }
+        if (user) {
             if (cause) result.actor = player::LivingSource::player(user->player);
             else result.from = user->avatar->position;
             return true;
@@ -138,6 +147,8 @@ Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventor
         player::hit(ctx, live, *live.avatar, cause, amount, false, cause == Harm::fall ? named_fall : 0, {}, {}, source.actor);
         live.profile.enter();
         if (!live.avatar->living.dead) return;
+        if (source.dead_player && ctx.bundle().protocol == 769)
+            statistics::defeat(ctx, ctx.player({source.actor.id.high, source.actor.id.low}), "minecraft:player", live.profile.command_name);
         player_death(ctx, key, *live.avatar);
         ctx.remove_dead_player(key);
     };
@@ -233,9 +244,17 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
             detail::targets::provoke(ctx, *live, *culprit);
         if (fresh && push && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
-        if (!source.actor.human || !ctx.presence_of(killer) || before <= 0) return;
-        const auto taken = std::max(0.f, before - health(*live));
+        if (!source.actor.human || before <= 0) return;
         const bool lethal = health(*live) <= 0;
+        if (source.dead_player) {
+            // Only the per-species count grows on 772.
+            if (lethal && ctx.bundle().protocol == 772)
+                statistics::count(ctx, ctx.player(killer), statistics::killed, entity_kind_name(live->kind));
+            else if (lethal) statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
+            return;
+        }
+        if (!ctx.presence_of(killer)) return;
+        const auto taken = std::max(0.f, before - health(*live));
         if (lethal) statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
         if (taken > 0 || lethal)
             ctx.attack_credit(killer, {.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(live->kind),

@@ -330,6 +330,10 @@ private:
     };
     std::optional<PackRequest> pack_request_{};
     bool packs_changed_{};
+    std::map<std::string, std::string> pack_descriptions_{};
+    struct PackAnswer;
+    PackAnswer plan_pack(std::string_view text, std::size_t at);
+    void request_packs(net::ConnId, std::vector<std::string>, net::Outbox&);
     void pack_command(const Player&, std::string_view, net::Outbox&);
     [[nodiscard]] std::vector<std::string> pack_list(bool enabled) const;
     std::optional<int> resuming_{}; // the turns of the one that runs now
@@ -838,8 +842,8 @@ private:
     bool attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
     void spectate_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);
-    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&);
-    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&);
+    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, bool* preview = nullptr);
+    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, bool* preview = nullptr);
     bool book_action(const Player&, const server::Intent&, net::Outbox&);
     void recipe_event(const contracts::TraceRecord&, net::Outbox&);
     void book_tick(const Player&, Client&, net::Outbox&, const runtime::Engine&);

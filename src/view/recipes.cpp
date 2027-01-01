@@ -194,12 +194,13 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
 }
 
 void Sessions::recipe_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
-                              net::Outbox& out) {
+                              net::Outbox& out, bool* preview) {
     using namespace command_feedback;
     if (!has_book() || permission(p) < 2) return;
     const bool expanded = config_.command_help && recipe_commands(*config_.command_help);
     if (expanded && (!current_roster(p) || illegal_chat_text(text))) return;
     const auto fail = [&](CommandError error) {
+        if (preview) return;
         if (!expanded) return;
         const auto reply = diagnostic(text, error, bundle_.protocol == 772);
         out.send(p.id, wire_.system_chat(reply.message));
@@ -256,33 +257,42 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
     // One display can unlock others through recipe criteria, but each
     // enters a player's book at most once. The crafting projection uses
     // one admission per changed player, even if several packets are sent.
-    if (book.journal || !commands_.can_admit(targets.size()) || displays_[0].size() > max_known_recipes) {
+    if (preview || book.journal || !commands_.can_admit(targets.size()) || displays_[0].size() > max_known_recipes) {
         std::size_t admissions{};
         for (const auto* target : targets) {
-            auto preview = books_.at(target->profile.uuid);
+            auto next = books_.at(target->profile.uuid);
             std::size_t count{};
             const auto account = [&](const auto& group) {
                 for (auto id : group)
                     if (auto r = rules_.find(id); r != rules_.end() && r->second.first == 0) ++count;
             };
             if (give) {
-                for (const auto& group : server::award(book, preview, ids)) account(group);
-            } else account(server::forget(preview, ids));
-            const bool named = book.journal && preview.dirty;
+                for (const auto& group : server::award(book, next, ids)) {
+                    if (preview && !group.empty()) *preview = true;
+                    account(group);
+                }
+            } else {
+                const auto removed = server::forget(next, ids);
+                if (preview && !removed.empty()) *preview = true;
+                account(removed);
+            }
+            const bool named = book.journal && next.dirty;
             if (count || named) ++admissions;
-            for (auto a : preview.earned) {
+            for (auto a : next.earned) {
                 const auto& grant = book.advancements.at(a);
                 if (grant.experience > 0) ++admissions;
                 if (!grant.loot.empty()) ++admissions;
             }
             if (count > max_known_recipes || !commands_.can_admit(admissions) ||
-                (named && !server::save_book(book, preview))) {
+                (named && !server::save_book(book, next))) {
+                if (preview) { *preview = false; return; }
                 out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Cannot queue all recipe changes.", "red")));
                 return;
             }
         }
     }
 
+    if (preview) return;
     bool changed{};
     for (const auto* target : targets) {
         auto& state = books_.at(target->profile.uuid);

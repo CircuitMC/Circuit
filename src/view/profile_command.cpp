@@ -6,6 +6,7 @@
 #include "command_help.hpp"
 #include "operation_feedback.hpp"
 #include "../server/command_reader.hpp"
+#include "../server/server_data.hpp"
 #include <format>
 
 namespace circuit::view {
@@ -68,7 +69,15 @@ bool Sessions::profile_command(const Player& sender, std::string_view text, net:
         return failed();
     }
     if (text == "debug function" || text.starts_with("debug function ")) {
-        say(red_line(Tag::string("Function tracing is unavailable on this server.")));
+        const auto words = server::command_words(text);
+        if (words.size() == 3 && !words[2].starts_with('#') && protocol::valid_identifier(words[2])) {
+            const auto name = (words[2].contains(':') ? "" : "minecraft:") + std::string(words[2]);
+            if (!config_.data || !config_.data->functions.known(name)) {
+                say(red_line(translated("arguments.function.unknown", strings({name}))));
+                return true;
+            }
+        }
+        say(protocol::nbt::colored_text("Function tracing is unavailable on this server.", "red"));
         return true;
     }
     (void)in.token();

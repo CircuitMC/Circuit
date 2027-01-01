@@ -407,7 +407,7 @@
 < {translate:"commands.setblock.success",with:[I;1,-60,10]}
 > item replace block 0 -60 10 container.0 with diamond 3
 < {translate:"commands.item.block.set.success",with:[{"":0},{"":-60},{"":10},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- fill 0 -60 10 4 -60 10 stone replace chest{Items:[{id:"minecraft:diamond"}]}
+> fill 0 -60 10 4 -60 10 stone replace chest{Items:[{id:"minecraft:diamond"}]}
 = 1 1
 < {translate:"commands.fill.success",with:[I;1]}
 . 2

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "sessions.hpp"
+#include "pack_answer.hpp"
+#include "operation_feedback.hpp"
 #include "command_feedback.hpp"
 #include "command_node.hpp"
+#include "../server/text_component.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <iomanip>
@@ -14,45 +16,41 @@ namespace {
 using protocol::nbt::Tag;
 using Names = std::vector<std::string>;
 
-std::optional<Names> read_words(std::string_view text) {
-    std::istringstream input{std::string(text)};
-    Names words;
-    while (input >> std::ws && !input.eof()) {
-        if (words.size() == 5 || !(input >> std::quoted(words.emplace_back()))) return {};
-        if (!input.eof()) {
-            const auto next = input.peek();
-            if (next != ' ' && next != std::char_traits<char>::eof()) return {};
-        }
-    }
-    return words;
+using namespace command_feedback;
+
+Tag label(const std::string& name, const std::string& description, bool enabled, bool modern) {
+    const bool base = name == "vanilla";
+    auto source = typed_arguments("pack.nameAndSource",
+        {Tag::string(name), translated(base ? "pack.source.builtin" : "pack.source.world")}, modern);
+    source.set("color", Tag::string("gray"));
+    auto out = typed_arguments("chat.square_brackets", {std::move(source)}, modern);
+    out.set("color", Tag::string(enabled ? "green" : "red"));
+    out.set("insertion", Tag::string(base ? name : "\"" + name + "\""));
+    auto lines = Tag::compound();
+    lines.set("text", Tag::string(""));
+    if (base) {
+        auto parts = Tag::list(TagType::compound);
+        parts.push(translated("dataPack.vanilla.name"));
+        auto newline = Tag::compound();
+        newline.set("", Tag::string("\n"));
+        parts.push(std::move(newline));
+        parts.push(translated("dataPack.vanilla.description"));
+        lines.set("extra", std::move(parts));
+    } else lines.set("extra", strings({std::string_view(name).substr(5), "\n", description}));
+    auto hover = Tag::compound();
+    hover.set("action", Tag::string("show_text"));
+    hover.set(modern ? "value" : "contents", std::move(lines));
+    out.set(modern ? "hover_event" : "hoverEvent", std::move(hover));
+    return out;
 }
 
-// Circuit mounts the verified jar first. Only operator-configured files
-// can be selected. A name from the wire never becomes a path.
-bool select(Names& enabled, const Names& available, const Names& words) {
-    if (words.size() < 3 || words[0] != "datapack" || words[2] == "vanilla") return false;
-    const auto& name = words[2];
-    if (words[1] == "disable" && words.size() == 3) return std::erase(enabled, name) == 1;
-    if (words[1] != "enable" || !std::ranges::contains(available, name)) return false;
-    auto at = enabled.end();
-    if (words.size() == 5 && (words[3] == "before" || words[3] == "after")) {
-        at = std::ranges::find(enabled, words[4]);
-        if (at == enabled.end()) return false;
-        if (words[3] == "after") ++at;
-    } else if (words.size() == 4 && words[3] == "first") {
-        at = enabled.begin();
-        if (at != enabled.end() && *at == "vanilla") ++at;
-    } else if (words.size() != 3 && !(words.size() == 4 && words[3] == "last")) return false;
-    if (at != enabled.end() && *at == "vanilla") return false;
-    enabled.insert(at, name);
-    return true;
-}
-
-std::string list(std::string_view title, const Names& names) {
-    std::string text(title);
-    text += " (" + std::to_string(names.size()) + ")";
-    for (const auto& name : names) text += " " + name;
-    return text;
+std::string pack_name(server::CommandReader& in) {
+    if (!in.peek().starts_with('"')) return std::string(in.word());
+    std::istringstream input{std::string(in.text().substr(in.cursor()))};
+    std::string name;
+    if (!(input >> std::quoted(name))) in.fail("parsing.quote.expected.end");
+    else in.skip(input.eof() ? in.text().size() - in.cursor() : static_cast<std::size_t>(input.tellg()));
+    return name;
 }
 } // namespace
 
@@ -68,45 +66,132 @@ std::vector<std::string> Sessions::pack_list(bool enabled) const {
     return available;
 }
 
-void Sessions::pack_command(const Player& sender, std::string_view text, net::Outbox& out) {
-    if (permission(sender) < 2 || !current_roster(sender) || !has_book()) return;
-    const auto reply = [&](std::string line) {
-        if (line.size() > 8192) line = "Too many pack names to display.";
-        out.send(sender.id, wire_.system_chat(Tag::string(std::move(line))));
+Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) {
+    PackAnswer answer;
+    auto current = pack_list(true);
+    const auto available = pack_list(false);
+    const bool modern = bundle_.protocol == 772;
+    for (const auto& pack : config_.data->packs->packs())
+        pack_descriptions_["file/" + pack.name] = pack.description;
+    const auto display = [&](const auto& name, bool enabled = true) {
+        return label(name, pack_descriptions_[name], enabled, modern);
     };
-    if (text == "datapack list" || text == "datapack list enabled" || text == "datapack list available") {
-        if (text != "datapack list available") reply(list("Enabled data packs", pack_list(true)));
-        if (text != "datapack list enabled") reply(list("Available data packs", pack_list(false)));
-        return;
+    const auto list = [&](const Names& names, bool enabled) {
+        const std::string key = enabled ? "commands.datapack.list.enabled." : "commands.datapack.list.available.";
+        const auto count = static_cast<std::int32_t>(names.size());
+        answer.result += count;
+        if (names.empty()) return translated(key + "none");
+        Tag joined;
+        if (names.size() == 1) joined = display(names.front(), enabled);
+        else {
+            auto parts = Tag::list(TagType::compound);
+            // Include hover descriptions in the reply limit.
+            server::text::Budget budget{.bytes = protocol::FrameLimits{}.max_frame / 4};
+            for (const auto& name : names) {
+                auto part = display(name, enabled);
+                if (!budget.spend(part)) return Tag::string("Too many pack names to display.");
+                if (!parts.items().empty()) parts.push(protocol::nbt::colored_text(", ", "gray"));
+                parts.push(std::move(part));
+            }
+            joined = Tag::compound();
+            joined.set("text", Tag::string(""));
+            joined.set("extra", std::move(parts));
+        }
+        return typed_arguments(key + "success", {Tag::int_(count), std::move(joined)}, modern);
+    };
+    server::CommandReader in(text, at);
+    const bool reload = in.token() == "reload";
+    if (reload) {
+        in.finish();
+        if (in.ok()) answer.replies.push_back(translated("commands.reload.success"));
+    } else {
+        in.need();
+        const auto action = in.literal({"list", "enable", "disable"});
+        if (action == 0) {
+            const auto which = in.more() ? in.literal({"enabled", "available"}) : 2;
+            in.finish();
+            if (in.ok()) {
+                if (which != 1) answer.replies.push_back(list(current, true));
+                if (which != 0) answer.replies.push_back(list(available, false));
+            }
+            answer.failure = in.failure();
+            return answer;
+        }
+        const bool enable = action == 1;
+        in.need();
+        const auto name = pack_name(in);
+        const auto order = enable && in.more() ? in.literal({"first", "last", "before", "after"}) : 1;
+        std::string relative;
+        if (order >= 2) {
+            in.need();
+            relative = pack_name(in);
+        }
+        in.finish();
+        // An external pack with the same name still uses the file/ prefix.
+        const bool builtin = config_.data->packs->has_vanilla() && config_.data->experiment().empty();
+        const auto known = [&](const auto& id) {
+            return std::ranges::contains(current, id) || std::ranges::contains(available, id) ||
+                   (builtin && id == "minecart_improvements");
+        };
+        if (!known(name)) in.refuse("commands.datapack.unknown", {name});
+        if (enable == std::ranges::contains(current, name))
+            in.refuse(enable ? "commands.datapack.enable.failed" : "commands.datapack.disable.failed", {name});
+        if (enable && builtin && name == "minecart_improvements")
+            in.refuse("commands.datapack.enable.failed.no_flags", {name, "minecraft:" + name});
+        if (in.ok() && enable) {
+            auto pos = order == 0 ? current.begin() : current.end();
+            if (order >= 2) {
+                pos = std::ranges::find(current, relative);
+                if (!known(relative)) in.refuse("commands.datapack.unknown", {relative});
+                else if (pos == current.end()) in.refuse("commands.datapack.disable.failed", {relative});
+                else if (order == 3) ++pos;
+            }
+            // The verified jar must stay first in a Circuit world.
+            if (pos != current.end() && *pos == "vanilla") ++pos;
+            current.insert(pos, name);
+        } else if (in.ok()) {
+            if (name == "vanilla") in.refuse("commands.datapack.disable.failed", {name});
+            else std::erase(current, name);
+        }
+        if (in.ok()) {
+            answer.result = static_cast<std::int32_t>(current.size());
+            answer.replies.push_back(typed_arguments(enable ? "commands.datapack.modify.enable" : "commands.datapack.modify.disable",
+                                                     {display(name)}, modern));
+        }
     }
+    if (!in.ok()) answer.failure = in.failure();
+    else {
+        if (!current.empty() && current.front() == "vanilla") current.erase(current.begin());
+        answer.selection = std::move(current);
+    }
+    return answer;
+}
+
+void Sessions::pack_command(const Player& sender, std::string_view text, net::Outbox& out) {
+    if (permission(sender) < 2 || !current_roster(sender) || !has_book() || !config_.data->packs) return;
     if (bundle_.protocol == 772 && permission(sender) >= 4 &&
         (text == "datapack create" || text.starts_with("datapack create ")))
-        return reply("Creating data pack files is unavailable on this server.");
-    if (pack_request_) return reply("A data pack reload is already pending.");
-    auto names = pack_list(true);
-    if (text != "reload") {
-        const auto words = read_words(text);
-        // The built-in pack is known, but its feature must already be
-        // enabled in the world. External packs use the file/ prefix.
-        if (words && words->size() == 3 && words->front() == "datapack" && words->back() == "minecart_improvements" &&
-            config_.data && config_.data->packs && config_.data->packs->has_vanilla() && config_.data->experiment().empty()) {
-            using namespace command_feedback;
-            const auto& name = words->back();
-            if ((*words)[1] == "enable")
-                return out.send(sender.id, wire_.system_chat(red_line(translated(
-                    "commands.datapack.enable.failed.no_flags", strings({name, "minecraft:" + name})))));
-            if ((*words)[1] == "disable")
-                return out.send(sender.id, wire_.system_chat(red_line(translated(
-                    "commands.datapack.disable.failed", strings({name})))));
-        }
-        if (!words || !select(names, pack_list(false), *words)) return reply("Invalid data pack selection.");
+        return control_reply(sender.id, Tag::string("Creating data pack files is unavailable on this server."), out);
+    auto answer = plan_pack(text, 0);
+    if (answer.failure) {
+        const bool modern = bundle_.protocol == 772;
+        auto error = diagnostic(text, command_failure(*answer.failure, modern), modern);
+        control_reply(sender.id, error.message, out);
+        if (error.context) control_reply(sender.id, *error.context, out);
+        return;
     }
-    if (!names.empty() && names.front() == "vanilla") names.erase(names.begin());
+    if (answer.selection && pack_request_)
+        return control_reply(sender.id, Tag::string("A data pack reload is already pending."), out);
+    for (const auto& line : answer.replies) control_reply(sender.id, line, out);
+    if (answer.selection) request_packs(sender.id, std::move(*answer.selection), out);
+}
+
+void Sessions::request_packs(net::ConnId sender, Names names, net::Outbox& out) {
     try {
-        pack_request_.emplace(sender.id, config_.reload(names));
+        pack_request_.emplace(sender, config_.reload(names));
     } catch (const std::exception& e) {
         std::cerr << "Data pack reload failed. " << e.what() << '\n';
-        reply("Cannot start the data pack reload.");
+        control_reply(sender, Tag::string("Cannot start the data pack reload."), out);
     }
 }
 
@@ -223,6 +308,5 @@ void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
         out.send(id, update.advancements);
         permission_update(players_.at(id), out, false);
     }
-    control_reply(request.sender, Tag::string("Data packs reloaded."), out);
 }
 } // namespace circuit::view

@@ -11,12 +11,13 @@ namespace circuit::view {
 using namespace command_feedback;
 
 void Sessions::advancement_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
-                                   net::Outbox& out) {
+                                   net::Outbox& out, bool* preview) {
     if (permission(p) < 2 || !has_book() || !current_roster(p) || illegal_chat_text(text)) return;
     const auto& book = *config_.data->recipe_book;
     if (!book.journal) return;
     const bool modern = bundle_.protocol == 772;
     const auto fail = [&](CommandError error) {
+        if (preview) return;
         const auto reply = diagnostic(text, error, modern);
         out.send(p.id, wire_.system_chat(reply.message));
         if (reply.context) out.send(p.id, wire_.system_chat(*reply.context));
@@ -88,6 +89,7 @@ void Sessions::advancement_command(const Player& p, std::string_view text, const
             return fail({Tag::string("Cannot queue all advancement changes.")});
         changes.push_back({&target, std::move(next), std::move(recipes)});
     }
+    if (preview) { *preview = !changes.empty(); return; }
     for (auto& change : changes) {
         books_.at(change.player->profile.uuid) = std::move(change.book);
         unlocks(*change.player, change.recipes, out, !(grant && everything));

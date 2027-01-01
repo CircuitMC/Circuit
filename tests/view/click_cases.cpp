@@ -315,7 +315,8 @@ struct Yard {
             const auto at = place_of(by);
             const auto data = state.find('{');
             if (data != std::string::npos && (state.starts_with("oak_sign{") || state.starts_with("chiseled_bookshelf") ||
-                state.starts_with("lectern[has_book=true]") || state.starts_with("beacon{"))) {
+                state.starts_with("lectern[has_book=true]") || state.starts_with("beacon{") ||
+                state.starts_with("spawner{SpawnData:"))) {
                 h->tick();
                 h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state));
                 h->tick();

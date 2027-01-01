@@ -105,11 +105,8 @@ def exchanges(root, release):
     talks = (root / "tests/view/recorded_talk_cases.cpp").read_text()
     names.update(f"{name}-{release}" for name in re.findall(r'\btalk\("([\w-]+)"', talks))
     directory = root / "tests/fixtures/commands"
-    # Conversations about data packs that no test replays yet. Remove a name with its replay.
-    waiting = {"talk_broken", "talk_packs"}
-    if waiting & {name.removesuffix("-" + release) for name in names}:
-        raise ValueError(f"{release}: a replayed conversation is still listed as waiting")
-    others = waiting | {"echo", "tree", "suggestions", "schedule-level"}
+    names.update(name for name in re.findall(r'\bpack_talk\("([\w.-]+)"', talks) if name.endswith("-" + release))
+    others = {"echo", "tree", "suggestions", "schedule-level"}
     files = {p.stem for p in directory.glob(f"*-{release}.txt") if p.stem.removesuffix("-" + release) not in others}
     if not names or names != files:
         raise ValueError(f"{release}: command replays and files differ: {sorted(names ^ files)}")

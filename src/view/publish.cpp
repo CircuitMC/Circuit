@@ -991,7 +991,9 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
     for (auto& [id, c] : clients_) try {
         if (has_book()) {
             const auto count = books_.at(players_.at(id).profile.uuid).done.size();
-            if (c.advancements != count) c.experience = true;
+            // A completion refreshes experience. Taking an award back
+            // only changes progress (progress/told).
+            if (c.advancements < count) c.experience = true;
             c.advancements = count;
         }
         // A completed fruit waits one command verdict for its destination.

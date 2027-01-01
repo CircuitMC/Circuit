@@ -35,6 +35,7 @@ struct PackInfo {
     std::string origin; // the path it was read from
     std::string sha256; // of the archive, or the files of a directory or experiment in path order
     std::size_t files{};
+    std::string description{}; // plain pack.mcmeta text for the command hover
 };
 
 // Whether `entry` is in `registry` ("block", "item", "worldgen/biome"), or

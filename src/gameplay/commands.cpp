@@ -2037,6 +2037,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c] {
             if (!detail::use_bone_meal(ctx, c.pos, c.face)) return;
+            if (c.survival) statistics::item(ctx, ctx.player(c.player), statistics::used, items::bone_meal);
             if (detail::growth::live(ctx)) ctx.record(TraceKind::level_event, c.pos, 1505, 15);
             if (!c.survival) return;
             auto& inv = ctx.player(c.player);
@@ -2945,6 +2946,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
     // Opening the book or raising the glass is one use, independent of
     // the session's hand animation and its eventual release.
     if (!c.extra && c.survival && ctx.bundle().rules->id == contracts::portal_rules && !held.empty() &&
+        (c.slot == contracts::offhand_slot || c.slot == contracts::hotbar_first + a.held) &&
         (held.item == items::written_book || held.item == items::spyglass)) {
         if (a.sleeping_at || a.awaiting_credits) return std::unexpected(ErrorCode::not_usable);
         return [&ctx, player = c.player, item = held.item] {
@@ -3281,7 +3283,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
                 block_use = detail::criteria::before_use(ctx, *use, *before);
             }
         }
-        const auto touch = [&](const auto& input) {
+        const auto touch = [&](const auto& input, std::uint8_t hand) {
             const auto* player = ctx.peek_player(input.player);
             const auto* target = ctx.peek_entity(input.target);
             if (!player || !player->avatar || player->avatar->game_mode == 3 || !target) return;
@@ -3290,20 +3292,21 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
             tied = target->leash() != nullptr;
             auto& fact = interaction.emplace(detail::criteria::about("minecraft:player_interacted_with_entity", *target));
             fact.player = input.player;
-            fact.stack = player->slots[input.hand ? contracts::offhand_slot :
-                                        contracts::hotbar_first + player->avatar->held];
+            fact.stack = player->slots[hand ? contracts::offhand_slot : contracts::hotbar_first + player->avatar->held];
         };
-        if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action);
-        if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
-        if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
-        if (const auto* ignite = contracts::get_if<contracts::PlayerIgniteCreeper>(&command.body)) touch(*ignite);
-        if (const auto* cart = contracts::get_if<contracts::PlayerCart>(&command.body); cart && !cart->attack) touch(*cart);
-        // Boarding a passenger cart only starts a ride. The same click on
-        // a boat (including a lead) also counts as an interaction.
-        if (const auto* boat = contracts::get_if<contracts::PlayerBoat>(&command.body);
-            boat && boat->action == contracts::PlayerBoat::Action::board &&
-            ctx.peek_entity(boat->target)->kind == EntityKind::boat)
-            touch(contracts::PlayerUseAnimal{boat->player, boat->target, boat->data, true});
+        if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action, action->hand);
+        if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed, feed->hand);
+        if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit, visit->hand);
+        if (const auto* ignite = contracts::get_if<contracts::PlayerIgniteCreeper>(&command.body)) touch(*ignite, ignite->hand);
+        if (const auto* cart = contracts::get_if<contracts::PlayerCart>(&command.body); cart && !cart->attack)
+            touch(*cart, cart->hand);
+        // A boat answers the interaction even when a lead keeps the
+        // player from boarding. A passenger cart only grants the ride.
+        if (const auto* ride = contracts::get_if<contracts::PlayerBoat>(&command.body);
+            ride && ride->action == contracts::PlayerBoat::Action::board) {
+            const auto* target = ctx.peek_entity(ride->target);
+            if (target && target->kind == EntityKind::boat) touch(*ride, ride->data);
+        }
     }
     ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
     (*planned)();

@@ -915,10 +915,12 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     const auto writes = queue.drain();
     std::size_t applied{};
     auto successes = static_cast<std::int32_t>(planned->block_tests);
+    bool rolled{};
     // Everyone hears a roll, also from a command block.
     const auto announce = [&](const StoredPlacement& command, const gameplay::PlacementResult& result) {
         const auto* roll = command.operation ? std::get_if<RandomAction>(&*command.operation) : nullptr;
         if (!roll || roll->kind != RandomAction::Kind::roll) return;
+        rolled = true;
         view::command_feedback::OperationLabels labels;
         labels.names.push_back(source.server ? Tag::string("Server") : author(memory, modern));
         const auto label = view::command_feedback::operation_reply(*command.operation, result, labels, modern);
@@ -973,7 +975,8 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     }
     apply_until(writes.size());
     if (from.answer) *from.answer = planned->answer;
-    if (planned->silent_return) return Reply{successes};
+    // The broadcast is not the command block's own LastOutput.
+    if (planned->silent_return || (rolled && !last && !rule("sendCommandFeedback"))) return Reply{successes};
     if (!planned->scheduled.empty()) {
         const auto pending = std::ranges::any_of(planned->placements, [](const auto& p) { return !p.function.name.empty(); });
         if (!pending) successes = static_cast<std::int32_t>(std::ranges::count_if(planned->returns, &CommandReport::FunctionResult::success));

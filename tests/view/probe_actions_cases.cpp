@@ -147,8 +147,12 @@ void interaction(const std::string& version) {
             if (const auto* list = click.find("awards"))
                 for (const auto& criterion : list->find("alice")->items()) recorded.insert(criterion.as_string());
             for (const auto& criterion : awards(h)) if (!before.contains(criterion)) won.insert(criterion);
-            if (found != expected) differences += " events";
-            if (won != recorded) differences += " awards";
+            const auto check = [&](const auto& seen, const auto& wanted) {
+                for (const auto& key : wanted) if (!seen.contains(key)) differences += " missing " + key;
+                for (const auto& key : seen) if (!wanted.contains(key)) differences += " extra " + key;
+            };
+            check(found, expected);
+            check(won, recorded);
             if (held(h) != *click.string("held")) differences += " held " + held(h);
             // The probe resets each tracker before the next interaction.
             for (const auto& event : found) t.run("advancement revoke @s only probe:" + event);
@@ -167,6 +171,7 @@ struct Action {
     Host& h;
     Statistics before;
     PlayerKey subject{player};
+    std::optional<std::int32_t> bob_number;
 
     explicit Action(const std::string& release, const std::shared_ptr<const server::ServerData>& data)
         : t{action_host(release, data)}, h(*t.h) {
@@ -276,7 +281,7 @@ struct Action {
             hold(item);
             start();
             if (item == "bucket") use(40);
-            t.use(0, 0, 2, target == "oak_sign" || target == "pumpkin" ? 2 : 1);
+            t.use(0, 0, 2, target == "oak_sign" || target == "pumpkin" ? 2 : 1, .5f);
             t.ticks(3);
         } else if (name.starts_with("hit ") || name.starts_with("kill ")) {
             if (name == "hit an armor stand") return meet("armor_stand", "air", "", true);
@@ -305,7 +310,7 @@ struct Action {
             t.run("summon pig 0.5 0 2.5 {NoAI:1b}");
             if (name.starts_with("wound,")) {
                 t.run("damage @s 5 generic");
-                t.run("damage @e[type=pig,limit=1] 50 minecraft:player_attack by @s");
+                t.run("damage @e[type=pig,limit=1] 50 minecraft:player_attack by Alice");
                 t.run("summon pig 0.5 0 3.5 {NoAI:1b}");
                 t.ticks(name.ends_with("25") ? 25 : 1);
             }
@@ -313,25 +318,24 @@ struct Action {
                               name.contains("magic") ? "indirect_magic" : "mob_attack"));
             t.ticks(name.starts_with("hurt") ? 2 : 9);
         } else if (name.starts_with("one player ")) {
-            const auto peer = h.network.connect(h.bundle.protocol);
             const PlayerKey bob{1, 6};
             if (name.ends_with("bob")) subject = bob;
-            const auto spawn = h.packet("add_entity");
-            h.selected({spawn});
-            h.network.admit({peer, {protocol::Uuid{bob.hi, bob.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
-            h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
-            t.ticks(3);
+            if (!bob_number) {
+                const auto peer = h.network.connect(h.bundle.protocol);
+                h.network.admit({peer, {protocol::Uuid{bob.hi, bob.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+                h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+                t.ticks(3);
+                if (!h.sessions.find(peer->id())) return false;
+                bob_number = h.sessions.find(peer->id())->number;
+            }
             t.run("effect clear @a");
             t.run("tp Bob 0.5 0 2 180 0");
             start();
-            const auto seen = h.selected({spawn});
-            if (seen.empty()) return false;
             if (name.contains("kills")) {
                 t.run("damage Bob 100 minecraft:player_attack by Alice");
                 t.ticks(9);
             } else {
-                const auto id = protocol::open_packet(seen.front())->fields.varint().value();
-                h.input(h.play("interact").varint(id).varint(1).boolean(false).take());
+                h.input(h.play("interact").varint(*bob_number).varint(1).boolean(false).take());
                 t.ticks(3);
             }
         } else if (name.starts_with("forty ticks")) {
@@ -377,7 +381,7 @@ struct Action {
                 block(type + R"({Items:[{Slot:2b,id:"minecraft:iron_ingot",count:5}]})");
             } else block(name.substr(4));
             start();
-            t.use(0, 0, 2, 2);
+            t.use(0, 0, 2, 2, .5f);
             if (craft) {
                 click(37);
                 for (int n = name.contains("full row") ? 3 : 1; n; --n) { click(2, 1); click(5, 1); }
@@ -398,6 +402,7 @@ struct Action {
 
     std::string compare(const std::string& name, const Json& value) {
         if (!act(name)) return "action unavailable";
+        require(h.sessions.find(h.id), "statistics client left during " + name);
         const auto after = h.engine->player(subject)->statistics;
         const auto kinds = statistic_names(h.bundle.protocol).kinds;
         std::map<std::string, int> actual, expected;
@@ -438,8 +443,27 @@ void statistics(const std::string& version) {
     const auto release = "java-" + version;
     const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
     auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+    // Stage.clear resets the surroundings and inventory, but neither
+    // client asks to respawn. Keep the same players from the first lethal
+    // hit through the remaining fights, movement and clock observations.
+    std::optional<Action> ongoing;
     replay_probe("progress/statistics", version, [&](const std::string& scene, const Json& value) {
-        return Action(release, data).compare(scene, value);
+        if (scene == "hurt: more than the health") ongoing.emplace(release, data);
+        else if (ongoing) {
+            ongoing->subject = player;
+            ongoing->h.calm(0); // answer the last keep-alive
+            require(ongoing->h.engine->player(player)->avatar->living.dead, "unexpected respawn before " + scene);
+            auto& t = ongoing->t;
+            t.run("kill @e[type=!player]");
+            t.run("fill -1 0 0 1 6 24 air");
+            t.run("kill @e[type=!player]");
+            t.run("clear @a");
+            t.run("effect clear @a");
+            t.run("effect give @a resistance infinite 4 true");
+            t.run("effect give @a saturation infinite 0 true");
+            t.run("advancement revoke @a everything");
+        }
+        return ongoing ? ongoing->compare(scene, value) : Action(release, data).compare(scene, value);
     });
 }
 

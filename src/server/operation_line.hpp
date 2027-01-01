@@ -46,6 +46,7 @@ struct OperationLine {
     };
     std::optional<Placement> placement{};
     std::optional<protocol::nbt::Tag> contents{}; // setblock
+    std::optional<protocol::nbt::Tag> filter_data{}; // fill replace
     [[nodiscard]] bool live() const noexcept { return placement || contents; }
     // A refusal that needs no world state but follows the target lookup.
     std::optional<CommandFailure> refusal{};

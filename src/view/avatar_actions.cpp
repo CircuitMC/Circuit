@@ -447,9 +447,11 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         }
         if (instrument) {
             if (current->slots[slot] != item) return true;
-            if (item.item == gameplay::items::spyglass && p.profile.game_mode != 1 && (!ticking_.frozen || ticking_.steps))
-                (void)commands_.admit(PlayerUseItem{p.key(), slot, p.position, yaw, pitch, 4.5, true, {}, true, false, false,
-                                                    spawn_guard(p, engine)}, p.dimension);
+            if (item.item == gameplay::items::spyglass && p.profile.game_mode != 1 && (!ticking_.frozen || ticking_.steps)) {
+                const PlayerUseItem look{p.key(), slot, p.position, yaw, pitch, 4.5, true, {}, true, false, false,
+                                         spawn_guard(p, engine)};
+                if (!commands_.admit(look, p.dimension)) return true;
+            }
             start_instrument(p, slot, item, out);
             return true;
         }

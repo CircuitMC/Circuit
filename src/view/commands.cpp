@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "pack_answer.hpp"
 #include "waypoint_edit.hpp"
 #include "command_point.hpp"
 #include "zombie_summon.hpp"
@@ -728,8 +729,84 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 return draft.reserve_reply(data_reply.size());
             };
         }
+        std::optional<std::vector<std::string>> reload;
+        std::string book_command;
+        std::optional<server::PlayerBook> grants;
+        server::Unlocks unlocked;
+        bool start_debug{};
         if (source.spoken)
             source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+                const auto verb = query.substr(0, query.find(' '));
+                if (verb == "debug") {
+                    if (!replies || source.permission < 3) return {};
+                    if (query.starts_with("debug function ")) {
+                        const auto id = query.substr(15);
+                        if (!id.starts_with('#') && protocol::valid_identifier(id)) {
+                            const auto name = (id.contains(':') ? "" : "minecraft:") + std::string(id);
+                            if (!functions.known(name))
+                                item_error.failure = server::CommandFailure{"arguments.function.unknown", {name}};
+                        }
+                        return {};
+                    }
+                    if (query == "debug start" && !debug_.active) {
+                        start_debug = true;
+                        replies->push_back(command_feedback::translated("commands.debug.started"));
+                        return 0;
+                    }
+                    if (query == "debug start" || !debug_.active)
+                        item_error.failure = server::CommandFailure{debug_.active ? "commands.debug.alreadyRunning"
+                                                                                 : "commands.debug.notRunning"};
+                    // No numeric result is recorded for a successful stop.
+                    return {};
+                }
+                if (verb == "datapack" || verb == "reload") {
+                    if (!config_.reload || !has_book() || !config_.data->packs || !replies || !text.ends_with(query)) return {};
+                    auto answer = plan_pack(text, text.size() - query.size());
+                    if (answer.failure) {
+                        item_error.failure = std::move(answer.failure);
+                        return {};
+                    }
+                    if (answer.selection && pack_request_) return {};
+                    reload = std::move(answer.selection);
+                    std::ranges::move(answer.replies, std::back_inserter(*replies));
+                    return answer.result;
+                }
+                if (!replies && verb == "advancement") {
+                    if (!has_book() || !config_.data->recipe_book->journal || !current_roster(sender)) return {};
+                    const auto words = server::command_words(query);
+                    if (words.size() != 6 || words[1] != "grant" || words[2] != "@s" || words[3] != "only") return {};
+                    const auto& book = *config_.data->recipe_book;
+                    auto key = words[4];
+                    if (key.starts_with(':')) key.remove_prefix(1);
+                    const auto id = book.advancement_ids.find((key.contains(':') ? "" : "minecraft:") + std::string(key));
+                    if (id == book.advancement_ids.end()) return 0;
+                    const auto& criteria = book.advancements[id->second].criteria;
+                    const auto part = std::ranges::find(criteria, words[5], &server::BookCriterion::name);
+                    if (part == criteria.end()) return 0;
+                    if (!grants) grants = books_.at(sender.profile.uuid);
+                    if (!server::change_advancement(book, *grants, true, id->second, part - criteria.begin(), unlocked)) return 0;
+                    std::size_t admissions = 1;
+                    for (auto a : grants->earned) {
+                        const auto& award = book.advancements[a];
+                        if (award.experience > 0) ++admissions;
+                        if (!award.loot.empty()) ++admissions;
+                    }
+                    if (!commands_.can_admit(admissions) || !server::save_book(book, *grants)) return {};
+                    return 1;
+                }
+                if (verb == "recipe" || verb == "advancement") {
+                    if (!has_book() || !replies || !text.ends_with(query) ||
+                        !commands_.can_admit(args.size() + 3)) return {};
+                    const auto words = server::command_words(query);
+                    bool changed{};
+                    if (verb == "recipe" && recipe_commands(*config_.command_help))
+                        recipe_command(sender, query, words, out, &changed);
+                    else if (verb == "advancement" && config_.data->recipe_book->journal)
+                        advancement_command(sender, query, words, out, &changed);
+                    else return {};
+                    book_command = query;
+                    return changed ? 1 : 0;
+                }
                 if (query == "help" || query.starts_with("help ")) {
                     const auto& filtered = config_.permission_help.at(permission(sender));
                     const auto& help = filtered ? filtered : config_.command_help;
@@ -790,6 +867,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 } else if (const auto* body = std::get_if<server::EntityTarget>(&answer.subject)) {
                     if (auto label = actor_name({body->id, body->uuid.high, body->uuid.low, body->dimension})) name = std::move(*label);
                 }
+                // A deferred reply may reach the outbox after this
+                // command's feedback filter has gone out of scope.
+                if (!gameplay::game_rule_value(bundle_, game_rules_, "sendCommandFeedback")) return true;
                 const auto label = data_get_reply(answer, engine, tables_, std::move(name));
                 if (!label) return false;
                 if (answer.forked) {
@@ -879,6 +959,19 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (!reward && waiting_commands_.size() < max_waiting_commands)
                 waiting_commands_.push_back({sender.id, std::string(text), 0, std::move(result->suspended), std::move(result->summons)});
             return;
+        }
+        if (result && start_debug) debug_ = {true, sender.id, now_, advanced_};
+        if (result && reload) request_packs(sender.id, std::move(*reload), out);
+        if (result && grants && grants->dirty) {
+            books_.at(sender.profile.uuid) = std::move(*grants);
+            unlocks(sender, unlocked, out);
+            run_reward_functions(engine, out);
+        }
+        if (result && !book_command.empty()) {
+            const auto words = server::command_words(book_command);
+            if (words.front() == "recipe") recipe_command(sender, book_command, words, out);
+            else advancement_command(sender, book_command, words, out);
+            run_reward_functions(engine, out);
         }
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.
@@ -993,6 +1086,16 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 auto start = text.rfind(" run ");
                 start = start == text.npos ? 0 : start + 5;
                 const auto statement = text.substr(start);
+                if (start && root == "execute" && config_.command_help && !item_error.planning) {
+                    const auto& scoped = config_.permission_help.at(permission(sender));
+                    const auto& help = scoped ? scoped : config_.command_help;
+                    if (!command_usage(*help, statement.substr(0, statement.find(' ')))) {
+                        const auto reply = diagnostic(text, {translated("command.unknown.argument"), start}, bundle_.protocol == 772);
+                        out.send(sender.id, wire_.system_chat(reply.message));
+                        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+                        return;
+                    }
+                }
                 if (official_scores() && (statement.starts_with("scoreboard ") || statement.starts_with("team "))) {
                     const score_feedback::Names names{scores_->board(), {}, bundle_.protocol == 772, &tables_};
                     if (auto fault = score_feedback::misread(statement, names)) {
@@ -1169,6 +1272,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (result->silent_return || !result->births.empty() || !result->statements.empty()) return;
         switch (result->reply) {
         case Reply::data:
+            if (!data_reply.size()) return;
             storage_bytes_ += data_reply.size();
             read_hud(sender.id, std::move(data_reply), out);
             return;
