@@ -6,11 +6,11 @@
   ],
   "impl": "partial",
   "evidence": "none",
-  "note": "Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags.",
+  "note": "Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags. Several built-in packs may be selected at once. Recorded conversations (commands/talk_packs, talk_found, talk_experiments, talk_lines and others) replay selection, reload, broken files and functions.",
   "deviations": [
     "Runtime selection and /reload are limited to v15 worlds. A reload cannot change what the generator keeps.",
     "Filters accept a bounded ASCII subset of Java patterns with classes, groups, alternatives and counted repetitions. Possessive quantifiers, lookarounds, inline flags and backreferences are rejected.",
-    "Selection and synchronization of built-in experiments do not establish experimental gameplay."
+    "A command in a function may have 65,535 bytes, where the official servers join lines up to 2,000,000 characters.", "All functions of a tick share 65,536 lines, whatever the command chain rule allows.", "Selection and synchronization of built-in experiments do not establish experimental gameplay."
   ],
   "profile_cases": {
     "minecart_improvements": "observation/profiles/minecart_improvements/metadata",

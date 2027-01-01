@@ -17,6 +17,6 @@
   },
   "deviations": [
     "the redstone experiments draw level random numbers in an order that is not established",
-    "villager trades of the trade rebalance have not been compared"
+    "the offers of the trade rebalance are compared as sets of trades, not in the order in which a seed draws them"
   ]
 }
