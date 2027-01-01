@@ -94,7 +94,9 @@ void fork(Growth& g) {
         base = base.relative(second);
         if (g.log(up(base, y))) last = up(base, y + 1);
     }
-    if (last) g.tip(*last);
+    // In tree_acacia the second fork carries rows of radius 2 and 1,
+    // one less than the main crown. Only sapling growth was recorded.
+    if (last) g.tip(*last, g.view.growing_tree && g.tree.cap.kind == Form::acacia ? -1 : 0);
 }
 
 void dark(Growth& g) {

@@ -133,27 +133,6 @@ CIRCUIT_TEST("settled features reject an extra cell but permit a temporary write
     require(cells.different(trace, [](auto) { return 7u; }).empty(), "the original state was restored");
 }
 
-// Open on both releases. The official acacia leaves these cells as air.
-// Keep the gap to exactly these leaves and distances. A fix must close it.
-bool open_acacia(const ExtraCells& cells, const std::vector<contracts::BlockPos>& extra, const runtime::Engine& engine) {
-    static const std::map<contracts::BlockPos, int> open{
-        {{16, 4, 14}, 3}, {{16, 4, 15}, 2}, {{16, 4, 16}, 1}, {{16, 4, 17}, 2}, {{16, 4, 18}, 3},
-        {{17, 4, 13}, 5}, {{17, 4, 14}, 4}, {{17, 4, 18}, 4}, {{17, 4, 19}, 5},
-        {{18, 4, 13}, 4}, {{18, 4, 19}, 4},
-        {{19, 4, 13}, 3}, {{19, 4, 19}, 3}, {{19, 5, 14}, 3}, {{19, 5, 18}, 3},
-        {{20, 4, 13}, 4}, {{20, 4, 19}, 4},
-        {{21, 4, 13}, 5}, {{21, 4, 14}, 4}, {{21, 4, 18}, 4}, {{21, 4, 19}, 5}, {{21, 5, 16}, 3},
-        {{22, 4, 14}, 5}, {{22, 4, 15}, 4}, {{22, 4, 16}, 3}, {{22, 4, 17}, 4}, {{22, 4, 18}, 5},
-    };
-    if (extra.size() != open.size()) return false;
-    for (const auto pos : extra) {
-        if (!open.contains(pos) || cells.initial.at(pos) != gameplay::blocks::air().raw()) return false;
-        const auto leaf = std::format("minecraft:acacia_leaves[distance={},persistent=false,waterlogged=false]", open.at(pos));
-        if (gameplay::block_notation(engine.block({}, pos).value()) != leaf) return false;
-    }
-    return true;
-}
-
 void compare_features(const char* release, const char* bundle_id, const char* variable) {
     const auto data = official(bundle_id, variable);
     if (!data) return;
@@ -177,10 +156,6 @@ void compare_features(const char* release, const char* bundle_id, const char* va
                 if (engine.time() != trace.ticks + 2) return;
                 checked = true;
                 const auto extra = cells.different(trace, [&](auto pos) { return engine.block({}, pos).value().raw(); });
-                if (entry.path().filename() == "tree_acacia.ctrace") {
-                    if (open_acacia(cells, extra, engine)) return;
-                    if (extra.empty()) failures += "\ntree_acacia.ctrace: not open any more";
-                }
                 for (const auto pos : extra)
                     failures += std::format("\n{} on {}: additional change at {} {} {} from {} to {}", entry.path().filename().string(),
                                             reference ? "the oracle" : "the engine", pos.x, pos.y, pos.z,

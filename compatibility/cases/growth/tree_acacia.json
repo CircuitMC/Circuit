@@ -5,6 +5,6 @@
     "java-1.21.8"
   ],
   "location": "tests/fixtures/growth_features/{1.21.4,1.21.8}/tree_acacia.ctrace, checked by tests/content/growth_trace_cases.cpp on the engine and the oracle with the official jars under circuit-reference-rules-v15",
-  "status": "failing",
-  "description": "Bone meal grows an acacia with 27 extra leaves after the final tick. The first is at (16, 4, 14), where both official recordings leave air."
+  "status": "passing",
+  "description": "Bone meal grows a forked acacia on dirt. Both releases leave eight upright logs and 83 leaves, with a smaller crown on the second branch. The comparison checks every final block, including leaf distances, and the draws in each stage."
 }

@@ -23,6 +23,7 @@ struct GenerationWindow {
     std::function<BlockState(contracts::BlockPos)> block;
     std::function<std::string_view(contracts::BlockPos)> biome;
     std::int64_t day_time{};
+    bool growing_tree{}; // Growth from a plant, as distinct from /place feature.
 };
 
 // A block or fluid that asks for a scheduled turn, `delay` ticks from now.

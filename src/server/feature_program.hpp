@@ -128,6 +128,7 @@ class Window {
 public:
     const Program& plan;
     Chunk source;
+    bool growing_tree{};
     Window(const Program& program, Chunk center) : plan(program), source(center) {}
     Window(const Program& program, Chunk center, Terrain::Cells initial);
     // `live` may extend the program's materials, whose storage must not move.

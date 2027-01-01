@@ -74,7 +74,7 @@ std::shared_ptr<const Living> living(const contracts::VersionBundle& bundle, con
 
 std::optional<gameplay::GeneratedPlacement> grow(
     const Living& feature, Site at, const gameplay::GrowthRead& read, gameplay::LevelRandom& random,
-    const std::function<std::string_view(Site)>& biome = {}, std::int64_t day_time = 0) {
+    const std::function<std::string_view(Site)>& biome = {}, std::int64_t day_time = 0, bool growing_tree = false) {
     Program local = feature.plan;
     // Materials are handed out by reference while the world adds more.
     local.materials.slots.reserve(Terrain::material_limit);
@@ -87,6 +87,7 @@ std::optional<gameplay::GeneratedPlacement> grow(
         return static_cast<Slot>(known - names.begin());
     };
     Window view(local, source, [&](Site p) { return local.materials.add(read(p), true); }, std::move(climate));
+    view.growing_tree = growing_tree;
     Stream stream{};
     stream.level = &random;
     if (!feature.action(view, at, stream)) return {};
@@ -170,7 +171,7 @@ LiveFeature compile_live_feature(const contracts::VersionBundle& bundle, const d
             auto grown = grow(*feature, at, [&](Site p) {
                 if (!window.loaded(contracts::chunk_of(p))) throw Unloaded{};
                 return window.block(p);
-            }, random, window.biome, window.day_time);
+            }, random, window.biome, window.day_time, window.growing_tree);
             if (!grown) return std::unexpected(gameplay::GenerationError{refused, "the feature placed nothing"});
             return std::move(*grown);
         } catch (const Unloaded&) {

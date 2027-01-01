@@ -191,7 +191,7 @@ bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree
                                   [&](BlockPos p) {
                                       // Outside the build height there is room; `ctx.block` reads as unloaded there.
                                       return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
-                                  }, [&](BlockPos p) { return ctx.biome_at(p); }};
+                                  }, [&](BlockPos p) { return ctx.biome_at(p); }, 0, tree};
     auto made = ctx.random_draws([&](LevelRandom& random) {
         return generator->feature(ctx.dimension(), "minecraft:" + std::string(id), pos, window, random);
     });

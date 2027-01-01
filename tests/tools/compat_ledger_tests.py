@@ -169,9 +169,13 @@ class Coverage(unittest.TestCase):
                 self.assertGreater(counts[key], 0)
                 self.assertEqual(sum(r["evidence"] == evidence for r in rows.values()), counts[key])
             self.assertEqual(rows["V28.poi"]["evidence"], "compared")
-            for name in ("V26.navigation", "V28.villagers", "V25.loot", "V13.trees",
+            for name in ("V26.navigation", "V28.villagers", "V25.loot",
                          "V31.grammar", "command/minecraft:loot", "command/minecraft:summon"):
                 self.assertEqual(rows[name]["evidence"], "mismatch", name)
+            self.assertFalse(INPUTS["recordings"][b]["gaps"]["acacia"])
+            for name in ("V13.trees", "V13.bone_meal"):
+                self.assertIn("growth/tree_acacia", rows[name]["cases"])
+                self.assertEqual(rows[name]["evidence"], "compared", name)
             self.assertEqual(rows["V28.trading"]["evidence"], "compared")
             self.assertEqual(rows["V23.melee_combat"]["evidence"], "external")
             self.assertEqual(rows["V29.ender_dragon"]["evidence"], "none")
