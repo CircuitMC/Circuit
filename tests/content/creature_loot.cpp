@@ -2,12 +2,86 @@
 #include "../support/check.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/gameplay/zombie_loot.hpp"
+#include <circuit/auth/json.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/reward_loot.hpp>
+#include <fstream>
+#include <map>
 
 namespace circuit::test {
 namespace {
 using namespace gameplay;
+
+gameplay::detail::CreatureDrops species_drops(const GameData& game, const Entity& body, RandomSequence start,
+                                               bool credited, int level) {
+    using namespace gameplay::detail;
+    if (body.undead_family()) {
+        contracts::ItemStack tipped;
+        if (body.kind == EntityKind::stray) tipped = game.stray_drop;
+        if (body.kind == EntityKind::bogged) tipped = game.bogged_drop;
+        return zombie_drops(body, start, credited, tipped, level);
+    }
+    if (body.kind == EntityKind::creeper) return creeper_drops(body, start, credited, false, level);
+    if (body.spider_family()) return spider_drops(body, start, credited, level);
+    return ground_drops(body, start, credited, level);
+}
+
+// The death probe resets each table with the salt alone. A zero-item
+// kill can still advance the stream, so compare the following draw too.
+void recorded_hostile_drops(const GameData& game, std::string_view version) {
+    using enum EntityKind;
+    std::ifstream file(std::format("{}/tests/fixtures/probes/loot/creature_deaths-{}.jsonl", CIRCUIT_SOURCE_DIR, version));
+    std::string line;
+    require(bool(std::getline(file, line)), "creature death recording");
+    std::map<std::string, auth::Json> rows;
+    while (std::getline(file, line)) {
+        auto row = auth::Json::parse(line);
+        require(row && row->string("case") && row->find("value"), line);
+        rows.emplace(*row->string("case"), *row->find("value"));
+    }
+    const auto check = [&](EntityKind kind, std::string_view how) {
+        const auto name = std::format("{} {}", entity_kind_name(kind).substr(10), how);
+        require(rows.contains(name) && rows.at(name).items().size() == 8, name);
+        Entity body(kind);
+        body.seeded = true;
+        body.own_random = LevelRandom(47).state();
+        if (how.starts_with("{Size:1}")) body.mob().slime.size = 2;
+        if (how.starts_with("{IsBaby:1b}")) body.zombie().baby = true;
+        if (how == "burning") {
+            auto& a = body.undead_family() ? body.undead().activity : body.hostile_mob().activity;
+            a.arrow_fire = 200;
+        }
+        const bool credited = how != "without a player";
+        const int level = how.ends_with("with looting") ? 3 : 0;
+        int salt = 0;
+        for (const auto& seen : rows.at(name).items()) {
+            const auto where = std::format("{} {} salt {}", version, name, salt);
+            const auto start = RandomSequence::create(0, {}, {salt++, false, false});
+            auto drops = species_drops(game, body, start, credited, level);
+            require(seen.find("stacks") && seen.find("next"), where);
+            const auto& stacks = seen.find("stacks")->items();
+            require(drops.count == stacks.size(), where);
+            for (unsigned i = 0; i < drops.count; ++i) {
+                const auto& stack = drops.stacks[i];
+                require(stacks[i].string("id") && items::by_name(*stacks[i].string("id")) == stack.item &&
+                        stacks[i].find("count") && stacks[i].find("count")->as_number() == stack.count, where);
+                if (const auto* patch = stacks[i].find("components")) {
+                    const auto* contents = patch->find("minecraft:potion_contents");
+                    require(contents && contents->string("potion") &&
+                            game.potion_of(stack.components) == *contents->string("potion"), where);
+                } else require(stack.components.empty(), where);
+            }
+            require(1 + drops.sequence.next_int(1'000'000'000) == seen.find("next")->as_number(), where);
+        }
+    };
+    for (auto kind : {zombie, husk, drowned, zombie_villager, zombified_piglin, skeleton, stray, bogged, wither_skeleton,
+                      spider, cave_spider, creeper, enderman, slime, magma_cube, silverfish, witch, guardian, elder_guardian,
+                      phantom, blaze, piglin, piglin_brute, hoglin, zoglin, warden, vex, evoker})
+        for (auto how : {"by hand", "with looting", "without a player"}) check(kind, how);
+    for (auto kind : {slime, magma_cube}) check(kind, "{Size:1} with looting");
+    for (auto kind : {hoglin, zombie}) check(kind, "burning");
+    check(zombie, "{IsBaby:1b} with looting");
+}
 
 // Replay the salts from tests/sim/animal_record_cases.cpp through the
 // official pool definitions as well as the corresponding death rules.
@@ -26,13 +100,7 @@ void kills(const GameData& game, EntityKind kind, int level, bool credited) {
     if (credited) ctx.attacker.type = ctx.direct.type = "minecraft:player";
     for (int salt = 0; salt < 128; ++salt) {
         const auto start = RandomSequence::create(0, {}, {salt, false, false});
-        const auto death = [&] {
-            using namespace gameplay::detail;
-            if (body.undead_family()) return zombie_drops(body, start, credited, {}, level);
-            if (kind == EntityKind::creeper) return creeper_drops(body, start, credited, false, level);
-            if (kind == EntityKind::spider) return spider_drops(body, start, credited, level);
-            return ground_drops(body, start, credited, level);
-        }();
+        const auto death = species_drops(game, body, start, credited, level);
         RewardRandom draws;
         draws.named = start;
         const auto stacks = table.roll(game, draws, ctx);
@@ -49,6 +117,7 @@ CIRCUIT_TEST("official creature loot agrees with the named death, barter and she
         if (!jar) continue;
         const auto data = server::load_server_data(b, {jar, {}}).value();
         const auto& game = *data.game;
+        recorded_hostile_drops(game, std::string_view(version).substr(5));
         for (const auto kind : {EntityKind::witch, EntityKind::zombie, EntityKind::spider, EntityKind::creeper,
                                 EntityKind::wither_skeleton, EntityKind::drowned, EntityKind::breeze, EntityKind::blaze}) {
             kills(game, kind, 0, false);

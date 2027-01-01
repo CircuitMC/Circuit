@@ -58,7 +58,8 @@ Result<std::function<void()>> exchange(RuleContext& ctx, const PlayerUseAnimal& 
     const auto& profile = state.profile;
     if (target.kind == EntityKind::piglin) {
         if (hand.item != items::gold_ingot || profile.young() || state.refuse || state.admire ||
-            profile.gear[1].item == items::gold_ingot) return std::unexpected(ErrorCode::not_usable);
+            profile.gear[1].item == items::gold_ingot || (!profile.gear[1].empty() && !ctx.can_spawn_linked(1)))
+            return std::unexpected(ErrorCode::not_usable);
         return [&ctx, c, slot, hand, creative] {
             consume(ctx, c.player, slot, creative);
             auto& actor = *ctx.entity(c.target);

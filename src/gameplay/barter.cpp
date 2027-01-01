@@ -83,18 +83,18 @@ void complete(RuleContext& ctx, Entity& actor) {
     auto& p = a.profile;
     auto& off = p.gear[1];
     if (off.empty()) return;
-    if (p.young()) {
-        auto previous = p.gear[0];
-        p.gear[0] = off;
-        p.drop[0] = 2.f;
+    if (p.young() || off.item != items::gold_ingot) {
+        const auto gift = p.young() ? p.gear[0] : off;
+        if (!gift.empty() && p.inventory.size() >= 8 && !ctx.can_spawn_linked(1)) {
+            a.admire = 1;
+            return;
+        }
+        if (p.young()) {
+            p.gear[0] = off;
+            p.drop[0] = 2.f;
+        }
         off = {};
-        if (!previous.empty() && p.inventory.size() < 8) p.inventory.push_back(previous);
-        else drop(ctx, actor, previous);
-        return;
-    }
-    if (off.item != items::gold_ingot) {
-        const auto gift = off;
-        off = {};
+        if (gift.empty()) return;
         if (p.inventory.size() < 8) p.inventory.push_back(gift);
         else drop(ctx, actor, gift);
         return;
@@ -104,21 +104,25 @@ void complete(RuleContext& ctx, Entity& actor) {
     mob_loot::Reward reward;
     if (const auto* program = mob_loot::reward_table(ctx, table)) {
         auto preview = mob_loot::reward(ctx, actor, *program);
-        if (!preview || (!preview->drops.stacks.empty() && !ctx.can_spawn_linked(preview->drops.stacks.size()))) {
+        if (!preview) {
             a.admire = 1;
             return;
         }
         reward = std::move(*preview);
     } else {
-        auto next = ctx.random_sequence(table, hash);
-        auto result = roll(ctx, next);
+        auto next = ctx.preview_random_sequence(table, hash);
+        auto result = next ? roll(ctx, *next) : std::nullopt;
         if (!result) {
             // A missing component adapter must neither consume the ingot
             // nor skip the named stream's reward.
             a.admire = 1;
             return;
         }
-        reward.drops = {{std::move(*result)}, table, hash, next};
+        reward.drops = {{std::move(*result)}, table, hash, *next};
+    }
+    if (!reward.drops.stacks.empty() && !ctx.can_spawn_linked(reward.drops.stacks.size())) {
+        a.admire = 1;
+        return;
     }
     off = {};
     reward.publish(ctx);
@@ -193,6 +197,7 @@ bool pay(RuleContext& ctx, EntityId id, std::optional<Vec3>& destination) {
         if (!entity || entity->kind != EntityKind::item || entity->item().pickup_delay ||
             entity->item().stack.item != items::gold_ingot) continue;
         if (area.inflate(1., 0., 1.).intersects(entity_box(*entity))) {
+            if (!gear.profile.gear[1].empty() && !ctx.can_spawn_linked(1)) return false;
             collect(ctx, body, item);
             destination.reset();
             return true;

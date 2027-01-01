@@ -4047,6 +4047,8 @@ CIRCUIT_TEST("zombie sunlight needs an open sky and a bare head and a saved burn
         require(actors.at(0).zombie().activity.arrow_fire == 160 && actors[0].zombie().health == 20 &&
                 !actors.at(1).zombie().activity.arrow_fire && !actors.at(2).zombie().activity.arrow_fire,
                 "first exposed trial, helmet and opaque roof");
+        require(!actors[0].zombie().cooled && actors[1].zombie().cooled == (range.bundle.protocol == 769) &&
+                actors[2].zombie().cooled == (range.bundle.protocol == 769), "ignition replaces the idle Fire value");
         range.open(state);
         state = range.step({SetDayTime{18000}});
         const auto& z = state.level(level).entities.at(0).zombie();

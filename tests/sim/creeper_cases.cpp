@@ -436,6 +436,28 @@ CIRCUIT_TEST("a lightning charge survives restart and extends the creeper blast 
     }
 }
 
+CIRCUIT_TEST("an extinguished crossbow bolt hurts a creeper without setting it on fire") {
+    for (auto game : games) for (bool burning : {false, true}) {
+        Field field(game);
+        auto state = field.step();
+        Field::add(state);
+        auto& bolt = Field::add(state, {feet.x - 1.5, feet.y + .5, feet.z});
+        bolt.set_kind(EntityKind::arrow);
+        bolt.velocity = {2., 0., 0.};
+        auto& shot = bolt.arrow().shot.emplace();
+        shot.set_mob_owner({20, 31});
+        shot.weapon = {items::crossbow, 1};
+        shot.pickup_disabled = shot.has_origin = true;
+        bolt.arrow().fire = burning ? 80 : field.bundle.protocol == 769 ? -1 : 0;
+        field.open(state);
+        const auto after = field.step();
+        const auto& actors = after.overworld().entities;
+        require(actors.size() == 1 && actors.front().creeper().health == 16.f, "the bolt hit");
+        require(actors.front().creeper().activity.arrow_fire == (burning ? 100 : 0), "only a burning bolt ignites");
+        field.open(after);
+    }
+}
+
 CIRCUIT_TEST("creeper countdown survives hot recovery and starts over only on a true unload") {
     for (auto game : games) {
         Field field(game);
@@ -2540,6 +2562,35 @@ CIRCUIT_TEST("iron golem repair uses one ingot in survival and never heals beyon
     }
 }
 
+CIRCUIT_TEST("piglin pickup reserves an item identity only for a displaced offhand") {
+    for (auto game : games) for (bool occupied : {false, true}) for (bool space : {false, true}) {
+        Field field(game);
+        auto state = field.step({SetGameRule{"mobGriefing", 1}});
+        const ItemStack sword{items::golden_sword, 1}, gold{items::gold_ingot, 1};
+        auto& p = ground_actor(state, EntityKind::piglin).mob().edit_equipped().profile;
+        p.pickup = true;
+        if (occupied) p.gear[1] = sword;
+        auto& pile = Field::add(state);
+        pile.set_kind(EntityKind::item);
+        pile.item().stack = {items::gold_ingot, 2};
+        if (!space) state.next_entity_id = UINT64_MAX;
+        field.open(state);
+        const auto after = field.step();
+        const auto& actors = after.overworld().entities;
+        const auto& gear = actors.front().mob().equipped();
+        const bool taken = !occupied || space;
+        require(gear.admire == (taken ? 120 : 0) && gear.profile.gear[1] == (taken ? gold : sword) &&
+                actors.at(1).item().stack.count == (taken ? 1 : 2), "one ingot moves or both stacks stay put");
+        require(of_kind(field.strict->events(), TraceKind::mob_collect).size() == unsigned(taken),
+                "only a committed pickup has a receipt");
+        if (occupied && space)
+            require(actors.size() == 3 && actors.back().item().stack == sword &&
+                    actors.back().item_thrower() == actors.front().uuid, "the previous item falls once");
+        else require(actors.size() == 2, "no new item");
+        field.open(after);
+    }
+}
+
 CIRCUIT_TEST("ground mob deaths need birth capacity only when loot or player credit creates a drop") {
     for (auto game : games) for (bool credit : {false, true}) for (bool space : {false, true}) {
         Field field(game);
@@ -3037,6 +3088,55 @@ CIRCUIT_TEST("an armed zombie applies its enchantments before difficulty and can
         require(of_kind(field.strict->events(), TraceKind::player_thorns).size() == unsigned(armor) &&
                 (mob.undead().health < 20) == armor && mob.undead().loadout.get().equipment[0].damage == 0,
                 "a reflected wound does not recurse through an enchanted weapon");
+    }
+}
+
+CIRCUIT_TEST("a lethal Thorns reply prevents a second swing at a nearby golem in the same turn") {
+    for (auto game : games) for (auto kind : {EntityKind::zombie, EntityKind::spider, EntityKind::zoglin}) {
+        Field field(game);
+        auto bytes = std::vector{std::byte{1}, std::byte{1}, std::byte{3}};
+        if (field.bundle.protocol == 769) bytes.push_back(std::byte{1});
+        const auto patch = ComponentPatch::make(field.bundle.protocol, {{10, bytes}}, {}, {});
+        auto data = std::make_shared<GameData>();
+        data->enchantments_of = [patch](const ComponentPatch& actual, bool stored) {
+            std::vector<std::pair<std::uint32_t, std::int32_t>> values;
+            if (!stored && actual == patch) values.emplace_back(1, 3);
+            return values;
+        };
+        using namespace enchantments;
+        auto& gear = data->enchantment_effects[1];
+        gear.slots = slot_bit(equipment::Slot::chest);
+        EntityEffect thorns;
+        thorns.kind = EntityEffect::Kind::damage;
+        thorns.damage_type = "minecraft:thorns";
+        thorns.a.a = thorns.b.a = 3.f;
+        gear.post_attack.push_back({Party::victim, Party::attacker, {thorns}, {}});
+        field.options.data = data;
+        field.open(field.strict->dump());
+        auto state = field.step({SetDayTime{18000}, PlayerPresence{player, feet}, PlayerMode{player, 0},
+                                 place({56, 63, 8}, blocks::stone()), place({56, 63, 9}, blocks::stone())});
+        state.players.front().slots.at(6) = {items::iron_chestplate, 1, 0, patch};
+        auto& source = Field::add(state, {feet.x, feet.y, feet.z + 1.13});
+        source.set_kind(kind);
+        source.on_ground = true;
+        source.tick_count = 3; // The spider's next turn is a search turn.
+        const auto prepare = [](auto& mob) {
+            mob.health = 1.f;
+            mob.activity.target = player;
+        };
+        if (source.undead_family()) prepare(source.undead());
+        else prepare(source.hostile_mob());
+        ground_actor(state, EntityKind::iron_golem, {feet.x, feet.y, feet.z + 2.4}).mob().no_ai = true;
+        field.open(state);
+        const auto after = field.step();
+        const auto& corpse = after.overworld().entities.front();
+        const auto& activity = corpse.undead_family() ? corpse.undead().activity : corpse.hostile_mob().activity;
+        require(of_kind(field.strict->events(), TraceKind::player_thorns).size() == 1 &&
+                !(corpse.undead_family() ? corpse.undead().health : corpse.hostile_mob().health), "lethal reply");
+        require(!activity.hunting() && !activity.attack_delay &&
+                (!corpse.uses_mob_payload() || corpse.mob().victim == circuit::entity::Uuid{}) &&
+                after.overworld().entities.at(1).mob().health == 100.f, "no further target or blow");
+        field.open(after);
     }
 }
 
