@@ -1,0 +1,1250 @@
+# commands/talk_attributes, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# scene
+~ tp @s 0 -60 0
+~ summon cow 4 -60 4 {NoAI:1b,Silent:1b,Tags:["cow"]}
+~ summon zombie 6 -60 4 {NoAI:1b,Silent:1b,Tags:["zombie"]}
+~ summon armor_stand 8 -60 4 {NoGravity:1b,Tags:["stand"]}
+~ summon item 10 -60 4 {Item:{id:"stick",count:1},Age:-32768,PickupDelay:32767,Tags:["item"]}
+~ summon oak_boat 12 -60 4 {Tags:["boat"]}
+# self max_health
+> attribute @s max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health get 10
+= 1 200
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health base get
+= 1 20
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health base get 2.5
+= 1 50
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.5d}]}
+> attribute @s max_health base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.5d}]}
+> attribute @s max_health base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.5d}]}
+> attribute @s max_health modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}],text:""}
+> attribute @s max_health modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":10.6875d}]}
+> attribute @s max_health modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
+> attribute @s max_health modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{"":"alice"},{"":0.5d}]}
+> attribute @s max_health modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":"ev:none"}]}],text:""}
+> attribute @s max_health modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":"ev:x"}]}],text:""}
+> data get entity @s attributes
+= 1 5
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:block_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:entity_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"3.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.10000000149011612"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:waypoint_transmit_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"6.0E7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @s max_health modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+# self scale
+> attribute @s scale get
+= 1 1
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+> attribute @s scale get 10
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+> attribute @s scale base get
+= 1 1
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+> attribute @s scale base get 2.5
+= 1 2
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+> attribute @s scale base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":7.5d}]}
+> attribute @s scale base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":7.5d}]}
+> attribute @s scale base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":7.5d}]}
+> attribute @s scale modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.scale"},{"":"alice"}]}
+> attribute @s scale modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.scale"},{"":"alice"}]}],text:""}
+> attribute @s scale modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.scale"},{"":"alice"}]}
+> attribute @s scale modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.scale"},{"":"alice"}]}
+> attribute @s scale get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":10.6875d}]}
+> attribute @s scale modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.scale"},{"":"alice"},{"":2d}]}
+> attribute @s scale modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.scale"},{"":"alice"},{"":0.5d}]}
+> attribute @s scale modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":"ev:none"}]}],text:""}
+> attribute @s scale modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.scale"},{"":"alice"}]}
+> attribute @s scale modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":"ev:x"}]}],text:""}
+> data get entity @s attributes
+= 1 6
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"20.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:block_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:entity_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"3.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:scale"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.10000000149011612"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:waypoint_transmit_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"6.0E7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @s scale modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.scale"},{"":"alice"}]}
+> attribute @s scale modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.scale"},{"":"alice"}]}
+> attribute @s scale base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+> attribute @s scale base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+> attribute @s scale get
+= 1 1
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+# self armor
+> attribute @s armor get
+= 1 0
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+> attribute @s armor get 10
+= 1 0
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+> attribute @s armor base get
+= 1 0
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+> attribute @s armor base get 2.5
+= 1 0
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+> attribute @s armor base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":7.5d}]}
+> attribute @s armor base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":7.5d}]}
+> attribute @s armor base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":7.5d}]}
+> attribute @s armor modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.armor"},{"":"alice"}]}
+> attribute @s armor modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.armor"},{"":"alice"}]}],text:""}
+> attribute @s armor modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.armor"},{"":"alice"}]}
+> attribute @s armor modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.armor"},{"":"alice"}]}
+> attribute @s armor get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":10.6875d}]}
+> attribute @s armor modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.armor"},{"":"alice"},{"":2d}]}
+> attribute @s armor modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.armor"},{"":"alice"},{"":0.5d}]}
+> attribute @s armor modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":"ev:none"}]}],text:""}
+> attribute @s armor modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.armor"},{"":"alice"}]}
+> attribute @s armor modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":"ev:x"}]}],text:""}
+> data get entity @s attributes
+= 1 7
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"20.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:armor"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:block_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:entity_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"3.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:scale"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"1.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.10000000149011612"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:waypoint_transmit_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"6.0E7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @s armor modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.armor"},{"":"alice"}]}
+> attribute @s armor modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.armor"},{"":"alice"}]}
+> attribute @s armor base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+> attribute @s armor base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+> attribute @s armor get
+= 1 0
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.armor"},{"":"alice"},{"":0d}]}
+# self flying_speed
+> attribute @s flying_speed get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed get 10
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> data get entity @s attributes
+= 1 7
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"20.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:armor"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:block_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:entity_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"3.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:scale"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"1.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.10000000149011612"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:waypoint_transmit_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"6.0E7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @s flying_speed modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+> attribute @s flying_speed get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+# self camera_distance
+> attribute @s camera_distance get
+= 1 4
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+> attribute @s camera_distance get 10
+= 1 40
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+> attribute @s camera_distance base get
+= 1 4
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+> attribute @s camera_distance base get 2.5
+= 1 10
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+> attribute @s camera_distance base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":7.5d}]}
+> attribute @s camera_distance base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":7.5d}]}
+> attribute @s camera_distance base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":7.5d}]}
+> attribute @s camera_distance modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}
+> attribute @s camera_distance modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}],text:""}
+> attribute @s camera_distance modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}
+> attribute @s camera_distance modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}
+> attribute @s camera_distance get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":10.6875d}]}
+> attribute @s camera_distance modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.camera_distance"},{"":"alice"},{"":2d}]}
+> attribute @s camera_distance modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.camera_distance"},{"":"alice"},{"":0.5d}]}
+> attribute @s camera_distance modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":"ev:none"}]}],text:""}
+> attribute @s camera_distance modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}
+> attribute @s camera_distance modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":"ev:x"}]}],text:""}
+> data get entity @s attributes
+= 1 8
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"20.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:camera_distance"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:armor"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:block_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:entity_interaction_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"3.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:scale"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"1.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.10000000149011612"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:waypoint_transmit_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"6.0E7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @s camera_distance modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}
+> attribute @s camera_distance modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.camera_distance"},{"":"alice"}]}
+> attribute @s camera_distance base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+> attribute @s camera_distance base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+> attribute @s camera_distance get
+= 1 4
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.camera_distance"},{"":"alice"},{"":4d}]}
+# cow max_health
+> attribute @e[tag=cow,limit=1] max_health get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] max_health get 10
+= 1 100
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] max_health base get
+= 1 10
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] max_health base get 2.5
+= 1 25
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] max_health base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":7.5d}]}
+> attribute @e[tag=cow,limit=1] max_health base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":7.5d}]}
+> attribute @e[tag=cow,limit=1] max_health base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":7.5d}]}
+> attribute @e[tag=cow,limit=1] max_health modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] max_health modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}],text:""}
+> attribute @e[tag=cow,limit=1] max_health modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] max_health modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] max_health get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10.6875d}]}
+> attribute @e[tag=cow,limit=1] max_health modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":2d}]}
+> attribute @e[tag=cow,limit=1] max_health modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":0.5d}]}
+> attribute @e[tag=cow,limit=1] max_health modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":"ev:none"}]}],text:""}
+> attribute @e[tag=cow,limit=1] max_health modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] max_health modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":"ev:x"}]}],text:""}
+> data get entity @e[tag=cow,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.20000000298023224"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @e[tag=cow,limit=1] max_health modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] max_health modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] max_health get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+# cow tempt_range
+> attribute @e[tag=cow,limit=1] tempt_range get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] tempt_range get 10
+= 1 100
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] tempt_range base get
+= 1 10
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] tempt_range base get 2.5
+= 1 25
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] tempt_range base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":7.5d}]}
+> attribute @e[tag=cow,limit=1] tempt_range base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":7.5d}]}
+> attribute @e[tag=cow,limit=1] tempt_range base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":7.5d}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}],text:""}
+> attribute @e[tag=cow,limit=1] tempt_range modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] tempt_range get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10.6875d}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":2d}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":0.5d}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":"ev:none"}]}],text:""}
+> attribute @e[tag=cow,limit=1] tempt_range modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":"ev:x"}]}],text:""}
+> data get entity @e[tag=cow,limit=1] attributes
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:tempt_range"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"10.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.20000000298023224"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] tempt_range modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=cow,limit=1] tempt_range base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] tempt_range base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=cow,limit=1] tempt_range get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.tempt_range"},{translate:"entity.minecraft.cow"},{"":10d}]}
+# cow attack_damage
+> attribute @e[tag=cow,limit=1] attack_damage get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage get 10
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> data get entity @e[tag=cow,limit=1] attributes
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:tempt_range"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"10.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"10.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.20000000298023224"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @e[tag=cow,limit=1] attack_damage modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=cow,limit=1] attack_damage get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+# zombie spawn_reinforcements
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements get 10
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> data get entity @e[tag=zombie,limit=1] attributes
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base reset
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements base reset
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] spawn_reinforcements get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+# zombie follow_range
+> attribute @e[tag=zombie,limit=1] follow_range get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range get 10
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> data get entity @e[tag=zombie,limit=1] attributes
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base reset
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range base reset
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute @e[tag=zombie,limit=1] follow_range get
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+# stand max_health
+> attribute @e[tag=stand,limit=1] max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+> attribute @e[tag=stand,limit=1] max_health get 10
+= 1 200
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+> attribute @e[tag=stand,limit=1] max_health base get
+= 1 20
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+> attribute @e[tag=stand,limit=1] max_health base get 2.5
+= 1 50
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+> attribute @e[tag=stand,limit=1] max_health base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":7.5d}]}
+> attribute @e[tag=stand,limit=1] max_health base set 7.5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":7.5d}]}
+> attribute @e[tag=stand,limit=1] max_health base get
+= 1 7
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":7.5d}]}
+> attribute @e[tag=stand,limit=1] max_health modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}
+> attribute @e[tag=stand,limit=1] max_health modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}],text:""}
+> attribute @e[tag=stand,limit=1] max_health modifier add y 0.5 add_multiplied_base
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}
+> attribute @e[tag=stand,limit=1] max_health modifier add ev:z -0.25 add_multiplied_total
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:z"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}
+> attribute @e[tag=stand,limit=1] max_health get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":10.6875d}]}
+> attribute @e[tag=stand,limit=1] max_health modifier value get ev:x
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":2d}]}
+> attribute @e[tag=stand,limit=1] max_health modifier value get y 100
+= 1 50
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":0.5d}]}
+> attribute @e[tag=stand,limit=1] max_health modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":"ev:none"}]}],text:""}
+> attribute @e[tag=stand,limit=1] max_health modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}
+> attribute @e[tag=stand,limit=1] max_health modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":"ev:x"}]}],text:""}
+> data get entity @e[tag=stand,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @e[tag=stand,limit=1] max_health modifier remove y
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:y"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}
+> attribute @e[tag=stand,limit=1] max_health modifier remove ev:z
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:z"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"}]}
+> attribute @e[tag=stand,limit=1] max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+> attribute @e[tag=stand,limit=1] max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+> attribute @e[tag=stand,limit=1] max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":20d}]}
+# stand follow_range
+> attribute @e[tag=stand,limit=1] follow_range get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range get 10
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> data get entity @e[tag=stand,limit=1] attributes
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"20.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
+> attribute @e[tag=stand,limit=1] follow_range modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+> attribute @e[tag=stand,limit=1] follow_range get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
+# item max_health
+> attribute @e[tag=item,limit=1] max_health get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health get 10
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> data get entity @e[tag=item,limit=1] attributes
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["attributes"]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+> attribute @e[tag=item,limit=1] max_health get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"item.minecraft.stick"}]}],text:""}
+# boat scale
+> attribute @e[tag=boat,limit=1] scale get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale get 10
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base get 2.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base set 7.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier add ev:x 2 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier add ev:x 3 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier add y 0.5 add_multiplied_base
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier add ev:z -0.25 add_multiplied_total
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier value get y 100
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier value get ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> data get entity @e[tag=boat,limit=1] attributes
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["attributes"]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier remove y
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale modifier remove ev:z
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale base reset
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+> attribute @e[tag=boat,limit=1] scale get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.entity",with:[{translate:"entity.minecraft.oak_boat"}]}],text:""}
+# limits
+> attribute @s max_health base set 1000000
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":1000000d}]}
+> attribute @s max_health get
+= 1 1024
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":1024d}]}
+> attribute @s max_health base get
+= 1 1000000
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":1000000d}]}
+> attribute @s max_health base set -5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":-5d}]}
+> attribute @s max_health get
+= 1 1
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":1d}]}
+> data get entity @s Health
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{color:"gold",text:"1.0"},{color:"red",text:"f"}],text:""}]}
+> attribute @s max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health modifier add ev:x 1e10 add_value
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add ev:x 1e10 add_value"},color:"gray",extra:[{"":"..."},{"":"add ev:x 1"},{color:"red",text:"e10 add_value",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add ev:x 10000000000 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health get
+= 1 1024
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":1024d}]}
+> attribute @s max_health modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s scale base set 1e2
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s scale base set 1e2"},color:"gray",extra:[{"":"..."},{"":"base set 1"},{color:"red",text:"e2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s scale base set .5
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":0.5d}]}
+> attribute @s scale base set 5.
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":5d}]}
+> attribute @s scale base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.scale"},{"":"alice"},{"":1d}]}
+# speech
+> attribute @s
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s"},color:"gray",extra:[{"":"..."},{"":"tribute @s"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health"},color:"gray",extra:[{"":"..."},{"":"max_health"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base"},color:"gray",extra:[{"":"..."},{"":"ealth base"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base set
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base set"},color:"gray",extra:[{"":"..."},{"":"h base set"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base set x
+= -
+< {color:"red",extra:[{translate:"parsing.double.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base set x"},color:"gray",extra:[{"":"..."},{"":" base set "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base set 5 6
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base set 5 6"},color:"gray",extra:[{"":"..."},{"":"ase set 5 "},{color:"red",text:"6",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base reset 1
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base reset 1"},color:"gray",extra:[{"":"..."},{"":"ase reset "},{color:"red",text:"1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base put
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base put"},color:"gray",extra:[{"":"..."},{"":"alth base "},{color:"red",text:"put",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier"},color:"gray",extra:[{"":"..."},{"":"h modifier"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add"},color:"gray",extra:[{"":"..."},{"":"difier add"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add ev:x
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add ev:x"},color:"gray",extra:[{"":"..."},{"":"r add ev:x"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add ev:x 1
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add ev:x 1"},color:"gray",extra:[{"":"..."},{"":"add ev:x 1"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add ev:x 1 add
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add ev:x 1 add"},color:"gray",extra:[{"":"..."},{"":"dd ev:x 1 "},{color:"red",text:"add",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add Ev:x 1 add_value
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add Ev:x 1 add_value"},color:"gray",extra:[{"":"..."},{"":"ifier add "},{color:"red",text:"Ev:x 1 add_value",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add ev:x x add_value
+= -
+< {color:"red",extra:[{translate:"parsing.double.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add ev:x x add_value"},color:"gray",extra:[{"":"..."},{"":" add ev:x "},{color:"red",text:"x add_value",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier add ev:x 1 add_value 3
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier add ev:x 1 add_value 3"},color:"gray",extra:[{"":"..."},{"":"add_value "},{color:"red",text:"3",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier remove
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier remove"},color:"gray",extra:[{"":"..."},{"":"ier remove"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier remove Ev:X
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier remove Ev:X"},color:"gray",extra:[{"":"..."},{"":"er remove "},{color:"red",text:"Ev:X",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health modifier remove ev:x 1
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health modifier remove ev:x 1"},color:"gray",extra:[{"":"..."},{"":"move ev:x "},{color:"red",text:"1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s no_such base set 1
+= -
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:no_such","minecraft:attribute"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s no_such base set 1"},color:"gray",extra:[{"":"..."},{"":"@s no_such"},{color:"red",text:" base set 1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s generic.max_health base set 1
+= -
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:generic.max_health","minecraft:attribute"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s generic.max_health base set 1"},color:"gray",extra:[{"":"..."},{"":"max_health"},{color:"red",text:" base set 1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @e max_health base set 1
+= -
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @e max_health base set 1"},color:"gray",extra:[{color:"red",text:"execute store result score r zR store success score s zS run attribute @e max_health base set 1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @a[name=nobody,limit=1] max_health base set 1
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> attribute nobody max_health base set 1
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+# vanilla modifiers
+~ effect give @s speed 600 1
+~ item replace entity @s weapon.mainhand with iron_sword
+> attribute @s movement_speed modifier value get effect.speed
+= 1 0
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:effect.speed"},{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.4000000059604645d}]}
+> attribute @s movement_speed modifier add effect.speed 1 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"minecraft:effect.speed"},{translate:"attribute.name.movement_speed"},{"":"alice"}]}],text:""}
+> attribute @s movement_speed modifier remove effect.speed
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:effect.speed"},{translate:"attribute.name.movement_speed"},{"":"alice"}]}
+> attribute @s movement_speed get
+= 1 0
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.10000000149011612d}]}
+> attribute @s attack_damage get
+= 1 6
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.attack_damage"},{"":"alice"},{"":6d}]}
+> attribute @s attack_damage modifier value get base_attack_damage
+= 1 5
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:base_attack_damage"},{translate:"attribute.name.attack_damage"},{"":"alice"},{"":5d}]}
+> attribute @s attack_damage modifier remove base_attack_damage
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"minecraft:base_attack_damage"},{translate:"attribute.name.attack_damage"},{"":"alice"}]}
+> attribute @s attack_damage get
+= 1 1
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.attack_damage"},{"":"alice"},{"":1d}]}
+~ effect clear @s
+~ clear @s
+# stored
+~ scoreboard objectives add n dummy
+> execute store result score @s n run attribute @s max_health base set 31
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":31d}]}
+> scoreboard players get @s n
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> execute store result score @s n run attribute @s max_health base get 3
+= 1 93
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":31d}]}
+> scoreboard players get @s n
+= 1 93
+< {translate:"commands.scoreboard.players.get.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":93},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> execute store success score @s n run attribute @s max_health modifier remove ev:none
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":"ev:none"}]}],text:""}
+> scoreboard players get @s n
+= 1 0
+< {translate:"commands.scoreboard.players.get.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> execute store result score @s n run attribute @s max_health modifier add ev:q 4 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:q"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> scoreboard players get @s n
+= 1 1
+< {translate:"commands.scoreboard.players.get.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"n"},text:"n"}]}]}
+> execute as @e[tag=cow] run attribute @s scale base set 2
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.scale"},{translate:"entity.minecraft.cow"},{"":2d}]}
+> execute as @e[tag=item] run attribute @s scale base set 2
+= 0 0
+> attribute @s max_health base reset
+= 1 1
+< {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health modifier remove ev:q
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:q"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+# an item with the id of a command
+> attribute @s max_health modifier add ev:x 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+~ item replace entity @s weapon.mainhand with iron_sword[attribute_modifiers=[{type:"max_health",id:"ev:x",amount:6,operation:"add_value",slot:"mainhand"}]]
+> attribute @s max_health modifier value get ev:x
+= 1 6
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"},{"":6d}]}
+> attribute @s max_health modifier add ev:x 1 add_value
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}],text:""}
+~ clear @s
+> attribute @s max_health modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":"ev:x"}]}],text:""}
+> attribute @s max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+~ item replace entity @s weapon.mainhand with iron_sword[attribute_modifiers=[{type:"max_health",id:"ev:x",amount:6,operation:"add_value",slot:"mainhand"}]]
+> attribute @s max_health modifier remove ev:x
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health modifier add ev:x 1 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"ev:x"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+~ clear @s
+> attribute @s max_health modifier value get ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":"ev:x"}]}],text:""}
+> attribute @s max_health get
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health modifier remove ev:x
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":"ev:x"}]}],text:""}
+# an effect with the id of a command
+> attribute @s movement_speed modifier add effect.speed 1 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"minecraft:effect.speed"},{translate:"attribute.name.movement_speed"},{"":"alice"}]}
+~ effect give @s speed 600 1
+> attribute @s movement_speed modifier value get effect.speed
+= 1 0
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"minecraft:effect.speed"},{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.4000000059604645d}]}
+~ effect clear @s
+> attribute @s movement_speed modifier value get effect.speed
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":"minecraft:effect.speed"}]}],text:""}
+> attribute @s movement_speed get
+= 1 0
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.10000000149011612d}]}
