@@ -132,7 +132,6 @@ pick up part of ten
 sneak
 sprint
 throw a crafted stack
-use air on villager
 use armor_stand 2 on stone
 use brush on suspicious_sand
 use bucket on cow
@@ -162,8 +161,6 @@ one player kills another, for alice
 [progress/told]
 a challenge, unannounced
 a second join
-an award taken
-an award taken, unannounced
 an iron helmet put on
 an iron helmet put on, unannounced
 an iron ingot
@@ -177,8 +174,6 @@ everything taken again, unannounced
 everything taken, unannounced
 met after the pack returned
 met again with full hands
-one criterion taken back
-taken back
 the hand empties and fills again
 the hand empties and fills again, unannounced
 the pack leaves
