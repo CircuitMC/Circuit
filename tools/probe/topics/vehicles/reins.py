@@ -24,10 +24,11 @@ def run(context):
         stage.clear((.5, -3.5), (4.5, 1.5))
         gear, stick = MOUNTS[kind]
         s.setup("gamemode spectator bob", "tp bob 4.5 -54 1.5")
-        data = f"Tame:1b,Age:{age},Silent:1b,attributes:[{{id:movement_speed,base:0.2}},{{id:jump_strength,base:0.7}}]"
+        old = not context.version.can('happy_ghast')
+        data = f"{'Saddle:1b,' if saddled and old and stick else ''}Tame:1b,Age:{age},Silent:1b,attributes:[{{id:movement_speed,base:0.2}},{{id:jump_strength,base:0.7}}]"
         mount = stage.summon(kind, .5, -60, .5, data)
-        if gear and saddled:
-            s.setup(f"item replace entity {mount} {'saddle' if context.version.can('happy_ghast') else 'horse.saddle'} with {gear}")
+        if gear and saddled and not (old and stick):
+            s.setup(f"item replace entity {mount} {'horse.saddle' if old else 'saddle'} with {gear}")
         if stick and lure:
             stage.hold("alice", stick)
         s.step(2)

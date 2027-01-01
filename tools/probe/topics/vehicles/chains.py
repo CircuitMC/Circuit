@@ -40,9 +40,8 @@ def run(context):
         """Level sides along x = 4 and x = 16, a hill of two blocks on the north side, a valley floor on the south."""
         a, b, n, f = 4, 20, 4, 14
         y = Y
-        s.setup(f"fill 8 {y} {n} 16 {y} {n} stone", f"fill 9 {y + 1} {n} 15 {y + 1} {n} stone",
+        s.setup(f"fill 9 {y} {n} 15 {y} {n} stone", f"fill 10 {y + 1} {n} 14 {y + 1} {n} stone",
                 f"fill {a + 1} {y} {n} 7 {y} {n} rail[shape=east_west]", f"setblock 8 {y} {n} rail[shape=ascending_east]",
-                f"setblock 9 {y} {n} stone", f"setblock 8 {y} {n} rail[shape=ascending_east]",
                 f"setblock 9 {y + 1} {n} rail[shape=ascending_east]", f"fill 10 {y + 2} {n} 14 {y + 2} {n} rail[shape=east_west]",
                 f"setblock 15 {y + 1} {n} rail[shape=ascending_west]", f"setblock 16 {y} {n} rail[shape=ascending_west]",
                 f"fill 17 {y} {n} {b - 1} {y} {n} rail[shape=east_west]",
@@ -73,11 +72,10 @@ def run(context):
         clear()
         rail = {"plain": "rail[shape=%s]", "powered": "powered_rail[shape=%s,powered=true]", "braking": "powered_rail[shape=%s,powered=false]",
                 "activator": "activator_rail[shape=%s,powered=true]", "detector": "detector_rail[shape=%s]"}[powered]
-        for i in range(5):
-            x = 8 + i
-            s.setup(f"fill {x} {Y - 1} 8 {x} {Y + i - 1} 8 {'redstone_block' if powered in ('powered', 'activator') else 'stone'}",
-                    f"setblock {x} {Y + i} 8 {rail % 'ascending_east'}")
-        s.setup(f"fill 13 {Y - 1} 8 16 {Y + 4} 8 stone", f"fill 13 {Y + 5} 8 16 {Y + 5} 8 rail[shape=east_west]",
+        floor = "redstone_block" if powered in ("powered", "activator") else "andesite"
+        s.setup(*(f"fill {8 + i} {Y - 1} 8 {8 + i} {Y + i - 1} 8 {floor}" for i in range(5)), f"fill 13 {Y} 8 16 {Y + 4} 8 stone",
+                *(f"setblock {8 + i} {Y + i} 8 {rail % 'ascending_east'}" for i in range(5)),
+                f"fill 13 {Y + 5} 8 16 {Y + 5} 8 rail[shape=east_west]",
                 f"fill 3 {Y} 8 7 {Y} 8 rail[shape=east_west]")
         for i in range(2):
             more = ",Fuel:400s,PushX:1d,PushZ:0d" if kind == "furnace_minecart" else ",Items:[{Slot:0b,id:stone,count:3}]" if kind == "hopper_minecart" else ""
@@ -91,9 +89,10 @@ def run(context):
 
     def freight():
         clear()
-        s.setup(f"fill 3 {Y + 1} 8 14 {Y + 1} 8 rail[shape=east_west]", f"fill 3 {Y} 8 14 {Y} 8 stone", f"setblock 6 {Y} 8 hopper",
+        s.setup(f"fill 3 {Y} 8 14 {Y} 8 stone", f"setblock 6 {Y} 8 hopper",
                 f"setblock 8 {Y + 2} 8 chest{{Items:[{{Slot:0b,id:dirt,count:20}}]}}", f"setblock 15 {Y + 1} 8 stone", f"setblock 10 {Y} 8 hopper",
-                f"setblock 12 {Y + 1} 8 activator_rail[shape=east_west]", f"setblock 12 {Y} 8 redstone_block",
+                f"setblock 12 {Y} 8 redstone_block", f"fill 3 {Y + 1} 8 11 {Y + 1} 8 rail[shape=east_west]",
+                f"setblock 12 {Y + 1} 8 activator_rail[shape=east_west]", f"fill 13 {Y + 1} 8 14 {Y + 1} 8 rail[shape=east_west]",
                 f"summon hopper_minecart 4.5 {Y + 1.0625} 8.5 {{Tags:[probe,n0],Motion:[.2d,0d,0d],Items:[{{Slot:0b,id:stone,count:9}}]}}",
                 f"summon hopper_minecart 3.4 {Y + 1.0625} 8.5 {{Tags:[probe,n1],Motion:[.2d,0d,0d]}}",
                 f"summon item 9.5 {Y + 1.1} 8.5 {{Item:{{id:sand,count:5}},PickupDelay:0s}}")
@@ -115,11 +114,11 @@ def run(context):
     def stream(which):
         clear()
         if which == "along":
-            s.setup(f"fill 2 {Y} 7 14 {Y + 1} 9 glass", f"fill 3 {Y} 8 13 {Y + 1} 8 air", f"setblock 3 {Y} 8 water")
+            s.setup(f"fill 2 {Y} 6 14 {Y + 1} 10 glass", f"fill 3 {Y} 7 13 {Y + 1} 9 air", f"fill 3 {Y} 7 3 {Y} 9 water")
         elif which == "across":
             s.setup(f"fill 2 {Y} 2 14 {Y + 1} 14 glass", f"fill 3 {Y} 3 13 {Y + 1} 13 air", f"fill 3 {Y} 3 13 {Y} 3 water")
         else:
-            s.setup(f"fill 2 {Y} 7 14 {Y + 6} 9 glass", f"fill 3 {Y + 4} 8 6 {Y + 5} 8 air", f"fill 7 {Y} 8 13 {Y + 5} 8 air", f"setblock 3 {Y + 4} 8 water")
+            s.setup(f"fill 2 {Y} 6 14 {Y + 6} 10 glass", f"fill 3 {Y + 4} 7 6 {Y + 5} 9 air", f"fill 7 {Y} 7 13 {Y + 5} 9 air", f"fill 3 {Y + 4} 7 3 {Y + 4} 9 water")
         s.step(80)
         at = {"along": (4.5, Y + .6, 8.5), "across": (8.5, Y + .6, 5.5), "down": (4.5, Y + 4.6, 8.5)}[which]
         s.setup(f"summon oak_boat {at[0]} {at[1]} {at[2]} {{Tags:[probe,hull],Rotation:[30f,0f]}}")
