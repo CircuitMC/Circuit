@@ -1304,8 +1304,9 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 args = args.subspan(3);
             } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
-                // A line of a pack may ask for a function that does not exist.
-                const bool named = id || ((expanded || !error) && function_name(args[2].substr(args[2].starts_with('#') ? 1 : 0)));
+                // A line may ask for a function that does not exist.
+                const bool named = id || ((expanded || spoken || !error) && function_name(args[2].substr(args[2].starts_with('#') ? 1 : 0)));
+                if (current && named && spoken && error && args.size() == 3) error->failure = CommandFailure{"command.unknown.command", {}, text.size()};
                 if (!current || !named || args.size() == 3)
                     return std::unexpected("expected a known v15 function and a following modifier or run");
                 condition.target = FunctionTest{id.value_or(ids.size())};
@@ -1810,16 +1811,16 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         const auto id = function_id(args[1], ids);
         // In talk_packs a missing function fails at execution, so both
         // stores receive zero.
-        if (!id && spoken && args.size() == 2 && bundle.rules && bundle.rules->id == portal_rules) {
-            if (auto name = function_name(args[1])) {
-                step.action = CommandFailure{"arguments.function.unknown", {*name}};
-                return step;
-            }
+        std::optional<CommandFailure> missing;
+        if (!id && spoken && bundle.rules && bundle.rules->id == portal_rules) {
+            const bool tag = args[1].starts_with('#');
+            if (auto name = function_name(args[1].substr(tag)))
+                missing = CommandFailure{tag ? "commands.function.scheduled.no_functions" : "arguments.function.unknown", {*name}};
         }
         // A line of a pack may call a function that does not exist. Only the
         // call fails (tests/fixtures/commands/talk_joined-*.txt).
         const bool later = expanded || (!error && bundle.rules && bundle.rules->id == portal_rules);
-        if (!id && (!later || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
+        if (!id && !missing && (!later || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
             return std::unexpected("references an unknown function");
         step.action = id.value_or(ids.size());
         if (args.size() > 2) {
@@ -1837,6 +1838,10 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                     return std::unexpected("expected a compound argument");
                 step.arguments = std::make_shared<CallInput>(std::move(*literal));
             }
+        }
+        if (missing) {
+            step.arguments.reset();
+            step.action = std::move(*missing);
         }
     } else if (args.front() == "team") {
         auto team = parse_team(args, bundle);
@@ -4335,7 +4340,7 @@ struct Plan {
     // Returns, missing functions and empty tags take nothing from the chain.
     bool costs_nothing(const Step& step) const {
         if (std::holds_alternative<LiteralReturn>(step.action)) return true;
-        if (const auto* failure = std::get_if<CommandFailure>(&step.action)) return failure->key == "arguments.function.unknown";
+        if (const auto* failure = std::get_if<CommandFailure>(&step.action)) return failure->key.starts_with("arguments.function.") || failure->key.starts_with("commands.function.");
         const auto* call = std::get_if<std::size_t>(&step.action);
         if (!call) return false;
         return *call >= programs.size() || !programs[*call].error.empty() || (programs[*call].tag && programs[*call].steps.empty());
@@ -4906,7 +4911,7 @@ struct Plan {
         if (!program.tag) {
             if (auto ok = member(program); !ok) return std::unexpected(ok.error());
         } else {
-            if (program.steps.empty()) return FunctionExit{false, 0};
+            if (program.steps.empty()) return FunctionExit{false, 0, 0, true};
             if (visible)
                 for (const auto& step : program.steps)
                     report.scheduled.push_back(programs[std::get<std::size_t>(step.action)].name);
@@ -6035,7 +6040,7 @@ struct Plan {
         if (auto* tags = std::get_if<EditTags>(&op)) tags->targets = all(groups.front());
         else if (const auto* run = std::get_if<ScheduleFunction>(&op)) {
             const auto id = ids.find(run->id);
-            if (!run->tag && id == ids.end()) failure = CommandFailure{"arguments.function.unknown", {run->id}};
+            if (!run->tag && (id == ids.end() || programs[id->second].forbidden)) failure = CommandFailure{"arguments.function.unknown", {run->id}};
             else if (!run->tag && programs[id->second].macro) failure = CommandFailure{"commands.schedule.macro"};
             else if (!run->delay) failure = CommandFailure{"commands.schedule.same_tick"};
         } else if (auto* ride = std::get_if<RideAction>(&op)) {
@@ -6856,14 +6861,14 @@ std::expected<CommandReport, std::string> Functions::execute(
     if (const auto* call = std::get_if<std::size_t>(&root->action); call && !source.scripted) {
         if (*call >= index.programs.size()) return std::unexpected("Invalid command (references an unknown function).");
         const auto& program = index.programs[*call];
-        if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
+        if (!program.error.empty() && !(source.spoken && program.forbidden))
             return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
     }
     for (const auto& modifier : root->modifiers) {
         const auto* test = function_test(modifier);
-        if (!test || source.scripted) continue;
+        if (!test || source.scripted || test->id >= index.programs.size()) continue;
         const auto& program = index.programs[test->id];
-        if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
+        if (!program.error.empty() && !(source.spoken && program.forbidden)) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
     }
     return run({root, words.back()}, source, queue);
 }
