@@ -1062,7 +1062,9 @@ private:
     bool difficulty_locked_{config_.difficulty_locked};
     struct Carried {
         EntityView::Target vehicle;
-        bool turned{};
+        // Where the command says it looks. A cart forgets the pitch in the
+        // same tick, and its riders hear it all the same (vehicles/told).
+        std::optional<contracts::MoveActors::Look> look{};
     };
     std::vector<Carried> carried_;
     contracts::CommandQueue& commands_;

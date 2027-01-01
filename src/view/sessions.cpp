@@ -996,10 +996,10 @@ void Sessions::carry_riders(const runtime::Engine& engine, net::Outbox& out) {
             // Without an angle in the command the client keeps its own.
             constexpr std::uint32_t own_angles = 24;
             const auto& avatar = *inventory->avatar;
-            out.send(id, wire_.player_position(++c.teleport, shown_seat(*body, p.position, p.key()), move.turned ? avatar.yaw : 0.f,
-                                               move.turned ? avatar.pitch : 0.f, move.turned ? 0 : own_angles));
-            const bool steers = body->kind == gameplay::EntityKind::boat && !move.turned;
-            const auto [yaw, pitch] = steers ? std::pair{0.f, 0.f} : vehicle_angles(*body);
+            out.send(id, wire_.player_position(++c.teleport, shown_seat(*body, p.position, p.key()), move.look ? avatar.yaw : 0.f,
+                                               move.look ? avatar.pitch : 0.f, move.look ? 0 : own_angles));
+            const bool steers = body->kind == gameplay::EntityKind::boat && !move.look;
+            const auto [yaw, pitch] = steers ? std::pair{0.f, 0.f} : move.look ? std::pair{move.look->yaw, move.look->pitch} : vehicle_angles(*body);
             out.send(id, wire_.teleport_entity(*number, body->position, {body->velocity.x, 0, body->velocity.z}, yaw, pitch,
                                                steers ? own_angles : 0, body->on_ground));
         }
