@@ -17,6 +17,9 @@ using protocol::nbt::TagType;
 
 // Protocol 772 takes SNBT. Normalize the literal subset to JSON, keeping
 // whitespace inside quotes and leaving string escape validation to Json.
+// A command block holds 32,500 characters, a line of a function more.
+constexpr std::size_t max_component = std::size_t{1} << 16;
+
 std::optional<std::string> literal_json(std::string_view text) {
     std::string result;
     char quote{};
@@ -47,8 +50,12 @@ std::optional<std::string> literal_json(std::string_view text) {
                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.+-"));
             if (token.empty()) return {};
             if (token == "1b" || token == "0b") result += token == "1b" ? "true" : "false";
-            else if (token == "true" || token == "false" || std::string_view("+-.0123456789").contains(c))
-                result += token;
+            else if (token == "true" || token == "false" || std::string_view("+-.0123456789").contains(c)) {
+                // The suffix of a number only tells its type.
+                const bool typed = token.size() > 1 && std::string_view("bBsSlLfFdD").contains(token.back()) &&
+                                   std::string_view(".0123456789").contains(token[token.size() - 2]);
+                result += token.substr(0, token.size() - typed);
+            }
             else {
                 result += '"';
                 result += token;
@@ -236,14 +243,13 @@ std::string component_input(const Json& value, std::string_view input, bool mode
     return result;
 }
 
-CommandError invalid_literal(const Json& value, std::string_view input, std::size_t start, bool modern) {
+CommandError invalid_literal(const Json& value, std::string_view input, std::size_t start, bool modern, const server::text::Fault& fault) {
     const auto cursor = modern ? start : start + input.size();
-    if (const auto* color = value.string("color"); color && !color_name(*color))
-        return component_failure(cursor, "Invalid color name: " + *color);
-    if (value.kind() == Json::Kind::array || value.find("text"))
+    if (!fault.style.empty()) return component_failure(cursor, fault.style);
+    if (value.kind() == Json::Kind::array || value.string("text"))
         return {command_feedback::translated("argument.component.invalid"), cursor};
     const auto raw = component_input(value, input, modern);
-    const auto last = value.kind() == Json::Kind::object ? "No matching codec found" :
+    const auto last = !fault.content.empty() ? fault.content : value.kind() == Json::Kind::object ? "No matching codec found" :
                       (modern ? "Not a map: " : "Not a JSON object: ") + raw;
     const auto first = modern ? "Not a string" : "Not a string: " + raw;
     const auto second = (modern ? "Not a list: " : "Not a json array: ") + raw;
@@ -258,7 +264,7 @@ title_update(const server::Wire& wire, std::string_view payload, std::size_t off
     const auto syntax = [](std::string key, std::size_t cursor) {
         return std::unexpected(CommandError{translated(std::move(key)), cursor});
     };
-    if (payload.size() > 1024 || offset > 1024 - payload.size()) return syntax("command.unknown.argument", 0);
+    if (payload.size() > max_component || offset > max_component - payload.size()) return syntax("command.unknown.argument", 0);
     const auto split = payload.find(' ');
     const auto verb = payload.substr(0, split);
     const auto end = offset + payload.size();
@@ -310,7 +316,7 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
     const auto syntax = [](std::string key, std::size_t at) {
         return std::unexpected(CommandError{translated(std::move(key)), at});
     };
-    if (args.size() > 1024 || cursor > 1024 - args.size()) return syntax("command.unknown.argument", 0);
+    if (args.size() > max_component || cursor > max_component - args.size()) return syntax("command.unknown.argument", 0);
     if (args.empty()) return syntax("command.unknown.command", cursor);
     std::optional<std::string> normalized;
     if (modern) normalized = literal_json(args);
@@ -320,8 +326,9 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
             auto component = literal(*parsed);
             // The plain form keeps the member order of its recordings.
             // Everything it leaves out needs the complete reader.
+            server::text::Fault fault;
             if (const auto* tables = protocol::ContentTables::for_protocol(modern ? 772 : 769)) {
-                if (auto whole = server::text::read(*parsed, *tables)) {
+                if (auto whole = server::text::read(*parsed, *tables, &fault)) {
                     if (server::text::dynamic(*whole)) {
                         if (!resolve) return syntax("argument.component.invalid", cursor);
                         return (*resolve)(*whole);
@@ -330,7 +337,7 @@ command_component(std::string_view args, std::size_t cursor, bool modern, const 
                         component = std::move(whole);
                 }
             }
-            if (!component) return std::unexpected(invalid_literal(*parsed, args, cursor, modern));
+            if (!component) return std::unexpected(invalid_literal(*parsed, args, cursor, modern, fault));
             return std::move(*component);
         }
     }

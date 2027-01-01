@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "key": {"a": "minecraft:apple"}, "pattern": ["aa"], "result": {"id": "minecraft:diamond", "count": 5, "components": {"minecraft:custom_name": "x", "minecraft:lore": ["a"], "minecraft:max_stack_size": 16}}, "group": "g", "category": "equipment", "show_notification": false}

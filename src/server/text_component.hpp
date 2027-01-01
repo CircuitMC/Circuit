@@ -19,9 +19,14 @@ namespace circuit::server::text {
 using protocol::nbt::Tag;
 
 // Check one parsed argument and give it its network form. Selectors, scores
-// and data paths keep their fields until resolve() replaces them. Events that
-// show items or entities have no form here.
-[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&);
+// and data paths keep their fields until resolve() replaces them. An item that
+// an event shows may only have components that name no registry entries.
+// `fault` receives what is wrong, in the words of the official servers.
+struct Fault {
+    std::string style;   // the whole message
+    std::string content; // why no kind of text fits, unless just none does
+};
+[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&, Fault* fault = nullptr);
 // Whether a component still names something of the world.
 [[nodiscard]] bool dynamic(const Tag&);
 // Whether each receiver sees another text (a score of the holder "*").
