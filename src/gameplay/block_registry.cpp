@@ -99,12 +99,26 @@ std::optional<std::uint32_t> find_block(std::string_view release, std::string_vi
     return it->second;
 }
 
+std::optional<std::string_view> property_value(std::uint32_t state, std::string_view key) noexcept {
+    const auto block = block_of(state);
+    if (!block) return {};
+    const auto& b = data::blocks[*block];
+    auto offset = state - b.first_state;
+    for (std::size_t i = b.property_count; i-- > 0;) {
+        const auto& p = data::properties[b.first_property + i];
+        if (key == p.name) return data::values[p.first_value + offset % p.value_count];
+        offset /= p.value_count;
+    }
+    return {};
+}
+
 std::vector<Property> properties(std::uint32_t state) {
     const auto b = block_of(state);
     if (!b) return {};
     const auto& data = data::blocks[*b];
     const auto index = value_indices(data, state - data.first_state);
     std::vector<Property> out;
+    out.reserve(data.property_count);
     for (std::size_t i = 0; i < data.property_count; ++i) {
         const auto& p = data::properties[data.first_property + i];
         out.emplace_back(p.name, data::values[p.first_value + index[i]]);

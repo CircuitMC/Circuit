@@ -95,6 +95,8 @@ std::string_view game_name(std::uint32_t block) noexcept;
 std::vector<std::string_view> releases();
 // The internal block of `name` ("minecraft:oak_log" or "oak_log") in `release`.
 std::optional<std::uint32_t> find_block(std::string_view release, std::string_view name);
+// One value borrowed from the registry, without building the full list.
+std::optional<std::string_view> property_value(std::uint32_t state, std::string_view key) noexcept;
 // Every property of a state, in the registry order of its block.
 std::vector<Property> properties(std::uint32_t state);
 // "minecraft:name[key=value,...]" with every property, in key order.

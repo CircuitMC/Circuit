@@ -78,9 +78,8 @@ std::string_view block_name(BlockState block) {
 }
 
 int digit(BlockState state, std::string_view property) {
-    for (const auto& [key, value] : registry::properties(state.registry_state()))
-        if (key == property && value.size() == 1) return value[0] - '0';
-    return 0;
+    const auto value = registry::property_value(state.registry_state(), property);
+    return value && value->size() == 1 ? value->front() - '0' : 0;
 }
 
 BlockState layer(std::string_view release, std::string_view name, std::string_view key, int count) {

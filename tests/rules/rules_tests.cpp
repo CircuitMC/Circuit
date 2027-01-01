@@ -121,6 +121,17 @@ int main() {
         require(blocks::repeater(D::west, 3).delay() == 3 && blocks::wire(9).level() == 9, "accessors");
     });
 
+    suite.run("single block property reads agree with every complete registry state", [] {
+        namespace registry = circuit::gameplay::registry;
+        for (std::uint32_t state = 1; state <= registry::state_count(); ++state) {
+            for (const auto& [key, value] : registry::properties(state))
+                require(registry::property_value(state, key) == value, "same value at every property offset");
+            require(!registry::property_value(state, ""), "missing property");
+        }
+        require(!registry::property_value(0, "lit") &&
+                !registry::property_value(registry::state_count() + 1, "lit"), "outside the registry");
+    });
+
     suite.run("what is looked up by state agrees with the registry's text", [] {
         namespace registry = circuit::gameplay::registry;
         std::size_t wet = 0;

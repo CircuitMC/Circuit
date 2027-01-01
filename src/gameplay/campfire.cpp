@@ -21,9 +21,7 @@ const recipes::Cooking* campfire_recipe(const GameData* data, std::uint16_t item
 namespace detail::camp {
 namespace {
 bool enabled(BlockState block, std::string_view name) {
-    for (const auto& [key, value] : registry::properties(block.registry_state()))
-        if (key == name) return value == "true";
-    return false;
+    return registry::property_value(block.registry_state(), name) == "true";
 }
 
 BlockState change(BlockState block, std::string_view name, bool on) {
