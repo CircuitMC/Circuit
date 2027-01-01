@@ -185,8 +185,13 @@ private:
         }
         shape = rise(shape);
         if (!shape) shape = north_south;
+        const bool turned = shape_of(state_) != *shape;
         state_ = state_.with_level(static_cast<std::uint8_t>(*shape));
         set_block(ctx_, pos_, state_);
+        // A straight rail that another one turned looks for its support. The
+        // rail being placed does so at the end, after its neighbors (rails, big-2).
+        if (turned && ctx_.bundle().rules->id == contracts::portal_rules)
+            if (const auto now = ctx_.block(pos_); is_rail(now) && !curves(now) && unsupported(ctx_, pos_, shape_of(now))) destroy_block(ctx_, pos_);
     }
 
     RuleContext& ctx_;
@@ -328,10 +333,6 @@ void rail_neighbor_changed(RuleContext& ctx, BlockPos pos, std::optional<BlockSt
     update_rail(ctx, pos, s, cause);
 }
 } // namespace
-
-void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!curves(s) && unsupported(ctx, pos, shape_of(s))) destroy_block(ctx, pos);
-}
 
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item) {
     Track(ctx, pos).place(has_neighbor_signal(ctx, pos), true);
