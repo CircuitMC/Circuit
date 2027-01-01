@@ -42,7 +42,7 @@ std::expected<AttributeQuery, CommandError> parse_attribute(std::string_view tex
     if (args.size() < 2) return unexpected(1);
     const auto* tables = creatures ? protocol::ContentTables::for_protocol(protocol) : nullptr;
     if (args[1].starts_with('@') && !server::valid_player_selector(args[1], false) &&
-        !(tables && server::validate_entity_target(args[1], *tables, false, true))) {
+        !(tables && server::validate_entity_target(args[1], *tables, false, true, true))) {
         if (server::valid_player_selector(args[1], true))
             return std::unexpected(CommandError{translated("argument.entity.toomany"), 0});
         if (const auto error = server::player_selector_error(args[1]))

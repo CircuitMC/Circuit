@@ -1695,10 +1695,20 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     }
     if (attribute_write(args) && permission >= 2) return operation();
     if (args.front() == "attribute") {
-        const auto tail = text.substr(args.front().data() - text.data());
-        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            !view::parse_attribute(tail, args, bundle.protocol, true))
+        const auto start = static_cast<std::size_t>(args.front().data() - text.data());
+        const auto tail = text.substr(start);
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2)
             return std::unexpected("expected a supported attribute query");
+        if (const auto query = view::parse_attribute(tail, args, bundle.protocol, true); !query) {
+            if (error) {
+                CommandFailure failure{query.error().reason.find("translate")->text()};
+                if (const auto* fields = query.error().reason.find("with"))
+                    for (const auto& field : fields->items()) failure.arguments.emplace_back(field.text());
+                if (query.error().cursor) failure.cursor = start + *query.error().cursor;
+                error->failure = std::move(failure);
+            }
+            return std::unexpected("expected a supported attribute query");
+        }
         step.action = AttributeLine{std::string(tail)};
         return step;
     }

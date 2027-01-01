@@ -352,7 +352,8 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
 
     Attack action{ctx, admission, ignitions};
     const auto ratio = value(attrs, Attribute::sweeping_damage_ratio);
-    const auto around = player::body(target->position, ctx.player_pose(target->player)).inflate(1, 0.25, 1);
+    const auto around = player::body(target->position, ctx.bundle().rules->id == portal_rules ? ctx.player_pose(target->player) : player::Stance{})
+                            .inflate(1, 0.25, 1);
     animal::SweepCommit mobs;
     if (sweep && ctx.bundle().rules->id == portal_rules) {
         auto pending = animal::sweep_mobs(ctx, from, around, admission, {0, base, flags, {}, bonus, ratio, charge});

@@ -13,6 +13,7 @@
 #include "../../src/view/suggestions.hpp"
 #include <circuit/gameplay/scoreboard.hpp>
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <fstream>
 #include <map>
@@ -72,7 +73,10 @@ inline std::string snbt(const Tag& tag) {
     case TagType::int_: return std::format("{}", tag.integer());
     case TagType::long_: return std::format("{}L", tag.integer());
     case TagType::float_: return std::format("{}f", tag.real());
-    case TagType::double_: return std::format("{}d", tag.real());
+    // The recorder writes whole numbers out, as its language does.
+    case TagType::double_:
+        if (std::abs(tag.real()) < 1e21 && std::trunc(tag.real()) == tag.real()) return std::format("{:.0f}d", tag.real() + 0.);
+        return std::format("{}d", tag.real());
     case TagType::string: return quote(tag.text());
     case TagType::int_array: return "[I;" + joined(tag.array(), [](auto v) { return std::to_string(v); }) + "]";
     case TagType::byte_array: return "[B;" + joined(tag.array(), [](auto v) { return std::to_string(v); }) + "]";
@@ -386,6 +390,26 @@ inline std::shared_ptr<server::access::Book> ranks() {
     return access;
 }
 
+// The printed list of attributes of `data get`. The official servers keep it in
+// a hash table, whose order differs between the releases and says nothing.
+inline void sort_attributes(std::string& line) {
+    static const std::string first = R"({"#":"{"},{color:"aqua",text:"base"})", comma = R"(,{"#":", "})", end = R"(,{"#":"]"}],text:""})";
+    const auto from = line.find(first), to = line.rfind(end);
+    if (from == line.npos || to == line.npos) return;
+    std::vector<std::string> entries;
+    for (auto at = from; at < to;) {
+        const auto next = std::min(line.find(first, at + 1), to);
+        auto entry = line.substr(at, next - at);
+        if (entry.ends_with(comma + ",")) entry.resize(entry.size() - comma.size() - 1);
+        entries.push_back(std::move(entry));
+        at = next;
+    }
+    std::ranges::sort(entries);
+    std::string sorted;
+    for (const auto& entry : entries) sorted += (sorted.empty() ? "" : comma + ",") + entry;
+    line.replace(from, to - from, sorted);
+}
+
 inline void replay(Server& server, const std::string& name) {
     // tools/probe/probekit/talk.py records system_chat only. Older
     // conversations (including replies) also check disguised_chat.
@@ -491,7 +515,11 @@ inline void replay(Server& server, const std::string& name) {
         }
         if (server.system_only)
             require(server.sessions.find(server.id) != nullptr, std::format("{} #{}: recorder disconnected", name, ordinal));
-        if (kind == '~') continue;
+        if (kind == '~') {
+            // The recorder is slower than the turn that looks at worn items.
+            if (name.starts_with("talk_attributes")) server.tick();
+            continue;
+        }
         if (kind == '*') {
             const auto mask = [](std::string& text) { std::erase_if(text, [](char c) { return c >= '0' && c <= '9'; }); };
             stored = stored.substr(0, 1);
@@ -539,6 +567,8 @@ inline void replay(Server& server, const std::string& name) {
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, cut);
         }
         for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, settle_line);
+        if (name.starts_with("talk_attributes") && text.ends_with(" attributes"))
+            for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, sort_attributes);
         ++compared;
         const bool same = expected == actual && stored == found;
         if (gap && !same && std::getenv("CIRCUIT_TALK_GAPS")) {
