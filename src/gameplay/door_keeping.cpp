@@ -46,7 +46,7 @@ std::optional<BlockState> door_at(RuleContext& ctx, BlockPos p) {
 
 // Only the ways of others count. Company that stands in the door does not.
 bool awaited(RuleContext& ctx, const Entity& e, BlockPos door) {
-    const physics::Aabb near{{door.x - 1., door.y - 1., door.z - 1.}, {door.x + 2., door.y + 3., door.z + 2.}};
+    const physics::Aabb near{door.x - 1., door.y - 1., door.z - 1., door.x + 2., door.y + 3., door.z + 2.};
     return std::ranges::any_of(entities_intersecting(ctx, near), [&](EntityId id) {
         const auto* other = ctx.peek_entity(id);
         if (!other || id == e.id || !keeps_doors(other->kind) || other->hostile_mob().health <= 0.f) return false;
