@@ -16,12 +16,10 @@ air on leash_knot
 air on minecart
 air on oak_chest_boat
 air on tnt_minecart
-beef on wild wolf
 boarding a cart twice
 bucket on cow
 carrot on cow
 coal on furnace_minecart
-cooked_beef on wild wolf
 cookie on own hurt parrot
 cookie on own parrot
 cookie on wild parrot
@@ -31,7 +29,6 @@ empty hand on minecart
 empty hand on oak_boat
 feed chicken
 feed cow
-feed panda
 feed sheep
 feed young chicken
 feed young cow
@@ -58,10 +55,6 @@ plain name tag on horse
 plain name tag on minecart
 plain name tag on oak_boat
 plain name tag on villager
-red_dye on own cat
-red_dye on own hurt cat
-red_dye on own hurt wolf
-red_dye on own wolf
 red_dye on sheep
 scute on wolf armor with damage 0
 shears on sheep
