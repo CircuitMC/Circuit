@@ -3323,6 +3323,34 @@ private:
         return true;
     }
 
+    // A placed head or enchanting table stores its name outside the component
+    // map (clicking_keepsakes). Mining needs the item form again. Keep the
+    // whole record opaque if any field would be lost on the next export.
+    contracts::ComponentPatch placed_components(BlockState block, const Tag& kept) const {
+        if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules) return {};
+        const auto type = gameplay::registry::block_entity_type(block.registry_state());
+        if (type != "skull" && type != "enchanting_table") return {};
+        const auto* components = kept.find("components");
+        if (!components) return {};
+        const auto key = type == "skull" ? "custom_name" : "CustomName";
+        std::vector<contracts::ComponentPatch::Added> extra;
+        if (const auto* name = kept.find(key)) {
+            auto value = content_.custom_name(*name);
+            if (!value) return {};
+            extra.push_back(std::move(*value));
+        }
+        auto patch = content_.patch(components, std::move(extra));
+        if (!patch || patch->damage || patch->rest.empty()) return {};
+        std::optional<Tag> name;
+        Tag fields;
+        if (!content_.save(patch->rest, std::nullopt, fields, &name)) return {};
+        auto saved = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+        if (name) saved.set(key, std::move(*name));
+        saved.set("components", std::move(fields));
+        if (protocol::nbt::canonical(saved) != kept) return {};
+        return std::move(patch->rest);
+    }
+
     std::expected<void, std::string> read_block_entity(ChunkPos chunk, const Tag& be, const std::string& where) {
         const auto id = text(be, "id").value_or("");
         const auto position = saved_position(be);
@@ -3670,14 +3698,16 @@ private:
             auto kept = Tag::compound();
             for (std::size_t i = 0; i < be.keys().size(); ++i)
                 if (be.keys()[i] != "x" && be.keys()[i] != "y" && be.keys()[i] != "z") kept.set(be.keys()[i], be.items()[i]);
+            kept = protocol::nbt::canonical(kept);
             protocol::Writer w;
-            protocol::nbt::write_network(w, protocol::nbt::canonical(kept));
+            protocol::nbt::write_network(w, kept);
             if (w.bytes().size() > BlockEntity::max_saved_bytes) {
                 unsupported("block entity " + id, 1, std::format("{} bytes of data", w.bytes().size()));
                 return {};
             }
             out.kind = BlockType::other;
-            out.saved = contracts::Blob(w.take());
+            out.components = placed_components(*block, kept);
+            if (out.components.empty()) out.saved = contracts::Blob(w.take());
             if (!block_entities_.emplace(pos, std::move(out)).second) return std::unexpected(std::format("{}: duplicate block entity", where));
             ++report().block_entities;
             return {};

@@ -188,6 +188,48 @@ CIRCUIT_TEST("placed items keep names and custom data beside live block records 
     }
 }
 
+CIRCUIT_TEST("placed heads and enchanting tables recover their name and custom data after Anvil import") {
+    using column_fixture::Tag;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        runtime::EngineOptions options;
+        options.data = data.game;
+        const auto& tables = *circuit::protocol::ContentTables::for_protocol(bundle.protocol);
+        const auto& codec = *circuit::protocol::ComponentCodec::for_protocol(bundle.protocol);
+        const auto item = [&](const std::string& text) {
+            return server::item_argument(text, tables, codec, data.components).value().stack;
+        };
+        for (const auto kind : {"skeleton_skull", "player_head", "enchanting_table"}) {
+            Pair world{bundle, {}, {}, {}};
+            const auto stack = item(std::string(kind) + R"([custom_name='"Hoard"',custom_data={a:1}])");
+            place_item(world, options, stack);
+            auto row = reload_block(world, options, stack.components);
+            const bool table = stack.item == items::enchanting_table;
+            const auto* name = row.find(table ? "CustomName" : "custom_name");
+            const auto* fields = row.find("components");
+            require(name && *name == Tag::string("\"Hoard\"") && fields && fields->keys().size() == 1 &&
+                    fields->find("minecraft:custom_data"), "separate name and component map as in clicking_keepsakes");
+
+            const auto state = state_at(world.state(), target);
+            row.set("extension", Tag::int_(37));
+            const auto opaque = anvil::read_block_data(bundle, data.components, state, row);
+            require(opaque && opaque->components.empty() && !opaque->saved.empty(), "extended data remains opaque");
+            const auto again = anvil::write_block_data(bundle, data.components, state, *opaque);
+            require(again && again->find("extension") && *again->find("extension") == Tag::int_(37), "extension retained");
+
+            if (!table) continue;
+            step(world, {SetPlayerSlot{alice, hotbar_first, {items::netherite_pickaxe, 1}}, PlayerBreak{alice, target, true}});
+            const auto broken = world.state();
+            require(broken.overworld().entities.size() == 1 &&
+                    broken.overworld().entities.front().saved_stack() == item(R"(enchanting_table[custom_name='"Hoard"'])"),
+                    "mining the imported table returns its name");
+        }
+    }
+}
+
 CIRCUIT_TEST("placed items keep live hive residents separate from item components on a silk touch break") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
