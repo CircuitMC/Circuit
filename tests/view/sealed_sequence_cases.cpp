@@ -76,6 +76,30 @@ CIRCUIT_TEST("seedless containers draw from the sequence of their table in the o
     }
 }
 
+// structloot/asked: a question about the items opens a sealed container even
+// when nothing matches, and a question about its saved data leaves it sealed.
+CIRCUIT_TEST("a question about the items of a sealed container opens it") {
+    Pack pack;
+    pack.write("data/p/loot_table/one.json",
+               R"({"type":"minecraft:chest","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:stick"}]}]})");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        for (const std::string_view block : {"chest", "barrel", "dispenser"})
+            for (const auto& [question, opens] : {std::pair{"if items block 4 64 4 container.* *", true},
+                     {"unless items block 4 64 4 container.* *", true}, {"if items block 4 64 4 container.0 barrier", true},
+                     {"if data block 4 64 4 Items", false}}) {
+                const auto label = std::format("{} {}: {}", version, block, question);
+                m.step({m.run("setblock 4 64 4 air")});
+                m.step({m.run(std::format("setblock 4 64 4 {}{{LootTable:\"p:one\",LootTableSeed:5L}}", block))});
+                const auto after = m.step({m.run(std::format("execute {}", question))});
+                const auto* box = block_entity_at(after, {4, 64, 4});
+                require(box && bool(box->loot) != opens, label);
+                const auto sticks = std::ranges::count_if(box->slots, [](const auto& s) { return s.item == circuit::gameplay::items::stick; });
+                require(sticks == (opens ? 1 : 0), label + " with its contents");
+            }
+    }
+}
+
 // structloot/levels: the overworld, the Nether and the End draw in turn from
 // one sequence, and a reset in one of them counts for all.
 CIRCUIT_TEST("all dimensions draw from one sequence of a loot table") {

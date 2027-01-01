@@ -666,6 +666,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    caller.inventory_data = world.data();
     const auto menu = [&]() -> const view::CommandHelp& {
         if (!codecs.help) {
             view::ExtraCommands all;
