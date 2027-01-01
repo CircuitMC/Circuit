@@ -421,6 +421,62 @@ CIRCUIT_TEST("shots stop at stands, crystals, lit TNT, large fireballs and wind 
     }
 }
 
+CIRCUIT_TEST("fire lights a TNT cart, a stand takes no potion and a still allay heals, as recorded") {
+    // Recorded on both servers (vehicles/targets).
+    for (auto game : games) {
+        Yard yard(game);
+        for (const auto* type : {"small_fireball", "fireball"}) {
+            yard.open(yard.ready);
+            auto state = yard.step({watching, SummonEntity{"minecraft:tnt_minecart", {6.5, 64., 8.5}, {}}});
+            const auto cart = state.level(home).entities.front().id;
+            SummonEntity ball{std::format("minecraft:{}", type), {3.2, 64.2, 8.5}, {.9, 0., 0.}};
+            ball.projectile.emplace().directional.emplace().acceleration = 0.;
+            ball.projectile->item = ItemStack{items::fire_charge, 1};
+            state = yard.step({watching, ball});
+            for (int i = 0; i < 7; ++i) state = yard.step({watching});
+            const auto* left = entity_in(state, cart);
+            require(left && left->minecart().load, std::format("the cart outlives a {} on {}", type, game));
+            const auto fuse = std::get<ExplosiveCart>(left->minecart().load->device).fuse;
+            require(fuse > 0 && fuse < 80, std::format("a {} lights the cart on {}: {}", type, game, fuse));
+        }
+
+        auto hurt = yard.hatch(EntityKind::allay, {6.5, 64., 8.5}).value();
+        auto& allay = hurt.level(home).entities.front();
+        const auto id = allay.id;
+        still(allay);
+        allay.hostile_mob().health = 10.f;
+        yard.open(hurt);
+        for (int i = 0; i < 20; ++i) hurt = yard.step({watching});
+        require(health(*entity_in(hurt, id)) == 12.f, std::format("a still allay heals one each ten ticks: {}", health(*entity_in(hurt, id))));
+
+        auto data = std::make_shared<GameData>();
+        data->splash_effects_of = [](const ItemStack&) {
+            GameData::SplashEffects potion;
+            potion.effects.emplace_back(effects::id("poison").value(), effects::Level{0, 900});
+            return potion;
+        };
+        yard.options.data = data;
+        for (const auto kind : {EntityKind::allay, EntityKind::armor_stand}) {
+            auto state = yard.hatch(kind, {6.5, 64., 8.5}).value();
+            const auto body = state.level(home).entities.front().id;
+            auto& bottle = state.level(home).entities.emplace_back(EntityKind::splash);
+            bottle.assign_spawn_id({state.next_entity_id++});
+            bottle.uuid = {7, 7};
+            bottle.seeded = true;
+            bottle.position = {6.5, 67., 8.5};
+            bottle.last_tick = state.time;
+            bottle.splash().thrown = SnowballThrow{{}, 0, 0, true, {items::splash_potion, 1}};
+            bottle.splash().thrown->ownerless = true;
+            yard.open(state);
+            for (int i = 0; i < 20; ++i) state = yard.step({watching});
+            require(state.level(home).entities.size() == 1, "the bottle broke");
+            const auto& got = entity_in(state, body)->animal_effects();
+            require(got.empty() == (kind == EntityKind::armor_stand), std::format("{} effects on {}", got.size(), entity_kind_name(kind)));
+        }
+        yard.options.data.reset();
+    }
+}
+
 CIRCUIT_TEST("an enderman hurt by a blast without an author may teleport and keeps the push") {
     // 3 of 8 recorded ones stood 7.8 to 10.2 blocks away in the tick of the wound.
     for (auto game : games) for (const bool cart : {false, true}) {

@@ -311,6 +311,18 @@ CIRCUIT_TEST("Anvil fixed animals cannot discard unsupported behavior or replace
                 "existing entity region remains intact");
     }
 }
+CIRCUIT_TEST("a cow hit without a wound shows its hurt clock in a save") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        fixture::Directory dir;
+        auto state = farm(EntityKind::cow);
+        state.level(DimensionId::overworld).entities.front().animal().snow_contact = 7;
+        const auto target = dir.root / "hit";
+        const auto done = anvil::export_world(state, bundle, target, output);
+        require(done.has_value(), done ? "" : done.error());
+        require(*saved(target).find("Entities")->items().at(0).find("HurtTime") == Tag::short_(7), "the clock of the snowball (vehicles/targets)");
+    }
+}
 CIRCUIT_TEST("restored animal hurt imports the shown clock without a second native wound") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
