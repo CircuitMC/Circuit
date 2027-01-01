@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/animal.hpp>
+#include <circuit/contracts/animal_health.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <cmath>
 

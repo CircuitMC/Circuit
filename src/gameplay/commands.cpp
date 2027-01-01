@@ -2569,7 +2569,9 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
         auto left = detail::add_to_player(ctx, ctx.player(c.player), before, c.selected);
         if (c.creative) left = {};
         if (left.count < before.count) detail::criteria::received(ctx, *ctx.peek_entity(c.entity), c.player);
-        statistics::item(ctx, ctx.player(c.player), statistics::picked_up, before.item, before.count - left.count);
+        // Only the one who empties an item entity counts it, and only what the
+        // entity still held then (progress/pickup, "four spaces then a free slot").
+        if (left.empty()) statistics::item(ctx, ctx.player(c.player), statistics::picked_up, before.item, before.count);
         entity = ctx.entity(c.entity);
         if (left.empty()) {
             ctx.record(TraceKind::entity_removed, where, c.entity.value, static_cast<std::uint64_t>(RemovalReason::picked_up));

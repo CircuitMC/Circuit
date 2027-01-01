@@ -411,6 +411,11 @@ private:
         } else {
             const auto* entries = synced_registries(codec_.protocol());
             if (!entries || !dialog::definition({*entries}, *dialog)) return false;
+            // A bare notice has no embedded items, actions or other fields to check.
+            const auto* type = text_of(dialog->find("type"));
+            const auto* title = dialog->find("title");
+            if (type && *type == "minecraft:notice" && title && title->type() == TagType::string && dialog->keys().size() == 2)
+                return true;
         }
         kept.reset();
         return true;
