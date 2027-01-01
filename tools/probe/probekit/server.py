@@ -88,6 +88,7 @@ class Server:
             raise ProbeError(f"{self.directory} already exists")
         self.directory.mkdir(parents=True)
         self.world = self.directory / "world"
+        self.client_origin = time.time_ns() // 1_000_000
         self.process, self.lines, self.marks, self.clients = None, [], 0, []
         self.changed = threading.Condition()
 

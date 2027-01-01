@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """One-minute timeout. Read the packet files passively so that a tab completion does not
 itself count as activity. Compare login, action and disconnect times in milliseconds from
-each client's start. A delay of about thirty seconds relative to the control indicates that
+the common start. A delay of about thirty seconds relative to the control indicates that
 the action renewed the timeout. The frozen trial separates wall time from world time.
 """
 from probekit.scene import BODY, CHAT

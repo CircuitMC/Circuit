@@ -13,6 +13,7 @@ const out = fs.openSync(start.record, 'w')
 const quiet = new Set(start.quiet)
 let n = 0
 const epoch = process.hrtime.bigint()
+const offset = start.timed ? Date.now() - start.origin : 0
 let entity = null
 let place = null
 let respawn = false
@@ -24,7 +25,7 @@ const plain = (key, value) => {
   if (value && value.type === 'Buffer' && Array.isArray(value.data)) return 'hex:' + Buffer.from(value.data).toString('hex')
   return value
 }
-const stamp = () => start.timed ? Number((process.hrtime.bigint() - epoch) / 1000000n) : ++n
+const stamp = () => start.timed ? offset + Number((process.hrtime.bigint() - epoch) / 1000000n) : ++n
 const write = (kind, packet, params) => fs.writeSync(out, JSON.stringify([stamp(), kind, packet, params], plain) + '\n')
 const reply = (record) => process.stdout.write(JSON.stringify(record, plain) + '\n')
 
@@ -34,20 +35,20 @@ const client = mc.createClient({
   ...(start.heartbeat ? { keepAlive: false } : {})
 })
 
-// Hold the final configuration acknowledgement while the console changes admission
-// policy. The protocol client switches to play after writing, so release the empty
-// packet by its configuration id, independent of the current encoder.
-let held = false
-if (start.hold || start.selection || start.pack) {
+// Hold login start for replacement timing, or the final configuration acknowledgement
+// while admission policy changes. Only the latter switches encoder before release.
+let release
+if (start.hold || start.selection || start.pack || start.deferSelection) {
   const send = client.write.bind(client)
   client.write = (packet, params) => {
-    if (start.selection && ['select_known_packs', 'known_packs'].includes(packet)) {
+    if ((start.selection || start.deferSelection) && ['select_known_packs', 'known_packs'].includes(packet)) {
+      if (start.deferSelection) return write('status', 'waiting', packet)
       write('tx', 'select_known_packs', start.selection)
       return client.writeRaw(Buffer.from(start.selection, 'hex'))
     }
     if (start.pack && packet.includes('resource_pack')) return
-    if (!start.hold || packet !== 'finish_configuration') return send(packet, params)
-    held = true
+    if (packet !== start.hold) return send(packet, params)
+    release = packet === 'login_start' ? () => send(packet, params) : () => client.writeRaw(Buffer.from([start.finish]))
     write('status', 'held', packet)
     reply({ ok: 'held' })
   }
@@ -119,10 +120,10 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
         write('tx', packet, params)
         client.write(packet, params)
       }
-    } else if (request.op === 'release' && held) {
-      held = false
-      write('tx', 'finish_configuration', {})
-      client.writeRaw(Buffer.from([start.finish]))
+    } else if (request.op === 'release' && release) {
+      write('tx', start.hold, {})
+      release()
+      release = undefined
       return // the reply is joined or end
     } else if (request.op === 'raw') {
       client.writeRaw(Buffer.from(request.hex, 'hex'))

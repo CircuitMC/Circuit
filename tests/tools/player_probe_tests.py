@@ -146,6 +146,8 @@ class Client:
         return 0
 
     def timeline(self, packets):
+        if self.pending:
+            return [[10, "status", "waiting", "select_known_packs"]]
         return [[10, "rx", "keep_alive", {}], [20, "tx", "select_known_packs", self.selection],
                 [30, "rx", "configuration:add_resource_pack", {}]]
 
@@ -194,6 +196,7 @@ class Console:
     def join(self, name="ProbeOp", **options):
         client = Client(self, name)
         client.held = options.get("hold", False)
+        client.pending = options.get("defer_selection", False)
         client.selection = options.get("selection", b"").hex()
         self.clients.append(client)
         return client

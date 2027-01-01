@@ -38,7 +38,7 @@ def simple(value):
 
 class Client:
     def __init__(self, server, name, modules, want=(), timeout=120, timed=False, heartbeat=None, refusal=False,
-                 hold=False, selection=None, pack=None):
+                 hold=False, selection=None, pack=None, defer_selection=False):
         if not modules:
             raise ProbeError("a protocol client needs --modules or CIRCUIT_PROBE_NODE_MODULES")
         self.server, self.name, self.at, self.sequence = server, name, 0, 0
@@ -46,10 +46,15 @@ class Client:
         start = {"host": "127.0.0.1", "port": server.port, "name": name, "record": str(self.record),
                  "version": server.version.client_version, "loaded": server.version.can("player_loaded_packet"),
                  "quiet": [packet for packet in QUIET if packet not in want], "timed": timed, "heartbeat": heartbeat}
+        if timed:
+            start["origin"] = server.client_origin
         if hold:
-            start.update(hold=True, finish=server.version.name("configuration_input", "finish_configuration"))
+            start.update(hold="login_start" if hold == "login" else "finish_configuration",
+                         finish=server.version.name("configuration_input", "finish_configuration"))
         if selection is not None:
             start["selection"] = selection.hex()
+        if defer_selection:
+            start["deferSelection"] = True
         if pack is not None:
             start["pack"] = pack
         self.process = subprocess.Popen(["node", str(SCRIPT), json.dumps(start)], stdin=subprocess.PIPE,
@@ -57,7 +62,7 @@ class Client:
                                         env={**os.environ, "NODE_PATH": str(modules)})
         self.replies = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
-        if pack is not None:
+        if pack is not None or defer_selection:
             # This client may wait in configuration until timeout. Observe it passively.
             self.entity, self.held = None, False
             return
@@ -154,7 +159,7 @@ class Client:
 
     def timeline(self, packets):
         """Read complete lines without sending a marker or resetting an idle player.
-        With timed=True the first field measures milliseconds since the client started."""
+        Timed clients share the same millisecond origin throughout a server run."""
         data = self.record.read_bytes()
         rows = (json.loads(data[start:end]) for start, end in _lines(data))
         return [row for row in rows if (row[1] == "status" or row[2].split(":")[-1] in packets)
