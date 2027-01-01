@@ -91,7 +91,7 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
     const auto tail = input.substr(++cursor);
     const auto name = tail.substr(0, tail.find(' '));
     const auto* rule = bundle_.schema.game_rule(name);
-    const bool minecarts = config_.data && config_.data->experiment() == "minecart_improvements";
+    const bool minecarts = config_.data && data::selects_experiment(config_.data->experiment(), "minecart_improvements");
     if (!rule || !gameplay::game_rule_enabled(*rule, minecarts)) return fail(translated("command.unknown.argument"));
     cursor += name.size();
     const bool flag = rule->type == contracts::GameRuleType::boolean;

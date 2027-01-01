@@ -336,6 +336,8 @@ private:
     void request_packs(net::ConnId, std::vector<std::string>, net::Outbox&);
     void pack_command(const Player&, std::string_view, net::Outbox&);
     [[nodiscard]] std::vector<std::string> pack_list(bool enabled) const;
+    // The description of an enchantment that a pack adds or replaces.
+    [[nodiscard]] std::optional<protocol::nbt::Tag> pack_enchantment(const std::string& name) const;
     std::optional<int> resuming_{}; // the turns of the one that runs now
     const WaitingCommand* suspended_{}; // likewise, if it has begun already
     void settle_births(const runtime::Engine&);
@@ -1400,6 +1402,7 @@ private:
         [[nodiscard]] bool covers(const contracts::TraceRecord& e) const { return e.key.phase == phase && e.key.root == root; }
         std::optional<protocol::nbt::Tag> attacker{};
         std::optional<contracts::Vec3> origin{}; // of a block's blast
+        const gameplay::GameData::PackDamage* own{}; // the type of a pack
     };
     std::optional<CommandWound> command_wound_{};
     // The same by victim, until its death is announced after the events.

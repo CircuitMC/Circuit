@@ -1009,6 +1009,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     labels.broadcast = true;
                 } else if (request.command.operation && request.mode != Mode::silent) {
                     labels = command_feedback::operation_labels(*request.command.operation, std::move(request.typed), actor_name, engine);
+                    if (const auto* enchant = std::get_if<contracts::EnchantAction>(&*request.command.operation))
+                        labels.enchantment = pack_enchantment(enchant->enchantment);
                     if (const auto* item = std::get_if<contracts::SetActorItem>(&*request.command.operation)) {
                         if (item->targets.size() == 1 && labels.names.size() == 1 && !item->stack.empty()) {
                             // A dropped item is named after its new stack.

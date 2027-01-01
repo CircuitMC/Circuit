@@ -249,7 +249,7 @@ Bytes Wire::update_attributes(std::int32_t entity, std::span<const gameplay::att
     for (const auto& i : attributes) {
         if (!attr::synced(i.attribute)) continue;
         w.varint(id(i.attribute)).f64(attr::base(i.attribute)).varint(static_cast<std::int32_t>(i.modifiers.size()));
-        for (const auto& m : i.modifiers) w.string(std::format("minecraft:{}", m.id)).f64(m.amount).u8(static_cast<std::uint8_t>(m.operation));
+        for (const auto& m : i.modifiers) w.string(m.id.contains(':') ? std::string(m.id) : std::format("minecraft:{}", m.id)).f64(m.amount).u8(static_cast<std::uint8_t>(m.operation));
     }
     return packet(id_->update_attributes, w);
 }

@@ -19,9 +19,9 @@ using Names = std::vector<std::string>;
 using namespace command_feedback;
 
 Tag label(const std::string& name, const std::string& description, bool enabled, bool modern) {
-    const bool base = name == "vanilla";
+    const bool base = !name.starts_with("file/"), feature = base && name != "vanilla";
     auto source = typed_arguments("pack.nameAndSource",
-        {Tag::string(name), translated(base ? "pack.source.builtin" : "pack.source.world")}, modern);
+        {Tag::string(name), translated(feature ? "pack.source.feature" : base ? "pack.source.builtin" : "pack.source.world")}, modern);
     source.set("color", Tag::string("gray"));
     auto out = typed_arguments("chat.square_brackets", {std::move(source)}, modern);
     out.set("color", Tag::string(enabled ? "green" : "red"));
@@ -30,11 +30,15 @@ Tag label(const std::string& name, const std::string& description, bool enabled,
     lines.set("text", Tag::string(""));
     if (base) {
         auto parts = Tag::list(TagType::compound);
-        parts.push(translated("dataPack.vanilla.name"));
-        auto newline = Tag::compound();
-        newline.set("", Tag::string("\n"));
-        parts.push(std::move(newline));
-        parts.push(translated("dataPack.vanilla.description"));
+        const auto plain = [&](const std::string& words) {
+            auto part = Tag::compound();
+            part.set("", Tag::string(words));
+            parts.push(std::move(part));
+        };
+        if (feature) plain(name);
+        else parts.push(translated("dataPack.vanilla.name"));
+        plain("\n");
+        parts.push(translated("dataPack." + name + ".description"));
         lines.set("extra", std::move(parts));
     } else lines.set("extra", strings({std::string_view(name).substr(5), "\n", description}));
     auto hover = Tag::compound();
@@ -58,12 +62,28 @@ std::vector<std::string> Sessions::pack_list(bool enabled) const {
     Names current;
     if (!config_.reload || !config_.data || !config_.data->packs) return current;
     const auto& stack = *config_.data->packs;
-    for (const auto& pack : stack.packs())
-        current.push_back(current.empty() && stack.has_vanilla() ? "vanilla" : "file/" + pack.name);
+    const auto own = stack.has_vanilla() ? 1 + data::split_experiments(stack.builtin_experiment()).size() : 0;
+    for (const auto& pack : stack.packs()) current.push_back((current.size() < own ? "" : "file/") + pack.name);
     if (enabled) return current;
     auto available = config_.pack_catalogue;
     std::erase_if(available, [&](const auto& name) { return std::ranges::contains(current, name); });
     return available;
+}
+
+std::optional<Tag> Sessions::pack_enchantment(const std::string& name) const {
+    const auto* packs = config_.data && config_.data->packs ? &*config_.data->packs : nullptr;
+    if (!packs || !packs->external("enchantment", name)) return {};
+    const auto json = auth::Json::parse(packs->resources("enchantment")->at(name));
+    const auto* words = json ? json->find("description") : nullptr;
+    auto title = words ? server::text::read(*words, tables_) : std::nullopt;
+    if (title && title->type() != TagType::compound) {
+        auto text = Tag::compound();
+        text.set("text", std::move(*title));
+        title = std::move(text);
+    }
+    const auto* curses = packs->tag("enchantment", "minecraft:curse");
+    if (title && !title->find("color") && curses && std::ranges::contains(*curses, name)) title->set("color", Tag::string("red"));
+    return title;
 }
 
 Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) {
@@ -128,15 +148,18 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
         }
         in.finish();
         // An external pack with the same name still uses the file/ prefix.
-        const bool builtin = config_.data->packs->has_vanilla() && config_.data->experiment().empty();
+        // The experiments the world was created without stay out of reach.
+        const auto locked = [&](const auto& id) {
+            return config_.data->packs->has_vanilla() && std::ranges::contains(data::experiment_names, std::string_view(id)) &&
+                   !std::ranges::contains(current, id) && !std::ranges::contains(available, id);
+        };
         const auto known = [&](const auto& id) {
-            return std::ranges::contains(current, id) || std::ranges::contains(available, id) ||
-                   (builtin && id == "minecart_improvements");
+            return std::ranges::contains(current, id) || std::ranges::contains(available, id) || locked(id);
         };
         if (!known(name)) in.refuse("commands.datapack.unknown", {name});
         if (enable == std::ranges::contains(current, name))
             in.refuse(enable ? "commands.datapack.enable.failed" : "commands.datapack.disable.failed", {name});
-        if (enable && builtin && name == "minecart_improvements")
+        if (enable && locked(name))
             in.refuse("commands.datapack.enable.failed.no_flags", {name, "minecraft:" + name});
         if (in.ok() && enable) {
             auto pos = order == 0 ? current.begin() : current.end();
@@ -144,13 +167,16 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
                 pos = std::ranges::find(current, relative);
                 if (!known(relative)) in.refuse("commands.datapack.unknown", {relative});
                 else if (pos == current.end()) in.refuse("commands.datapack.disable.failed", {relative});
+                else if (relative != "vanilla" && !relative.starts_with("file/"))
+                    in.refuse("commands.datapack.disable.failed.feature", {relative});
                 else if (order == 3) ++pos;
             }
             // The verified jar must stay first in a Circuit world.
-            if (pos != current.end() && *pos == "vanilla") ++pos;
+            while (pos != current.end() && !pos->starts_with("file/")) ++pos;
             current.insert(pos, name);
         } else if (in.ok()) {
-            if (name == "vanilla") in.refuse("commands.datapack.disable.failed", {name});
+            // The features of a world are fixed, and so are their packs.
+            if (!name.starts_with("file/")) in.refuse(name == "vanilla" ? "commands.datapack.disable.failed" : "commands.datapack.disable.failed.feature", {name});
             else std::erase(current, name);
         }
         if (in.ok()) {
@@ -161,7 +187,7 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
     }
     if (!in.ok()) answer.failure = in.failure();
     else {
-        if (!current.empty() && current.front() == "vanilla") current.erase(current.begin());
+        std::erase_if(current, [](const auto& name) { return !name.starts_with("file/"); });
         answer.selection = std::move(current);
     }
     return answer;
