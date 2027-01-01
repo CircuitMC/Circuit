@@ -6,7 +6,7 @@ messages and stored results before and after stop, unload and restart. The only 
 built-in instance is always_pass. A missing id is a lookup failure, never a failing test.
 """
 from probekit.exchange import Exchange
-from probekit.scene import BLOCK, CHAT, View
+from probekit.scene import BLOCK, CHAT, View, check
 
 KEEP = BLOCK | CHAT | {"tab_complete", "test_instance_block_status"}
 
@@ -40,17 +40,29 @@ def run(context):
         context.case(f"permission {level}", lambda: root(player))
     if not has:
         return
+    instances = set()
+
+    def remember(messages):
+        for packet, data in messages["alice"]:
+            if packet in ("block_change", "multi_block_change"):
+                instances.update((x, y, z) for x, y, z, state in data if state.startswith("test_instance_block"))
+
+    def blocks():
+        return check(server, *(f"data get block {x} {y} {z}" for x, y, z in sorted(instances)))
 
     def test(command, ticks=2):
         result = exchange.say("test " + command, keep=KEEP)
+        remember(result["messages"])
         result["steps"] = []
         for tick in range(ticks):
             server.step()
             if any((rows := view.both(players, KEEP)).values()):
+                remember(rows)
                 result["steps"].append([tick + 1, rows])
+        result["blocks"] = blocks()
         return result
 
-    def selection(count):
+    def selection():
         result = []
         for yaw in (0, 180):
             server.setup(f"tp alice 15.5 -60 8.5 {yaw} 15")
@@ -59,12 +71,13 @@ def run(context):
 
     for count in range(3):
         if count:
-            server.setup(f"tp alice 15.5 -60 8.5 {180 if count == 2 else 0} 0")
+            server.setup(f"tp alice 15.5 -60 {14.5 if count == 1 else -2.5} {180 if count == 2 else 0} 0")
             context.case(f"create {count}", lambda: test(f"create lab:room{count} 5 4 5"))
-        context.case(f"selection {count}", lambda: selection(count))
+        context.case(f"selection {count}", selection)
     for cmd in ("run lab:missing", "run #lab:missing", "run minecraft:always_pass", "verify minecraft:always_pass",
                 "run * 2 false 0 2", "stop", "runfailed", "resetclosest", "resetthese", "runthese"):
-        context.case(cmd, lambda: test(cmd, 1 if cmd.startswith("run *") else 12))
+        ticks = 1 if cmd.startswith("run *") else 60 if "always_pass" in cmd else 12
+        context.case(cmd, lambda: test(cmd, ticks))
     server.setup("forceload remove all", "execute in the_nether run tp alice 0.5 150 0.5",
                  "tp bob 2000.5 -60 0.5", "tp watch 2001.5 -60 0.5")
     for player in players:

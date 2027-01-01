@@ -6,9 +6,9 @@ without a display cannot be placed from the book. Compare the two flowers' previ
 consumption effects. The map swap should be judged by all slots plus drops after closing.
 """
 from probekit import ProbeError
-from probekit.scene import BODY, GROUND, WINDOW, View, check, inventory, player_slots, varint, window, wire
+from probekit.scene import BODY, WINDOW, View, check, inventory, player_slots, varint, window, wire
 
-SHOWN = WINDOW | BODY | {"recipe_book_add", "recipe_book_remove", "position", "system_chat"}
+SHOWN = WINDOW | BODY | {"recipe_book_add", "recipe_book_remove", "advancements", "position", "system_chat"}
 
 
 def display(rows):
@@ -24,7 +24,7 @@ def display(rows):
 
 def run(context):
     server, view = context.server, View(context)
-    client = server.join("alice", want=["recipe_book_add"])
+    client = server.join("alice", want=["recipe_book_add", "advancements"])
     server.setup("tick rate 100", "tp alice 0.5 -60 0.5", "setblock 0 -60 2 crafting_table")
     server.step(4)
 
@@ -98,6 +98,16 @@ def run(context):
         for method in ("hand", "book"):
             stacks = ["bowl", "red_mushroom", "brown_mushroom", flower]
             context.case(f"{flower} by {method}", lambda: scene(stacks, recipe="suspicious_stew" if method == "book" else None, eat=True))
+    def chart():
+        # Allocate a real map in this new world before testing a capped copy of id zero.
+        server.setup("?clear alice", "item replace entity alice weapon.mainhand with map")
+        server.step(2)
+        read()
+        client.use(0, 0)
+        server.step(3)
+        return [read(), server.ask("data get entity alice SelectedItem")]
+
+    context.case("first chart", chart)
     for full in (False, True):
         context.case("map with " + ("full inventory" if full else "room"),
                      lambda: scene(["filled_map[map_id=0,max_stack_size=1]", "map"], fill=full))
