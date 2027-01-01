@@ -162,7 +162,9 @@ NewPack create_pack(const data::PackOptions& options, const std::string& name, c
     if (options.folder.empty() || !new_pack_fault(name).empty()) return NewPack::failed;
     const auto root = options.folder / name;
     std::error_code error;
-    if (std::filesystem::exists(std::filesystem::symlink_status(root, error)) || error) return error ? NewPack::failed : NewPack::exists;
+    // The library also reports a name that is free as an error.
+    const auto there = std::filesystem::symlink_status(root, error).type();
+    if (there != std::filesystem::file_type::not_found) return there == std::filesystem::file_type::none ? NewPack::failed : NewPack::exists;
     storage::PosixFilesystem files;
     const auto bytes = std::as_bytes(std::span(mcmeta));
     return files.create_directories(root / "data") && files.write_file(root / "pack.mcmeta", bytes) && files.sync_directory(root)

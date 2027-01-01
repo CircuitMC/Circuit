@@ -504,18 +504,18 @@
 # new pack
 $ three/pack.mcmeta {}
 $ three/function:t/value.mcfunction "data modify storage t:events log append value \"value three\"\n"
-- datapack list
+> datapack list
 = 1 4
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["three","\n","three"],text:""}},insertion:"\"file/three\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/three"},{translate:"pack.source.world"}]}]}]}
-- datapack enable "file/three"
+> datapack enable "file/three"
 = 1 4
 < {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["three","\n","three"],text:""}},insertion:"\"file/three\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/three"},{translate:"pack.source.world"}]}]}]}
 > reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- datapack list enabled
+> datapack list enabled
 = 1 4
 < {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["three","\n","three"],text:""}},insertion:"\"file/three\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/three"},{translate:"pack.source.world"}]}]}],text:""}]}
 > datapack list available
@@ -527,7 +527,7 @@ $ three/function:t/value.mcfunction "data modify storage t:events log append val
 > function t:value
 = -
 < {translate:"commands.function.scheduled.single",with:["t:value"]}
-- data get storage t:events log
+> data get storage t:events log
 = 1 1
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value three"},{"":"\""},{"":"]"}],text:""}]}
 > data remove storage t:events log
@@ -554,7 +554,7 @@ $ three/ null
 > function t:value
 = -
 < {translate:"commands.function.scheduled.single",with:["t:value"]}
-- data get storage t:events log
+> data get storage t:events log
 = 1 5
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value three"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"value two"},{"":"\""},{"":"]"}],text:""}]}
 > data remove storage t:events log
@@ -563,18 +563,18 @@ $ three/ null
 # pack found by asking for it
 $ four/pack.mcmeta {}
 $ four/function:t/four.mcfunction "say four\n"
-- datapack list
+> datapack list
 = 1 4
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
-- datapack enable "file/four"
+> datapack enable "file/four"
 = 1 4
 < {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
 . 3
-- function t:four
+> function t:four
 = -
 < {translate:"commands.function.scheduled.single",with:["t:four"]}
-- datapack disable "file/four"
+> datapack disable "file/four"
 = 1 3
 < {translate:"commands.datapack.modify.disable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
 . 3
@@ -585,7 +585,7 @@ $ four/function:t/four.mcfunction "say four\n"
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- datapack list
+> datapack list
 = 1 4
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
@@ -903,14 +903,14 @@ $ one/block_tag:t/some.json null
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # malformed pack.mcmeta
 $ one/pack.mcmeta "{"
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 2
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
-- datapack list enabled
+> datapack list enabled
 = 1 2
 < {translate:"commands.datapack.list.enabled.success",with:[{"":2},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
 > function t:value
@@ -926,14 +926,14 @@ $ one/pack.mcmeta {}
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # another format in pack.mcmeta
 $ one/pack.mcmeta {"pack_format": 4}
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 3
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
-- datapack list enabled
+> datapack list enabled
 = 1 3
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
 > function t:value
@@ -972,7 +972,7 @@ $ one/pack.mcmeta {}
 = -
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create one \"x\""},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create one \"x\"",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- datapack list
+> datapack list
 = 1 3
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.none"}
@@ -980,14 +980,14 @@ $ one/pack.mcmeta {}
 = 0 0
 < {color:"red",extra:[{translate:"commands.datapack.unknown",with:["file/demo"]}],text:""}
 . 3
-- datapack list enabled
+> datapack list enabled
 = 1 3
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
 > reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- datapack list
+> datapack list
 = 1 3
 < {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
 < {translate:"commands.datapack.list.available.none"}

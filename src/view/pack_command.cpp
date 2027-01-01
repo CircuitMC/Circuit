@@ -67,7 +67,7 @@ std::vector<std::string> Sessions::pack_list(bool enabled) const {
     const auto own = stack.has_vanilla() ? 1 + data::split_experiments(stack.builtin_experiment()).size() : 0;
     for (const auto& pack : stack.packs()) current.push_back((current.size() < own ? "" : "file/") + pack.name);
     // An active pack whose files are gone is no longer listed.
-    if (packs_scanned_)
+    if (packs_scanned_ && config_.find_packs)
         std::erase_if(current, [&](const auto& name) { return name.starts_with("file/") && !std::ranges::contains(pack_catalogue_, name); });
     if (enabled) return current;
     auto available = pack_catalogue_;
