@@ -655,8 +655,9 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             e.velocity.y *= .98;
             e.velocity.z *= .98;
         }
+        for (auto* part : {&e.velocity.x, &e.velocity.y, &e.velocity.z}) if (std::abs(*part) < .003) *part = 0.;
         // Bats rise and fall slowly also without a mind (lift_kinds_a).
-        if (e.kind == EntityKind::bat) e.velocity.y *= std::abs(e.velocity.y) < .003 ? 0. : .6;
+        if (e.kind == EntityKind::bat) e.velocity.y *= .6;
         // A squid's speed keeps falling, though it stays (own_kinds_stop_carts).
         if (e.kind == EntityKind::squid || e.kind == EntityKind::glow_squid) {
             if (!profile.no_gravity) e.velocity.y = (e.velocity.y - .08) * .98f;
