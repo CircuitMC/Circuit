@@ -4,6 +4,7 @@
 #include "avatar_fixture.hpp"
 #include "presence.hpp"
 #include "../../src/view/command_help.hpp"
+#include "../../src/view/footsteps.hpp"
 #include "../../src/server/sound_seed.hpp"
 #include <algorithm>
 #include <set>
@@ -91,6 +92,39 @@ CIRCUIT_TEST("sounds that follow each other have seeds far apart") {
     std::set<std::uint64_t> high;
     for (std::uint64_t n = 0; n < 256; ++n) high.insert(server::scatter(n) >> 48);
     require(server::scatter(0) == 0 && high.size() > 250, "the upper bits differ too");
+}
+
+CIRCUIT_TEST("a walking player is heard by others alone, every five thirds of a block") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(version);
+        auto& h = s.h;
+        for (int i = 0; i < 5; ++i) h.tick();
+        h.move(.5);
+        h.tick();
+        h.selected(s.bob, s.read, {});
+        h.selected({});
+        const auto sound = view::footsteps::step(h.engine->block(level, {0, -1, 0}).value(), h.bundle.protocol).value();
+        // The seed of a sound fills the last eight bytes.
+        std::vector<Bytes> heard;
+        const auto cut = [](Bytes frame) { return Bytes(frame.begin(), frame.end() - 8); };
+        int moves{}, syncs{};
+        for (int step = 1; step <= 40; ++step) {
+            h.move(.5 + step * .2);
+            h.tick();
+            for (const auto& frame : h.selected(s.bob, s.read, {h.packet("sound"), h.packet("move_entity_pos"), h.packet("entity_position_sync")})) {
+                const auto id = protocol::open_packet(frame)->id;
+                moves += id == h.packet("move_entity_pos");
+                syncs += id == h.packet("entity_position_sync");
+                if (id != h.packet("sound")) continue;
+                require(cut(frame) == cut(h.wire.named_sound(sound.name, {.5 + step * .2, 0, .5}, sound.volume, sound.pitch, 0,
+                                                             server::Wire::SoundCategory::player)), "the sound of the floor at the feet");
+                heard.push_back(frame);
+            }
+        }
+        require(heard.size() == 4, "four steps in eight blocks, not " + std::to_string(heard.size()));
+        require(moves == 20 && !syncs, "and a relative packet every second tick, not " + std::to_string(moves));
+        require(h.selected({h.packet("sound")}).empty(), "the walker hears the own steps without the server");
+    }
 }
 } // namespace
 } // namespace circuit::test::avatar
