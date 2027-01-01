@@ -131,12 +131,17 @@ class Player(Client):
         self.name, self.entity, self.sequence = name, 1, 0
 
     def request(self, **request):
-        pass
+        if request.get("packet") == "chat_command":
+            self.server.check(request["params"]["command"])
 
     def rows(self):
         if self.server.probe.id == "chunks/light":
             return [["rx", "map_chunk", {"x": 0, "z": 0, "skyLight": ["hex:ff"]}]]
-        return [["rx", "spawn_entity", {"objectUUID": who, "entityId": i, "type": 1, "x": 0, "y": -60, "z": 2}]
+        if self.server.probe.topic in ("experiments", "structloot"):
+            first = [["rx", "open_window", {"windowId": 2, "inventoryType": 1}]]
+        else:
+            first = []
+        return first + [["rx", "spawn_entity", {"objectUUID": who, "entityId": i, "type": 1, "x": 0, "y": -60, "z": 2}]
                 for i, who in enumerate(self.server.summoned)]
 
     def quit(self):
@@ -198,7 +203,8 @@ class Dry(server.Server):
         if line.endswith("get entity @s"):
             return ["Pig has the following entity data: {Tags:[probe]}"]
         if "data get entity" in line:
-            value = {"Pos": "[17.5d, -60.0d, 8.5d]", "UUID": "[I;1,2,3,4]"}.get(line.split()[-1], "1b")
+            value = {"Pos": "[17.5d, -60.0d, 8.5d]", "UUID": "[I;1,2,3,4]",
+                     "Offers.Recipes": "[{buy:{id:emerald},buyB:{id:book}}]"}.get(line.split()[-1], "1b")
             return [f"alice has the following entity data: {value}"]
         return ["Test passed"]
 

@@ -324,9 +324,10 @@ class CircuitServer(Server):
     # Refusals that only say 'not in this tick'.
     LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
 
-    def __init__(self, version, work, binary, jar, **options):
+    def __init__(self, version, work, binary, jar, builtin=None, **options):
         super().__init__(version, work, **options)
         self.binary, self.jar = Path(binary).resolve(), jar
+        self.builtin = builtin
         if version.circuit_bundle is None:
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
@@ -350,6 +351,8 @@ class CircuitServer(Server):
         for key in ("difficulty", "view-distance", "simulation-distance", "allow-nether"):
             if key in wanted:
                 lines[key] = str(wanted[key]).lower()
+        if self.builtin:
+            lines["builtin-pack"] = self.builtin
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")

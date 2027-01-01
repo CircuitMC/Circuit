@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Startup and restart with trade_rebalance and minecart_improvements",
+  "families": ["V30", "V32", "V34", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "feature_packs": ["trade_rebalance", "minecart_improvements"],
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0}
+}

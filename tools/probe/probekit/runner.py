@@ -58,9 +58,9 @@ class Settings:
                                   packs=packs, **options)
         if not self.circuit:
             raise ProbeError("no circuit-server binary: use --circuit")
-        if packs:
-            raise Unsupported("the toolkit does not start Circuit with feature packs yet")
-        return CircuitServer(version, directory, self.circuit, jar, **options)
+        if len(packs) > 1:
+            raise Unsupported("Circuit accepts one built-in experiment per world")
+        return CircuitServer(version, directory, self.circuit, jar, builtin=next(iter(packs), None), **options)
 
 
 def describe(probe, version, kind):
