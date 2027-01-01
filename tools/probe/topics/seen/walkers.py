@@ -3,8 +3,9 @@
 Creatures wander at random, so a row of a kind does not hold their way but the rule behind it: the
 turn of a body is its most frequent tick modulo the interval. `turn` counts the moves in it, `with
 data` those out of it that came in one tick with data or attributes, `leaves ground`, `lands` and `alone` the
-others. Bodies in a pen push each other, those with the word alone have it for themselves. `orders` counts which packets one tick brought, in their order, and `distances` the ticks between two moves
-of a body. The falls, blows and pushes are the same each time and hold their packets.
+others. Bodies in a pen push each other, those with the word alone have it for themselves. `orders` counts which
+packets one tick brought, in their order, and `distances` the ticks between two moves of a body. The falls, blows
+and pushes are the same each time and hold their packets. A killed body pushes for another second.
 """
 import itertools
 import time
@@ -36,7 +37,7 @@ def run(context):
     for player, x, z in ((alice, .5, .5), (bob, 7.5, 16.5)):
         player.send("move_player_pos", f64(x, -60, z) + b"\1")
 
-    # Every scene has UUIDs of its own, because a killed body keeps its own for a second.
+    # Every scene has UUIDs of its own.
     scene = itertools.count(1)
     here = lambda n: f"UUID:[I;0,0,{current},{n}]"
     current = 0
@@ -105,7 +106,7 @@ def run(context):
         context.case(f"walking {name}", lambda: {"bodies": len(numbers), "moves": dict(sorted(found.items())),
                                                 "distances": sorted(distances.items())[:12], "orders": dict(orders.most_common(14))})
         server.ask("kill @e[type=!player]")
-        time.sleep(.3)
+        time.sleep(1.4)
     server.setup("fill 10 -60 10 22 -57 22 air")
 
     def told(name, ticks, *commands, bodies=(1,)):
@@ -118,7 +119,7 @@ def run(context):
         mark = (lambda number: [who[number]]) if len(bodies) > 1 else (lambda number: [])
         context.case(name, lambda: [[tick - first, *mark(number), what, fields[:160]] for tick, what, number, fields in rows if number in who][:80])
         server.ask("kill @e[type=!player]")
-        time.sleep(.3)
+        time.sleep(1.4)
 
     for name, kind, extra in (("pig", "pig", ""), ("zombie", "zombie", ""), ("armor_stand", "armor_stand", ""),
                               ("sand", "falling_block", 'BlockState:{Name:"minecraft:sand"},Time:1,'),
