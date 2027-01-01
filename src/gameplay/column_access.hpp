@@ -26,10 +26,14 @@ public:
         visit(pos, kind != EntityKind::falling_block && kind != EntityKind::primed_tnt);
     }
 
-    void hopper(BlockPos pos, const BlockEntity& e, Tick completed) {
-        if (completed && e.kind == BlockType::hopper && e.ticked == completed) visit(contracts::chunk_of(pos), true);
+    static bool ticked_hopper(const BlockEntity& e, Tick completed) {
+        return completed && e.kind == BlockType::hopper && e.ticked == completed;
     }
 
+    void hopper(BlockPos pos) { visit(contracts::chunk_of(pos), true); }
+    void hopper(BlockPos pos, const BlockEntity& e, Tick completed) {
+        if (ticked_hopper(e, completed)) hopper(pos);
+    }
     void write(ChunkPos pos) { visit(pos, true); }
     [[nodiscard]] bool holds(ChunkPos pos) const { return held_.contains(pos); }
 

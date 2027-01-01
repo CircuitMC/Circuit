@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../gameplay/boat.hpp"
+#include "../gameplay/column_access.hpp"
 #include "../gameplay/wall_mount.hpp"
 #include "../gameplay/section_place.hpp"
 #include "strict_world.hpp"
@@ -329,6 +330,12 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
     if (auto* data = lv.store.payload(c)) {
         const auto it = std::ranges::find(data->block_entities, pos, [](const auto& entry) { return entry.first; });
         if (it == data->block_entities.end()) return;
+        // A command or scheduled tick can remove a hopper before the
+        // chunk stage replays its visit from the previous turn.
+        const auto& be = *it->second;
+        if (live_columns && phase < Phase::chunks && gameplay::ColumnAccess::ticked_hopper(be, previous.time) &&
+            lv.block_entity_columns.contains(c))
+            lv.hopper_visits.emplace_back(be.order, pos);
         lv.store.touch(c);
         if (data->by_position) data->by_position->erase(pos);
         data->block_entities.erase(it);

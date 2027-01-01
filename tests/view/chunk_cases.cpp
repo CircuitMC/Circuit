@@ -73,6 +73,19 @@ void check_neighbor(const std::vector<view::ChunkPacket>& updates, const Version
     }
     require(!in.remaining(), "no other light data");
 }
+
+// The snapshot of a column that just loaded, or whose light could not be used.
+struct Dark final : view::recovery::Reads {
+    using Reads::Reads;
+    std::optional<runtime::ColumnSnapshot> column_light(ChunkKey key) const override { return column(key); }
+    std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
+        auto image = Reads::column(key);
+        image->light.clear();
+        image->light_tick.reset();
+        image->light_sections.reset();
+        return image;
+    }
+};
 } // namespace
 
 CIRCUIT_TEST("view chunks distinguish special air, heightmaps and local and direct palettes") {
@@ -137,6 +150,33 @@ CIRCUIT_TEST("view chunks distinguish special air, heightmaps and local and dire
         }
         require(!data.remaining() && in.varint() == 0, "section length and empty block entity list");
         require(view.light_updates(*engine).empty(), "restore starts with a full chunk and no light replay");
+    }
+}
+
+CIRCUIT_TEST("chunk heights and section counts follow the target palette at a column edge") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        auto state = engine->dump();
+        auto& cells = state.level(neighbor.dimension).blocks;
+        // First cell of the neighboring column. A bush exists only on
+        // 1.21.8 and raises WORLD_SURFACE alone there.
+        cells.emplace_back(BlockPos{-16, -64, -16}, registry_block("dirt").raw());
+        cells.emplace_back(BlockPos{-16, -63, -16}, registry_block("bush").raw());
+        canonicalize(state);
+        engine = restore_engine(bundle, 1, state);
+        view::ChunkView view(bundle);
+        const auto packet = view.chunk(*engine, neighbor).value();
+        Reader in(packet.bytes);
+        const auto maps = header(in, bundle, neighbor.pos);
+        const int visible = bundle.protocol == 769 ? 1 : 2;
+        require(maps.surface.front() == visible && maps.motion.front() == 1 &&
+                (bundle.protocol == 769 || maps.no_leaves.front() == 1), "only visible blocks raise the maps");
+        const auto encoded = in.prefixed_bytes(65536).value();
+        Reader data(encoded);
+        require(data.i16() == visible, "section count agrees with the palette");
     }
 }
 
@@ -231,19 +271,6 @@ CIRCUIT_TEST("view chunks publish delayed neighbor light and isolate generations
 }
 
 CIRCUIT_TEST("a chunk sent without its light gets it in the next tick, although nothing changes") {
-    // The snapshot of a column that just loaded, or whose light could not
-    // be used.
-    struct Dark final : view::recovery::Reads {
-        using Reads::Reads;
-        std::optional<runtime::ColumnSnapshot> column_light(ChunkKey key) const override { return column(key); }
-        std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
-            auto image = Reads::column(key);
-            image->light.clear();
-            image->light_tick.reset();
-            image->light_sections.reset();
-            return image;
-        }
-    };
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);
         auto engine = make_engine(bundle, 1);
@@ -265,6 +292,31 @@ CIRCUIT_TEST("a chunk sent without its light gets it in the next tick, although 
         view.forget(neighbor);
         engine->advance({});
         require(view.light_updates(*engine).empty(), "nothing for a forgotten chunk");
+    }
+}
+
+CIRCUIT_TEST("a second watcher without light recovers while the first can still receive a clear") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        engine->advance(admit({place(emitter, registry_block("glowstone"))}));
+        engine->advance({});
+        view::ChunkView view(bundle);
+        const auto first = view.chunk(*engine, neighbor).value();
+        const auto second = view.chunk(Dark(*engine), neighbor).value();
+        require(first.generation == second.generation && first.bytes != second.bytes, "same column, missing light");
+        engine->advance({});
+        require(engine->light_candidates().empty(), "the emitter is unchanged");
+        check_neighbor(view.light_updates(*engine), bundle, true);
+        engine->advance({});
+        require(view.light_updates(*engine).empty(), "the missing light is repaired once");
+
+        engine->advance(admit({place(emitter, blocks::air())}));
+        require(view.chunk(Dark(*engine), neighbor).has_value(), "another join before propagation");
+        engine->advance({});
+        check_neighbor(view.light_updates(*engine), bundle, false);
     }
 }
 

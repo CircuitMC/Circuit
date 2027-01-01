@@ -5681,11 +5681,11 @@ private:
         for (const auto& c : state_.chunks)
             if (!terrain.insert(c.pos).second) return std::unexpected("duplicate terrain column");
         for (const auto& [pos, be] : state_.block_entities)
-            if (be.spawner && !terrain.contains(contracts::chunk_of(pos)))
-                return std::unexpected("spawner without its column");
+            if (!terrain.contains(contracts::chunk_of(pos)))
+                return std::unexpected(be.spawner ? "spawner without its column" : "block entity without its column");
         for (const auto& entry : state_.ticks) {
             const auto owner = contracts::chunk_of(entry.tick.pos);
-            if (entry.tick.registry_target && !terrain.contains(owner))
+            if (!terrain.contains(owner))
                 return std::unexpected("scheduled target without its column");
             ticks[owner].push_back(&entry);
         }
@@ -6118,15 +6118,17 @@ private:
             const auto here = at(t->tick.pos);
             const auto key = t->tick.registry_target;
             if (!key && !fluid && here.type() != t->tick.block && t->tick.block == BlockType::other) continue;
+            // Every delay is a signed Int, including ticks without a registry key.
+            const auto due = t->tick.due;
+            const bool overflow = due > clock ? due - clock > INT32_MAX
+                                              : clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1;
             if (fluid) {
                 const bool lava = key ? gameplay::fluid_ticks::is_lava(key)
                                       : t->tick.block == BlockType::other && gameplay::is_lava(here);
                 const bool source = key ? key == gameplay::fluid_ticks::water || key == gameplay::fluid_ticks::lava
                                   : lava ? gameplay::is_lava_source(here)
                                          : !here.is(BlockType::water) || (here.level() == 0 && !here.flag());
-                const auto due = t->tick.due;
-                if (key && ((due > clock && due - clock > INT32_MAX) ||
-                            (due < clock && clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1))) {
+                if (overflow) {
                     ++refused_["fluid tick delay overflow"];
                     continue;
                 }
@@ -6142,17 +6144,14 @@ private:
                 const auto name = content_.block_name(key ? BlockState::registered(key)
                     : here.type() == t->tick.block ? here : BlockState::of(t->tick.block));
                 const bool leaves = name.ends_with("_leaves");
-                if (leaves || key) {
-                    const auto due = t->tick.due;
-                    if ((due > clock && due - clock > INT32_MAX) ||
-                        (due < clock && clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1)) {
-                        ++refused_[leaves ? "scheduled leaf delay outside the signed Int range" : "registry tick delay overflow"];
-                        continue;
-                    }
-                    if (!checked_ticks.emplace(t->tick.pos, key).second) {
-                        ++refused_[leaves ? "duplicate scheduled leaf tick" : "duplicate scheduled registry tick"];
-                        continue;
-                    }
+                if (overflow) {
+                    ++refused_[leaves ? "scheduled leaf delay outside the signed Int range" :
+                               key ? "registry tick delay overflow" : "block tick delay overflow"];
+                    continue;
+                }
+                if ((leaves || key) && !checked_ticks.emplace(t->tick.pos, key).second) {
+                    ++refused_[leaves ? "duplicate scheduled leaf tick" : "duplicate scheduled registry tick"];
+                    continue;
                 }
                 tag.set("i", Tag::string(name));
             }

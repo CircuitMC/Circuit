@@ -114,6 +114,58 @@ CIRCUIT_TEST("named Anvil jobs reject ambiguous or unrepresentable exports witho
     }
 }
 
+CIRCUIT_TEST("Anvil checks unkeyed block and fluid delays against the frozen column clock") {
+    constexpr Tick limit = std::numeric_limits<std::int32_t>::max();
+    constexpr Tick saved = limit + 2;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        for (auto list : {TickList::block, TickList::fluid}) {
+            const auto block = list == TickList::block ? blocks::repeater(Direction::east) : blocks::water_source();
+            WorldDump state;
+            state.time = saved + 10;
+            auto& level = state.level(DimensionId::overworld);
+            level.chunks.push_back({.pos = chunk_of(pos), .saved_at = saved});
+            level.blocks.emplace_back(pos, block.raw());
+            level.ticks.push_back({list, {pos, block.type(), 0, 0, level.next_suborder++}});
+            for (Tick due : {Tick{0}, Tick{1}, saved + limit, saved + limit + 1}) {
+                Temp temp;
+                const auto path = temp.root / "pending";
+                level.ticks.front().tick.due = due;
+                const auto result = anvil::export_world(state, bundle, path);
+                if (due == 0 || due > saved + limit) {
+                    require(!result && result.error().contains("tick delay overflow") && fs::is_empty(temp.root),
+                            "no wrap or partial world beyond either signed limit");
+                    continue;
+                }
+                require(result && result->scheduled_ticks == 1, result ? "one pending tick" : result.error());
+                const auto read = anvil::import_world(path, bundle);
+                require(read && read->state.overworld().ticks.size() == 1 &&
+                        read->state.overworld().ticks.front().tick.due == due + 10, "signed limit survives ten paused turns");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil refuses to drop a hopper or an unkeyed tick without a terrain column") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        Temp temp;
+        WorldDump state;
+        auto& level = state.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = {}});
+        const auto reject = [&](std::string_view reason) {
+            const auto result = anvil::export_world(state, bundle, temp.root / "missing");
+            require(!result && result.error().contains(reason) && fs::is_empty(temp.root), reason);
+        };
+        level.ticks.push_back({TickList::block, {pos, BlockType::repeater, 4, 0, level.next_suborder++}});
+        reject("scheduled target without its column");
+        level.ticks.clear();
+        level.block_entities.emplace_back(pos, BlockEntity{BlockType::hopper, level.next_block_entity_order++,
+                                                         std::vector<ItemStack>(5)});
+        reject("block entity without its column");
+    }
+}
+
 CIRCUIT_TEST("Anvil preserves mixed fluid tick names and enqueue order through a cold save") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);

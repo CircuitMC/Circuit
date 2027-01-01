@@ -109,6 +109,28 @@ CIRCUIT_TEST("live renewal during a temporary border preserves generation and en
     }
 }
 
+CIRCUIT_TEST("live column access remembers a hopper removed before the chunk stage") {
+    constexpr BlockPos hopper{68, 1, 4};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        LivePair s(version);
+        s.step({ticket(1, {2, 0}, 2)});
+        std::vector<CommandBody> setup{place(hopper, blocks::hopper())};
+        for (int i = 0; i < 4; ++i)
+            setup.push_back(SummonEntity{"minecraft:tnt", {i * 16 + 4.5, 3., 4.5}, {}});
+        const auto before = s.step(std::move(setup), true);
+        const auto* be = block_entity_at(before, hopper);
+        require(be && be->ticked == before.time, "hopper visited after the four TNT columns");
+        // The hopper already evicted column zero. Its removal comes
+        // after the write to zero, so that write must miss the window.
+        const auto held = s.step({place({2, 1, 4}, blocks::stone()), place(hopper, blocks::air()), RemoveTicket{1}});
+        require(column(held).level == ChunkLevel::border && column(held, {4, 0}).level == ChunkLevel::border &&
+                column(held, {1, 0}).level == ChunkLevel::unloaded, "only the two misses hold their columns");
+        const auto gone = s.step({});
+        require(column(gone).level == ChunkLevel::unloaded && column(gone).saved_at == gone.time,
+                "the write holds the TNT column for one turn");
+    }
+}
+
 CIRCUIT_TEST("live column access follows the observed four-column window in entity then command order") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto check = [&](std::array<int, 9> order, std::set<int> immediate) {

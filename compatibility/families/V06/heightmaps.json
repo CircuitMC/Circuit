@@ -10,8 +10,8 @@
     "heightmap/official_states",
     "observation/heightmap_chunk"
   ],
-  "note": "The heightmaps clients get are computed from the blocks: WORLD_SURFACE, MOTION_BLOCKING (states that are solid or hold a fluid, minecraft.wiki \"Heightmap\") and, for 1.21.8, MOTION_BLOCKING_NO_LEAVES; which states count matches both official servers for every state",
+  "note": "Clients receive WORLD_SURFACE and MOTION_BLOCKING, plus MOTION_BLOCKING_NO_LEAVES on 1.21.8. The predicates match the recorded states of both releases. A state sent as air contributes to none of the maps. Anvil export derives all four maps, including OCEAN_FLOOR, from the saved blocks.",
   "deviations": [
-    "server-side heightmaps (OCEAN_FLOOR and the world-generation ones) are not kept; generation and mob spawning need them (C7, C8)"
+    "Import ignores stored heightmaps. Live columns do not maintain a separate set of heightmaps across block changes."
   ]
 }

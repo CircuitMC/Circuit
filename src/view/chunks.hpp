@@ -59,6 +59,7 @@ private:
         std::uint32_t generation;
         contracts::Tick tick;
         server::ColumnLight sections; // trailing full sky sections are implicit
+        bool fallback_sent{}; // a watcher joined without a usable sample
     };
 
     struct Encoding {

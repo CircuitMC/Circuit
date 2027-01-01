@@ -46,7 +46,8 @@ void apply(ColumnLevels& affected, const Ticket& t) {
 } // namespace
 
 ColumnLevels affected_levels(contracts::DimensionId dimension, std::span<const Ticket> before,
-                             std::span<const Ticket> after, const ColumnLevels* restored) {
+                             std::span<const Ticket> after, const ColumnLevels* restored,
+                             std::span<const ChunkPos> expiring) {
     ColumnLevels affected;
     if (restored) {
         // A checkpoint can contain columns from before its tickets changed.
@@ -59,6 +60,9 @@ ColumnLevels affected_levels(contracts::DimensionId dimension, std::span<const T
         for (const auto& t : changed)
             if (t.dimension == dimension) include(affected, t);
     }
+    // A pearl or portal can cover a temporary border after the regular
+    // chunk stage. Its ticket is then already in both lists.
+    for (auto pos : expiring) affected.try_emplace(pos);
     if (affected.empty()) return affected;
     for (const auto& t : after)
         if (t.dimension == dimension) apply(affected, t);

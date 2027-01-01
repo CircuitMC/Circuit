@@ -32,6 +32,38 @@ CIRCUIT_TEST("a ticking hopper keeps its column for one turn after the ticket is
         }
 }
 
+CIRCUIT_TEST("a pearl arriving after the chunk stage takes over a temporary border") {
+    constexpr ChunkPos edge{3, 0};
+    constexpr PlayerKey owner{17, 20};
+    for (auto game : games) {
+        Transit world(game);
+        world.config.chunk_lifecycle = rt::ChunkLifecycle::live;
+        auto state = world.advance(world.admit({ticket(2, {}, 0), ticket(3, edge, 0),
+                                                PlayerPresence{owner, {1.5, 64, 1.5}}}));
+        auto& pearl = state.level(surface).entities.emplace_back(EntityKind::ender_pearl);
+        pearl.assign_spawn_id({state.next_entity_id++});
+        pearl.uuid = {99, pearl.id.value};
+        pearl.position = {15.8, 120., .5};
+        pearl.velocity = {.3, 0, 0};
+        pearl.ender_pearl().thrown = SnowballThrow{owner, -90.f, 0.f};
+        pearl.seeded = true;
+        world.open(state);
+        const auto generation = world.strict->generation({surface, edge});
+        // The write holds column 3 through the withdrawal. The pearl
+        // then enters column 1, putting column 3 in its outer ring.
+        state = world.advance(world.admit({place({48, 64, 0}, blocks::stone()), RemoveTicket{3}}));
+        const auto flight = std::ranges::find(state.tickets, TicketType::ender_pearl, &Ticket::type);
+        require(flight != state.tickets.end() && flight->center == ChunkPos{1, 0} &&
+                level_of(state, edge) == ChunkLevel::border, "the new ring reaches the held column");
+        const auto id = flight->id;
+        state = world.advance({});
+        require(level_of(state, edge) == ChunkLevel::border && world.strict->generation({surface, edge}) == generation,
+                "the temporary hold expires without unloading the pearl's border");
+        state = world.advance(world.admit({RemoveTicket{id}}));
+        require(level_of(state, edge) == ChunkLevel::unloaded, "only the pearl kept the column loaded");
+    }
+}
+
 CIRCUIT_TEST("entities of a column raised to entity ticking start one turn later") {
     constexpr ChunkPos home{20, 0};
     for (auto game : games)
