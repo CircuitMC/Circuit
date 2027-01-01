@@ -15,6 +15,6 @@
   ],
   "deviations": [
     "1.21.4's weathering is not compared (its random ticks run only near players, and the harness has none)",
-    "players' waxing and scraping run under circuit-reference-rules-v15 but are not compared with the official servers here"
+    "the player click comparisons for waxing and scraping copper cover 1.21.8 only"
   ]
 }
