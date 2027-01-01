@@ -15,10 +15,6 @@
     "random_drops": {
       "count": 3,
       "sha256": "3e7d0af37416b4333fc805b3d4358e896330267a7b18aa0793641881810a6c0e"
-    },
-    "traces": {
-      "count": 2,
-      "sha256": "7e11e6d8e9980353e592c8f4b9b8e32cf61da658ebe0c5be2ec22ffce1f0ffad"
     }
   },
   "java-1.21.8": {
@@ -37,10 +33,6 @@
     "random_drops": {
       "count": 3,
       "sha256": "3e7d0af37416b4333fc805b3d4358e896330267a7b18aa0793641881810a6c0e"
-    },
-    "traces": {
-      "count": 2,
-      "sha256": "4c5d95bc1c6ed8225d1458bce1d4de87abf1b2658c25716039be01540d0c5501"
     }
   }
 }

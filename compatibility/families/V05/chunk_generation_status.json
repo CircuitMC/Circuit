@@ -5,12 +5,12 @@
     "WG1"
   ],
   "impl": "partial",
-  "evidence": "mismatch",
+  "evidence": "compared",
   "cases": [
     "trace/spawn_chunk_radius",
     "trace/chunk_level_rings"
   ],
-  "note": "Generation and publication are separate questions. The open traces measure when a ticket makes a new column available. Circuit publishes immediately. The official delay varies between runs. The unordered maps give final statuses per tick but omit when each column became ready for publication. See the two scenes in docs/VANILLA_COMPLETION.md.",
+  "note": "Generation and publication are separate questions. The traces measure when a ticket makes a new column available. Circuit publishes immediately. The official delay varies between runs of one skeleton (1 to 17 ticks); every other status change is compared with its tick.",
   "sources": [
     "src/server/world_generator.cpp",
     "src/server/structure_stages.cpp",

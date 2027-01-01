@@ -20,12 +20,6 @@
       "note": "Menu types of the protocol registry; generic_9x3, generic_9x6, hopper, furnace, smoker and blast_furnace are verified"
     },
     {
-      "id": "ticket_types",
-      "family": "V05",
-      "milestone": "C2",
-      "note": "Chunk ticket types and their levels"
-    },
-    {
       "id": "loot_tables",
       "family": "V25",
       "milestone": "C5",
