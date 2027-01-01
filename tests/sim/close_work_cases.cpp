@@ -103,6 +103,35 @@ CIRCUIT_TEST("closing a tick skips idle furnaces but follows cooling progress") 
     }
 }
 
+CIRCUIT_TEST("idle brewing stands and crafters keep their displays without marking a column") {
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        Site site(bundle);
+        site.step({area(1, {}, 0), SetGameRule{"randomTickSpeed", 0}});
+        site.rest(4);
+        const BlockPos stand{2, 0, 2}, crafter{4, 0, 2};
+        site.step({place(stand, blocks::brewing_stand()), place(crafter, blocks::crafter(Direction::east)),
+                   insert(stand, 2, items::glass_bottle, 1)});
+        site.step();
+        auto state = site.engine->dump();
+        require(state_at(state, stand).level() == 4 && site.engine->close_work() == CloseWork{},
+                "the unfueled stand shows its bottle and then rests");
+        for (auto& [pos, be] : state.level(surface).block_entities)
+            if (pos == crafter) be.crafting_ticks = 2;
+        Site restored(bundle, &state);
+        restored.step({insert(stand, 4, items::blaze_powder, 1)});
+        const auto active = restored.engine->dump();
+        const auto* brewing = block_entity_at(active, stand);
+        const auto* crafting = block_entity_at(active, crafter);
+        require(brewing && brewing->lit_time == 20 && brewing->slots[4].empty() && crafting && crafting->crafting_ticks == 1,
+                "refuel even without a mix and advance the restored timer");
+        restored.step();
+        require(restored.engine->changes().block_entities.size() == 1, "only the timer finishes");
+        restored.step();
+        require(restored.engine->close_work() == CloseWork{}, "an unused charge is not a running brew");
+    }
+}
+
 CIRCUIT_TEST("a hopper inspecting an empty double chest leaves the far column untouched") {
     for (auto version : versions) {
         Site site(**BundleRegistry::select_for_simulation(version));
