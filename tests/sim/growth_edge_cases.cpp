@@ -49,6 +49,19 @@ struct Pair {
     BlockState at(BlockPos p) const { return strict->block(level, p).value(); }
 };
 
+CIRCUIT_TEST("random tick selection of every modeled state agrees with its registry equivalent") {
+    using namespace circuit::gameplay;
+    for_each_modeled_state([](BlockState s) {
+        const auto state = registry_equivalent(s);
+        const bool expected = state && takes_random_ticks(BlockState::registered(*state));
+        require(takes_random_ticks(s) == expected, "modeled random tick eligibility");
+    });
+    require(!takes_random_ticks(blocks::water_source()) && ticks_section_randomly(blocks::water_source()),
+            "water still advances the section's picks");
+    require(takes_random_ticks(blocks::door(blocks::DoorKind::copper, Direction::north, true)),
+            "the upper half counts even though only the lower half weathers");
+}
+
 CIRCUIT_TEST("the order of random ticks is built again only for other chunks") {
     // Fifty players over 120 by 120 chunks: all move in every tick, by a
     // hair, and one in ten ticks each goes a third of a block on.
