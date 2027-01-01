@@ -1,0 +1,1289 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Every item component in `give`: what the server tells the player, keeps in the inventory and refuses",
+  "families": [
+    "V03",
+    "V30"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 8,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "cases": [
+    {
+      "name": "plain values 1",
+      "lines": [
+        "> give @s stone[max_stack_size=1]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[max_stack_size=99]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[max_stack_size=100]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[max_stack_size=0]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[max_damage=10]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[max_damage=0]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[damage=3]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[damage=-1]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[max_stack_size=64,max_damage=10]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[rarity=epic]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[rarity=odd]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[repair_cost=5]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[repair_cost=-1]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[enchantment_glint_override=true]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[enchantment_glint_override=false]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[enchantment_glint_override=1]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "plain values 2",
+      "lines": [
+        "> give @s stone[glider={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[intangible_projectile={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[ominous_bottle_amplifier=4]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[ominous_bottle_amplifier=5]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[enchantable={value:5}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[enchantable={value:0}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[use_cooldown={seconds:1.5f,cooldown_group:\"a:b\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[use_cooldown={seconds:0}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[map_id=5]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[map_color=255]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[dyed_color=255]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[dyed_color={rgb:255}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[base_color=red]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[base_color=none]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[custom_data={a:1,b:[1b,2b],c:{d:\"x\"}}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[custom_data=5]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[item_model=\"minecraft:diamond\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "plain values 3",
+      "lines": [
+        "> give @s stone[item_model=\"Bad Name\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[tooltip_style=\"a:b\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[note_block_sound=\"minecraft:block.note_block.harp\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[note_block_sound=\"a:unheard\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[use_remainder={id:\"minecraft:bowl\",count:2}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[use_remainder={id:\"minecraft:nope\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[damage_resistant={types:\"#minecraft:is_fire\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[damage_resistant={types:\"#a:b\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[repairable={items:\"minecraft:stone\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[repairable={items:\"#minecraft:planks\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[repairable={items:[\"minecraft:stone\",\"minecraft:dirt\"]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[custom_model_data={floats:[1.5f],flags:[true],strings:[\"s\"],colors:[255]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[custom_model_data={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[custom_model_data={colors:[[1.0f,0.5f,0.0f]]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[unbreakable={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[unbreakable={show_in_tooltip:false}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "plain values 4",
+      "lines": [
+        "> give @s stone[dyed_color={rgb:255,show_in_tooltip:false}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[dyed_color=[1.0f,0.0f,0.5f]]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[dyed_color=255]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "texts",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s stone[custom_name=\"Sword\"]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[custom_name='\"Sword\"']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[custom_name={text:\"Sword\",color:\"red\",bold:true}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[custom_name='{\"text\": \"Sword\", \"color\": \"red\", \"bold\": true}']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[custom_name={translate:\"item.minecraft.stick\",with:[\"a\"]}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[custom_name='{\"translate\": \"item.minecraft.stick\", \"with\": [\"a\"]}']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[custom_name=[\"a\",{text:\"b\",italic:false}]]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[custom_name='[\"a\", {\"text\": \"b\", \"italic\": false}]']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[item_name=\"Sword\"]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[item_name='\"Sword\"']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[item_name={text:\"Sword\",color:\"red\",bold:true}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[item_name='{\"text\": \"Sword\", \"color\": \"red\", \"bold\": true}']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[item_name={translate:\"item.minecraft.stick\",with:[\"a\"]}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[item_name='{\"translate\": \"item.minecraft.stick\", \"with\": [\"a\"]}']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[item_name=[\"a\",{text:\"b\",italic:false}]]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[item_name='[\"a\", {\"text\": \"b\", \"italic\": false}]']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[custom_name={color:\"red\"}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[custom_name='{\"color\": \"red\"}']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[custom_name=Bare]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[lore=[\"first\",{text:\"second\",color:\"red\"}]]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[lore=['\"first\"','{\"text\": \"second\", \"color\": \"red\"}']]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[lore=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[lore=\"one\"]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[lore='\"one\"']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s stone[custom_name={text:\"x\",click_event:{action:\"run_command\",command:\"/say a\"},hover_event:{action:\"show_text\",value:\"b\"}}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[custom_name='{\"text\": \"x\", \"clickEvent\": {\"action\": \"run_command\", \"value\": \"/say a\"}, \"hoverEvent\": {\"action\": \"show_text\", \"contents\": \"b\"}}']"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "enchantments and attributes 1",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[enchantments={sharpness:3,unbreaking:2}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s diamond_sword[enchantments={levels:{sharpness:3,unbreaking:2}}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[enchantments={\"minecraft:mending\":1}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[enchantments={sharpness:0}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[enchantments={sharpness:255}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[enchantments={sharpness:256}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[enchantments={nope:1}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[enchantments={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "!tooltip_display_component",
+          "> give @s diamond_sword[enchantments={levels:{sharpness:3},show_in_tooltip:false}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s enchanted_book[stored_enchantments={sharpness:5,mending:1}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s enchanted_book[stored_enchantments={levels:{sharpness:5,mending:1}}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"mainhand\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"mainhand\",display:{type:\"hidden\"}}]]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"mainhand\",display:{type:\"override\",value:\"text\"}}]]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"mainhand\",display:{type:\"default\"}}]]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[attribute_modifiers=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "!tooltip_display_component",
+          "> give @s diamond_sword[attribute_modifiers={modifiers:[],show_in_tooltip:false}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"nose\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "enchantments and attributes 2",
+      "lines": [
+        "> give @s diamond_sword[attribute_modifiers=[{type:\"nope\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"mainhand\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\",slot:\"any\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_value\",id:\"x:y\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[attribute_modifiers=[{type:\"attack_damage\",amount:5,operation:\"add_multiplied_total\",id:\"x:y\",slot:\"armor\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[tooltip_display={hide_tooltip:true}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[tooltip_display={}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[tooltip_display={hidden_components:[\"minecraft:enchantments\",\"minecraft:damage\"]}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s diamond_sword[tooltip_display={hidden_components:[\"minecraft:nope\"]}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "!tooltip_display_component",
+          "> give @s diamond_sword[hide_tooltip={}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "!tooltip_display_component",
+          "> give @s diamond_sword[hide_additional_tooltip={}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[!attribute_modifiers]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[!max_stack_size]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[!glider]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[!attribute_modifiers,!damage,custom_data={a:1}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[damage=5,max_damage=500]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[damage=0]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "enchantments and attributes 3",
+      "lines": [
+        "> give @s diamond_sword[repair_cost=0]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s diamond_sword[rarity=rare]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "crafted things 1",
+      "lines": [
+        "> give @s leather_chestplate[trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s leather_chestplate[trim={material:\"minecraft:nope\",pattern:\"minecraft:coast\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s leather_chestplate[trim={material:{asset_name:\"x\",description:\"d\"},pattern:\"minecraft:coast\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents={potion:\"minecraft:strong_healing\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents=\"minecraft:swiftness\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents={potion:\"minecraft:nope\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents={custom_color:255,custom_effects:[{id:\"minecraft:speed\",amplifier:1,duration:200,show_icon:true}],custom_name:\"fun\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents={custom_effects:[{id:\"minecraft:speed\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s potion[potion_contents={custom_effects:[{id:\"minecraft:speed\",duration:-1,ambient:true,show_particles:false}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s tipped_arrow[potion_duration_scale=0.5]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s potion[potion_duration_scale=-1]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s written_book[written_book_content={title:\"T\",author:\"A\",pages:[\"p1\",{text:\"p2\",color:\"red\"}]}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s written_book[written_book_content={title:\"T\",author:\"A\",pages:['\"p1\"','{\"text\": \"p2\", \"color\": \"red\"}']}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s written_book[written_book_content={title:{raw:\"T\",filtered:\"F\"},author:\"A\",generation:2,resolved:true}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s written_book[written_book_content={title:\"123456789012345678901234567890123\",author:\"A\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s written_book[written_book_content={title:\"T\",author:\"A\",generation:4}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "crafted things 2",
+      "lines": [
+        "> give @s writable_book[writable_book_content={pages:[\"x\",\"y\"]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s writable_book[writable_book_content={pages:[{raw:\"x\",filtered:\"z\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s writable_book[writable_book_content={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_rocket[fireworks={flight_duration:2,explosions:[{shape:\"star\",colors:[1,2],fade_colors:[3],has_trail:true,has_twinkle:false}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_rocket[fireworks={flight_duration:256}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_rocket[fireworks={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_rocket[fireworks={explosions:[{shape:\"small_ball\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_star[firework_explosion={shape:\"creeper\",colors:[5]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_star[firework_explosion={shape:\"cube\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s firework_star[firework_explosion={colors:[5]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s white_banner[banner_patterns=[{pattern:\"minecraft:stripe_top\",color:\"red\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s white_banner[banner_patterns=[{pattern:\"minecraft:nope\",color:\"red\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s white_banner[banner_patterns=[{pattern:{asset_id:\"x:y\",translation_key:\"k\"},color:\"blue\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s white_banner[banner_patterns=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s suspicious_stew[suspicious_stew_effects=[{id:\"minecraft:night_vision\",duration:100}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s suspicious_stew[suspicious_stew_effects=[{id:\"minecraft:night_vision\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "crafted things 3",
+      "lines": [
+        "> give @s decorated_pot[pot_decorations=[\"minecraft:brick\",\"minecraft:arms_up_pottery_sherd\"]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s decorated_pot[pot_decorations=[\"minecraft:brick\",\"minecraft:brick\",\"minecraft:brick\",\"minecraft:brick\",\"minecraft:brick\"]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s filled_map[map_id=3,map_decorations={x:{type:\"minecraft:player\",x:1.0,z:2.0,rotation:0.0f}}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s filled_map[map_decorations={x:{type:\"minecraft:nope\",x:1.0,z:2.0,rotation:0.0f}}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "holders 1",
+      "lines": [
+        "> give @s bundle[bundle_contents=[{id:\"minecraft:stone\",count:3},{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:damage\":7}}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bundle[bundle_contents=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bundle[bundle_contents=[{id:\"minecraft:stone\",count:100}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bundle[bundle_contents=[{id:\"minecraft:stone\",count:0}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container=[{slot:0,item:{id:\"minecraft:dirt\",count:5}},{slot:26,item:{id:\"minecraft:stick\"}}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container=[{slot:255,item:{id:\"minecraft:dirt\"}}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container=[{slot:256,item:{id:\"minecraft:dirt\"}}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container=[{slot:1,item:{id:\"minecraft:dirt\",count:5}},{slot:1,item:{id:\"minecraft:stone\"}}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[lock={items:\"minecraft:diamond\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[lock={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[lock=\"key\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container_loot={loot_table:\"minecraft:chests/igloo_chest\",seed:5L}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s chest[container_loot={loot_table:\"a:missing\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s crossbow[charged_projectiles=[{id:\"minecraft:arrow\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s crossbow[charged_projectiles=[{id:\"minecraft:firework_rocket\",components:{\"minecraft:fireworks\":{flight_duration:3}}}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "holders 2",
+      "lines": [
+        "> give @s crossbow[charged_projectiles=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[bees=[{entity_data:{id:\"minecraft:bee\"},ticks_in_hive:5,min_ticks_in_hive:10}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[bees=[]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[bees=[{ticks_in_hive:5}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[block_state={honey_level:\"3\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[block_state={honey_level:3}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[block_state={nope:\"x\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[block_entity_data={id:\"minecraft:beehive\",a:1}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[block_entity_data={a:1}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[entity_data={id:\"minecraft:bee\",Tags:[\"a\"]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[entity_data={Tags:[\"a\"]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s bee_nest[bucket_entity_data={Health:3.0f}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s player_head[profile={name:\"Notch\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s player_head[profile=\"Notch\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s player_head[profile={id:[I;1,2,3,4]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s player_head[profile={name:\"x y\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "holders 3",
+      "lines": [
+        "> give @s player_head[profile={name:\"Bob\",id:[I;1,2,3,4],properties:[{name:\"textures\",value:\"aaaa\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s player_head[profile={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s compass[lodestone_tracker={target:{dimension:\"minecraft:overworld\",pos:[1,2,3]},tracked:false}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s compass[lodestone_tracker={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s compass[lodestone_tracker={target:{dimension:\"a:b\",pos:[I;1,2,3]}}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s debug_stick[debug_stick_state={\"minecraft:oak_log\":\"axis\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s debug_stick[debug_stick_state={\"minecraft:oak_log\":\"nope\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s knowledge_book[recipes=[\"minecraft:stick\",\"a:nope\"]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "use 1",
+      "lines": [
+        "> give @s apple[food={nutrition:3,saturation:1.5f,can_always_eat:true}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[food={nutrition:-1,saturation:1.5f}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[food={saturation:1.5f}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[consumable={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[consumable={consume_seconds:2.0f,animation:\"drink\",sound:\"minecraft:entity.generic.eat\",has_consume_particles:false,on_consume_effects:[{type:\"minecraft:apply_effects\",effects:[{id:\"minecraft:speed\",duration:20}],probability:0.5f},{type:\"minecraft:clear_all_effects\"},{type:\"minecraft:remove_effects\",effects:\"minecraft:speed\"},{type:\"minecraft:teleport_randomly\",diameter:8.0f},{type:\"minecraft:play_sound\",sound:\"minecraft:block.stone.break\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[consumable={animation:\"nope\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[consumable={on_consume_effects:[{type:\"minecraft:nope\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[death_protection={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[death_protection={death_effects:[{type:\"minecraft:clear_all_effects\"}]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[tool={rules:[{blocks:\"#minecraft:mineable/pickaxe\",speed:20.0f,correct_for_drops:true},{blocks:[\"minecraft:stone\",\"minecraft:dirt\"],speed:2.0f}],default_mining_speed:1.0f,damage_per_block:2}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[tool={rules:[]}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[tool={}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[equippable={slot:\"head\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[equippable={slot:\"head\",equip_sound:\"minecraft:item.armor.equip_gold\",asset_id:\"a:b\",allowed_entities:\"minecraft:zombie\",dispensable:false,swappable:false,damage_on_hurt:false,camera_overlay:\"a:c\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[equippable={slot:\"nose\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[can_break=[{blocks:\"minecraft:stone\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "use 2",
+      "lines": [
+        "> give @s apple[can_break={blocks:[\"minecraft:stone\",\"minecraft:dirt\"],state:{facing:\"north\"}}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[can_place_on={blocks:\"#minecraft:planks\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[can_place_on={blocks:\"#a:nope\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[can_place_on={nbt:\"{a:1}\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[instrument=\"minecraft:ponder_goat_horn\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[instrument=\"a:nope\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s apple[instrument={description:\"d\",range:5.0f,use_duration:1.0f,sound_event:\"minecraft:item.goat_horn.sound.0\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "!tooltip_display_component",
+          "> give @s apple[instrument={description:'\"d\"',range:5.0f,use_duration:1.0f,sound_event:\"minecraft:item.goat_horn.sound.0\"}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[jukebox_playable=\"minecraft:cat\"]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s apple[jukebox_playable={song:\"minecraft:cat\"}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[jukebox_playable=\"a:nope\"]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s apple[jukebox_playable={song:\"a:nope\"}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "!tooltip_display_component",
+          "> give @s apple[jukebox_playable={song:\"minecraft:cat\",show_in_tooltip:false}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[blocks_attacks={}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[blocks_attacks={block_delay_seconds:0.25f,disable_cooldown_scale:0.5f,damage_reductions:[{type:\"#minecraft:is_explosion\",base:1.0f,factor:0.5f,horizontal_blocking_angle:45.0f}],item_damage:{threshold:1.0f,base:0.0f,factor:1.0f},bypassed_by:\"#minecraft:bypasses_shield\",block_sound:\"minecraft:item.shield.block\",disabled_sound:\"minecraft:item.shield.break\"}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[blocks_attacks={block_delay_seconds:-1.0f}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[weapon={}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[weapon={item_damage_per_attack:2,disable_blocking_for_seconds:1.0f}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "use 3",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s apple[weapon={item_damage_per_attack:-1}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[break_sound=\"minecraft:entity.item.break\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[break_sound={sound_id:\"a:b\",range:5.0f}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[provides_trim_material=\"minecraft:gold\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[provides_banner_patterns=\"#minecraft:pattern_item/globe\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s apple[provides_banner_patterns=\"#a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "kinds of creatures 1",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[villager/variant=\"desert\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[villager/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[wolf/variant=\"ashen\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[wolf/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[wolf/sound_variant=\"big\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[wolf/sound_variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[wolf/collar=\"red\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[wolf/collar=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[fox/variant=\"snow\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[fox/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[salmon/size=\"large\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[salmon/size=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[parrot/variant=\"blue\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[parrot/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[tropical_fish/pattern=\"kob\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[tropical_fish/pattern=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "kinds of creatures 2",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[tropical_fish/base_color=\"red\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[tropical_fish/base_color=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[tropical_fish/pattern_color=\"blue\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[tropical_fish/pattern_color=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[mooshroom/variant=\"brown\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[mooshroom/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[rabbit/variant=\"gold\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[rabbit/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[pig/variant=\"cold\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[pig/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[cow/variant=\"cold\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[cow/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[chicken/variant=\"cold\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[chicken/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[frog/variant=\"cold\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[frog/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "kinds of creatures 3",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[horse/variant=\"gray\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[horse/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[painting/variant=\"kebab\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[painting/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[llama/variant=\"white\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[llama/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[axolotl/variant=\"blue\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[axolotl/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[cat/variant=\"black\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[cat/variant=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[cat/collar=\"blue\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[cat/collar=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[sheep/color=\"lime\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[sheep/color=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[shulker/color=\"pink\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s pig_spawn_egg[shulker/color=\"a:nope\"]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "the argument 1",
+      "lines": [
+        "> give @s stone[",
+        "> give @s stone[]",
+        "> give @s stone[damage]",
+        "> give @s stone[damage=]",
+        "> give @s stone[damage=1,damage=2]",
+        "> give @s stone[nope=1]",
+        "> give @s stone[minecraft:damage=1]",
+        "> give @s stone[!damage,damage=1]",
+        "> give @s stone[damage=1 ]",
+        "> give @s stone[damage=1,]",
+        "> give @s stone[ damage = 1 ]",
+        "> give @s stone[creative_slot_lock={}]",
+        "> give @s stone[damage=1b]",
+        "> give @s stone[damage=1.5]",
+        "> give @s stone[damage=\"1\"]",
+        "> give @s stone[custom_data=\"{a:1}\"]"
+      ]
+    },
+    {
+      "name": "the argument 2",
+      "lines": [
+        "> give @s stone[custom_data='{a:1']",
+        "> give @s stone[custom_data={a:}]",
+        "> give @s stone[!nope]",
+        "> give @s stone[!]"
+      ]
+    }
+  ]
+}
