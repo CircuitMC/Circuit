@@ -3,7 +3,11 @@
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
 #include "enderman_data.hpp"
+#include "item_argument.hpp"
+#include "item_defaults.hpp"
 #include "item_text.hpp"
+#include "reward_program.hpp"
+#include <circuit/gameplay/items.hpp>
 #include "snbt.hpp"
 #include "../gameplay/entity_travel.hpp"
 #include <circuit/storage/entity_components.hpp>
@@ -126,6 +130,67 @@ Tag counted(const Tag& given) {
     return out;
 }
 
+// Effects with the fields that a command may leave out. The icon follows the
+// particles, as recorded for the effects of potions.
+Tag full_effects(const Tag& given) {
+    if (given.type() != TagType::list || given.element() != TagType::compound) return given;
+    auto out = Tag::list(TagType::compound);
+    for (auto effect : given.items()) {
+        const auto set = [&](const char* key, TagType type, std::int64_t normal) {
+            const auto* value = effect.find(key);
+            const auto kept = value && numeric(*value) ? as(type, *value) : as(type, Tag::long_(normal));
+            effect.set(key, kept);
+            return kept.integer();
+        };
+        if (const auto* id = effect.find("id"); id && id->type() == TagType::string && !id->text().contains(':'))
+            effect.set("id", Tag::string("minecraft:" + std::string(id->text())));
+        set("amplifier", TagType::byte_, 0);
+        set("duration", TagType::int_, 0);
+        set("ambient", TagType::byte_, 0);
+        set("show_icon", TagType::byte_, set("show_particles", TagType::byte_, 1));
+        out.push(std::move(effect));
+    }
+    return out;
+}
+
+// The components of a stack in the form in which a stack is saved. A command
+// may give their shorter forms, and values that are the default of the item
+// leave no mark. What cannot be read stays as it is.
+Tag saved_components(const Tag& given, std::uint16_t item, std::int32_t protocol, const protocol::ComponentContext& context) {
+    const auto* codec = protocol::ComponentCodec::for_protocol(protocol);
+    const auto* tables = protocol::ContentTables::for_protocol(protocol);
+    if (given.type() != TagType::compound || !codec || !tables) return given;
+    const rewards::Kit kit{*codec, context};
+    const contracts::ItemStack plain{item, 1};
+    auto out = Tag::compound();
+    for (std::size_t i = 0; i < given.keys().size(); ++i) {
+        std::string key = given.keys()[i];
+        const auto& value = given.items()[i];
+        if (!key.contains(':') && !key.starts_with('!')) key.insert(0, "minecraft:");
+        const auto name = std::string_view(key).substr(key.find(':') + 1);
+        const auto type = key.starts_with("minecraft:") ? codec->type_id(name) : std::nullopt;
+        if (key == "minecraft:damage" && numeric(value)) {
+            const auto n = as(TagType::int_, value);
+            if (n.integer() || gameplay::items::info(item)->max_damage == 0) out.set(key, n);
+            continue;
+        }
+        auto bytes = type && name != "damage" ? component_argument(*type, value, *tables, *codec, context) : std::nullopt;
+        if (!bytes) {
+            out.set(key, value);
+            continue;
+        }
+        try {
+            if (rewards::component_of(kit, plain, name) == bytes) continue;
+        } catch (const rewards::Unavailable&) { // no default that is known here
+        }
+        const contracts::ItemStack stack{item, 1, 0, contracts::ComponentPatch::make(codec->protocol(), {{*type, std::move(*bytes)}}, {}, {})};
+        const auto saved = item_components(stack, *tables, *codec, context);
+        const auto* part = saved ? saved->find(key) : nullptr;
+        out.set(key, part ? *part : value);
+    }
+    return out;
+}
+
 // A value for a field with a default, or nothing when it does not fit.
 std::optional<Tag> fit(std::string_view key, const Tag& normal, const Tag& given) {
     if (numeric(normal)) return numeric(given) ? std::optional(as(normal.type(), given)) : std::nullopt;
@@ -171,7 +236,8 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
         if (key == "Tags" && given.type() != TagType::list) continue;
         const auto extra = std::ranges::find(extras, key, &Extra::name);
         if (extra == std::end(extras)) continue;
-        if (extra->type == any) out.set(std::string(key), key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
+        if (key == "active_effects") out.set(std::string(key), full_effects(given));
+        else if (extra->type == any) out.set(std::string(key), key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
         else if (numeric(given)) out.set(std::string(key), as(extra->type, given));
     }
     return out;
@@ -270,6 +336,13 @@ struct Loader {
             if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
                 item.set("id", Tag::string("minecraft:" + std::string(name->text())));
             if (!item.find("count")) item.set("count", Tag::int_(1));
+            const auto* name = item.find("id");
+            const auto kind = name && name->type() == TagType::string ? gameplay::items::by_name(name->text()) : std::nullopt;
+            if (const auto* parts = item.find("components"); parts && kind && *kind) {
+                auto saved_parts = saved_components(*parts, *kind, bundle.protocol, components);
+                if (saved_parts.keys().empty()) item = without(item, "components");
+                else item.set("components", std::move(saved_parts));
+            }
             saved->set("Item", std::move(item));
         }
         if (id == "minecraft:chest_minecart") {

@@ -2129,6 +2129,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             }
             if (text.size() > 3 * max_line || contracts::utf16_length(text) > max_line) {
                 program.reject(line, "exceeds the line limit");
+                program.forbidden = program.mistaken = true;
                 break;
             }
             auto words = command_words(text);

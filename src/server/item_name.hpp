@@ -15,5 +15,8 @@ struct ItemName {
 };
 [[nodiscard]] ItemName item_name(const contracts::ItemStack&, const protocol::ContentTables&,
                                  const protocol::ComponentCodec&, const protocol::ComponentContext&);
+// The name of a dropped stack: neither a name from an anvil nor the title of a
+// book counts.
+[[nodiscard]] protocol::nbt::Tag dropped_name(const contracts::ItemStack&, const protocol::ContentTables&);
 
 } // namespace circuit::server

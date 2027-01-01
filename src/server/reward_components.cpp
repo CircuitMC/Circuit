@@ -2,6 +2,7 @@
 #include "item_argument.hpp"
 #include "reward_program.hpp"
 #include "item_text.hpp"
+#include "text_component.hpp"
 #include <circuit/gameplay/effects.hpp>
 
 namespace circuit::server::rewards {
@@ -11,6 +12,14 @@ using protocol::nbt::TagType;
 using Patch = contracts::ComponentPatch;
 
 } // namespace
+
+std::optional<Tag> typed_value(const Json& v) {
+    const auto* written = v.kind() == Json::Kind::object && v.members().size() == 1 ? v.string(text::typed_number) : nullptr;
+    if (!written) return {};
+    auto value = storage_literal(*written, true);
+    require(value.has_value());
+    return value;
+}
 
 Tag literal(const Json& v) {
     switch (v.kind()) {
@@ -23,6 +32,7 @@ Tag literal(const Json& v) {
         return Tag::double_(f);
     }
     case Json::Kind::object: {
+        if (auto number = typed_value(v)) return std::move(*number);
         auto out = Tag::compound();
         for (const auto& [name, value] : v.members()) out.set(name, literal(value));
         return out;

@@ -233,6 +233,8 @@ struct ItemText {
 };
 [[nodiscard]] ItemText item_text(const Json& text, const Json* entity, const protocol::ContentTables&);
 [[nodiscard]] protocol::nbt::Tag literal(const Json&);
+// A number or an array that a command wrote with its type.
+[[nodiscard]] std::optional<protocol::nbt::Tag> typed_value(const Json&);
 // Data as an item keeps it: 1.21.4 turns a list of one integer type into an
 // array.
 [[nodiscard]] protocol::nbt::Tag stored_data(const protocol::nbt::Tag&, bool modern);

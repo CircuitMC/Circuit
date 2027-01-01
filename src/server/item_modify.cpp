@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_modify.hpp"
+#include "text_component.hpp"
 #include "reward_tables.hpp"
 #include "item_argument.hpp"
 #include "snbt.hpp"
@@ -27,9 +28,28 @@ constexpr std::array<std::string_view, 40> loot_functions{
     "toggle_tooltips"};
 
 // The text of a definition in the form that the packs use. Flags are the only
-// bytes in it.
-std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, std::string_view field = {}) {
+// bytes in it. The numbers in components keep their type.
+std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, std::string_view field = {}, bool typed = false) {
     using enum protocol::nbt::TagType;
+    const auto kept = [](std::string text) { return "{\"" + json_escape(text::typed_number) + "\":\"" + text + "\"}"; };
+    if (typed) {
+        const auto array = [&](const char* kind, const char* suffix) {
+            std::string out(kind);
+            for (std::size_t i = 0; i < tag.array().size(); ++i) out += (i ? "," : "") + std::to_string(tag.array()[i]) + suffix;
+            return kept(out + "]");
+        };
+        switch (tag.type()) {
+        case byte_: return kept(std::to_string(tag.integer()) + "b");
+        case short_: return kept(std::to_string(tag.integer()) + "s");
+        case long_: return kept(std::to_string(tag.integer()) + "L");
+        case float_: if (std::isfinite(tag.real())) return kept(std::format("{}f", static_cast<float>(tag.real()))); break;
+        case double_: if (std::isfinite(tag.real())) return kept(std::format("{}d", tag.real())); break;
+        case byte_array: return array("[B;", "b");
+        case int_array: return array("[I;", "");
+        case long_array: return array("[L;", "L");
+        default: break;
+        }
+    }
     switch (tag.type()) {
     case byte_:
         if (field == "add" || field == "replace" || (flags && (tag.integer() == 0 || tag.integer() == 1))) return tag.integer() ? "true" : "false";
@@ -43,7 +63,9 @@ std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, 
         std::string out(1, named ? '{' : '[');
         for (std::size_t i = 0; i < tag.items().size(); ++i) {
             const auto name = named ? std::string_view(tag.keys()[i]) : std::string_view{};
-            const auto value = pack_text(tag.items()[i], flags, name);
+            // Texts take a flag as true or false.
+            const auto words = name.ends_with("custom_name") || name.ends_with("item_name") || name.ends_with("lore");
+            const auto value = pack_text(tag.items()[i], flags, name, (typed && !words) || (flags && named && name == "components"));
             if (!value) return {};
             if (i) out += ',';
             if (named) out += '"' + json_escape(name) + "\":";

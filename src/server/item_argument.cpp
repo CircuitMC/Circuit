@@ -465,7 +465,7 @@ bool remember_holders(ItemFilter& filter, const ComponentCodec& codec, const Com
     return true;
 }
 
-bool check_test(const ComponentTest& test, const ComponentCodec& codec, const contracts::ItemStack& stack) {
+bool check_test(const ComponentTest& test, const ComponentCodec& codec, const ComponentContext& context, const contracts::ItemStack& stack) {
     const auto& patch = stack.components;
     if (std::ranges::binary_search(patch.removed(), test.type)) return false;
     const auto key = codec.type_name(test.type);
@@ -494,7 +494,7 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
         return test.kind == ComponentTest::presence ||
             (test.kind == ComponentTest::exact && test.value.size() == 1 && test.value.front() == std::byte{});
     if (test.kind == ComponentTest::presence)
-        return part != parts.end() || key == "enchantments";
+        return part != parts.end() || item_defaults::present(stack.item, key, codec.protocol());
     if (test.kind == ComponentTest::levels) {
         // Registry maps are unordered. In 769 visibility is part of equality.
         if (codec.protocol() == 769) {
@@ -505,7 +505,7 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
         std::ranges::sort(actual);
         return actual == test.enchantments;
     }
-    if (part == parts.end()) return false;
+    if (part == parts.end()) return item_defaults::value(stack.item, key, codec, context) == test.value;
     return item_metadata::has_actions(key) ? item_consumption::matches(codec, test.type, part->value, test.value)
                                            : part->value == test.value;
 }
@@ -706,11 +706,11 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
     if (input.pos < text.size() && text[input.pos] != ' ') return refuse("command.expected.separator", {}, input.pos);
     consumed = input.pos;
     if (!tests.empty()) {
-        filter->accept = [codec, tests = std::move(tests)](const contracts::ItemStack& stack, const std::vector<ItemFilter::Test>& parts) {
+        filter->accept = [codec, context = context ? *context : ComponentContext{}, tests = std::move(tests)](const contracts::ItemStack& stack, const std::vector<ItemFilter::Test>& parts) {
             if (!stack.components.empty() && stack.components.protocol() != codec->protocol()) return false;
             const auto holds = [&](const ComponentTest& test) {
                 const bool yes = test.kind == ComponentTest::count ? stack.count >= test.amount && stack.count <= test.most
-                    : test.kind == ComponentTest::part ? parts.at(test.part_index)(stack) : check_test(test, *codec, stack);
+                    : test.kind == ComponentTest::part ? parts.at(test.part_index)(stack) : check_test(test, *codec, context, stack);
                 return yes != test.negated;
             };
             return std::ranges::all_of(tests, [&](const auto& group) { return std::ranges::any_of(group, holds); });

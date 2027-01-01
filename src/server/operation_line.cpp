@@ -425,11 +425,20 @@ private:
                         const auto* name = entry.find("id");
                         if (name && name->type() == TagType::string && !name->text().contains(':'))
                             entry.set("id", Tag::string("minecraft:" + name->text()));
+                        if (!entry.find("count")) entry.set("count", Tag::int_(1));
                         named.push(std::move(entry));
                     }
                     line.contents->set("Items", std::move(named));
                 }
             }
+            for (const auto* slot : {"RecordItem", "Book"})
+                if (const auto* stack = line.contents->find(slot); stack && stack->type() == TagType::compound && stack->find("id")) {
+                    auto full = *stack;
+                    if (const auto* name = full.find("id"); name->type() == TagType::string && !name->text().contains(':'))
+                        full.set("id", Tag::string("minecraft:" + name->text()));
+                    if (!full.find("count")) full.set("count", Tag::int_(1));
+                    line.contents->set(slot, std::move(full));
+                }
         }
         return state->raw();
     }

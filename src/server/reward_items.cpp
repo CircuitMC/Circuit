@@ -4,6 +4,7 @@
 #include "text_component.hpp"
 #include "instrument_argument.hpp"
 #include "item_argument.hpp"
+#include "item_defaults.hpp"
 #include "item_metadata.hpp"
 #include "item_text.hpp"
 #include "nested_argument.hpp"
@@ -93,24 +94,16 @@ std::optional<Bytes> default_component(const Kit& kit, std::uint16_t item, std::
         require(key != "use_remainder");
         return zeros(1);
     }
-    return item_metadata::default_value(item, key, version);
+    if (auto value = item_metadata::default_value(item, key, version)) return value;
+    return item_defaults::value(item, key, kit.codec, kit.context);
 }
 
-// Whether removing the component of this item leaves a mark. The defaults of
-// some components are not known here.
+// Whether removing the component of this item leaves a mark.
 bool has_default(const Kit& kit, std::uint16_t item, std::string_view key) {
-    static constexpr std::string_view open_question[]{
-        "equippable", "enchantable", "tool", "weapon", "repairable", "map_color", "map_decorations", "recipes",
-        "debug_stick_state", "pot_decorations", "break_sound", "blocks_attacks", "provides_banner_patterns",
-        "provides_trim_material", "chicken/variant", "use_remainder", "consumable", "death_protection"};
     if (key == "damage") return items::info(item)->max_damage != 0;
     if (instrument_argument::accepts(key)) return instrument_argument::has_default(item, key, kit.codec.protocol());
-    if (std::ranges::contains(open_question, key)) {
-        require(items::info(item)->max_damage == 0 && !nested_argument::has_default(item, key) &&
-                !item_metadata::has_default(item, key, kit.codec.protocol()));
-        return false;
-    }
-    return default_component(kit, item, key).has_value();
+    return item_defaults::present(item, key, kit.codec.protocol()) || nested_argument::has_default(item, key) ||
+           default_component(kit, item, key).has_value();
 }
 
 std::string component_key(const Kit& kit, std::string_view raw) {
@@ -344,6 +337,7 @@ Tag data_value(const Json& v, bool modern) {
         return Tag::long_(n);
     }
     case Json::Kind::object: {
+        if (auto number = typed_value(v)) return std::move(*number);
         auto out = Tag::compound();
         for (const auto& [name, value] : v.members()) out.set(name, data_value(value, modern));
         return out;
@@ -458,19 +452,19 @@ Bytes Compiler::component_value(std::string_view name, const Json& value) {
     std::optional<Bytes> out;
     if (item_metadata::text(name) && name != "lore") {
         // In a table of components 1.21.4 has text as a string of JSON.
-        std::optional<Json> inner;
-        if (!modern(*kit())) {
-            if (value.kind() != Json::Kind::string) invalid("text that is not a string");
-            auto parsed = Json::parse(value.as_string());
-            if (!parsed) invalid("text that is not JSON");
-            inner = std::move(*parsed);
-        }
-        out = item_metadata::text_value(codec, *type, plain_text(inner ? *inner : value, tables), context, true);
+        if (!modern(*kit()) && value.kind() != Json::Kind::string) invalid("text that is not a string");
+        out = item_metadata::text_value(codec, *type, literal(value), context, false);
+        if (!out && !modern(*kit())) invalid("text that is not JSON");
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
-        out = component_argument(*type, name == "custom_data" ? stored_data(data_value(value, modern(*kit())), modern(*kit()))
-                                                               : literal(value), tables, codec, context);
+        const auto data = [&] {
+            // Data may also be written as its text.
+            auto read = value.kind() == Json::Kind::string ? storage_literal(value.as_string(), modern(*kit())) : data_value(value, modern(*kit()));
+            require(read.has_value());
+            return stored_data(*read, modern(*kit()));
+        };
+        out = component_argument(*type, name == "custom_data" ? data() : literal(value), tables, codec, context);
     }
     require(out.has_value());
     return std::move(*out);
@@ -486,8 +480,15 @@ std::vector<Compiler::ComponentChange> Compiler::component_changes(const Json& c
         auto& change = changes.emplace_back(full.substr(10));
         if (remove) continue; // whatever the value is
         if (change.key == "damage") {
-            if (value.kind() != Json::Kind::number || value.as_number() < 0) invalid("negative damage");
-            change.damage = integer(value, 0, std::numeric_limits<std::int32_t>::max());
+            const auto typed = typed_value(value);
+            const bool whole = typed && typed->type() >= TagType::byte_ && typed->type() <= TagType::long_;
+            const bool real = typed && (typed->type() == TagType::float_ || typed->type() == TagType::double_);
+            if (!whole && !real && value.kind() != Json::Kind::number) invalid("damage that is not a number");
+            // The fraction is cut off.
+            const auto n = whole ? static_cast<double>(typed->integer()) : std::trunc(real ? typed->real() : value.as_number());
+            if (n < 0) invalid("negative damage");
+            require(n <= std::numeric_limits<std::int32_t>::max());
+            change.damage = static_cast<std::int32_t>(n);
         } else change.value = component_value(change.key, value);
     }
     return changes;

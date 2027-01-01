@@ -27,6 +27,7 @@
 #include "village_label.hpp"
 #include "../server/container_command.hpp"
 #include "../server/item_argument.hpp"
+#include "../server/item_name.hpp"
 #include "../server/item_predicate.hpp"
 #include "../server/storage_order.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -891,13 +892,11 @@ std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protoc
         return server::storage_order(decorated, false, false);
     }
     if (entity.village_family()) return command_feedback::village_label(entity, modern);
-    std::string translation;
     if (entity.kind == gameplay::EntityKind::item) {
-        // A custom item name does not rename the dropped actor.
         const auto* info = gameplay::items::info(entity.item().stack.item);
         if (!info || !info->name.starts_with("minecraft:")) return {};
-        translation = tables.block_id(info->name) ? "block.minecraft." : "item.minecraft.";
-        translation += info->name.substr(10);
+        return server::storage_order(entity_label({entity.uuid.high, entity.uuid.low}, "item", modern,
+                                                  server::dropped_name(entity.item().stack, tables)), false, false);
     }
     if (entity.kind == gameplay::EntityKind::falling_block) {
         const auto block = gameplay::registry_equivalent(entity.falling().carried);
@@ -908,7 +907,7 @@ std::optional<Tag> data_entity_name(const gameplay::Entity& entity, const protoc
         return entity_label({entity.uuid.high, entity.uuid.low}, "falling_block", modern,
                             command_feedback::translated("entity.minecraft.falling_block_type", std::move(with)));
     }
-    return entity_name({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, std::move(translation));
+    return entity_name({entity.uuid.high, entity.uuid.low}, type.substr(10), modern, {});
 }
 
 std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtime::Engine& engine,

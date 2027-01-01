@@ -13,10 +13,8 @@ Tag translated(std::string key) {
     text.set("translate", Tag::string(std::move(key)));
     return text;
 }
-} // namespace
-
-ItemName item_name(const contracts::ItemStack& stack, const protocol::ContentTables& tables,
-                   const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {
+ItemName named(const contracts::ItemStack& stack, const protocol::ContentTables& tables,
+               const protocol::ComponentCodec& codec, const protocol::ComponentContext& context, bool dropped) {
     namespace items = gameplay::items;
     ItemName out;
     const std::string id(stack.empty() ? "minecraft:air" : items::info(stack.item)->name);
@@ -38,12 +36,12 @@ ItemName item_name(const contracts::ItemStack& stack, const protocol::ContentTab
     if (!codec.enchantments_of(stack.components, false).empty()) rank = rank < 2 ? 2 : 3;
     out.color = std::array{"white", "yellow", "aqua", "light_purple"}[std::min(rank, 3u)];
 
-    if (const auto name = part("custom_name")) {
+    if (const auto name = dropped ? std::nullopt : part("custom_name")) {
         out.text = rewards::read_tag(*name);
         out.custom = true;
         return out;
     }
-    if (const auto book = part("written_book_content")) {
+    if (const auto book = dropped ? std::nullopt : part("written_book_content")) {
         protocol::Reader in(*book);
         if (auto title = in.string(32); title && title->find_first_not_of(" \t\r\n") != title->npos) {
             out.text = Tag::string(std::move(*title));
@@ -83,6 +81,16 @@ ItemName item_name(const contracts::ItemStack& stack, const protocol::ContentTab
             out.text = translated(key + '.' + dyes[std::to_integer<unsigned>(base->front())]);
     }
     return out;
+}
+} // namespace
+
+ItemName item_name(const contracts::ItemStack& stack, const protocol::ContentTables& tables,
+                   const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {
+    return named(stack, tables, codec, context, false);
+}
+
+Tag dropped_name(const contracts::ItemStack& stack, const protocol::ContentTables& tables) {
+    return named(stack, tables, *protocol::ComponentCodec::for_protocol(tables.protocol()), {}, true).text;
 }
 
 } // namespace circuit::server
