@@ -1931,8 +1931,11 @@ World::FrozenBatch World::frozen_batch() const {
         const auto* bucket = contracts::get_if<PlayerUseItem>(&body);
         const bool ignite = contracts::holds_alternative<PlayerIgniteCreeper>(body);
         // Summons and world operations share the normal entity publication boundary, with
-        // or without stores. A frozen prefix cannot publish them early.
-        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body); receipt && (receipt->summon || receipt->operation || !receipt->actors.empty())) return false;
+        // or without stores. A frozen prefix cannot publish them early. What a
+        // client says about its loading creates and moves nothing.
+        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body);
+            receipt && (receipt->summon || !receipt->actors.empty() ||
+                        (receipt->operation && !std::holds_alternative<contracts::ClientLoading>(*receipt->operation)))) return false;
         const bool placement = contracts::holds_alternative<StoredPlacement>(body);
         const bool reveal = contracts::holds_alternative<ResolveLoot>(body);
         const auto* statistic = contracts::get_if<PlayerStatistic>(&body);
