@@ -266,18 +266,6 @@
             "id": "minecraft:diamond"
           }
         },
-        "recipe:lab/shaped_blank.json": {
-          "type": "minecraft:crafting_shaped",
-          "key": {
-            "a": "minecraft:apple"
-          },
-          "pattern": [
-            "  "
-          ],
-          "result": {
-            "id": "minecraft:diamond"
-          }
-        },
         "recipe:lab/shaped_margin.json": {
           "type": "minecraft:crafting_shaped",
           "key": {
@@ -1288,7 +1276,6 @@
         "> recipe give @s lab:shaped_uneven",
         "> recipe give @s lab:shaped_wide",
         "> recipe give @s lab:shaped_tall",
-        "> recipe give @s lab:shaped_blank",
         "> recipe give @s lab:shaped_margin",
         "> recipe give @s lab:shaped_air",
         "> recipe give @s lab:shaped_unknown_item",
