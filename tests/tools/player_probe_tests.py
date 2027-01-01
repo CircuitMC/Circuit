@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT / "tools/probe"))
 from probekit import ProbeError, probes, runner, scene, server, versions
 
 SCENES = (
+    "worlds/packs",
+    "worlds/sky", "worlds/spectators", "worlds/border",
+    "worlds/beds", "worlds/sleep",
     "menus/handwork", "menus/workshops", "menus/interrupted", "progress/pickup",
 )
 
@@ -167,17 +170,33 @@ class Console:
             if path.endswith(".mcfunction"):
                 for line in text.splitlines():
                     if line and not line.startswith(("#", "$")):
-                        self.ask(line, 2)
+                        self.ask(line, self.settings.get("properties", {}).get("function-permission-level", 2))
         server.write_pack(self.world / "datapacks" / name, name, self.version, files)
 
     def load(self, *coords):
         self.ask("forceload add " + " ".join(map(str, coords)))
+
+    def game_time(self):
+        return self.ticks
+
+    def _reach(self, goal, timeout):
+        self.ticks = goal
 
     def freeze(self):
         self.ask("tick freeze")
 
     def step(self, ticks=1):
         self.ask(f"tick step {ticks}")
+        self.ticks += ticks
+
+    def start(self):
+        pass
+
+    def stop(self):
+        self.clients.clear()
+
+    def sprint(self, ticks, timeout=600):
+        self.ask(f"tick sprint {ticks}")
         self.ticks += ticks
 
     def names(self, registry):
