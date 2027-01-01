@@ -5,7 +5,6 @@ turn on which protection ends without a word from the game. The same blow is tri
 that word. In `deeds` compare the lists: an input that changes nothing before the word and works
 after it is ignored while the game loads. Each deed uses a new player. Seed 1729.
 """
-from probekit import ProbeError
 from probekit.scene import body, fields, load, passed
 from probekit.scene import data as value
 
@@ -144,8 +143,8 @@ def run(context):
         "command": (lambda c, n: c.send("chat_command", command="trigger go add 1"), lambda n: s.ask(f"scoreboard players get {n} go"),
                     ("?scoreboard objectives add go trigger", "scoreboard players enable $ go")),
         "break": (lambda c, n: dig(c, n, 0), seen("execute if block 2 -60 2 air"), ("?" + stone("short_grass"),)),
-        "sneak": (lambda c, n: c.sneak(True), seen("execute as $ if predicate "
-                                                   '{condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_sneaking:true}}}'), ()),
+        "sneak": (lambda c, n: c.sneak(True), lambda n: " 0 " in (s.ask(f"scoreboard players get {n} crouch") + [" 0 "])[0],
+                  ("?scoreboard objectives add crouch minecraft.custom:minecraft.sneak_time", "scoreboard players set $ crouch 0")),
     }
     for name, (act, read, before) in deeds.items():
         context.case(f"deed {name}", lambda: deed(act, read, before))
@@ -161,7 +160,7 @@ def run(context):
         ids = [p["entityId"] for way, packet, p in c.rows() if packet == "spawn_entity"
                and context.reports.names("entity_type")[p["type"]] == kind]
         if not ids:
-            raise ProbeError("the creature was not shown")
+            return "the creature was not shown"
         rows = []
         for word in (False, True):
             if word:
