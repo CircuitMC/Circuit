@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../oracle/oracle_engine.hpp"
+#include "../../src/server/cart_data.hpp"
 #include <circuit/gameplay/spawner.hpp>
 #include <algorithm>
 #include <format>
@@ -14,6 +15,36 @@ constexpr protocol::WirePosition at{cage.x, cage.y, cage.z};
 SetBlock profile(AnimalSpecies species, std::int16_t delay) {
     return {cage, registry_block("spawner").raw(), std::nullopt, true,
             PassiveSpawner{species, delay, 17, 17, 3, 3, 15, 2}};
+}
+
+CIRCUIT_TEST("mobile and fixed spawners require a target available in the saved release") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        for (auto target : {SpawnerMob::none, SpawnerMob::zombie, SpawnerMob::happy_ghast}) {
+            const bool allowed = target != SpawnerMob::happy_ghast || bundle.protocol == 772;
+            const PassiveSpawner clock{target};
+            auto tag = protocol::nbt::Tag::compound();
+            server::cart_data::save_cage(tag, clock);
+            const auto parsed = server::cart_data::cage(tag, bundle.protocol);
+            require(allowed ? parsed == clock : !parsed, "cart NBT only accepts available targets");
+
+            SummonEntity summon{"minecraft:spawner_minecart", {6.5, 0., 6.5}, {}};
+            summon.cart.emplace().cage = clock;
+            require(supports_extension({1, summon}, portal_rules, game) == allowed, "cart input matches its release");
+            CartData data;
+            data.type = CartType::spawner;
+            data.cage = clock;
+            Entity cart{EntityKind::minecart};
+            cart.minecart().load = CartRecord(data);
+            require(cart.supports_cart(bundle) == allowed, "cart restore matches its release");
+            if (target == SpawnerMob::none) continue;
+            BlockEntity block{};
+            block.kind = BlockType::other;
+            block.spawner = clock;
+            require(block.valid_spawner() && block.bound_protocol(bundle.protocol) == allowed,
+                    "a fixed cage without alternatives has the same release gate");
+        }
+    }
 }
 
 // Independent short tags and field order from the two observed protocols.

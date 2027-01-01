@@ -2104,11 +2104,11 @@ struct Command {
     if (contracts::holds_alternative<ResolveLoot>(command.body) && rules != portal_rules) return false;
     if (const auto* item = contracts::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
         return false;
+    const auto cage_protocol = bundle_id == "java-1.21.8" || bundle_id.empty() ? 772 : 769;
     if (const auto* set = contracts::get_if<SetBlock>(&command.body); set && (set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart || set->editor)) {
         if (rules != portal_rules) return false;
-        if (set->spawner && set->spawner->mob == SpawnerMob::happy_ghast &&
-            !bundle_id.empty() && bundle_id != "java-1.21.8") return false;
-        if (set->plan && !set->plan->fits(bundle_id == "java-1.21.8" || bundle_id.empty() ? 772 : 769)) return false;
+        if (set->spawner && !set->spawner->fits(cage_protocol)) return false;
+        if (set->plan && !set->plan->fits(cage_protocol)) return false;
         if (set->treasure && !bundle_id.empty() &&
             ((bundle_id != "java-1.21.4" && bundle_id != "java-1.21.8") ||
              !set->treasure->valid(bundle_id == "java-1.21.4" ? 769 : 772))) return false;
@@ -2154,6 +2154,7 @@ struct Command {
     if (contracts::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* summon = contracts::get_if<SummonEntity>(&command.body); summon && (summon->cart || summon->boat)) {
         if (rules != portal_rules) return false;
+        if (summon->cart && summon->cart->cage && !summon->cart->cage->fits(cage_protocol)) return false;
         const auto matches = [&](const ComponentPatch& patch) {
             return patch.empty() || bundle_id.empty() ||
                    bundle_id == (patch.protocol() == 769 ? "java-1.21.4" : "java-1.21.8");
