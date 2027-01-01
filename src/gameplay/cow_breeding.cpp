@@ -12,6 +12,7 @@
 #include "raid.hpp"
 #include "splash.hpp"
 #include "cart.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/actor_action.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -77,6 +78,15 @@
 
 namespace circuit::gameplay::animal {
 namespace {
+Dimensions body_size(const Entity& body, std::int32_t age) {
+    auto size = *dimensions(*animal_species(body.kind), age);
+    if (const auto scale = creature_size(body); scale != 1.f) {
+        size.width *= scale;
+        size.height *= scale;
+    }
+    return size;
+}
+
 double gravity(const Entity& body) noexcept {
     return body.animal().no_gravity ? 0. : body.attribute(contracts::AttributeKey::gravity, .08);
 }
@@ -515,7 +525,7 @@ void move_fixed_victim(RuleContext& ctx, Entity& body) {
     const auto trim = [](double n) { return std::abs(n) < 0.003 ? 0.0 : n; };
     v = {trim(v.x), trim(v.y), trim(v.z)};
     if (v == contracts::Vec3{}) return;
-    const auto size = *dimensions(*animal_species(body.kind), body.animal().timers.age);
+    const auto size = body_size(body, body.animal().timers.age);
     auto end = body.position;
     const auto movement = creature_displacement(body.contact.drag, v);
     const bool grounded = detail::move_entity(ctx, end, v, movement, size.width, size.height);
@@ -540,7 +550,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     trim(body.velocity.x);
     trim(body.velocity.y);
     trim(body.velocity.z);
-    const auto size = *dimensions(*animal_species(body.kind), body.animal().timers.age);
+    const auto size = body_size(body, body.animal().timers.age);
     contracts::Vec3 moved;
     const auto movement = creature_displacement(body.contact.drag, body.velocity);
     body.on_ground = detail::move_entity(ctx, body.position, body.velocity, movement, size.width, size.height, nullptr, &moved);
@@ -1806,7 +1816,7 @@ void apply_motion(RuleContext& ctx, Entity& body, const CowMotion& move) {
 // Momentum, gravity and water over the real shapes of blocks.
 void drift(RuleContext& ctx, Entity& body) {
     const auto start = body.position;
-    const auto size = *dimensions(*animal_species(body.kind), 0);
+    const auto size = body_size(body, 0);
     const auto water = detail::water_at(ctx, detail::entity_box(body));
     auto& v = body.velocity;
     for (auto* part : {&v.x, &v.y, &v.z})
@@ -1859,7 +1869,7 @@ float usual_speed(EntityKind kind) noexcept {
 // The walk over whatever is not a plain cube, with the way of the other
 // walkers. Its next cell is kept in the same byte.
 void walk_on_shapes(RuleContext& ctx, Entity& self, contracts::Vec3 goal, float factor, std::uint8_t& waypoint, float& yaw) {
-    const auto size = *dimensions(*animal_species(self.kind), 0);
+    const auto size = body_size(self, 0);
     const auto cell = detail::path_anchor(self.position, 1);
     // The byte only describes a cell at a whole height: in the air and on low
     // shapes it plans again.

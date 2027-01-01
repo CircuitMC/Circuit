@@ -137,4 +137,20 @@ CIRCUIT_TEST("cows take the falls that the official servers recorded on other fl
     }
 }
 
+CIRCUIT_TEST("the scale attribute sizes the body and the eyes of creatures") {
+    for (auto game : games) for (const auto kind : {"cow", "zombie", "goat", "endermite", "cod", "villager"}) {
+        Court c(game);
+        c.step({SummonEntity{std::string("minecraft:") + kind, {4.5, 64, 8.5}, {}}});
+        auto state = c.strict->dump();
+        auto& body = state.level(level).entities.front();
+        const auto before = circuit::gameplay::detail::entity_box(body);
+        const auto eyes = circuit::gameplay::entity_eye_height(body).value();
+        require(body.set_saved_attributes(SavedAttributes::make({{Key::scale, 2., {}}}).value()), kind);
+        const auto after = circuit::gameplay::detail::entity_box(body);
+        require(std::abs((after.max_x - after.min_x) - 2 * (before.max_x - before.min_x)) < 1e-6 &&
+                std::abs((after.max_y - after.min_y) - 2 * (before.max_y - before.min_y)) < 1e-6 && after.min_y == before.min_y, kind);
+        require(std::abs(circuit::gameplay::entity_eye_height(body).value() - 2 * eyes) < 1e-5, kind);
+    }
+}
+
 } // namespace

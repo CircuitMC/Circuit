@@ -8,6 +8,7 @@
 #include "animal_impact.hpp"
 #include "arrow_target.hpp"
 #include "creature_fall.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/animal_motion.hpp>
@@ -203,7 +204,10 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
         return;
     }
     if (!m.traits.no_ai) m.pitch = 0;
-    const HostileProfile profile{.4f, .3f, .25f, .13f, 16., 2.f, m.traits.no_ai, m.traits.no_gravity, keep};
+    const auto size = creature_size(e);
+    using Key = contracts::AttributeKey;
+    const HostileProfile profile{.4f * size, .3f * size, static_cast<float>(e.attribute(Key::movement_speed, .25)), .13f * size,
+                                 e.attribute(Key::follow_range, 16.), static_cast<float>(e.attribute(Key::attack_damage, 2.)), m.traits.no_ai, m.traits.no_gravity, keep};
     const bool alive = m.health > 0.f;
     if (alive && !sense_hostile(ctx, e, profile)) {
         remove(RemovalReason::despawned);

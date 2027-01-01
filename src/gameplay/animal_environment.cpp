@@ -23,13 +23,14 @@
 
 namespace circuit::gameplay {
 
+namespace {
 // Measured with the eyes anchor on each release. A calf and a chick
 // both have an eye height distinct from half the adult's.
-std::optional<float> entity_eye_height(const Entity& e) {
+std::optional<float> natural_eye_height(const Entity& e) {
     if (e.fish_family()) return fish::dimensions(e.kind, e.fish()).eyes;
     if (e.kind == EntityKind::zombified_piglin) return e.zombie().baby ? .97f : 1.79f;
     if (e.zombie_family()) return static_cast<float>(e.zombie().eyes());
-    if (e.slime_family() || equipped_kind(e.kind)) return ground_body(e).eyes;
+    if (e.slime_family() || equipped_kind(e.kind)) return ground_body(e).eyes / creature_size(e);
     if (const auto* profile = ground_mob_profile(e.kind)) return profile->eyes;
     if (e.skeleton_family()) return e.kind == EntityKind::wither_skeleton ? 2.1f : 1.74f;
     if (e.kind == EntityKind::endermite) return .13f;
@@ -54,6 +55,14 @@ std::optional<float> entity_eye_height(const Entity& e) {
     }
 }
 
+} // namespace
+
+std::optional<float> entity_eye_height(const Entity& e) {
+    auto eyes = natural_eye_height(e);
+    if (const auto size = creature_size(e); eyes && size != 1.f) *eyes *= size;
+    return eyes;
+}
+
 } // namespace circuit::gameplay
 
 namespace circuit::gameplay::animal {
@@ -61,7 +70,7 @@ namespace {
 
 float eye_height(const Entity& e) {
     // Keep the historical zombie-family sample for exposure and wall contact.
-    if (e.zombie_family()) return static_cast<float>(e.zombie().eyes());
+    if (e.zombie_family()) return static_cast<float>(e.zombie().eyes()) * creature_size(e);
     if (auto y = entity_eye_height(e)) return *y;
     throw std::logic_error("unknown creature eye height");
 }
@@ -130,12 +139,13 @@ bool suffocating(BlockState state) {
 }
 
 bool in_wall(RuleContext& ctx, const Entity& e, Vec3 eye) {
-    const float width = e.zombie_family() ? (e.zombie().baby ? .3f : .6f) :
-        e.skeleton_family() || e.kind == EntityKind::creeper ? entity_descriptor(e.kind)->width :
-        e.kind == EntityKind::endermite ? entity_descriptor(e.kind)->width :
+    const float size = creature_size(e);
+    const float width = e.zombie_family() ? (e.zombie().baby ? .3f : .6f) * size :
+        e.skeleton_family() || e.kind == EntityKind::creeper ? entity_descriptor(e.kind)->width * size :
+        e.kind == EntityKind::endermite ? entity_descriptor(e.kind)->width * size :
         // Young, small and sized bodies overlap with their own width.
         e.has_ground_body() ? ground_body(e).width :
-        dimensions(*animal_species(e.kind), e.animal().timers.age)->width;
+        dimensions(*animal_species(e.kind), e.animal().timers.age)->width * size;
     // Side overlap starts above 1e-7 and the vertical reach ends
     // 4e-7 beyond each face, including for juveniles.
     const auto radius = static_cast<double>(width * .8f) * .5;
