@@ -1,6 +1,14 @@
 {
   "schema": "circuit-probe-capabilities-1",
   "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
+  "scenes": {
+    "ghast": ["hatching", "growing", "flight", "towing"],
+    "vehicles": ["tack", "boats", "exits", "carts"],
+    "travel": ["shelter", "spawn", "nether", "contact", "end", "closed"],
+    "chunks": ["waking", "view", "simulation", "light", "pearls"],
+    "experiments": ["trades", "trades_control", "careers", "careers_control", "cartography", "rails", "rails_control", "dust", "dust_control", "packs", "trade_dust", "trade_rails", "rails_dust"],
+    "structloot": ["access", "seeds", "brush", "maps", "vaults", "cargo", "boxes", "merge"]
+  },
   "capabilities": {
     "tick_command": {
       "question": "Can the clock be frozen and stepped with /tick?",

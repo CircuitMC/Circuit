@@ -58,9 +58,16 @@ def body(server, who, paths=BODY, **options):
     return fields(server, f"entity {who}", paths, **options)
 
 
+def entities(lines):
+    """An empty selector can be silent. A malformed data reply cannot stand for an empty world."""
+    rows = [data([line]) for line in check(lines) if "entity data: " in line]
+    if lines and not rows and not any(line.startswith("No entity") for line in lines):
+        raise ProbeError(f"unrecognized entity list {lines[:1]}")
+    return rows
+
+
 def drops(server):
-    return [data([line]) for line in check(server.ask("execute as @e[type=item] run data get entity @s Item"))
-            if "entity data: " in line]
+    return entities(server.ask("execute as @e[type=item] run data get entity @s Item"))
 
 
 def samples(server, ticks, read):
@@ -95,18 +102,36 @@ def packets(context, rows, keep):
             result.append([packet, params["entityId"], context.reports.names("entity_type")[params["type"]],
                            *[params[key] for key in "xyz"]])
         elif packet == "open_window":
-            result.append([packet, context.reports.names("menu")[params["inventoryType"]]])
+            result.append([packet, context.reports.names("menu")[params["inventoryType"]], params["windowId"]])
+        elif packet == "trade_list":
+            offers = simple(params)
+            items = context.reports.names("item")
+            for offer in offers["trades"]:
+                for field in ("inputItem1", "inputItem2", "outputItem"):
+                    stack = offer.get(field)
+                    if stack and stack.get("itemCount", stack.get("count")):
+                        key = "itemId" if "itemId" in stack else "id"
+                        stack[key] = items[stack[key]]
+            result.append([packet, offers])
+        elif packet == "statistics":
+            kinds = context.reports.names("stat_type")
+            items = context.reports.names("item")
+            result.append([packet, [[kinds[e["categoryId"]], items[e["statisticId"]], e["value"]]
+                                    for e in params["entries"] if kinds[e["categoryId"]] in ("used", "broken")]])
         elif packet in WINDOW:
             def stack(item):
                 if item and item.get("itemCount"):
                     return [items[item["itemId"]], item["itemCount"], simple(item.get("components", []))]
                 return None
             items = context.reports.names("item")
-            if packet == "window_items":
-                result.append([packet, {str(i): stack(item) for i, item in enumerate(params["items"]) if item.get("itemCount")},
-                               stack(params.get("carriedItem"))])
+            if packet == "close_window":
+                result.append([packet, params.get("windowId")])
+            elif packet == "window_items":
+                result.append([packet, {str(i): stack(item) for i, item in enumerate(params["items"]) if item and item.get("itemCount")},
+                               stack(params.get("carriedItem")), params["windowId"]])
             else:
-                result.append([packet, params.get("slot", params.get("slotId")), stack(params.get("item", params.get("contents")))])
+                result.append([packet, params.get("slot", params.get("slotId")), stack(params.get("item", params.get("contents"))),
+                               params.get("windowId")])
         else:
             result.append([packet, simple(params)])
     return result

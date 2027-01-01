@@ -7,7 +7,7 @@ Both viewers try to move cargo on the last and first ticks around removal.
 """
 from probekit.containers import IGLOO, WATCH, occupied, prepare, sequences
 from probekit.crossing import crossing, light
-from probekit.scene import RIDING, body, check, data, load, packets, passed, samples, window
+from probekit.scene import RIDING, body, check, entities, load, packets, passed, samples, window
 from probekit.stage import Stage
 
 NETHER = "execute in minecraft:the_nether run "
@@ -104,8 +104,7 @@ def run(context):
         target = "@e[tag=cargo,distance=0..,limit=1]"
         hit = check(s.ask(NETHER + f"damage {target} 100 player_attack by alice"))
         s.step(2)
-        items = [data([line]) for line in check(s.ask(NETHER + "execute as @e[type=item,distance=0..] run data get entity @s Item"))
-                 if "entity data: " in line]
+        items = entities(s.ask(NETHER + "execute as @e[type=item,distance=0..] run data get entity @s Item"))
         after = [state(), items, body(s, "alice", "Inventory"), stage.events(), sequences(s, IGLOO)]
         s.setup("execute in minecraft:overworld run tp alice 1.5 -60 0.5")
         return {"start": before, "cross": trace, "loaded": away, "back": returned, "hit": hit, "broken": after}

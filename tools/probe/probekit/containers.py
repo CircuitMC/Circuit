@@ -18,7 +18,7 @@ def contents(s, x=0, y=-60, z=2):
 
 def occupied(rows, count):
     """Pick real cargo slots. The last 36 slots belong to the customer."""
-    return [i for way, packet, p in rows if way == "rx" and packet == "window_items"
+    return [i for way, packet, p in rows if way == "rx" and packet == "window_items" and p["windowId"]
             for i, stack in enumerate(p["items"][:count]) if stack and stack.get("itemCount")]
 
 

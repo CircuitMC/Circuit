@@ -9,7 +9,7 @@ These observations cannot recover intra-tick writes or the level RNG stream.
 from itertools import permutations
 from pathlib import Path
 
-from probekit.scene import HEARD, RIDING, check, data, load, packets, passed, portal, restart, samples
+from probekit.scene import HEARD, RIDING, entities, load, packets, passed, portal, restart, samples
 
 FIXTURES = Path(__file__).resolve().parents[4] / "tests/fixtures"
 KEYS = "Tags Pos Motion Rotation Fire fuse Fuel PushX PushZ PortalCooldown Passengers".split()
@@ -50,8 +50,8 @@ def run(context):
 
     def watch(t):
         seen = packets(context, viewer.rows(), RIDING + HEARD + ("explosion",))
-        entities = check(s.ask("execute as @e[tag=probe] run data get entity @s"))
-        return {"entities": [identity(data([line])) for line in entities if "entity data: " in line], "seen": seen}
+        found = entities(s.ask("execute as @e[tag=probe] run data get entity @s"))
+        return {"entities": [identity(row) for row in found], "seen": seen}
 
     def clear():
         s.setup("?kill @e[type=!player]", "?fill 0 1 0 101 6 45 air")
