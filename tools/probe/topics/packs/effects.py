@@ -77,7 +77,7 @@ def prepare(context):
              "execute if entity @s[type=player] run data modify storage lab:log calls[-1].player set value 1b\n"}
 
     def add_(name, slots, **effects):
-        files[f"enchantment:lab/{name}.json"] = enchantment(slots, effects)
+        files[f"data/lab/enchantment/{name}.json"] = enchantment(slots, effects)
 
     for component, values in MEASURED.items():
         for name, effects in values.items():
