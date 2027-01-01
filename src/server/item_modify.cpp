@@ -82,9 +82,10 @@ std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, 
 }
 
 std::optional<auth::Json> inline_modifier(std::string_view input, bool modern) {
-    if (auto json = auth::Json::parse(input)) return std::move(*json);
+    // Every list of 1.21.4 holds values of one kind, whatever JSON allows.
     const auto read = snbt::read(input, 0, modern);
     if (!read) return {};
+    if (auto json = auth::Json::parse(input)) return std::move(*json);
     const auto text = pack_text(read->tag, false);
     if (!text) return {};
     auto json = auth::Json::parse(*text);
