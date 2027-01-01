@@ -108,11 +108,11 @@ $ two/predicate:t/value.json {"condition": "minecraft:random_chance", "chance": 
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # predicate of an unknown kind
 $ two/predicate:t/value.json {"condition": "minecraft:nope"}
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 3
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
 > datapack list enabled
@@ -121,7 +121,7 @@ $ two/predicate:t/value.json {"condition": "minecraft:nope"}
 > function t:value
 = -
 < {translate:"commands.function.scheduled.single",with:["t:value"]}
-- execute if predicate t:value
+> execute if predicate t:value
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:predicate / t:value]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if predicate t:value"},color:"gray",extra:[{"":"..."},{"":"te t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
