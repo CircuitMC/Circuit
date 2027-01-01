@@ -21,6 +21,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
     auto body = target;
     auto& z = body.undead();
     const auto hp = z.health;
+    const auto aim = aim_of(target);
     const auto fresh = !z.protected_hit();
     const bool splash = magic_impact(projectile);
     const auto live = ctx.presence_of(owner);
@@ -88,7 +89,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
                contracts::block_of(body.position), body.id.value,
                contracts::encode_hostile_health(z.health), contracts::encode_hostile_health(hp));
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
-    call_reinforcements(ctx, body.id, live.has_value());
+    call_reinforcements(ctx, body.id, live.has_value(), aim);
     return true;
 }
 

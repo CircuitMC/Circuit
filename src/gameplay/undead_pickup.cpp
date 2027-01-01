@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "undead_pickup.hpp"
 #include "internal.hpp"
+#include "mount.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <algorithm>
 #include <stdexcept>
@@ -21,7 +23,9 @@ unsigned home_slot(const ItemStack& stack) {
 }
 
 bool refuses(EntityKind kind, std::uint16_t item, std::int32_t protocol) {
-    if (item == items::saddle) return protocol == 772;
+    // 1.21.8 has slots of their own for a saddle and for what an animal wears.
+    if (item == items::saddle || horse_armor(item) > 0 || item == items::wolf_armor || mounts::carpet(item) || mounts::harness(item))
+        return protocol == 772;
     if (item == items::glow_ink_sac) return kind != EntityKind::zombified_piglin && skeleton_species(kind) == contracts::SkeletonSpecies::none;
     return kind == EntityKind::wither_skeleton && (item == items::bow || item == items::crossbow);
 }

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reinforcements.hpp"
+#include "hostile.hpp"
 #include "internal.hpp"
 #include "monster_spawn.hpp"
 #include "zombie.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <stdexcept>
-#include <tuple>
 
 namespace circuit::gameplay::detail {
 namespace {
@@ -27,12 +27,12 @@ bool charge(Entity& body, std::string_view id) {
 // creatures/reinforcements and creatures/reinforcement_places on both
 // releases: each axis is 0 or 7 to 40 blocks away, the place must suit a
 // natural birth, and no player may be within 7 blocks of it.
-void call_reinforcements(RuleContext& ctx, EntityId id, bool attacked, contracts::PlayerKey by) {
+void call_reinforcements(RuleContext& ctx, EntityId id, bool attacked, Aim before, contracts::PlayerKey by) {
     const auto* caller = ctx.peek_entity(id);
     if (!caller || !caller->zombie_family() || caller->kind == EntityKind::drowned ||
         ctx.difficulty() != 3 || ctx.bundle().rules->id != contracts::portal_rules || !ctx.game_rule("doMobSpawning")) return;
-    const auto aim = std::pair{caller->undead().activity.target, caller->undead().activity.victim};
-    if (!attacked && !caller->undead().activity.hunting()) return;
+    const auto now = aim_of(*caller), aim = by != contracts::PlayerKey{} ? Aim{by} : now ? now : before;
+    if (!attacked && !aim) return;
     const auto chance = caller->attribute(AttributeKey::spawn_reinforcements, caller->undead().loadout.get().reinforcements.value_or(0.));
     if (chance <= 0.) return;
     auto random = own_random(*caller);
@@ -58,8 +58,10 @@ void call_reinforcements(RuleContext& ctx, EntityId id, bool attacked, contracts
     if (!charge(body, "minecraft:reinforcement_callee_charge") || !charge(*ctx.entity(id), "minecraft:reinforcement_caller_charge"))
         throw std::logic_error("cannot keep the cost of a call");
     auto& goal = body.undead().activity;
-    if (by != contracts::PlayerKey{}) goal.target = by;
-    else std::tie(goal.target, goal.victim) = aim;
+    goal.target = aim.target;
+    goal.victim = aim.victim;
+    // The caller's wound makes its kin angry as well.
+    if (kind == EntityKind::zombified_piglin && goal.target != contracts::PlayerKey{}) begin_anger(body, goal.target);
     const auto spawned = ctx.spawn_entity(body);
     record_spawn(ctx, spawned, *ctx.peek_entity(spawned));
 }

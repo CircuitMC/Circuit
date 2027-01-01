@@ -3,7 +3,9 @@
 // (tests/fixtures/behavior/gear_choice-*.txt, recorded on the official servers).
 #include "scene_fixture.hpp"
 #include "../../src/server/anvil_undead.hpp"
+#include "../../src/server/item_argument.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/wire.hpp"
 #include <circuit/gameplay/equipment.hpp>
 #include <fstream>
 #include <map>
@@ -76,10 +78,11 @@ CIRCUIT_TEST("undead take from the ground what the recorded ones took") {
         const auto stack = [&](const std::string& text) -> const ItemStack& {
             auto& found = made[text];
             if (!text.empty() && found.empty()) {
-                h.command("item replace entity @s hotbar.0 with " + (bundle.protocol == 769 ? older(text) : text));
-                h.tick();
-                found = h.engine->player(player)->slots[36];
-                require(!found.empty(), "no item " + text);
+                const auto given = "minecraft:" + (bundle.protocol == 769 ? older(text) : text);
+                const auto item = server::item_argument(given, *protocol::ContentTables::for_protocol(bundle.protocol), h.wire.components(),
+                                                        server::component_context(bundle, data->registries));
+                require(item && item->consumed == given.size(), "no item " + text);
+                found = item->stack;
             }
             return found;
         };
@@ -101,7 +104,7 @@ CIRCUIT_TEST("undead take from the ground what the recorded ones took") {
             std::vector<Pair> pairs;
             const auto place = [&](EntityKind what) -> Entity& {
                 auto& e = bodies.emplace_back(what);
-                e.position = {3. * static_cast<double>(pairs.size() % 23) + .5, 100., 3. * static_cast<double>(pairs.size() / 23) + .5};
+                e.position = {3. * static_cast<double>(pairs.size() % 23) + .5, 20., 3. * static_cast<double>(pairs.size() / 23) + .5};
                 e.assign_spawn_id({state.next_entity_id++});
                 e.uuid = {21, e.id.value};
                 return e;

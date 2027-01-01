@@ -117,7 +117,9 @@ struct Call {
 
 // How many of 40 wounds brought another creature of the kind.
 int calls(std::string_view game, const Call& c) {
-    Scene scene(game);
+    rt::EngineOptions flat;
+    flat.overworld_floor_y = 63;
+    Scene scene(game, 2, flat);
     scene.with_player();
     auto state = scene.step({SetDifficulty{c.difficulty}, SetDayTime{c.dark ? 18000 : 6000}, born(c.kind, {58.5, 64, 8.5})});
     auto& caller = state.level(level).entities.back();
@@ -127,7 +129,7 @@ int calls(std::string_view game, const Call& c) {
     require(circuit::gameplay::import_attributes(caller, {{AttributeKey::spawn_reinforcements, 1., {}}, {AttributeKey::max_health, 1000., {}},
                                                           {AttributeKey::knockback_resistance, 1., {}}}, scene.bundle.protocol), "always calls");
     caller.undead().health = c.health;
-    if (c.killed) caller.undead().activity.target = visitor;
+    caller.undead().activity.target = c.killed ? visitor : decltype(visitor){};
     const auto base = state;
     int came{};
     for (int i = 0; i < 40; ++i) {
@@ -147,9 +149,11 @@ int calls(std::string_view game, const Call& c) {
             if (!cost) continue;
             ++came;
             const auto far = [](double offset) { return offset == 0. || (std::abs(offset) >= 7. && std::abs(offset) <= 40.); };
-            require(e.kind == body.kind && cost->amount == -.05f && far(e.position.x - 58.) && far(e.position.z - 8.) && e.position.y == 64. &&
-                    std::hypot(e.position.x - feet.x, e.position.z - feet.z) >= 7. && e.undead().activity.target == visitor &&
+            const double away = std::hypot(e.position.x - feet.x, e.position.z - feet.z);
+            require(e.kind == body.kind && cost->amount == -.05f && far(e.position.x - 58.) && far(e.position.z - 8.) && e.position.y == 64. && away >= 7. &&
                     !e.undead().persistent, "another of its kind, 7 to 40 blocks away along each axis or level with it");
+            // Its sight range is 35 blocks with a part of chance. Beyond it, it forgets the player in its first turn.
+            require(away > 30. || e.undead().activity.target == visitor, std::format("it goes for the player {} blocks away", away));
             const auto* paid = bonus(*std::ranges::find(after.level(level).entities, id, &Entity::id),
                                      AttributeKey::spawn_reinforcements, "minecraft:reinforcement_caller_charge");
             require(paid && paid->amount == -.05f, "the caller pays");
@@ -161,10 +165,14 @@ int calls(std::string_view game, const Call& c) {
 // creatures/reinforcements and creatures/reinforcement_places.
 CIRCUIT_TEST("a wounded zombie calls help on Hard where its kind could be born") {
     for (const auto game : games) {
-        require(calls(game, {}) >= 30 && calls(game, {.kind = EntityKind::zombified_piglin, .dark = false}) >= 36, "nearly every wound");
-        require(!calls(game, {.difficulty = 2}) && !calls(game, {.spawning = false}) && !calls(game, {.attacked = false}) &&
-                !calls(game, {.dark = false}) && !calls(game, {.kind = EntityKind::drowned}), "Normal, no natural spawning, no attacker, daylight, drowned");
-        require(calls(game, {.health = 1.f}) >= 30 && calls(game, {.killed = true}) >= 30, "the last wound and /kill call as well");
+        const int zombies = calls(game, {}), piglins = calls(game, {.kind = EntityKind::zombified_piglin, .dark = false});
+        require(zombies >= 30 && piglins >= 36, std::format("nearly every wound: {} and {} of 40", zombies, piglins));
+        const int none[]{calls(game, {.difficulty = 2}), calls(game, {.spawning = false}), calls(game, {.attacked = false}),
+                         calls(game, {.dark = false}), calls(game, {.kind = EntityKind::drowned})};
+        require(std::ranges::all_of(none, [](int n) { return !n; }),
+                std::format("Normal {}, no natural spawning {}, no attacker {}, daylight {}, drowned {}", none[0], none[1], none[2], none[3], none[4]));
+        const int dying = calls(game, {.health = 1.f}), killed = calls(game, {.killed = true});
+        require(dying >= 30 && killed >= 30, std::format("the last wound and /kill call as well: {} and {} of 40", dying, killed));
     }
 }
 } // namespace

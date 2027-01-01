@@ -28,6 +28,8 @@ struct HostileProfile {
     bool settling{};
 };
 
+// Starts the clocks of a zombified piglin that is angry at a player.
+void begin_anger(Entity&, contracts::PlayerKey);
 // False requests despawn. Sight gates target acquisition and strikes.
 [[nodiscard]] bool sense_hostile(RuleContext&, Entity&, HostileProfile);
 // The same decision for an animal, which looks for no target.

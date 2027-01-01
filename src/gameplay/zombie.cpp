@@ -207,6 +207,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
             throw std::overflow_error("cannot reserve zombie death drops");
     }
     const auto prior = contracts::encode_hostile_health(before.health);
+    const auto aim = aim_of(active);
     if (!fall) arrow_sound_origin(ctx, body, body.position, {points, before.health, z.health, before.protected_hit()}, source);
     apply_undead_wound(active, body);
     const bool young = body.zombie_family() && body.zombie().baby;
@@ -234,7 +235,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
     }
     ctx.record(type, contracts::block_of(body.position), id.value, after, prior);
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
-    call_reinforcements(ctx, id, false);
+    call_reinforcements(ctx, id, false, aim);
 }
 
 namespace {

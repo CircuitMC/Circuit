@@ -235,6 +235,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         // The wound below makes one with a target call help.
         const bool calls = old->zombie_family() && source.actor.id != entity::Uuid{} && !old->undead().activity.hunting();
         const auto before = health(*old);
+        const auto aim = detail::aim_of(*old);
         const auto feet = old->position;
         const auto victim = detail::criteria::describe(*old);
         if (source.actor.human) remember_player(ctx, *ctx.entity(id), {source.actor.id.high, source.actor.id.low});
@@ -248,9 +249,9 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         if (fresh && push && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
         if (calls && health(*live) < before) {
-            const auto* avatar = source.actor.human ? ctx.peek_player(killer) : nullptr;
-            const bool prey = avatar && avatar->avatar && survival_like(avatar->avatar->game_mode) && !source.dead_player;
-            detail::call_reinforcements(ctx, id, true, prey ? killer : PlayerKey{});
+            const auto* human = source.actor.human ? ctx.peek_player(killer) : nullptr;
+            const bool prey = human && !source.dead_player && (!human->avatar || survival_like(human->avatar->game_mode));
+            detail::call_reinforcements(ctx, id, true, aim, prey ? killer : PlayerKey{});
             live = ctx.entity(id);
         }
         if (!source.actor.human || before <= 0) return;
