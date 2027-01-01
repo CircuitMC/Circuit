@@ -95,7 +95,8 @@ CIRCUIT_TEST("signed commands reject every incomplete prefix and malformed lengt
         require(rejects(header().varint(-1).raw(Bytes(1 + tail)).take()), "negative argument count");
         require(rejects(header().varint(INT32_MAX).take()), "argument count exceeds the packet");
         require(rejects(header().varint(1).varint(-1).raw(signature_and_update).take()), "negative name length");
-        require(rejects(header().varint(1).varint(1).u8(0xff).raw(signature_and_update).take()), "malformed UTF-8 name");
+        // Official servers repair text that is not UTF-8 (join/inputs).
+        require(!rejects(header().varint(1).varint(1).u8(0xff).raw(signature_and_update).take()), "a name that is not UTF-8");
         require(rejects(header().varint(0).varint(-1).raw(Bytes(tail)).take()), "negative message count");
     }
 }
