@@ -402,6 +402,30 @@ CIRCUIT_TEST("passenger drag, activator ejection and mutually exclusive seats") 
     }
 }
 
+CIRCUIT_TEST("a restored furnace cart keeps its momentum through the first limited step") {
+    // carts_at_work, e4 at ticks 4 and 5 on both servers.
+    for (auto game : games) {
+        Track t(game);
+        t.step({place({7, 63, 2}, stone()), place({7, 63, 3}, stone()),
+                place({7, 64, 2}, rail()), place({7, 64, 3}, rail())});
+        auto cart = device(FurnaceCart{300, 0., .1});
+        cart.position.z = 2.5;
+        cart.velocity.z = .05;
+        first_cart_turn(t, cart);
+        t.step();
+        const auto before = t.step();
+        const auto& moving = before.overworld().entities.front();
+        require(std::abs(moving.position.z - 2.8409562331436184) < 1.e-12 &&
+                std::abs(moving.velocity.z - .23004512600139063) < 1.e-12, "momentum exceeds the step limit");
+        const auto after = t.step();
+        const auto& next = after.overworld().entities.front();
+        require(std::abs(next.position.z - 3.0409562331436186) < 1.e-12 &&
+                std::abs(next.velocity.z - .27125552985888207) < 1.e-12, "a .2 step with more momentum");
+        t.open(before);
+        require(t.step() == after, "the saved push and rail velocity produce the same step");
+    }
+}
+
 CIRCUIT_TEST("powered cart applies the old push before consuming its last unit and retains its projected speed") {
     for (auto game : games) {
         Track t(game);
