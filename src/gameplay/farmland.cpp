@@ -4,6 +4,7 @@
 #include "landing_sound.hpp"
 #include "precipitation.hpp"
 #include "sensor.hpp"
+#include "tread.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
@@ -154,10 +155,11 @@ void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     if (d == Direction::up && !keeps_farmland(ctx.block(pos.relative(d)))) schedule(ctx, TickList::block, pos, BlockType::other, 1, 0);
 }
 
-void to_dirt(RuleContext& ctx, BlockPos pos) {
+void to_dirt(RuleContext& ctx, BlockPos pos, contracts::PlayerKey treading) {
     const auto dirt = registry::find_block(ctx.bundle().schema.content_release, "dirt");
     set_block(ctx, pos, BlockState::registered(registry::block(*dirt).default_state));
     vibration::block(ctx, vibration::Event::block_change, pos); // sensor_works
+    if (ctx.bundle().rules->id == contracts::portal_rules) tread::lift(ctx, pos, treading);
 }
 
 void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {

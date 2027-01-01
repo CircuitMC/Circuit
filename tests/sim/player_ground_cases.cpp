@@ -36,6 +36,24 @@ CIRCUIT_TEST("a player who falls on farmland leaves dirt and is lifted onto it")
     }
 }
 
+CIRCUIT_TEST("farmland that dries lifts creatures, items and players") {
+    for (auto game : games) {
+        Court c(game);
+        std::vector<CommandBody> input{PlayerMove{subject, {8.5, 63.9375, 8.5}, 0, 0, true}};
+        for (int x = 6; x < 11; ++x) input.push_back(place({x, 63, 8}, named(c.bundle, "farmland")));
+        input.push_back(SummonEntity{"minecraft:cow", {6.5, 63.9375, 8.5}, {}});
+        c.step(std::move(input));
+        const auto cow = c.strict->dump().overworld().entities.front();
+        require(cow.position.y == 63.9375, "standing in the field");
+        c.step({SetGameRule{"randomTickSpeed", 4096}});
+        int turns = 0;
+        while (++turns < 50 && c.strict->block(level, {6, 63, 8}) != named(c.bundle, "dirt")) c.step();
+        for (int i = 0; i < 20; ++i) c.step();
+        require(c.strict->dump().overworld().entities.front().position.y >= 64, "the cow");
+        require(c.inventory().avatar->position == feet, "the player");
+    }
+}
+
 CIRCUIT_TEST("turtle eggs crack one by one under a player who does not sneak") {
     for (auto game : games) {
         Court c(game);

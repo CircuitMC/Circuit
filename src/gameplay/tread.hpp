@@ -15,8 +15,8 @@ void stand(RuleContext&, contracts::BlockPos floor, bool sneaking);
 // The farmland under these feet.
 [[nodiscard]] std::optional<contracts::BlockPos> field(RuleContext&, contracts::Vec3 feet);
 
-// The dirt that farmland becomes is a pixel higher. Who stood in the field is
-// lifted onto it. The client hears of it as a relative move.
+// The dirt that farmland becomes is a pixel higher. Whatever stood in the
+// field is lifted onto it. The client of a player hears of it as a relative move.
 void lift(RuleContext&, contracts::BlockPos, contracts::PlayerKey except = {});
 void lift(RuleContext&, contracts::BlockPos, contracts::PlayerKey, contracts::Vec3 feet);
 

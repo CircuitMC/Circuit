@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "tread.hpp"
+#include "boat.hpp"
 #include "growth.hpp"
 #include "internal.hpp"
 #include "sensor.hpp"
@@ -16,10 +17,11 @@ void crack(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (count > "1") {
         set_block(ctx, pos, growth::with(s, "eggs", std::string(1, static_cast<char>(count.front() - 1))));
         vibration::block(ctx, vibration::Event::block_destroy, pos);
-        ctx.record(TraceKind::level_event, pos, 2001, s.raw(), 0);
+        ctx.record(TraceKind::level_event, pos, 2012, 15);
+        ctx.record(TraceKind::level_event, pos, 2001, s.raw());
         return;
     }
-    ctx.record(TraceKind::level_event, pos, 2001, s.raw(), 0);
+    ctx.record(TraceKind::level_event, pos, 2001, s.raw());
     set_block(ctx, pos, blocks::air());
     vibration::block(ctx, vibration::Event::block_destroy, pos);
 }
@@ -29,8 +31,7 @@ void land(RuleContext& ctx, BlockPos floor, double distance, bool sneaking, Play
     const auto s = ctx.block(floor);
     if (is_farmland(s)) {
         if (ctx.random_float() >= distance - .5) return;
-        to_dirt(ctx, floor);
-        lift(ctx, floor, who);
+        to_dirt(ctx, floor, who);
     } else if (!sneaking && growth::name_of(s) == "turtle_egg" && ctx.random_int(3) == 0) crack(ctx, floor, s);
 }
 
@@ -62,6 +63,13 @@ void lift(RuleContext& ctx, BlockPos pos, PlayerKey key, Vec3 feet) {
 }
 
 void lift(RuleContext& ctx, BlockPos pos, PlayerKey except) {
+    const double top = pos.y + 1.;
+    for (const auto id : entities_intersecting(ctx, {double(pos.x), top - raised, double(pos.z), pos.x + 1., top, pos.z + 1.})) {
+        const auto& e = *ctx.peek_entity(id);
+        if (e.hanging() || ctx.vehicle_of(id).value || e.position.y < top - raised) continue;
+        ctx.relocate_entity(id, {e.position.x, top, e.position.z});
+        boats::moved(ctx, id);
+    }
     std::vector<Presence> standing;
     for (const auto& p : ctx.presences())
         if (!p.spectator && p.player != except) standing.push_back(p);
