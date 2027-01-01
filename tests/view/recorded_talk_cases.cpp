@@ -84,6 +84,12 @@ CIRCUIT_TEST("worldborder answers and changes behind execute, in functions and i
     talk("talk_border", "talk_border/border", [](Server&, const server::ServerData&, bool) {});
 }
 
+CIRCUIT_TEST("large fills, clones and biome fills end where the game rule ends them") {
+    talk("talk_limits", "talk_limits/fills", [](Server& server, const server::ServerData&, bool) {
+        (void)server.command("forceload add -16 -16 63 63"); // the probe keeps its area loaded
+    });
+}
+
 CIRCUIT_TEST("names of teams, objectives and boss bars with parts, translations and events") {
     talk("talk_names", "syntax", [](Server&, const server::ServerData&, bool) {});
 }
