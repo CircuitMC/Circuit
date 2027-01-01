@@ -96,5 +96,20 @@ CIRCUIT_TEST("a new body after death is protected again") {
     }
 }
 
+// The operation exists since v15, and a world of older rules never meets it.
+CIRCUIT_TEST("a world of the rules before these knows no loading client") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        for (const auto rules : {player_rules, identity_rules}) {
+            Host h(version, rules, nullptr, 0, true);
+            h.network.ready_clients = false;
+            h.join();
+            h.tick();
+            h.tick({PlayerHurt{player, 1.f, static_cast<std::uint8_t>(Harm::magic)}});
+            const auto a = h.engine->player(player)->avatar.value();
+            require(!a.loading && a.living.health < 20, "nobody is protected");
+        }
+    }
+}
+
 } // namespace
 } // namespace circuit::test::avatar

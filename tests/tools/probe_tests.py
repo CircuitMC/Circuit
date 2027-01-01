@@ -374,7 +374,7 @@ class Encounters(Work):
         class Map:
             steps = 0
 
-            def answers(self, commands, asking):
+            def answers(self, commands, asking=False):
                 self.commands = commands
                 return [["Test failed" if " 0 64 0" in cmd and not self.steps else "Test passed"] for cmd in commands]
 

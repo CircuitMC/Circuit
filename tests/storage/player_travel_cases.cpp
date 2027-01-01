@@ -51,6 +51,44 @@ CIRCUIT_TEST("marker 325 keeps how long a client may still load, with one byte p
     }
 }
 
+// What earlier builds logged and saved has no word of a client, so nothing
+// of the new protection may start in the simulation itself.
+CIRCUIT_TEST("a log without the operation of a loading client protects nobody and writes no marker 325") {
+    constexpr PlayerKey key{121, 7};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        Checkpoint c{id, std::string(portal_rules), 34, {}, {}};
+        c.state.entity_namespace = world_id;
+        c.state.next_entity_id = 1;
+        const auto world = engine_under_test()(bundle, 34, {}, &c.state);
+        Admissions admit;
+        world->advance(admit({ticket(1, {0, 0}, 1), place({8, 63, 8}, blocks::stone()),
+                              PlayerPresence{key, {8.5, 64, 8.5}}, PlayerMode{key, 0}}));
+        world->advance(admit({PlayerHurt{key, 1, static_cast<std::uint8_t>(gameplay::Harm::magic)}}));
+        c.state = world->dump();
+        const auto& a = c.state.players.at(0).avatar.value();
+        require(!a.loading && a.living.health < 20, "harmed in the first turns");
+        require(!storage::detail::saving_format(c).value().client_loading, "the earlier format");
+        c.state.players.at(0).avatar->loading = 1;
+        require(storage::detail::saving_format(c).value().client_loading, "which only a loading client changes");
+    }
+}
+
+CIRCUIT_TEST("a locked difficulty and a loading client are saved in one world") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = travelers(id);
+        for (const auto [locked, loading] : {std::pair{true, 0}, {false, 7}, {true, 7}, {true, 60}}) {
+            c.state.difficulty_locked = locked;
+            c.state.players.at(2).avatar->loading = static_cast<std::uint8_t>(loading);
+            const auto format = storage::detail::saving_format(c).value();
+            require(format.difficulty_lock == locked && format.client_loading == (loading != 0), "the markers of what there is");
+            const auto back = storage::decode_checkpoint(storage::encode_checkpoint(c));
+            require(back == c && back->state.difficulty_locked == locked && back->state.players.at(2).avatar->loading == loading,
+                    "both come back");
+        }
+    }
+}
+
 CIRCUIT_TEST("player motion marker 132 preserves the spin weapon and independent recent displacements") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         auto c = travelers(id);
