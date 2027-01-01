@@ -90,6 +90,30 @@ CIRCUIT_TEST("retained light propagates through section and column borders after
     }
 }
 
+CIRCUIT_TEST("light keeps occupancy through transparent edits and picks up distant changes on first sample") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{43, 19};
+        initial.next_entity_id = 1;
+        Scene scene(**BundleRegistry::select_for_replay(id, portal_rules), &initial);
+        constexpr ChunkKey far{level, {8, 0}};
+        constexpr BlockPos distant{130, 15, 2};
+        scene.step({ticket(1, left.pos, 0), ticket(2, far.pos, 0)});
+        scene.step();
+        scene.check(left, lamp, 0);
+        scene.step({place(lamp, blocks::glass()), place(distant, registry_block("glowstone"))});
+        scene.step();
+        const auto glass = scene.server->column(left).value();
+        require(glass.light_sections && *glass.light_sections &&
+                glass.light_sections == scene.oracle->column(left)->light_sections, "glass counts toward section coverage");
+        scene.check(far, distant, 15);
+        scene.step({place(lamp, blocks::stone())});
+        scene.step();
+        scene.check(left, lamp, 0);
+        require(!scene.server->light(level, lamp).second, "an opaque edit now blocks the sky");
+    }
+}
+
 CIRCUIT_TEST("retained light drops a departing halo and joins its saved last edit on reload") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Scene scene(**BundleRegistry::select_for_simulation(id));
@@ -111,6 +135,40 @@ CIRCUIT_TEST("retained light drops a departing halo and joins its saved last edi
         scene.check(right, near, 14);
         scene.check(left, higher, 15);
     }
+}
+
+CIRCUIT_TEST("full sky skips saturated neighbors and refills a shaded shaft straight down") {
+    using namespace circuit::gameplay;
+    struct Sky final : LightWorld {
+        mutable int reads{};
+        BlockPos cover{8, 24, 8};
+        BlockState roof = blocks::air();
+        BlockState block(BlockPos p) const override {
+            ++reads;
+            return p == cover ? roof : blocks::air();
+        }
+        bool loaded(ChunkPos c) const override { return c == ChunkPos{}; }
+        bool empty(ChunkPos, std::int32_t section) const override { return section == 0 || roof.is_air(); }
+    } world;
+    LightField field(0, 32);
+    field.load({}, world);
+    require(world.reads <= 2 * 256, "at most two reads per seed with no darker neighbors");
+    const auto check = [&] {
+        std::array<std::uint8_t, 2048> packed;
+        for (const auto kind : {LightKind::block, LightKind::sky}) {
+            const auto value = kind == LightKind::sky ? 0xff : 0;
+            packed.fill(0x55);
+            require(field.section(kind, {}, 0, packed) &&
+                    std::ranges::all_of(packed, [&](auto byte) { return byte == value; }), "all light nibbles");
+        }
+    };
+    check();
+    world.roof = blocks::stone();
+    field.change(world.cover, blocks::air(), world);
+    require(field.get(LightKind::sky, {8, 0, 8}) == 14, "light from beside the roof");
+    world.roof = blocks::air();
+    field.change(world.cover, blocks::stone(), world);
+    check();
 }
 
 CIRCUIT_TEST("a light field without a sky source still propagates block light across its top and column boundaries") {

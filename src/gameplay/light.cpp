@@ -218,9 +218,9 @@ struct LightField::Impl {
             const auto mine = own(k, p, info);
             auto level = get(k, p);
             if (mine > level) set(k, p, level = mine);
-            if (level > 0) buckets[level].push_back(p);
+            if (level > 1) buckets[level].push_back(p);
         }
-        for (int level = 15; level > 0; --level) {
+        for (int level = 15; level > 1; --level) {
             auto& bucket = buckets[static_cast<std::size_t>(level)];
             while (!bucket.empty()) {
                 const auto q = bucket.back();
@@ -230,10 +230,15 @@ struct LightField::Impl {
                 for (const auto d : directions) {
                     const auto n = q.relative(d);
                     if (!live(n, world)) continue;
+                    // Except for full sky straight down, even an open face
+                    // loses one level. Only read a shape if it could matter.
+                    const auto limit = k == LightKind::sky && level == 15 && d == Direction::down ? 15 : level - 1;
+                    const auto current = get(k, n);
+                    if (current >= limit) continue;
                     const auto give = light_passed(k, static_cast<std::uint8_t>(level), from, light_info(world.block(n)), d);
-                    if (give > get(k, n)) {
+                    if (give > current) {
                         set(k, n, give);
-                        buckets[give].push_back(n);
+                        if (give > 1) buckets[give].push_back(n);
                     }
                 }
             }
@@ -296,8 +301,14 @@ bool LightField::section(LightKind kind, ChunkPos chunk, std::int32_t index, std
     const auto* column = impl_->find(chunk);
     if (!column || index < 0 || static_cast<std::size_t>(index) >= column->sections.size()) return false;
     const auto& s = column->sections[static_cast<std::size_t>(index)];
+    const auto n = static_cast<std::size_t>(kind);
+    if (!s.cells[n]) {
+        out.fill(static_cast<std::uint8_t>(s.uniform[n] * 0x11));
+        return true;
+    }
+    const auto& cells = *s.cells[n];
     for (std::size_t i = 0; i < 2048; ++i)
-        out[i] = static_cast<std::uint8_t>(s.get(kind, 2 * i) | s.get(kind, 2 * i + 1) << 4);
+        out[i] = static_cast<std::uint8_t>(cells[2 * i] | cells[2 * i + 1] << 4);
     return true;
 }
 

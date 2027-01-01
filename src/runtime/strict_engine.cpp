@@ -52,16 +52,19 @@ void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const Column
     std::set<ChunkPos> edited;
     for (const auto& edit : changes.blocks) {
         // An unloaded column brings its blocks along when it returns.
-        if (edit.level != id || !loaded(chunk_of(edit.pos))) continue;
-        edited.insert(chunk_of(edit.pos));
-        // The solver needs the world immediately after this one edit.
+        if (edit.level != id) continue;
+        const auto pos = chunk_of(edit.pos);
+        if (!loaded(pos)) continue;
+        edited.insert(pos);
+        // The solver visits only columns already in the field. Others
+        // get their final blocks below, before the next sample.
+        if (!field_.has(pos)) continue;
         const auto before = block(edit.pos);
-        // Re-share the final column below. Until then the solver sees
-        // identical light properties without detaching a packed section.
-        if (before.is(BlockType::redstone_wire) && edit.state.is(BlockType::redstone_wire) &&
-            gameplay::light_info(before) == gameplay::light_info(edit.state)) continue;
+        // Keep sharing the packed section for changes such as switching
+        // dust or aging crops. Occupancy still follows the final column.
+        if (gameplay::light_info(before) == gameplay::light_info(edit.state)) continue;
         blocks_.write(edit.pos, edit.state, [] {});
-        if (field_.has(chunk_of(edit.pos))) field_.change(edit.pos, before, *this);
+        field_.change(edit.pos, before, *this);
     }
     for (auto pos : leaving) {
         blocks_.forget(pos);
