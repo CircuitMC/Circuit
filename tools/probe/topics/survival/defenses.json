@@ -3,7 +3,7 @@
   "title": "Axe and sword order on a shield, lethal Thorns and consecutive totems",
   "families": ["V23", "V24"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 7,
   "seed": 20261223,
   "samples": 1,

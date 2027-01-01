@@ -35,6 +35,34 @@ class Declaration:
         self.expected = {(int(level), name): digest for line in (COMMANDS / f"tree-{version}.txt").read_text().splitlines()
                          if line and line[0].isdigit() for level, name, digest in [line.split()]}
         self.checked = set()
+        suggestions = (COMMANDS / f"suggestions-{version}.txt").read_text()
+        self.components = set(re.findall(r"^\+ minecraft:(\w+)=$", suggestions, re.M))
+
+    def item(self, word):
+        name, start, rest = word.partition("[")
+        if not re.fullmatch(r"(minecraft:)?[a-z_0-9]+", name):
+            return False
+        if not start:
+            return True
+        found = set()
+        while rest:
+            match = re.match(r"(!?)(?:minecraft:)?(\w+)", rest)
+            if not match or match[2] not in self.components or match[2] in found:
+                return False
+            found.add(match[2])
+            rest = rest[match.end():]
+            if not match[1]:
+                if not rest.startswith("="):
+                    return False
+                # Find the component boundary with the same nested SNBT reader as data get.
+                _, end = snbt._value(rest, 1)
+                rest = rest[end:]
+            if rest == "]":
+                return True
+            if not rest.startswith(","):
+                return False
+            rest = rest[1:]
+        return False
 
     def describe(self, index):
         flags, name, parser, prop, suggest, link, children = self.nodes[index]
@@ -66,11 +94,18 @@ class Declaration:
                 return 0
             if limits[0] & 2 and float(word) > next(values)[0]:
                 return 0
+        if kind == 42:
+            return int(word.isdigit() and int(word) >= int(prop, 16))
         if kind == 6 and word.startswith(("@a", "@e")) and int(prop, 16) & 1 and "limit=1" not in word:
             return 0
+        if kind in (14, 15):
+            return int(self.item(word))
+        if kind == 33:
+            return int(bool(re.fullmatch(r"weapon\.(mainhand|offhand)|armor\.(head|chest|legs|feet|body)|"
+                                         r"(container|hotbar)\.\d+", word)) or self.new and word == "saddle")
         if kind in (20, 21):
             snbt.read(word)
-        if kind in (12, 13, 14, 15) and "{" in word and "[" not in word.partition("{")[0]:
+        if kind in (12, 13) and "{" in word and "[" not in word.partition("{")[0]:
             snbt.read(word[word.index("{"):])
         if kind == 41 and word not in ("survival", "creative", "spectator", "adventure"):
             return 0
@@ -79,11 +114,12 @@ class Declaration:
     def check(self, command, level=4):
         if (command, level) in self.checked:
             return
-        self.checked.add((command, level))
         words = command.split()
         root = words[0]
         if (level, root) not in self.expected:
             raise AssertionError(f"missing root at level {level}: {command}")
+        if level == 2 and self.expected[2, root] != self.expected[4, root]:
+            raise AssertionError(f"need a permission-specific tree for {command}")
         if root in self.roots:
             h = 0xcbf29ce484222325
             for byte in self.describe(self.roots.pop(root)).encode():
@@ -107,6 +143,7 @@ class Declaration:
             return False
         if not visit(0, words):
             raise AssertionError(command)
+        self.checked.add((command, level))
 
 
 class Player(client.Client):
@@ -198,7 +235,7 @@ class Dry(server.Server):
             return ["Arrow has the following entity data: {Motion:[0d,0d,3d]}"]
         if command.startswith("data get entity "):
             key = command.split()[-1]
-            if key in ("active_effects", "TicksFrozen", "SpawnX", "SpawnY", "SpawnZ", "respawn", "SleepingX", "sleeping_pos"):
+            if key in ("equipment", "active_effects", "TicksFrozen", "SpawnX", "SpawnY", "SpawnZ", "respawn", "SleepingX", "sleeping_pos"):
                 return [f"Found no elements matching {key}"]
             inventory = [{"Slot": i, "id": "minecraft:stone"} for i in range(36 if self.topic == "survival/drinking" else 1)]
             if self.topic == "survival/belongings":
@@ -233,17 +270,49 @@ class Survival(unittest.TestCase):
                     self.assertLessEqual(probe.data["minutes"], 10)
                     self.assertTrue(module.__doc__)
 
+    def test_slots_and_packets(self):
+        for version in versions.load().values():
+            packets = (ROOT / f"src/protocol/packets_{version.protocol}.cpp").read_text()
+            for key, code in version.names["packet_hex"].items():
+                self.assertIn(f'Bound::serverbound, 0x{code}, "{key}"', packets)
+            host = Dry(version, Declaration(version))
+            host.topic = "survival/shooting"
+            trial = survival.Trial(probes.Context(probes.load()[host.topic], version, host, None, host), "alice")
+            snapshots = [trial.data("alice", ("Inventory",)), trial.course([[]], ("Inventory",))["turns"][0]]
+            for sample in snapshots:
+                self.assertIn("Inventory", sample)
+                self.assertEqual("equipment" in sample, version.can("equipment_field"))
+                self.assertIsNone(sample.get("equipment"))
+
+    def test_invalid(self):
+        for version in versions.load().values():
+            tree = Declaration(version)
+            for command in ("tick step -1", "data get entity @e[type=cow] Health",
+                            "give alice trident[misspelled=1]", "execute if loaded 1 2",
+                            "execute as @a run item replace entity alice not_a_slot with stone"):
+                with self.assertRaises(AssertionError, msg=command):
+                    tree.check(command)
+
     def test_answers(self):
         for version in versions.load():
-            def first(source, key):
+            def first(source, key, contains=""):
                 lines = (COMMANDS / f"{source}-{version}.txt").read_text().splitlines()
-                message = next(line[2:] for line in lines if line.startswith("< ") and f'commands.data.{key}.query' in line)
+                message = next(line[2:] for line in lines if line.startswith("< ") and contains in line
+                               and f'commands.data.{key}.query' in line)
                 return server.render(snbt.read(message)["with"][-1], {})
             # The component trees include the punctuation, quotes and numeric suffixes.
             inventory = first("talk_modify", "entity")
             result = survival.value(["alice has the following entity data: " + inventory, "alice fell from a high place"])
             self.assertEqual(result[0]["id"], "minecraft:stick")
             self.assertEqual(survival.value(["Storage t:x has the following contents: " + first("snbt", "storage")]), {"a": 1})
+            owner = first("adm", "entity", "minecraft:trident")
+            self.assertEqual(survival.value(["Trident has the following entity data: " + owner]), [1, 2, 3, 4])
+            equipment = survival.value(["Zombie has the following entity data: " + first("irep", "entity")])
+            sword = equipment["mainhand"] if isinstance(equipment, dict) else equipment[0]
+            self.assertEqual(sword["id"], "minecraft:diamond_sword")
+            damage = (COMMANDS / f"damage-{version}.txt").read_text()
+            health = int(damage.split("> data get entity @s Health\n= 1 ", 1)[1].splitlines()[0])
+            self.assertEqual(survival.value(["alice has the following entity data: " + first("damage", "entity")]), health)
             rows = [json.loads(line) for line in (ROOT / f"tests/fixtures/probes/progress/told-{version}.jsonl").read_text().splitlines()]
             held = next(row["value"]["holds"] for row in rows if row.get("case") == "the second criterion")
             self.assertEqual(survival.score([held["score"]]), 1)

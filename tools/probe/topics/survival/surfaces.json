@@ -3,7 +3,7 @@
   "title": "Submerged and open bubble columns, powder snow, fire and honey walls",
   "families": ["V22", "V23", "V12"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 5,
   "seed": 20261223,
   "samples": 1,

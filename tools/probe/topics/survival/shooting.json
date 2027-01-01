@@ -3,7 +3,7 @@
   "title": "Moving bow and crossbow launches and the two hands during loading",
   "families": ["V21", "V22", "V24", "V29"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 6,
   "seed": 20261223,
   "samples": 1,

@@ -111,8 +111,15 @@ class Trial:
             self.server.setup("gamemode spectator watch", "tp watch 5.5 -57 6.5")
         self.server.step(5)
 
+    def fields(self, fields, optional):
+        # Where equipment is split out, Inventory alone loses the offhand as well as armor.
+        if self.version.can("equipment_field") and "Inventory" in fields and "equipment" not in fields:
+            return (*fields, "equipment"), (*optional, "equipment")
+        return fields, optional
+
     def data(self, name, fields, optional=()):
         """Player fields individually, since a complete player record may not be available."""
+        fields, optional = self.fields(fields, optional)
         answers = self.server.answers([f"data get entity {name} {key}" for key in fields], asking=True)
         return {key: value(lines, key in optional) for key, lines in zip(fields, answers, strict=True)}
 
@@ -175,6 +182,7 @@ class Trial:
         divide the packet stream afterwards at the console's chat messages. A slow batch
         or a skipped turn is visible in the clock column and must not be interpolated.
         """
+        fields, optional = self.fields(fields, optional)
         self.events()
         client = self.players[player]
         start = self.clock(player)

@@ -3,7 +3,7 @@
   "title": "Food and health on landing after levitation, including starvation in Peaceful",
   "families": ["V22", "V23", "V24"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 3,
   "seed": 20261223,
   "samples": 1,

@@ -3,7 +3,7 @@
   "title": "Low player poses, reach, incoming and outgoing arrows, Riptide and landing",
   "families": ["V21", "V22", "V24"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 7,
   "seed": 20261223,
   "samples": 1,

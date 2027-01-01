@@ -3,7 +3,7 @@
   "title": "Experience repairs in player body, saddle and hand slots",
   "families": ["V24", "V20"],
   "needs": ["client", "ticks"],
-  "requires": ["player_saddle"],
+  "requires": ["tick_command", "player_saddle"],
   "minutes": 4,
   "seed": 20261223,
   "samples": 1,

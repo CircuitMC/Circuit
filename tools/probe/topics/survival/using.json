@@ -3,7 +3,7 @@
   "title": "Brush strokes, spyglass and horn interruptions including an End exit",
   "families": ["V24", "V29", "V10"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 4,
   "seed": 20261223,
   "samples": 1,

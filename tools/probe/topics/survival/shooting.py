@@ -7,7 +7,7 @@ between the moving and settled origins changes the launch position or the sample
 Compare Rotation at launch and after the first flight tick.
 
 One load per hand and release time. Index by measured turns since the last pre-use
-sample. The first nested charged_projectiles and missing loose arrow date the transfer.
+sample and the using_item callback count (pull). The first nested charged_projectiles and missing loose arrow date the transfer.
 If they appear only at release, keep manual loading. A bolt, wear and used score on
 the second use distinguish firing from a new draw. Inventory retains the outer slots.
 """
@@ -16,6 +16,17 @@ from probekit.survival import Trial, action, dig, move, use
 
 BOLT = ("Pos", "Motion", "Rotation", "crit", "weapon", "item")
 LOADED = 'crossbow[charged_projectiles=[{id:"minecraft:arrow",count:1}]]'
+
+
+def prepare(context):
+    # A slow console or a late packet can change the draw length. Keep a second
+    # clock that only runs while the server actually sees a crossbow in use.
+    context.server.pack("draw", {
+        "advancement:draw/pull.json": {
+            "criteria": {"use": {"trigger": "minecraft:using_item",
+                                 "conditions": {"item": {"items": "minecraft:crossbow"}}}},
+            "rewards": {"function": "draw:pull"}},
+        "function:draw/pull.mcfunction": "advancement revoke @s only draw:pull\nscoreboard players add @s pull 1\n"})
 
 
 def run(context):
@@ -55,16 +66,16 @@ def run(context):
         for way in ("still", "sprint", "left", "right", "jump"):
             context.case(f"{weapon} {way}", lambda: [shot(weapon == "bow", way) for _ in range(settings["copies"])])
 
-    server.setup("tick rate 10")
+    server.setup("tick rate 10", "scoreboard objectives add pull dummy")
 
     def load(hand, length):
         main, off = ("arrow 3", "crossbow") if hand else ("crossbow", "arrow 3")
         server.setup("?kill @e[type=arrow]", "?clear alice", "tp alice 0.5 -60 0.5 0 0",
                      f"item replace entity alice weapon.mainhand with {main}",
                      f"item replace entity alice weapon.offhand with {off}",
-                     "scoreboard players set alice fired 0", "scoreboard players set alice broken 0")
+                     "scoreboard players set alice pull 0", "scoreboard players set alice fired 0", "scoreboard players set alice broken 0")
         presses = [[], [use(alice, hand)], *([[]] * (length - 1)), [dig()], [], [use(alice, hand)], [], [dig()]]
-        path = trial.course(presses, ("Inventory",), scores=("fired", "broken"))
+        path = trial.course(presses, ("Inventory",), scores=("fired", "broken", "pull"))
         path["arrows"] = trial.entities("arrow", BOLT)
         return path
 

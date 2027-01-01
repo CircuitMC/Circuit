@@ -3,7 +3,7 @@
   "title": "Zombie exclusion and a bed spanning two chunk columns",
   "families": ["V22", "V05", "V23"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 4,
   "seed": 20261223,
   "samples": 1,

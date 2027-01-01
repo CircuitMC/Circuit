@@ -3,7 +3,7 @@
   "title": "Commanded fall deaths and full inventory drops at a chunk edge",
   "families": ["V23", "V20", "V05"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 6,
   "seed": 20261223,
   "samples": 1,

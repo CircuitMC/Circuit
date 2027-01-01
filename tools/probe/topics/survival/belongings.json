@@ -3,7 +3,7 @@
   "title": "Bundle selection, shared map markers and creative flight through login and restart",
   "families": ["V24", "V25", "V22", "V34"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 5,
   "seed": 20261223,
   "samples": 1,

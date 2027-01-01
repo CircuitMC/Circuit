@@ -44,6 +44,7 @@ def run(context):
             raise ProbeError("inventory not full")
         trial.events()
         alice.use(0, 0)
+        alice.request(op="settle")
         server.step(38)
         if hit == 0:
             server.setup("damage alice 100 generic")

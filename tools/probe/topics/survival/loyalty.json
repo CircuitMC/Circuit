@@ -3,7 +3,7 @@
   "title": "Loyalty through owner loss and pickup competition for arrows and stackable tridents",
   "families": ["V21", "V10", "V20"],
   "needs": ["client", "ticks"],
-  "requires": [],
+  "requires": ["tick_command"],
   "minutes": 6,
   "seed": 20261223,
   "samples": 1,

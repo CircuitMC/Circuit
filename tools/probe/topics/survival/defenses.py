@@ -33,7 +33,11 @@ def prepare(context):
             "execute if score #pulse delay matches 0 run function fight:again",
             "execute if score #pulse delay matches -2 run function fight:pulse"]) + "\n",
     }
-    snapshot = lambda key: [f"data modify storage fight:log {key}.{field} set from entity alice {field}" for field in BODY]
+    fields = (*BODY, "equipment") if context.version.can("equipment_field") else BODY
+
+    def snapshot(key):
+        return [f"data modify storage fight:log {key}.{field} set from entity alice {field}" for field in fields]
+
     files["function:fight/again.mcfunction"] = "\n".join([
         "scoreboard players set #pulse delay -1", *snapshot("pulse"), "damage alice 100 generic", *snapshot("last")]) + "\n"
     for key, after in (("equal", "damage alice 50 generic"), ("greater", "damage alice 100 generic"),

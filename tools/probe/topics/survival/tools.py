@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""One click per block, repeated sheep per component and wear as stated in the definition.
+"""One click per block. Six sheep per variant and wear, more for Unbreaking as stated in JSON.
 
 If Sheared, wool and use credit appear with a component, allow that stack. Variation
 in wear alone means roll Unbreaking after shearing. Compare the last use with fresh
