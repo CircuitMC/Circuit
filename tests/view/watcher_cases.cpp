@@ -4,6 +4,7 @@
 #include "../support/engine_under_test.hpp"
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
+#include "probe.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <cstdlib>
@@ -201,6 +202,52 @@ CIRCUIT_TEST("chunk watchers route delayed light only to existing watchers and r
         view.publish(*engine, out);
         require(out.sent.at(a).size() == 10 && out.sent.at(b).size() == 10 && out.packet(b, 9) != out.packet(b, 8),
                 "detaching one observer preserves the remaining light baseline");
+    }
+}
+
+CIRCUIT_TEST("only viewers at the margin of their view are told of changed light") {
+    for (const auto& [release, protocol] : {std::pair{"1.21.4", 769}, {"1.21.8", 772}}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(std::string("java-") + release);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 11)}));
+        view::ChunkWatchers view(bundle, std::numeric_limits<std::size_t>::max(), nullptr, view::ChunkProjection::current);
+        const auto viewer = [](int distance) { return ConnId{0, static_cast<std::uint32_t>(distance), 1}; };
+        for (int distance = 2; distance <= 8; ++distance)
+            view.join(std::make_shared<MemoryPeer>(viewer(distance), protocol), origin, static_cast<std::uint8_t>(distance));
+        for (int i = 0; i < 20; ++i) {
+            Recording out;
+            view.publish(*engine, out);
+        }
+        std::vector<CommandBody> lamps;
+        for (int x = -10; x <= 10; ++x)
+            for (int z = -10; z <= 10; ++z) lamps.push_back(place({16 * x + 8, 4, 16 * z + 8}, registry_block("glowstone")));
+        engine->advance(admit(lamps));
+        std::map<int, std::set<ChunkPos>> told;
+        for (int i = 0; i < 3; ++i) {
+            Recording out;
+            view.publish(*engine, out);
+            for (int distance = 2; distance <= 8; ++distance) {
+                if (!out.sent.contains(viewer(distance))) continue;
+                for (std::size_t n = 0; n < out.sent.at(viewer(distance)).size(); ++n) {
+                    const auto bytes = out.packet(viewer(distance), n);
+                    protocol::Reader in(bytes);
+                    require(in.varint() == (protocol == 769 ? 0x2b : 0x2a), "only light");
+                    const auto x = in.varint().value();
+                    told[distance].insert({x, in.varint().value()});
+                }
+            }
+            engine->advance({});
+        }
+        replay_probe("seen/margin", release, [&](const std::string& scene, const auth::Json& value) -> std::string {
+            const int distance = scene.back() - '0', reach = distance + 2;
+            for (int z = -reach; z <= reach; ++z)
+                for (int x = -reach; x <= reach; ++x) {
+                    const bool official = value.items()[static_cast<std::size_t>(z + reach)].as_string()[static_cast<std::size_t>(x + reach)] == 'L';
+                    if (official != told.at(distance).contains({x, z})) return std::format("column {} {}", x, z);
+                }
+            return {};
+        });
     }
 }
 
