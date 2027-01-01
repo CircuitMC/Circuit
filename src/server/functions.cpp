@@ -6614,6 +6614,8 @@ struct Plan {
                 return std::unexpected("Invalid position or block limit exceeded.");
             // The world changes a large box at once. Here it would take one place of the queue for each block.
             constexpr std::size_t max_listed = 4096;
+            if (placement->fill && source.block_source && plain && box->volume > max_listed)
+                return defer(*placement, frame, top, fork);
             if (placement->fill && source.item_error && box->volume > max_listed &&
                 source.bundle.rules && source.bundle.rules->id == portal_rules) {
                 source.item_error->live = true;

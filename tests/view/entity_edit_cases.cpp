@@ -38,7 +38,9 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
         auto state = s.step();
         const auto zombie = put(state, EntityKind::zombie, {52.5, 66., 8.5}).id;
         const auto cow = put(state, EntityKind::cow, {54.5, 66., 8.5}, 77, true).id;
-        const auto stand = put(state, EntityKind::armor_stand, {50.5, 66., 8.5}).id;
+        auto& post = put(state, EntityKind::armor_stand, {50.5, 66., 8.5});
+        post.hostile_mob().persistent = false; // no stand saves it
+        const auto stand = post.id;
         s.open(state);
         const auto uuid = find(state, zombie).uuid;
 
