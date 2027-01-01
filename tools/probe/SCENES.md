@@ -18,6 +18,7 @@ record_scene() {
 | `record_scene travel/shelter` | Zombie range and obstruction, binding, bed exit order, anchor charges | 4 |
 | `record_scene travel/spawn` | First login, death and End return on four surfaces and near the border | 7 |
 | `record_scene travel/nether` | New portals over different terrain, ties, border and crossing depth | 6 |
+| `record_scene travel/carried` | Items, vehicles, creatures, riders and leashes through a Nether portal, an End portal and a gateway | 8 |
 | `record_scene travel/contact` | NoAI animals, interaction after arrival, spit, float, frame and interrupted contact | 4 |
 | `record_scene travel/closed` | Arrow, trident and falling sand motion with Nether travel disabled | 3 |
 | `record_scene travel/end` | Mounted credits, reconnect, forced End spawn, death drops, island and border links | 6 |
