@@ -351,13 +351,13 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
     gameplay::ColumnAccess access;
     if (live_columns && !arriving && !affected.empty()) {
         for (const auto& step : lv.store.stepped()) access.entity(step.column, step.kind);
-        struct Hopper { std::uint64_t order; BlockPos pos; const gameplay::BlockEntity* data; };
-        std::vector<Hopper> hoppers;
+        // Merge surviving hoppers with those removed earlier this tick.
+        auto& hoppers = lv.hopper_visits;
         for (const auto c : lv.block_entity_columns)
             for (const auto& [pos, be] : lv.store.payload(c)->block_entities)
-                if (be->kind == BlockType::hopper) hoppers.push_back({be->order, pos, &*be});
-        std::ranges::sort(hoppers, {}, [](const Hopper& h) { return std::pair{h.order, h.pos}; });
-        for (const auto& h : hoppers) access.hopper(h.pos, *h.data, previous.time);
+                if (access.ticked_hopper(*be, previous.time)) hoppers.emplace_back(be->order, pos);
+        std::ranges::sort(hoppers);
+        for (const auto& [order, pos] : hoppers) access.hopper(pos);
         for (auto pos : lv.command_writes) access.write(pos);
     }
     // Coordinate order interleaves departures, status changes and arrivals.
@@ -515,6 +515,7 @@ void StrictWorld::chunks() {
     if (dimension() == DimensionId::the_end && gameplay::detail::arena::refresh(*this, tickets))
         lv.tickets_changed = true;
     if (std::exchange(lv.tickets_changed, false)) update_levels(previous.tickets);
+    lv.hopper_visits.clear();
     lv.command_writes.clear();
     return_entities();
 }

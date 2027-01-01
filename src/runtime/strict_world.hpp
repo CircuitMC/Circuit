@@ -65,6 +65,7 @@ struct StrictLevel {
     bool reconcile{true};
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
+    std::vector<std::pair<std::uint64_t, BlockPos>> hopper_visits;
     std::vector<ChunkPos> temporary_borders;
     // Columns whose entities started ticking in this tick's chunk stage.
     // The entities already in them take their first turn in the next tick.

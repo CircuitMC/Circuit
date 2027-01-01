@@ -13,9 +13,9 @@
     "trace/tnt_reload_pending",
     "observation/body_reload"
   ],
-  "note": "Live worlds can hold a column at border for one tick and preserve pending delays at the actual unload tick. Historical journals finish replay under their original lifecycle.",
+  "note": "Live worlds can hold a column at border for one tick. The four-column window processes the previous tick's entity steps and hopper visits before the current command writes. At actual unload Circuit preserves pending delays and reports active entities as removed with their chunk. Historical journals finish replay under their original lifecycle.",
   "deviations": [
-    "The four-column access window covers observed entity steps and block writes. Asynchronous loading, cache hits outside those paths and variable reload timing need further comparison.",
-    "entities of unloaded chunks are not reported as unloaded"
+    "Asynchronous loading, other sources of cache hits and variable reload timing need further comparison.",
+    "Circuit returns entities in column coordinate order. The official order varies when several columns return together."
   ]
 }
