@@ -178,10 +178,10 @@ inline void settle_line(std::string& line) {
     line = std::regex_replace(line, stamp, "");
     static const std::regex ticks(R"re((text:"LastExecution"\},\{"[#]?":": "\},\{color:"gold",text:")\d+)re");
     line = std::regex_replace(line, ticks, "$1N");
+    // The protocol library used by tools/probe prints a long as two words.
+    static const std::regex words(R"re(\[0, (\d+)\]L)re");
+    line = std::regex_replace(line, words, "$1L");
     if (line.contains("commands.schedule.created")) {
-        // The protocol library used by tools/probe prints a long as two words.
-        static const std::regex words(R"re(\[0, (\d+)\]L)re");
-        line = std::regex_replace(line, words, "$1L");
         static const std::regex time(R"re(\d+(\]\}\]\}|"\},\{color:"red",text:"L"))re");
         line = std::regex_replace(line, time, "N$1");
     }
@@ -415,6 +415,7 @@ inline void replay(Server& server, const std::string& name) {
     constexpr std::string_view witch_replies[]{
         "execute if entity @e[type=witch]", "tag @e[type=witch,limit=1] list"
     };
+    bool at_once{}; // the dead come back without a screen
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
         const auto text = lines[i].substr(2);
@@ -505,6 +506,17 @@ inline void replay(Server& server, const std::string& name) {
                 if (second != line.npos) line = line.substr(first, second - first);
             };
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, height);
+        }
+        // The recorder's client asks for its respawn by itself. Only a talk
+        // that wants to see the dead player spells it out.
+        at_once |= text == "gamerule doImmediateRespawn true";
+        if (at_once && kind != '!') {
+            const auto user = server.engine->player(PlayerKey{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
+            if (user && user->avatar && user->avatar->living.dead) {
+                server.network.receive(server.id, server.play("client_command").varint(0).take());
+                server.tick(3);
+                (void)server.messages();
+            }
         }
         // The recordings started at another time of day: what a function
         // printed must keep its distance to the game time.

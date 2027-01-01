@@ -31,6 +31,13 @@ struct Look {
     bool modern = codec.protocol() == 772;
 
     std::string shown(const Tag& tag) const {
+        // The older servers have turned a list of whole numbers into an array.
+        if (!modern && tag.type() == TagType::list && !tag.items().empty() &&
+            std::ranges::all_of(tag.items(), [](const Tag& one) { return one.type() == TagType::int_; })) {
+            std::string out = "[I;";
+            for (const auto& one : tag.items()) out += (out.size() > 3 ? "," : "") + std::to_string(one.integer());
+            return out + "]";
+        }
         return (tag.type() == TagType::compound ? predicate_snbt(tag, modern) : macro_snbt(tag, modern)).value_or("?");
     }
 
@@ -335,6 +342,8 @@ struct Look {
             if (tag.text().starts_with('#')) return "Missing tag: '" + full(std::string_view(tag.text()).substr(1)) + "' in 'minecraft:potion'";
             return either("Not a tag id", either("Not a list: " + shown(tag), "Failed to get element " + full(tag.text())));
         }
+        if (key == "potion_contents" && tag.type() == TagType::list)
+            return list(tag, [&](const Tag& one) { return one.type() == TagType::string ? test(key, one) : string(one); });
         if (key == "firework_explosion")
             return fields(tag, {{"shape", [&](const Tag& v) { return word(v, {"small_ball", "large_ball", "star", "creeper", "burst"}); }}});
         return map(tag);

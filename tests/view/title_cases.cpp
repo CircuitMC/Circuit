@@ -295,7 +295,7 @@ CIRCUIT_TEST("title literals validate versions, style, siblings and bounded malf
         const auto foreign = version == 769 ? R"(title {"text":"x","click_event":{}})" : R"(title {"text":"x","clickEvent":{}})";
         const auto own = version == 769 ? R"(title {"text":"x","clickEvent":{}})" : R"(title {"text":"x","click_event":{}})";
         require(view::title_update(wire, foreign) == view::title_update(wire, R"(title "x")") && !view::title_update(wire, own), "own fields only");
-        require(!view::title_update(wire, "title \"" + std::string(1024, 'x') + "\"") &&
+        require(!view::title_update(wire, "title \"" + std::string(1 << 16, 'x') + "\"") &&
                 !view::title_update(wire, "title " + std::string(18, '[') + "\"x\"" + std::string(18, ']')),
                 "bounded command and component depth");
     }

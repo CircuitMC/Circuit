@@ -94,7 +94,9 @@ CIRCUIT_TEST("invalid splash names, scales and overflowing durations fail before
                                  "tipped_arrow[potion_duration_scale=0.5f]",
                                  "stone[potion_duration_scale=1]",
                                  "stone[custom_data={x:1e100f}]"})
-            require(!server::item_argument(text, tables, codec, {}), text);
+            // Only 1.21.8 has the scale, and takes every one that is not negative.
+            require(server::item_argument(text, tables, codec, {}).has_value() ==
+                    (protocol == 772 && std::string_view(text).contains("1e30f")), text);
         const auto scalar = server::item_argument("stone[custom_data={x:0.5f}]", tables, codec, {});
         require(scalar.has_value(), "an ordinary Float is valid custom data");
         const auto fields = server::item_components(scalar->stack, tables, codec, {}).value();

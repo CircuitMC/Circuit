@@ -1,0 +1,455 @@
+# commands/talk_odd_items, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# odd items
+~ clear @s
+> give @s other:bow
+= -
+< {color:"red",extra:[{translate:"argument.item.id.invalid",with:["other:bow"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s other:bow"},color:"gray",extra:[{"":"..."},{"":"n give @s "},{color:"red",text:"other:bow",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow!
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow!"},color:"gray",extra:[{"":"..."},{"":"ive @s bow"},{color:"red",text:"!",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s air[damage=1]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s bow[x={}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:x"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[x={}]"},color:"gray",extra:[{"":"..."},{"":"ve @s bow["},{color:"red",text:"x={}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[damage=1]tail
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[damage=1]tail"},color:"gray",extra:[{"":"..."},{"":"[damage=1]"},{color:"red",text:"tail",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s arrow[damage=-1]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:damage","Value must be non-negative: -1"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s arrow[damage=-1]"},color:"gray",extra:[{"":"..."},{"":"ow[damage="},{color:"red",text:"-1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[damage=2147483648L]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:damage","Value must be non-negative: -2147483648"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[damage=2147483648L]"},color:"gray",extra:[{"":"..."},{"":"ow[damage="},{color:"red",text:"2147483648L]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[damage=-1]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:damage","Value must be non-negative: -1"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[damage=-1]"},color:"gray",extra:[{"":"..."},{"":"ow[damage="},{color:"red",text:"-1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[damage=0,minecraft:damage=2]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.repeated",with:["minecraft:damage"]}],text:""}
+> give @s bow[enchantments={unknown:2}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:enchantments","Failed to get element minecraft:unknown missed input: {unknown:2}"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[enchantments={unknown:2}]"},color:"gray",extra:[{"":"..."},{"":"hantments="},{color:"red",text:"{unknown:2}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[enchantments={power:0}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:enchantments","Value 0 outside of range [1:255] missed input: {power:0}"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[enchantments={power:0}]"},color:"gray",extra:[{"":"..."},{"":"hantments="},{color:"red",text:"{power:0}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[enchantments={power:256}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:enchantments","Value 256 outside of range [1:255] missed input: {power:256}"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[enchantments={power:256}]"},color:"gray",extra:[{"":"..."},{"":"hantments="},{color:"red",text:"{power:256}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[enchantments={power:1,"minecraft:power":2}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:enchantments","Duplicate entry for key: 'Reference{ResourceKey[minecraft:enchantment / minecraft:power]=Enchantment Power}' missed input: {power:1}"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[enchantments={power:1,\"minecraft:power\":2}]"},color:"gray",extra:[{"":"..."},{"":"hantments="},{color:"red",text:"{power:1,\"minecraft:power\":2}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[unbreakable={extra:1}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:unbreakable":{}},count:1,id:"minecraft:bow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bow"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s bow[custom_data={x:1},custom_data={x:2}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.repeated",with:["minecraft:custom_data"]}],text:""}
+> give @s bow[custom_data={x:555b,x:2}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:custom_data":{x:2}},count:1,id:"minecraft:bow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bow"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s bow[enchantments={power:1,power:2}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"aqua",hoverEvent:{action:"show_item",contents:{components:{"minecraft:enchantments":{levels:{"minecraft:power":2}}},count:1,id:"minecraft:bow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bow"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s arrow[custom_data={x:555b}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:custom_data":{x:"555b"}},count:1,id:"minecraft:arrow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.arrow"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s arrow[custom_data={x:[1,2b]}]
+= -
+< {color:"red",extra:[{translate:"argument.nbt.list.mixed",with:["TAG_Byte","TAG_Int"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s arrow[custom_data={x:[1,2b]}]"},color:"gray",extra:[{"":"..."},{"":"ata={x:[1,"},{color:"red",text:"2b]}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[custom_data={x:'unterminated}]
+= -
+< {color:"red",extra:[{translate:"parsing.quote.expected.end"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[custom_data={x:'unterminated}]"},color:"gray",extra:[{"":"..."},{"":"rminated}]"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s arrow[custom_data={x:"a\y"}]
+= -
+< {color:"red",extra:[{translate:"parsing.quote.escape",with:["y"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s arrow[custom_data={x:\"a\\y\"}]"},color:"gray",extra:[{"":"..."},{"":"ata={x:\"a\\"},{color:"red",text:"y\"}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[custom_data={x:1},]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:custom_data":{x:1}},count:1,id:"minecraft:bow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bow"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s bow[custom_data=[]]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:custom_data","Failed to parse either. First: Not a compound tag: []; Second: Not a string"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[custom_data=[]]"},color:"gray",extra:[{"":"..."},{"":"stom_data="},{color:"red",text:"[]]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s arrow[intangible_projectile=1]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:intangible_projectile","Not a map: 1"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s arrow[intangible_projectile=1]"},color:"gray",extra:[{"":"..."},{"":"rojectile="},{color:"red",text:"1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s bow[intangible_projectile=[]]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:intangible_projectile","Not a map: []"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s bow[intangible_projectile=[]]"},color:"gray",extra:[{"":"..."},{"":"rojectile="},{color:"red",text:"[]]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s arrow[intangible_projectile='true']
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:intangible_projectile","Not a map: \"true\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s arrow[intangible_projectile='true']"},color:"gray",extra:[{"":"..."},{"":"rojectile="},{color:"red",text:"'true']",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s spectral_arrow[potion_contents=swiftness]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:potion_contents":{potion:"minecraft:swiftness"}},count:1,id:"minecraft:spectral_arrow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.spectral_arrow"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s arrow[potion_contents=missing]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:potion_contents","Failed to parse either. First: Not a map: \"missing\"; Second: Unknown registry key in ResourceKey[minecraft:root / minecraft:potion]: minecraft:missing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s arrow[potion_contents=missing]"},color:"gray",extra:[{"":"..."},{"":"_contents="},{color:"red",text:"missing]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s tipped_arrow[potion_contents=missing]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:potion_contents","Failed to parse either. First: Not a map: \"missing\"; Second: Unknown registry key in ResourceKey[minecraft:root / minecraft:potion]: minecraft:missing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s tipped_arrow[potion_contents=missing]"},color:"gray",extra:[{"":"..."},{"":"_contents="},{color:"red",text:"missing]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s tipped_arrow[potion_contents={bad:5}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:tipped_arrow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.tipped_arrow.effect.empty"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:0}]}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:potion_contents":{custom_effects:[{id:"minecraft:speed",show_icon:1b}]}},count:1,id:"minecraft:tipped_arrow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.tipped_arrow.effect.empty"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:2,amplifier:256}]}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:potion_contents":{custom_effects:[{duration:2,id:"minecraft:speed",show_icon:1b}]}},count:1,id:"minecraft:tipped_arrow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.tipped_arrow.effect.empty"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> give @s tipped_arrow[potion_contents={custom_effects:[{id:bad,duration:2}]}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:potion_contents","Unknown registry key in ResourceKey[minecraft:root / minecraft:mob_effect]: minecraft:bad"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s tipped_arrow[potion_contents={custom_effects:[{id:bad,duration:2}]}]"},color:"gray",extra:[{"":"..."},{"":"_contents="},{color:"red",text:"{custom_effects:[{id:bad,duration:2}]}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:1,hidden:1b}]}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:potion_contents":{custom_effects:[{duration:1,id:"minecraft:speed",show_icon:1b}]}},count:1,id:"minecraft:tipped_arrow"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.tipped_arrow.effect.empty"}],text:""}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# odd tests
+~ item replace entity @s weapon.mainhand with stick[custom_data={stamp:9,l:[1,2]}] 4
+> execute if items entity @s weapon.mainhand stick[count=0]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[count=0] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=100]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[count=100] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=2..]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:count","Failed to parse either. First: Not a map: \"2..\"; Second: Not a number"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[count=2..]"},color:"gray",extra:[{"":"..."},{"":"[count=2.."},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[count=2..] 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:count","Failed to parse either. First: Not a map: \"2..\"; Second: Not a number"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[count=2..] 0"},color:"gray",extra:[{"":"..."},{"":"[count=2.."},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=..2]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:count","Failed to parse either. First: Not a map: \"..2\"; Second: Not a number"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[count=..2]"},color:"gray",extra:[{"":"..."},{"":"[count=..2"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[count=..2] 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:count","Failed to parse either. First: Not a map: \"..2\"; Second: Not a number"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[count=..2] 0"},color:"gray",extra:[{"":"..."},{"":"[count=..2"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=-1]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[count=-1] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=]
+= -
+< {color:"red",extra:[{translate:"argument.nbt.expected.value"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[count=]"},color:"gray",extra:[{"":"..."},{"":"ick[count="},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[count=] 0
+= -
+< {color:"red",extra:[{translate:"argument.nbt.expected.value"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[count=] 0"},color:"gray",extra:[{"":"..."},{"":"ick[count="},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick["},color:"gray",extra:[{"":"..."},{"":"and stick["},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[ 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:0"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[ 0"},color:"gray",extra:[{"":"..."},{"":"s stick[ 0"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=4]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[count=4] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[count=4,]
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[count=4,]"},color:"gray",extra:[{"":"..."},{"":"k[count=4,"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[count=4,] 0
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[count=4,] 0"},color:"gray",extra:[{"":"..."},{"":"k[count=4,"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[count=4|count=0]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[count=4|count=0] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[count~0]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[count~0] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[count={min:0,max:9}]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[count={min:0,max:9}] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9}]X
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[custom_data={stamp:9}]X"},color:"gray",extra:[{"":"..."},{"":"{stamp:9}]"},{color:"red",text:"X",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[custom_data={stamp:9}]X 0
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[custom_data={stamp:9}]X 0"},color:"gray",extra:[{"":"..."},{"":"{stamp:9}]"},{color:"red",text:"X 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9},]
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[custom_data={stamp:9},]"},color:"gray",extra:[{"":"..."},{"":"{stamp:9},"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[custom_data={stamp:9},] 0
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[custom_data={stamp:9},] 0"},color:"gray",extra:[{"":"..."},{"":"{stamp:9},"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[damage=0b]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[damage=0b] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[damage=0]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[damage=0] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[max_stack_size=64b]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[max_stack_size=64b] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[max_stack_size=64L]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[max_stack_size=64L] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[max_stack_size=64.0]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[max_stack_size=64.0] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[max_stack_size=64.5]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[max_stack_size=64.5] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[custom_data~{a:[1]}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[custom_data~{a:[1]}] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data~{l:[1]}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[custom_data~{l:[1]}] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data~{l:[1,2]}]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[custom_data~{l:[1,2]}] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[custom_data~{l:[]}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[custom_data~{l:[]}] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data~{l:[I;1,2]}]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[custom_data~{l:[I;1,2]}] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[custom_data~{l:[3]}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[custom_data~{l:[3]}] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9,l:[1,2]}]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[custom_data={stamp:9,l:[1,2]}] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9,l:[I;1,2]}]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s stick[custom_data={stamp:9,l:[I;1,2]}] 0
+= 1 4
+< {translate:"commands.clear.test.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand *[!unknown]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:unknown"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[!unknown]"},color:"gray",extra:[{"":"..."},{"":"*[!unknown"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s *[!unknown] 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:unknown"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s *[!unknown] 0"},color:"gray",extra:[{"":"..."},{"":"*[!unknown"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9},missing]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:missing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[custom_data={stamp:9},missing]"},color:"gray",extra:[{"":"..."},{"":"9},missing"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[custom_data={stamp:9},missing] 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:missing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[custom_data={stamp:9},missing] 0"},color:"gray",extra:[{"":"..."},{"":"9},missing"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9}
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["|"]}],text:""}
+> clear @s stick[custom_data={stamp:9} 0
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["|"]}],text:""}
+> execute if items entity @s weapon.mainhand stick[custom_data={stamp:9}] 0 extra
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[custom_data={stamp:9}] 0 extra"},color:"gray",extra:[{"":"..."},{"":"stamp:9}] "},{color:"red",text:"0 extra",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[custom_data={stamp:9}] 0 extra
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[custom_data={stamp:9}] 0 extra"},color:"gray",extra:[{"":"..."},{"":"amp:9}] 0 "},{color:"red",text:"extra",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[container~[]]
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:container","Not a map: []"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[container~[]]"},color:"gray",extra:[{"":"..."},{"":"ntainer~[]"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s *[container~[]] 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:container","Not a map: []"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s *[container~[]] 0"},color:"gray",extra:[{"":"..."},{"":"ntainer~[]"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[container~{}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s *[container~{}] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data={stamp: 9, l: [1,2]}]
+= 1 4
+< {translate:"commands.execute.conditional.pass_count",with:[I;4]}
+> clear @s *[custom_data={stamp: 9, l: [1,2]}]
+= 1 4
+< {translate:"commands.clear.success.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand #missing
+= -
+< {color:"red",extra:[{translate:"arguments.item.tag.unknown",with:["minecraft:missing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand #missing"},color:"gray",extra:[{"":"..."},{"":"d #missing"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s #missing 0
+= -
+< {color:"red",extra:[{translate:"arguments.item.tag.unknown",with:["minecraft:missing"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s #missing 0"},color:"gray",extra:[{"":"..."},{"":"s #missing"},{color:"red",text:" 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand air
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s air 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand stick{}
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick{}"},color:"gray",extra:[{"":"..."},{"":"hand stick"},{color:"red",text:"{}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick{} 0
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick{} 0"},color:"gray",extra:[{"":"..."},{"":"r @s stick"},{color:"red",text:"{} 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[!]
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand stick[!]"},color:"gray",extra:[{"":"..."},{"":"nd stick[!"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[!] 0
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s stick[!] 0"},color:"gray",extra:[{"":"..."},{"":"@s stick[!"},{color:"red",text:"] 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand stick[]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s stick[] 0
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> execute if items entity @s weapon.mainhand *
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s * 0
+= 1 9
+< {translate:"commands.clear.test.single",with:[{"":9},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand *[]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> clear @s *[] 0
+= 1 9
+< {translate:"commands.clear.test.single",with:[{"":9},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand #minecraft:planks|stick
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand #minecraft:planks|stick"},color:"gray",extra:[{"":"..."},{"":"aft:planks"},{color:"red",text:"|stick",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s #minecraft:planks|stick 0
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s #minecraft:planks|stick 0"},color:"gray",extra:[{"":"..."},{"":"aft:planks"},{color:"red",text:"|stick 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand * 0 x
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand * 0 x"},color:"gray",extra:[{"":"..."},{"":"ainhand * "},{color:"red",text:"0 x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s * 0 x
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s * 0 x"},color:"gray",extra:[{"":"..."},{"":"ar @s * 0 "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s
+= 1 9
+< {translate:"commands.clear.success.single",with:[{"":9},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> clear @s stick[count=2] 1
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> clear
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> clear 
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear "},color:"gray",extra:[{"":"..."},{"":" run clear"},{color:"red",text:" ",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# a test before run
+~ setblock 2 -60 0 air
+~ item replace entity @s weapon.mainhand with stick[custom_data={inner:{word:"a  b"}}] 2
+> execute if items entity @s weapon.mainhand stick[custom_data~{inner: {word:"a  b"}}] run setblock 2 -60 0 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[I;2,-60,0]}
+> execute if block 2 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute unless items entity @s weapon.mainhand stick[custom_data~{inner: {word:"a  b"}}] run setblock 2 -60 0 glass
+= -
+> clear @s stick[custom_data={inner: {word:"a  b"}}] 1
+= 1 1
+< {translate:"commands.clear.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if items entity @s weapon.mainhand stick[count=1] run say one
+= 1 1
+> execute if items entity @s weapon.mainhand stick[count=0] run say none
+= -

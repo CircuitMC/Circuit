@@ -263,7 +263,13 @@ Match Compiler::component_test(std::string_view raw, const Json& node, bool part
         std::function<bool(const std::vector<Tag>&)> pages;
         if (const auto* v = node.find("pages"))
             pages = gathered<Tag>(*v, [&](const Json& text) -> std::function<bool(const Tag&)> {
-                if (signed_one) return [want = plain_text(text, tables)](const Tag& at) { return *page(at) == want; };
+                if (signed_one) return [parts, want = plain_text(text, tables), &tables = tables](const Tag& at) {
+                    const auto& shown = *page(at);
+                    // The older release keeps each page as the JSON of its text.
+                    if (parts->codec.protocol() != 769 || shown.type() != TagType::string) return shown == want;
+                    const auto form = Json::parse(shown.text());
+                    return form && plain_text(*form, tables) == want;
+                };
                 require(text.kind() == Json::Kind::string);
                 return [want = text.as_string()](const Tag& at) { return text_of(page(at)) == want; };
             });

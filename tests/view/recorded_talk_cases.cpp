@@ -101,6 +101,8 @@ CIRCUIT_TEST("selectors with predicates of a pack find what the official servers
 CIRCUIT_TEST("selectors with predicates of a pack find what the official servers find (1.21.8)") {
     pack_talk("talk_selected-1.21.8", true, {"talk_selected", {"lab"}});
 }
+CIRCUIT_TEST("odd items and item tests are refused or never true like on the official servers (1.21.4)") { pack_talk("talk_odd_items-1.21.4", false, {"", {}}); }
+CIRCUIT_TEST("odd items and item tests are refused or never true like on the official servers (1.21.8)") { pack_talk("talk_odd_items-1.21.8", true, {"", {}}); }
 CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.4)") { pack_talk("talk_item_tests-1.21.4", false, {"", {}}); }
 CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.8)") { pack_talk("talk_item_tests-1.21.8", true, {"", {}}); }
 CIRCUIT_TEST("recipes of every kind load and craft like on the official servers (1.21.4)") { pack_talk("talk_recipes-1.21.4", false, {"talk_recipes", {"lab"}}); }

@@ -345,7 +345,7 @@ std::optional<Bytes> encode(const ComponentCodec& codec, const ComponentContext&
         if (auto bytes = codec.from_save(type, fields, context)) return std::move(*bytes);
         return {};
     }
-    if (key == "enchantments") {
+    if (key == "enchantments" || key == "stored_enchantments") {
         if (const auto levels = enchantments(value, codec.protocol() == 769))
             if (auto bytes = codec.from_save(type, *levels, context)) return std::move(*bytes);
     } else if (key == "unbreakable" && codec.protocol() == 772) {

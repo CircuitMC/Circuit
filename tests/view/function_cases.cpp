@@ -61,7 +61,7 @@ CIRCUIT_TEST("nested inventory conditions validate the full chain and use the ea
     pack.add("later", "setblock 9 2 3 stone\nexecute unless items entity @a inventory.* stick run setblock 1 2 3 stone");
     pack.write("data/probe/tags/item/sticks.json", R"({"values":["minecraft:stick"]})");
     pack.add("check", "execute if items entity @a weapon #probe:sticks run setblock 2 3 4 glass");
-    pack.add("bad", "execute if entity @a[name=none] if items entity bob weapon stick[count=0] run setblock 1 2 3 glass");
+    pack.add("bad", "execute if entity @a[name=none] if items entity bob weapon stick[count=] run setblock 1 2 3 glass");
     pack.add("tag", "execute unless items entity @a inventory.* #probe:absent run setblock 1 2 3 glass");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version, portal_rules);
@@ -2088,7 +2088,7 @@ CIRCUIT_TEST("block item conditions address a single chest and preserve nested r
                 "a missing conditional source cannot authorize an action");
         for (auto bad : {"function probe:bad", "function probe:stale", "execute if items block 1 2 3 container.*",
                          "execute if items block ^ ^ 1 hotbar.0 *", "execute if items block 11 2 6 container.54 *",
-                         "execute if items block 11 2 6 hotbar.0 apple[count=0]",
+                         "execute if items block 11 2 6 hotbar.0 apple[count=]",
                          "execute if items block 11 2 6 hotbar.0 apple extra",
                          "execute in the_nether if items block 11 2 6 hotbar.0 apple"})
             require(!run(bad), bad);

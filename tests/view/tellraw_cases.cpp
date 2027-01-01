@@ -116,7 +116,7 @@ CIRCUIT_TEST("tellraw and title share the bounded component parser with protocol
         const auto extra = view::command_component(R"("text" trailing)", 12, modern);
         require(!extra && extra.error().cursor == 19, "cursor in the unmodified command");
         require(!view::command_component("[]", 10, modern) &&
-                !view::command_component(R"("x")", 1022, modern) &&
+                !view::command_component(R"("x")", (1 << 16) - 2, modern) &&
                 !view::command_component(R"("x")", std::numeric_limits<std::size_t>::max(), modern),
                 "invalid list or unsafe offset");
     }

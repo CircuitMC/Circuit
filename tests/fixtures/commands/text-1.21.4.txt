@@ -157,7 +157,7 @@
 < "5"
 > tellraw @a {"type":"nbt","source":"storage","nbt":"v.b","storage":"t:s"}
 < "str"
-- tellraw @a {"type":"text","selector":"@s"}
+> tellraw @a {"type":"text","selector":"@s"}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"type\":\"text\",\"selector\":\"@s\"}; Second: Not a json array: {\"type\":\"text\",\"selector\":\"@s\"}; Second: No key text in MapLike[{\"type\":\"text\",\"selector\":\"@s\"}]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tellraw @a {\"type\":\"text\",\"selector\":\"@s\"}"},color:"gray",extra:[{"":"..."},{"":"tor\":\"@s\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a 5

@@ -138,7 +138,7 @@ CIRCUIT_TEST("execute if predicate uses the winning pack and the release's missi
                 require(lines.size() == 2 && lines[0].contains(reason) && lines[0].contains("minecraft:predicate") &&
                         lines[0].contains("t:value") && lines[1].contains("te t:value"), "diagnostic at the end of the id");
                 (void)host.command("execute store result score r zR run execute unless predicate t:half");
-                require(!host.score("r", "zR"), "an unsupported chance cannot become a stored result");
+                require(host.score("r", "zR").has_value(), "a chance gives one of both results");
             }
         };
         check({{}, {root / "one", root / "two"}}, 0);
