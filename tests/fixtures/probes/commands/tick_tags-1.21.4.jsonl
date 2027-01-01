@@ -1,0 +1,14 @@
+{"probe": "commands/tick_tags", "revision": "8a1c45b32777abe2", "version": "1.21.4"}
+{"case": "start", "value": [["load", 0, 0], ["tick", 0, 0], ["second", 0, 0]]}
+{"case": "order", "value": [["tick", 0, 7], ["second", 0, 7], ["block", 1, 8], ["tick", 1, 8], ["second", 1, 8], ["block", 2, 9], ["cart", 2, 9], ["tick", 2, 9], ["second", 2, 9], ["due", 3, 9], ["block", 3, 10], ["tick", 3, 10], ["second", 3, 10], ["block", 4, 11], ["tick", 4, 11], ["second", 4, 11], ["block", 5, 12], ["tick", 5, 12], ["second", 5, 12], ["block", 6, 13], ["cart", 6, 13]]}
+{"case": "freeze and step", "value": {"frozen": 0, "stepped": [["tick", 0, 15], ["second", 0, 15], ["tick", 1, 16], ["second", 1, 16], ["tick", 2, 17], ["second", 2, 17], ["tick", 3, 18], ["second", 3, 18]]}}
+{"case": "source", "value": [{"at": [20.0, -60.0, 9.0], "over": 1, "seen": [0.0, 0.0], "self": 0}, {"at": [20.0, -60.0, 9.0], "over": 1, "seen": [0.0, 0.0], "self": 0}]}
+{"case": "limit", "value": [["seven", 0, 25], ["seven", null, null], ["0", null, null], ["1", null, null], ["2", null, null], ["3", null, null], ["4", null, null], ["5", null, null], ["6", null, null], ["7", null, null], ["8", null, null], ["seven", 1, 26], ["seven", null, null], ["0", null, null], ["1", null, null], ["2", null, null], ["3", null, null], ["4", null, null], ["5", null, null], ["6", null, null], ["7", null, null], ["8", null, null]]}
+{"case": "missing function", "value": []}
+{"case": "optional function", "value": [["tick", 0, 31], ["second", 0, 31], ["tick", 1, 32], ["second", 1, 32]]}
+{"case": "function with an error", "value": []}
+{"case": "function above its level", "value": []}
+{"case": "named twice", "value": [["tick", 0, 40], ["second", 0, 40], ["tick", 1, 41], ["second", 1, 41]]}
+{"case": "empty", "value": []}
+{"case": "load that schedules", "value": {"later": [["tick", 0, 46], ["tick", 1, 47], ["tick", 2, 48]], "start": [["load", 0, 45], ["again", 0, 45], ["tick", 0, 45], ["due", 1, 45]]}}
+{"case": "reload", "value": {"before the step": 0, "rows": [["load", 0, 49], ["again", 0, 49], ["tick", 0, 49], ["due", 1, 49], ["tick", 1, 50], ["tick", 2, 51]]}}
