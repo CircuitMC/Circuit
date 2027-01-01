@@ -2679,6 +2679,13 @@ struct Plan {
         return preview ? &*preview : source.scores;
     }
 
+    // Commands before this one are not in the world yet. A player's line can
+    // go behind them: the world runs it itself.
+    std::unexpected<std::string> blocks_pending() {
+        if (source.item_error && !source.live) source.item_error->live = true;
+        return std::unexpected<std::string>("Block changes may be pending. Retry after a complete tick.");
+    }
+
     std::expected<int, std::string> count_items(const InventoryTest& test, const Position& pos, const Frame& frame) {
         if (!source.inspect || !authorized_actor())
             return std::unexpected("An authorized player inventory source is required.");
@@ -2689,7 +2696,7 @@ struct Plan {
         if (test.token.empty()) {
             if (!current) current = readable(source, queue);
             if (!*current || report.writes != slot_writes + block_data_writes)
-                return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+                return blocks_pending();
             // Bound copies as well as comparisons, including a single slot
             // read repeated by a fork. The largest supported block has 27 slots.
             constexpr auto work = gameplay::container_size(gameplay::BlockType::chest);
@@ -2839,7 +2846,7 @@ struct Plan {
             if (!source.read_block) return std::unexpected("An authorized block data source is required.");
             if (!current) current = readable(source, queue);
             if (!*current || report.writes != block_data_writes + slot_writes)
-                return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+                return blocks_pending();
             auto at = frame.origin;
             if ((frame.uncertain & pos.relative_axes()) || !resolve(pos, frame, at))
                 return std::unexpected("Data position is unavailable.");
@@ -3023,7 +3030,7 @@ struct Plan {
         } else if (const auto it = world->game.predicates.find(asked.id); it != world->game.predicates.end()) program = it->second;
         else return std::unexpected("Circuit cannot run this predicate.");
         if (!current) current = readable(source, queue);
-        if (!*current || report.writes) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (!*current || report.writes) return blocks_pending();
         if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
         auto self = frame.entity;
         if (!self)
@@ -3095,7 +3102,7 @@ struct Plan {
         }
         if (!current) current = readable(source, queue);
         if (!*current || report.writes)
-            return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+            return blocks_pending();
         if (frame.uncertain & guard.pos.relative_axes()) return std::unexpected("Wait for the player's accepted position.");
         if (const auto* area = std::get_if<AreaTest>(&guard.target)) {
             const auto result = compare_area(guard.pos, *area, frame);
@@ -3175,7 +3182,7 @@ struct Plan {
         const auto far = op.model->far_corner(source.bundle, level, at, op.turn, op.mirror);
         if (!far) return std::unexpected("Template crosses the world boundary.");
         if (!current) current = readable(source, queue);
-        if (!*current) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (!*current) return blocks_pending();
         // Earlier writes in this plan cannot change column availability.
         // Check the whole transformed extent, even a sparse or void edge.
         const auto first = chunk_of(at), last = chunk_of(*far);
@@ -3559,7 +3566,7 @@ struct Plan {
 
     std::expected<bool, std::string> surface(Frame& frame, Surface kind) {
         if (!current) current = readable(source, queue);
-        if (!*current || report.writes) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (!*current || report.writes) return blocks_pending();
         if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
         auto p = origin(frame);
         const auto& shape = source.bundle.shape(frame.level);
