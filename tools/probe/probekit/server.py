@@ -119,8 +119,8 @@ class Server:
             while True:
                 while at < len(self.lines):
                     if self.lines[at] == EXIT:
-                        raise ProbeError(f"the server ended with status {self.process.poll()}: "
-                                         + " | ".join(self.lines[-6:-1])[-600:])
+                        said = [line for line in self.lines[:-1] if not re.match(r"\s*(at |\.\.\. \d+ more)", line)]
+                        raise ProbeError(f"the server ended with status {self.process.poll()}: " + " | ".join(said[-12:])[-1500:])
                     if pattern.search(self.lines[at]):
                         return at
                     at += 1
