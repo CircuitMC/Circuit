@@ -16,9 +16,6 @@ Y = -60
 def run(context):
     s = context.server
     s.setup("tick rate 200")
-    viewer = s.join("bob")
-    s.setup("gamemode spectator bob", "tp bob 20.5 -40 20.5")
-    s.step(3)
 
     def clear():
         s.setup("?kill @e[type=!player]")
@@ -26,7 +23,6 @@ def run(context):
         s.setup("?kill @e[type=!player]", f"?fill 0 {Y} 0 40 {Y + 9} 40 air", f"?fill 0 {Y - 1} 0 40 {Y - 1} 40 stone")
         s.step(2)
         s.setup("?kill @e[type=!player]")
-        viewer.rows()
 
     def read(_):
         found = {}

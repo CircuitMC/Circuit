@@ -2,7 +2,7 @@
   "schema": "circuit-probe-1",
   "title": "Trains of carts over slopes and curves, carts at work, and empty boats on ice and in streams",
   "families": ["V21"],
-  "needs": ["client", "ticks"],
+  "needs": ["console", "ticks"],
   "requires": ["tick_command"],
   "minutes": 9,
   "seed": 1729,

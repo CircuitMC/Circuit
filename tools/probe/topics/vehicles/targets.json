@@ -2,7 +2,7 @@
   "schema": "circuit-probe-1",
   "title": "Every projectile against every kind of target",
   "families": ["V21"],
-  "needs": ["client", "ticks"],
+  "needs": ["console", "ticks"],
   "requires": ["tick_command"],
   "minutes": 8,
   "seed": 1729,

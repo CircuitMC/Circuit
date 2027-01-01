@@ -20,9 +20,6 @@ def run(context):
     s = context.server
     kinds = sorted(set(context.reports.names("entity_type").values()) - SKIP)
     s.setup("tick rate 200")
-    viewer = s.join("bob")
-    s.setup("gamemode spectator bob", "tp bob 42.5 20 42.5")
-    s.step(3)
 
     def census():
         found = {}
@@ -42,7 +39,6 @@ def run(context):
         before = census()
         s.step(12)
         after = census()
-        viewer.rows()
         return {kind: [before.get(f"k{i}"), after.get(f"k{i}"), after.get(f"h{i}")] for i, kind in enumerate(all_kinds)}
 
     def cart(i, kind, x, z):

@@ -35,9 +35,6 @@ KEYS = "id Pos Motion Health HurtTime DeathTime Fire active_effects HasVisualFir
 def run(context):
     s = context.server
     s.setup("tick rate 200")
-    viewer = s.join("bob")
-    s.setup("gamemode spectator bob", "tp bob 42.5 20 42.5")
-    s.step(3)
     kinds = set(context.reports.names("entity_type").values())
     potion = "splash_potion" if "splash_potion" in kinds else "potion"
 
@@ -70,7 +67,6 @@ def run(context):
             rows = census()
             for i, name in enumerate(names):
                 result.setdefault(name, {})[t] = rows.get(i, [])
-        viewer.rows()
         return result
 
     for shot, more in SHOTS.items():

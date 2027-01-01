@@ -2,7 +2,7 @@
   "schema": "circuit-probe-1",
   "title": "Which kinds a cart and a boat take aboard by touch",
   "families": ["V21"],
-  "needs": ["client", "ticks"],
+  "needs": ["console", "ticks"],
   "requires": ["tick_command"],
   "minutes": 4,
   "seed": 1729,

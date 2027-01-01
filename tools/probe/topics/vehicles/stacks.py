@@ -29,16 +29,12 @@ def run(context):
     s = context.server
     kinds = sorted(set(context.reports.names("entity_type").values()) - SKIP)
     s.setup("tick rate 200")
-    viewer = s.join("bob")
-    s.setup("gamemode spectator bob", "tp bob 42.5 20 42.5")
-    s.step(3)
 
     def clear():
         for _ in range(3):
             s.setup("?kill @e[type=!player]")
             s.step(21)
         s.setup("?fill -8 -60 -8 24 -40 24 air", "?fill -8 -61 -8 24 -61 24 stone")
-        viewer.rows()
 
     def every(extra=""):
         found = {}
@@ -96,8 +92,7 @@ def run(context):
         # A rider is part of its carrier's record. `free` lists those without a carrier.
         rows = entities(s.ask("execute as @e[type=!player] run data get entity @s"))
         below = {tuple(one["UUID"]) for row in rows for one in row.get("Passengers", [])}
-        return {"free": [tree(row) for row in rows if tuple(row["UUID"]) not in below],
-                "seen": packets(context, viewer.rows(), RIDING)}
+        return {"free": [tree(row) for row in rows if tuple(row["UUID"]) not in below]}
 
     def tower(ticks, *parts, at="8.5 -60 8.5", before=(), then=()):
         clear()
@@ -145,9 +140,9 @@ def run(context):
     context.case("several on one carrier", several)
 
     def players():
-        nonlocal viewer
         clear()
         alice = s.join("alice")
+        s.patient = True   # her packets wait for the next tick
         s.step(2)
         rows = []
         for hull in ("cow", "zombie", "armor_stand", "item_display", "boat", "spider", "hopper_minecart", "pig", "villager", "arrow"):
@@ -170,11 +165,11 @@ def run(context):
             rows.append([hull, reply, more, seat, moved, dead, s.ask("data get entity alice Pos"),
                          s.ask("ride alice dismount"), packets(context, alice.rows(), ("set_passengers", "position"))])
         alice.quit()
+        s.patient = False
         return rows
     context.case("players on any kind", players)
 
     def away():
-        nonlocal viewer
         clear()
         seat = f"summon cow 15.95 -60 8.5 {{{still},Rotation:[0f,0f],Tags:[base]}}"
         s.setup(seat, f"summon pig 3.5 -60 3.5 {{{still},Tags:[r0]}}", "ride @e[tag=r0,limit=1] mount @e[tag=base,limit=1]",
@@ -182,16 +177,13 @@ def run(context):
                 "summon minecart 2.5 -60 12.5 {Tags:[cart],Passengers:[{id:\"minecraft:pig\",Tags:[rail],NoAI:1b,Passengers:[{id:\"minecraft:chicken\",NoAI:1b}]}]}")
         s.step(3)
         result = {"before": watch(0)}
-        s.setup("forceload remove all", "tp bob 812.5 -60 0.5")
-        viewer.look(0, 0)
+        s.setup("forceload remove all")
         s.step(400)
         result["unloaded"] = not passed(s.ask("execute if loaded 8 -60 8"))
         s.load(-32, -32, 111, 111)
-        s.setup("tp bob 42.5 20 42.5")
         s.step(10)
         result["back"] = watch(0)
         restart(s)
-        viewer = s.join("bob")
         s.step(3)
         result["restart"] = watch(0)
         load(s, "the_nether", -16, -16, 15, 15)
