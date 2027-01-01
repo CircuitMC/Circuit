@@ -266,7 +266,7 @@ struct Loader {
     }
 
     // What the official servers make of some fields of `data`, which `saved` holds already.
-    void tidy(std::string_view kind, const Tag& data, Tag& saved) const {
+    void tidy(std::string_view kind, const Tag& data, Tag& saved, const Tag* before = nullptr) const {
         const auto id = saved.find("id")->text();
         if (const auto* stack = saved.find("Item"); id == "minecraft:item" && stack && stack->type() == TagType::compound) {
             // The item command grammar also accepts an unqualified id
@@ -292,10 +292,11 @@ struct Loader {
         const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
         const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
         for (const auto field : {"CustomName", "text"}) {
-            // A text that cannot be read leaves the field as it was.
+            // On 1.21.4 a text that cannot be read leaves the field as it was. Everything else that is no text clears it.
             const auto* text = data.find(field);
             if (!text || !name || ((bundle.protocol == 772 || text->type() == TagType::string) && item_metadata::text_value(*codec, *name, *text, components))) continue;
-            const auto base = saved_entity(kind, Tag::compound(), bundle.protocol);
+            const auto base = before && bundle.protocol == 769 && text->type() == TagType::string
+                                  ? std::optional(*before) : saved_entity(kind, Tag::compound(), bundle.protocol);
             if (const auto* normal = base->find(field)) saved.set(field, *normal);
             else saved = without(saved, field);
         }
@@ -445,7 +446,9 @@ Tag vector_field(std::string_view key, const Tag* value, int protocol) {
     if (key == "Motion")
         for (auto& part : parts)
             if (!(std::abs(part) <= 10)) part = 0;
-    if (turn) parts[1] = std::clamp(parts[1], -90., 90.);
+    for (auto& part : parts)
+        if (!std::isfinite(part)) part = 0;
+    if (turn) parts[0] = std::fmod(parts[0], 360.), parts[1] = std::clamp(parts[1], -90., 90.);
     auto list = Tag::list(kind);
     for (std::size_t i = 0; i < size; ++i) list.push(turn ? Tag::float_(static_cast<float>(parts[i])) : Tag::double_(parts[i]));
     return list;
@@ -510,7 +513,7 @@ std::expected<gameplay::Entity, gameplay::OperationFault> edited(
     }
     if (changed.empty()) return live;
     const Loader loader{bundle, components, origin, live.position};
-    loader.tidy(kind, known, saved);
+    loader.tidy(kind, known, saved, &*before);
     auto body = loader.keep(known, saved, *before);
     if (!body || body->kind != live.kind) return std::unexpected(unsupported);
     return changed_entity(live, std::move(*body), changed);
