@@ -48,6 +48,11 @@ struct Saved {
     }
     Entity& at(EntityId id) { return state.level(overworld).entities[id.value - 1]; }
     void seat(EntityId rider, EntityId carrier) { at(carrier).aboard.edit().seats.push_back({.creature = rider}); }
+    // A player in the world knows of the seat and is one of those present.
+    void aboard(PlayerInventory& p, EntityId carrier) {
+        p.avatar->vehicle = carrier;
+        state.level(overworld).presences.push_back({p.player, p.avatar->position});
+    }
     anvil::ImportResult again(const char* name = "world") const {
         anvil::ExportOptions out;
         out.expected_entity_namespace = realm;
@@ -123,7 +128,7 @@ CIRCUIT_TEST("the only player of a stack takes all of it into the player file") 
         if (parked) {
             p.saved_boat = std::exchange(w.state.level(overworld).entities, {});
             require(boats::valid_parked(p), "a parked stack");
-        } else p.avatar->vehicle = cow;
+        } else w.aboard(p, cow);
         const auto read = w.again();
         const auto& owner = read.state.players.front();
         require(read.state.level(overworld).entities.empty() && seats(owner.saved_boat) == "1: 2; 2: player 3; 3:; ", seats(owner.saved_boat));
@@ -145,7 +150,7 @@ CIRCUIT_TEST("a stack too large for the player file stays in the world") {
         p.player = key;
         p.avatar.emplace().position = boats::player_seat(w.at(cow));
         p.avatar->on_ground = false;
-        p.avatar->vehicle = cow;
+        w.aboard(p, cow);
         const auto read = w.again();
         const auto& owner = read.state.players.front();
         const auto& bodies = read.state.level(overworld).entities;

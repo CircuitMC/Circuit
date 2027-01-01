@@ -4447,7 +4447,10 @@ private:
             commit(found);
             return {};
         }
-        if (stopped_ || attachment) return std::unexpected(!why.empty() ? why : found.empty() ? "unsupported " + id : found.front().kind);
+        const auto refused = [&]() -> std::expected<void, std::string> {
+            return std::unexpected(!why.empty() ? why : found.empty() ? "unsupported " + id : found.front().kind);
+        };
+        if (stopped_ || (attachment && !kept && !carries)) return refused();
 
         const auto without = [](const Tag& record, std::string_view field) {
             auto out = Tag::compound();
@@ -4479,6 +4482,7 @@ private:
                 return {};
             }
         }
+        if (attachment) return refused();
         // The default policy imports nothing. Say only what stands in the way.
         const bool strict = options_.unsupported == Unsupported::reject;
         const auto refuse = [&](const std::string& cause) {
@@ -5881,7 +5885,8 @@ private:
                                                 state_.pending_structures.size()));
         for (const auto& [pos, entries] : entities)
             entity_regions[{pos.x >> 5, pos.z >> 5}].emplace_back(pos, entity_chunk_tag(pos, entries));
-        if (report_.entities != state_.entities.size()) return std::unexpected("incomplete entity export");
+        // Those that leave with a player are written into the file of that player.
+        if (report_.entities + attached.size() != state_.entities.size()) return std::unexpected("incomplete entity export");
         // Content the Anvil format of Circuit cannot write yet fails the export.
         if (!refused_.empty()) {
             std::string list;
