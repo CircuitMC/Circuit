@@ -892,7 +892,7 @@ Sneaking, invisibility, a carved pumpkin, a skeleton skull or a player head hide
 
 The display uses the default icon. Team colors, waypoint commands, custom range attributes and movement within a tick remain outside this scope. Changing the server list privacy settings does not hide players in the world.
 
-The server announces a fixed world border at entry and again after a same-world respawn. The announcement does not enforce collisions or support border movement. Respawn refreshes the clock without resending the server description.
+The server sends the border at entry and again after a same-world respawn. Under v15 a moving border continues while ticks are frozen. A save keeps the remaining duration. With a positive damage amount, Survival and Adventure players take damage when their feet are outside the border by more than the buffer. Respawn refreshes the clock without resending the server description.
 
 ### Client resource pack
 
@@ -1822,7 +1822,7 @@ The server checks the saved biome and the sky above the player before allowing R
 
 Set `snowAccumulationHeight` to a value between 0 and 8 to control snow depth. A zero cap prevents new layers and still permits a cauldron to collect powder snow. An empty cauldron collects water in rain. A partially filled cauldron accepts more of the same material. These checks and the freezing of cold surface water follow `randomTickSpeed`.
 
-The supported climates use the built-in biomes' base precipitation and temperature. Height corrections, local thaw patterns in frozen oceans and skeleton horse traps remain incomplete.
+Local temperature accounts for height and warmer patches in frozen oceans. In a thunderstorm, natural lightning can produce a skeleton horse trap when mob spawning is enabled. The chance depends on regional difficulty.
 
 ### Summoning thrown items
 
