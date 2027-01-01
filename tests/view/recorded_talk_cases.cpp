@@ -107,6 +107,8 @@ CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21
 CIRCUIT_TEST("item predicates of commands answer like the official servers (1.21.8)") { pack_talk("talk_item_tests-1.21.8", true, {"", {}}); }
 CIRCUIT_TEST("recipes of every kind load and craft like on the official servers (1.21.4)") { pack_talk("talk_recipes-1.21.4", false, {"talk_recipes", {"lab"}}); }
 CIRCUIT_TEST("recipes of every kind load and craft like on the official servers (1.21.8)") { pack_talk("talk_recipes-1.21.8", true, {"talk_recipes", {"lab"}}); }
+CIRCUIT_TEST("the amounts that recipes of a pack make are those of the official servers (1.21.4)") { pack_talk("talk_amounts-1.21.4", false, {"talk_amounts", {"lab"}}); }
+CIRCUIT_TEST("the amounts that recipes of a pack make are those of the official servers (1.21.8)") { pack_talk("talk_amounts-1.21.8", true, {"talk_amounts", {"lab"}}); }
 CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.4)") { pack_talk("talk_found-1.21.4", false, {"", {}}); }
 CIRCUIT_TEST("packs that appear in the folder of a world are found like on the official servers (1.21.8)") { pack_talk("talk_found-1.21.8", true, {"", {}}); }
 
