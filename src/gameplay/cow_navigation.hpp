@@ -73,7 +73,6 @@ struct CowApproach {
     CowMotion motion;
     Pairing pairing;
     std::optional<PathEnd> path;
-    std::optional<contracts::Vec3> calf_velocity{};
 };
 
 [[nodiscard]] std::expected<CowApproach, NavigationError>
