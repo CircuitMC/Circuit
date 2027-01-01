@@ -163,7 +163,7 @@ void tick_comparator(RuleContext& ctx, BlockPos pos, BlockState s) { refresh_com
 
 void container_changed(RuleContext& ctx, BlockPos pos) {
     // A comparator that lost its support breaks when it hears of the
-    // container (hopper_comparators).
+    // container (random machines).
     const auto hear = [&](BlockPos at) {
         if (ctx.bundle().rules->id == contracts::portal_rules && !can_survive(ctx, at, ctx.block(at))) notify_single(ctx, at, pos);
         else check_comparator(ctx, at);

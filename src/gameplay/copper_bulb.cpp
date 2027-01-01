@@ -72,7 +72,7 @@ void update(RuleContext& ctx, contracts::BlockPos pos, BlockState s) {
         ctx.record(contracts::TraceKind::copper_bulb_sound, pos, next.lit);
     }
     // Every change updates the neighbors, so dust beside the bulb reads its
-    // power then (bulb_order). Losing power also pulses an observer. Only a
+    // power then (random machines). Losing power also pulses an observer. Only a
     // toggle changes the analog output.
     set_block(ctx, pos, bulbs().values[bulbs().index(s) / 4][next.key()]);
 }

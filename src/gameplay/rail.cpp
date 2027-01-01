@@ -142,7 +142,6 @@ public:
         if (!always && ctx_.block(pos_) == next) return;
         state_ = next;
         set_block(ctx_, pos_, next);
-        settle();
         for (std::size_t i = 0; i < ends_.size(); ++i)
             if (auto r = find(ctx_, ends_[i])) {
                 r->prune();
@@ -188,13 +187,6 @@ private:
         if (!shape) shape = north_south;
         state_ = state_.with_level(static_cast<std::uint8_t>(*shape));
         set_block(ctx_, pos_, state_);
-        settle();
-    }
-    // A powered, activator or detector rail breaks as soon as it takes a shape
-    // that nothing bears, before the rails at its ends join it (rail_ends).
-    void settle() {
-        if (ctx_.bundle().rules->id == contracts::portal_rules && !curves(state_) && ctx_.block(pos_) == state_ &&
-            unsupported(ctx_, pos_, shape_of(state_))) destroy_block(ctx_, pos_);
     }
 
     RuleContext& ctx_;
@@ -336,6 +328,10 @@ void rail_neighbor_changed(RuleContext& ctx, BlockPos pos, std::optional<BlockSt
     update_rail(ctx, pos, s, cause);
 }
 } // namespace
+
+void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (!curves(s) && unsupported(ctx, pos, shape_of(s))) destroy_block(ctx, pos);
+}
 
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item) {
     Track(ctx, pos).place(has_neighbor_signal(ctx, pos), true);

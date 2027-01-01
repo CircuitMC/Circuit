@@ -109,6 +109,33 @@ bool covered(BlockState s, Direction face) {
     return state && registry::face_covered(*state, face);
 }
 bool passes(BlockState from, Direction d, BlockState to) { return !covered(from, d) && !covered(to, contracts::opposite(d)); }
+
+// Two shapes can also cover the face between them together: a stair's low
+// half below a top slab (random_cells_a).
+bool joined(RuleContext& ctx, BlockState from, Direction d, BlockState to) {
+    if (!growth::live(ctx) || from.is_air() || to.is_air() || from.is(BlockType::water) || to.is(BlockType::water)) return false;
+    const auto& release = ctx.bundle().schema.content_release;
+    const auto near = physics::collision_boxes(from, release), far = physics::collision_boxes(to, release);
+    if (near.empty() || far.empty()) return false;
+    const auto step = contracts::offset(d);
+    const int axis = step.dx ? 0 : step.dy ? 1 : 2;
+    const bool up = step.dx + step.dy + step.dz > 0;
+    std::array<bool, 256> filled{};
+    const auto cover = [&](const registry::Box& b, bool high) {
+        const std::array<double, 3> lo{b.min_x, b.min_y, b.min_z}, hi{b.max_x, b.max_y, b.max_z};
+        if (high ? hi[axis] < 1. : lo[axis] > 0.) return;
+        const int u = axis == 0 ? 1 : 0, v = axis == 2 ? 1 : 2;
+        for (int i = 0; i < 16; ++i)
+            for (int k = 0; k < 16; ++k) {
+                const double p = (i + .5) / 16., q = (k + .5) / 16.;
+                if (lo[u] <= p && p <= hi[u] && lo[v] <= q && q <= hi[v]) filled[static_cast<std::size_t>(16 * i + k)] = true;
+            }
+    };
+    for (const auto& b : near) cover(b, up);
+    for (const auto& b : far) cover(b, !up);
+    return std::ranges::all_of(filled, [](bool f) { return f; });
+}
+bool passes(RuleContext& ctx, BlockState from, Direction d, BlockState to) { return passes(from, d, to) && !joined(ctx, from, d, to); }
 BlockState source(const Fluid& f) { return f.lava ? lava_state(0) : blocks::water_source(); }
 BlockState falling(const Fluid& f) { return f.lava ? lava_state(8) : blocks::water_falling(); }
 BlockState flowing(const Fluid& f, int k) {
@@ -163,7 +190,7 @@ BlockState new_liquid(RuleContext& ctx, const Fluid& f, BlockPos pos) {
     const auto here = ctx.block(pos);
     for (const auto d : plane) {
         const auto n = ctx.block(pos.relative(d));
-        if (!is_of(f, n) || !passes(here, d, n)) continue;
+        if (!is_of(f, n) || !passes(ctx, here, d, n)) continue;
         if (is_source(f, n)) ++sources;
         best = std::max(best, amount(f, n));
     }
@@ -173,23 +200,26 @@ BlockState new_liquid(RuleContext& ctx, const Fluid& f, BlockPos pos) {
         const auto below = ctx.block(pos.relative(Direction::down));
         if (is_solid(below) || is_source(f, below)) return source(f);
     }
-    if (const auto above = ctx.block(pos.relative(Direction::up)); is_of(f, above) && passes(here, Direction::up, above)) return falling(f);
+    if (const auto above = ctx.block(pos.relative(Direction::up)); is_of(f, above) && passes(ctx, here, Direction::up, above)) return falling(f);
     const int k = best - f.drop;
     if (k <= 0) return blocks::air();
     return flowing(f, k);
 }
 
 // A dry block that can hold water takes it where a source would form
-// (flooded_blocks).
+// (left_cells).
 bool soaks(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState s) {
     return !f.lava && growth::live(ctx) && floods(s) && is_source(f, new_liquid(ctx, f, pos));
 }
 
+// Water looks for a hole beyond lava as well, without replacing it (left_cells).
+bool crosses(RuleContext& ctx, const Fluid& f, BlockState s) { return !f.lava && growth::live(ctx) && is_lava(s); }
+
 // The fluid could flow down from `pos`.
 bool is_hole(RuleContext& ctx, const Fluid& f, BlockPos pos) {
     const auto below = ctx.block(pos.relative(Direction::down));
-    // Water heads for lava as for a hole, though it only hardens it (lava_shores).
-    return (holds(f, below) || (f.lava ? below.is(BlockType::water) : growth::live(ctx) && is_lava(below))) && passes(ctx.block(pos), Direction::down, below);
+    // Water heads for lava as for a hole, though it only hardens it (left_cells).
+    return (holds(f, below) || (f.lava ? below.is(BlockType::water) : growth::live(ctx) && is_lava(below))) && passes(ctx, ctx.block(pos), Direction::down, below);
 }
 
 // Steps from `pos` to the nearest hole within reach, not going back the way it came.
@@ -199,7 +229,7 @@ int slope_distance(RuleContext& ctx, const Fluid& f, BlockPos pos, int depth, Di
         if (d == from) continue;
         const auto next = pos.relative(d);
         const auto there = ctx.block(next);
-        if (!passable(f, there) || !passes(ctx.block(pos), d, there)) continue;
+        if ((!passable(f, there) && !crosses(ctx, f, there)) || !passes(ctx, ctx.block(pos), d, there)) continue;
         if (is_hole(ctx, f, next)) return depth;
         if (depth >= f.slope_find_distance) continue;
         best = std::min(best, slope_distance(ctx, f, next, depth + 1, contracts::opposite(d)));
@@ -231,12 +261,12 @@ void spread_to_sides(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState 
     for (const auto d : plane) {
         const auto p = pos.relative(d);
         const auto there = ctx.block(p);
-        if ((!passable(f, there) && !soaks(ctx, f, p, there)) || !passes(s, d, there)) continue;
+        if ((!passable(f, there) && !crosses(ctx, f, there) && !soaks(ctx, f, p, there)) || !passes(ctx, s, d, there)) continue;
         const auto fresh = new_liquid(ctx, f, p);
         const int j = is_hole(ctx, f, p) ? 0 : slope_distance(ctx, f, p, 1, contracts::opposite(d));
         if (j < best) out.clear();
         if (j <= best) {
-            if (replaceable_by_flow(f, there)) out[d] = fresh;
+            if (replaceable_by_flow(f, there) && !crosses(ctx, f, there)) out[d] = fresh;
             best = j;
         }
     }
@@ -246,12 +276,12 @@ void spread_to_sides(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState 
 void spread(RuleContext& ctx, const Fluid& f, BlockPos pos, BlockState s) {
     const auto below = pos.relative(Direction::down);
     const auto under = ctx.block(below);
-    if ((passable(f, under, true) || soaks(ctx, f, below, under)) && replaceable_by_flow(f, under) && passes(s, Direction::down, under)) {
+    if ((passable(f, under, true) || soaks(ctx, f, below, under)) && replaceable_by_flow(f, under) && passes(ctx, s, Direction::down, under)) {
         spread_to(ctx, f, below, new_liquid(ctx, f, below));
         int sources = 0;
         for (const auto d : plane) {
             const auto n = ctx.block(pos.relative(d));
-            sources += is_source(f, n) && passes(s, d, n);
+            sources += is_source(f, n) && passes(ctx, s, d, n);
         }
         if (sources >= 3) spread_to_sides(ctx, f, pos, s);
         return;

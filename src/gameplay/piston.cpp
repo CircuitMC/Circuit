@@ -91,7 +91,7 @@ private:
     }
 
     // Slime and honey do not drag a block that pistons only push (glazed
-    // terracotta; random machines and glazed_drag).
+    // terracotta; random machines).
     bool slides(BlockState s) const { return live(ctx_) && push_only(s); }
 
     bool line(BlockPos origin) {
@@ -117,7 +117,8 @@ private:
                 destroyed.push_back(ahead);
                 return true;
             }
-            if (!movable(as, ahead) || ahead == piston_) return false;
+            // What a pull moves pushes such a block too, if it does not hold it (left_cells).
+            if (!(live(ctx_) ? is_movable(as) && border_.contains(ahead) : movable(as, ahead)) || ahead == piston_) return false;
             if (contains(ahead)) return true;
             if (moved.size() + 1 > push_limit) return false;
             moved.push_back(ahead);
@@ -161,6 +162,7 @@ public:
             // Updates come from the block that was there (the moved block
             // at its old position, the destroyed block, the base).
             causes_[p] = before;
+            if (live(ctx_) && before.is(BlockType::observer) && before.flag()) observers_[p] = before;
         }
         if (shapes) notify_shapes(ctx_, p);
     }
@@ -191,7 +193,11 @@ public:
         // A registry block's saved block entity goes with it.
         if (has_block_entity(s.type()) || (s.is(BlockType::other) && ctx_.peek_block_entity(p))) ctx_.remove_block_entity(p);
         write(p, blocks::air(), false);
-        if (live(ctx_)) destroyed_.emplace_back(p, s);
+        // It takes its signal along before anything moves (random_cells_b).
+        if (live(ctx_)) {
+            on_removed(ctx_, p, s);
+            destroyed_.emplace_back(p, s);
+        }
         if (!vibration::dampens(s)) vibration::block(ctx_, vibration::Event::block_destroy, p); // sensor_machines
     }
     // Places a moving piston that turns into `carried` after the move.
@@ -226,7 +232,7 @@ public:
         for (std::size_t i = structure.moved.size(); i-- > 0;) {
             const auto destination = structure.moved[i].relative(dir);
             // The free cell a structure moves into is told of it only when the
-            // structure arrives (piston_fronts).
+            // structure arrives (random machines).
             moving(destination, states[i], motion, false,
                    !live(ctx_) || std::ranges::contains(structure.moved, destination));
             occupied.insert(destination);
@@ -247,21 +253,19 @@ public:
     }
     void finish() {
         for (auto p : placed_) on_placed(ctx_, p, ctx_.block(p), blocks::moving_piston(Direction::down, false));
-        // A destroyed block takes its signal along, then dust that climbed to
-        // a wire lets go, before any neighbor update (piston_fronts).
-        for (const auto& [p, s] : destroyed_) {
-            on_removed(ctx_, p, s);
-            indirect_shapes(ctx_, p, s);
-        }
+        // Dust that climbed to a destroyed wire lets go before any neighbor
+        // update (random_cells_b).
+        for (const auto& [p, s] : destroyed_) indirect_shapes(ctx_, p, s);
         destroyed_.clear();
         for (auto p : changed_) {
-            // A shining observer that leaves tells the block behind it (piston_gates).
-            if (const auto cause = causes_.at(p); live(ctx_) && cause.is(BlockType::observer) && cause.flag())
-                update_front(ctx_, p, contracts::opposite(cause.facing()), cause);
+            // A shining observer that leaves tells the block behind it (random machines).
+            if (const auto shone = observers_.find(p); shone != observers_.end())
+                update_front(ctx_, p, contracts::opposite(shone->second.facing()), shone->second);
             notify_neighbors(ctx_, p, std::nullopt, causes_.at(p));
         }
         placed_.clear();
         changed_.clear();
+        observers_.clear();
     }
 
 private:
@@ -269,6 +273,7 @@ private:
     std::set<BlockPos> touched_;
     std::vector<BlockPos> changed_;
     std::map<BlockPos, BlockState> causes_;
+    std::map<BlockPos, BlockState> observers_;
     std::vector<BlockPos> placed_;
     std::vector<std::pair<BlockPos, BlockState>> destroyed_;
 };
@@ -288,7 +293,7 @@ bool extend(RuleContext& ctx, BlockPos pos, BlockState s) {
     edit.finish();
     if (live(ctx)) {
         // The base tells its neighbors before their shapes: dust on it breaks
-        // before the dust beside it lets go (base_order).
+        // before the dust beside it lets go (random machines).
         edit.write(pos, s.with_flag(true), false);
         edit.finish();
         notify_shapes(ctx, pos);

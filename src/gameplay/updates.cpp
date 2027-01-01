@@ -125,7 +125,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev, builder != contracts::PlayerKey{});
     // A block that took another state as it was placed has told its neighbors
-    // what there is to tell (support: a rail over a lightning rod set powered).
+    // what there is to tell (random machines: a rail over a lightning rod set powered).
     if (ctx.bundle().rules->id == contracts::portal_rules && ctx.block(pos) != next) return true;
     notify_neighbors(ctx, pos, std::nullopt, prev);
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
@@ -315,7 +315,7 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
 void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(RuleContext&, BlockPos, BlockState), bool loose = false) {
     const auto gone = ctx.block(pos);
     // Dust, repeaters, comparators and rails go without a word, unless only
-    // the shape of the block below changed (waves).
+    // the shape of the block below changed (shaken_loose).
     const bool silent = !loose && (gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail));
     if (told && growth::live(ctx) && !silent && !gone.is_air() && !gone.is_unloaded() && ctx.updater().unheard != pos)
         ctx.record(TraceKind::level_event, pos, 2001, gone.raw());
@@ -367,7 +367,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s) && !growth::tall_sea_grass(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
     switch (s.type()) {
     // Flowing water flows again when a block that holds a source changes
-    // beside it, though that block tells only shapes (trapdoor_water).
+    // beside it, though that block tells only shapes (random machines).
     case BlockType::water:
         if (growth::live(ctx) && waterlogged(ctx.block(from))) schedule(ctx, TickList::fluid, target, BlockType::water, 5, 0);
         break;
@@ -496,6 +496,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
     // A rail of another block or moved in takes its shape.
     case BlockType::rail:
         if (!same_block(previous, state)) rail_placed(ctx, pos, by_player && state.flag());
+        else if (ctx.bundle().rules->id == contracts::portal_rules && state.level() != previous.level()) rail_turned(ctx, pos, state);
         break;
     case BlockType::other:
         if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(state)) {
@@ -518,7 +519,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
             break;
         }
         if (ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(state)) {
-            // It looks again after each of its own changes, before its neighbors do (scaffolding_steps).
+            // It looks again after each of its own changes, before its neighbors do (left_cells).
             schedule(ctx, TickList::block, pos, state.type(), 1, 0);
             break;
         }

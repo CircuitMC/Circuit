@@ -111,7 +111,7 @@ void tick(RuleContext& ctx, BlockPos pos, BlockState state) {
         --motion.delay;
         ctx.block_entity(pos)->sensor = SensorRecord(std::move(record));
         // A comparator beside it hears of the wave that sets out, and breaks
-        // if nothing bears it (loose_comparators).
+        // if nothing bears it (random machines).
         if (starts) detail::container_changed(ctx, pos);
         return;
     }

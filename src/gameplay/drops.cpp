@@ -289,8 +289,10 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
     // the cell. A bare hand can release a silverfish even without a tool.
     if (destroyed.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         release_silverfish(ctx, pos, destroyed, tool, exploded)) return {};
-    // An explosion needs no tool (stone gives cobblestone).
-    if (!exploded && !harvests(destroyed, tool, ctx.data())) return {};
+    // An explosion needs no tool (stone gives cobblestone), and neither does
+    // water, a piston or a lost support (random_cells_a).
+    const bool mined = by_entity || !tool.empty() || ctx.bundle().rules->id != contracts::portal_rules;
+    if (!exploded && mined && !harvests(destroyed, tool, ctx.data())) return {};
     if (destroyed.is(BlockType::other)) {
         if (ctx.bundle().rules->id == contracts::portal_rules && brushable(destroyed)) return {};
         if (ctx.bundle().rules->id == contracts::portal_rules && is_banner(destroyed)) {
