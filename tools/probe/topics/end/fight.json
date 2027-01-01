@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "First fight, crystals, attacks and the last audience leaving during death",
+  "families": ["V29", "V17", "V23"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 1,
+  "samples": 1,
+  "players": ["alice", "bob", "cara"],
+  "world": {"properties": {"generate-structures": true, "view-distance": 8, "simulation-distance": 8}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

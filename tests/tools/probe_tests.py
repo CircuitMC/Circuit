@@ -238,6 +238,15 @@ class Encounters(Work):
                 frame = {"cage": {"registered_players": [[1, 2, 3, 4]]}}
                 self.assertEqual(len(dry(known["trials/chamber"], version, tree, frame)), 9)
 
+    def test_end(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0}], "area_effect_cloud": [{}],
+                     "end_crystal": [{"beam_target": [40, 70, 0]}] * 4}
+            for topic, cases in (("fight", 4), ("ritual", 5)):
+                self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"

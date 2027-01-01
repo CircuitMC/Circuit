@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Seed 1. A first victory, an interruption after the first rebuild, a whole ritual
+with three restarts and one repeat kill. Compare all ten pillars within each rebuild.
+
+A surviving beam or protected crystal dates cleanup. The first new beam after loading
+distinguishes a restarted phase, a resumed counter and an abort. Cow Health and Motion
+beside the crystals separate damage from impulse. Compare orb values, egg and gateway
+consumption with the first death. Absence of a second dragon leaves repeat rewards open.
+"""
+from probekit import ProbeError, end, encounter
+from probekit.end import prepare
+
+
+def run(context):
+    watch = encounter.Watch(context)
+    server = context.server
+    context.case("entry", lambda: end.enter(watch))
+    context.case("first death", lambda: end.kill(watch))
+    x, y, z = end.portal(server)
+
+    def offer():
+        server.setup("?kill @e[type=experience_orb]", "?kill @e[type=end_crystal]",
+                     "item replace entity alice weapon.mainhand with end_crystal 4")
+        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            server.setup(end.END + f"tp alice {x+.5+dx*5} {y+1} {z+.5+dz*5}")
+            watch.players["alice"].use_on(x+3*dx, y, z+3*dz, cursor=(.5, 1., .5))
+        server.setup(end.END + f"tp alice {x+8.5} {y+1} {z+.5}")
+        start = watch.take(12)
+        if len(start["frames"][-1].get("end_crystal", [])) < 4:
+            raise ProbeError("missing offering")
+        return start
+
+    def interrupt():
+        result = {"offer": offer(), "rebuild": watch.take(155)}
+        server.setup(f"execute in the_end positioned {x+3} {y+1} {z} run damage "
+                     "@e[type=end_crystal,distance=..2,limit=1] 1 player_attack by alice")
+        result["interrupted"] = watch.take(60)
+        result["saved"] = end.saved(server)
+        return result
+    context.case("break an offering", interrupt)
+
+    def rebuild():
+        result = {"offer": offer()}
+        for stage, ticks in (("preparation", 44), ("pillars", 180), ("closing", 225)):
+            if stage == "pillars":
+                # A target at the beam destination, just outside the pillar.
+                result["aim"] = watch.take(66)
+                for gem in result["aim"]["frames"][-1].get("end_crystal", []):
+                    target = gem.get("BeamTarget", gem.get("beam_target"))
+                    if isinstance(target, list) and len(target) == 3 and target[0] != 0:
+                        a, b, c = target
+                        server.setup(end.END + f"summon cow {a+6.5} {b+1} {c+.5} {{NoGravity:1b,NoAI:1b}}")
+                        break
+            result[stage] = watch.take(ticks)
+            result[stage + " save"] = end.saved(server)
+            watch.restart()
+            result[stage + " load"] = watch.take(4)
+        result["finish"] = []
+        for _ in range(4):
+            result["finish"].append(watch.take(180))
+            if result["finish"][-1]["frames"][-1].get("ender_dragon"):
+                break
+        return result
+    context.case("restart at each stage", rebuild)
+    context.case("repeat death", lambda: end.kill(watch))
