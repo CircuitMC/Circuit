@@ -87,7 +87,7 @@ def run(context):
                 tick = 41 + unloaded(512)
             out["left after"] = tick
             s.require("loaded 511 -60 8")
-        s.setup("kill @e[tag=occupant]")
+        s.setup("tp @e[tag=occupant] 490.5 -60 14.5")
         for z in (4, 6, 8, 11):
             out["loaded"].append(s.check("loaded 512 -60 8"))
             s.setup(f"setblock 511 -60 {z} air")
@@ -122,6 +122,7 @@ def run(context):
         s.alice.request(op="settle")
         s.step(20)
         s.require("block 9 -60 9 jukebox[has_record=true]")
+        brewing = s.data("block 14 -60 8")
         s.hold("wooden_pickaxe")
         if away:
             server.load(1600, 1600, 1615, 1615)
@@ -136,7 +137,8 @@ def run(context):
             return {**{at: s.data(f"block {at}") for at in targets},
                     "bee": s.check("entity @e[type=bee]"), "air": s.check("block 8 -60 8 air"),
                     "tool": s.data("entity alice Inventory")}
-        out = {"before": read(), "return": []}
+        s.require("block 11 -60 8 crafter[triggered=true]")
+        out = {"before ingredient replacement": brewing, "before": read(), "return": []}
         s.flush()
         s.alice.batch(dig(s.alice, 0), dig(s.alice, 2))
         s.alice.request(op="settle")

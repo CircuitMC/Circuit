@@ -31,6 +31,7 @@ def run(context):
         for x, y, z in PAIRS:
             s.setup(f"?fill {x - 6} {y - 1} {z - 6} {x + 6} {y - 1} {z + 6} stone",
                     f"?fill {x - 6} {y} {z - 6} {x + 6} {y + 1} {z + 6} air",
+                    f"fill {x - 4} {y} {z - 1} {x + 4} {y + 1} {z - 1} stone",
                     *(f"setblock {x + dx} {y} {z} sculk_catalyst" for dx in (-2, 2)))
         s.hold(FURNACE)
         s.flush()
@@ -67,7 +68,15 @@ def run(context):
             if 97 <= t <= 170:
                 queries = [f"data get block {x + dx} {y} {z}" for x, y, z in PAIRS for dx in (-2, 2)]
                 charges = [value(lines) for lines in server.answers(queries, asking=True)]
-                changes(log["charges"], t, charges)
+                bloom = s.blocks(*(f"{x + dx} {y} {z} sculk_catalyst[bloom=true]"
+                                   for x, y, z in PAIRS for dx in (-2, 2)))
+                changes(log["charges"], t, [charges, bloom])
+                if t in (99, 100, 170) or reopening:
+                    # Clients have to acquire the chunks again after a restart. Read the shared
+                    # faces directly as well, including the wall's top row at the build limit.
+                    faces = s.blocks(*(f"{x + dx} {y + dy} {z + dz} sculk" for x, y, z in PAIRS
+                                       for dx in (-1, 0, 1) for dy, dz in ((-1, 0), (0, -1), (1, -1))))
+                    log.setdefault("floor and wall", []).append([t, faces])
             if 89 <= t <= 205:
                 changes(log["packets"], t, s.watch())
 
@@ -80,16 +89,21 @@ def run(context):
                 s.step(t - elapsed - 1)
             if t == 90:
                 press(0)
-            if t == 94:
-                s.setup("kill @e[type=armor_stand]")
+            if t in (94, 98):
+                # A dropped stand could keep a wooden or weighted plate active.
+                s.setup("tp @e[type=armor_stand] 26.5 -60 10.5")
             if t == 95:
                 press(1)
             if t == 98:
-                s.setup("kill @e[type=armor_stand]")
                 for x, y, z in PAIRS:
                     s.setup(f'summon cow {x + .5} {y} {z + .5} {{NoAI:1b,Tags:["victim"]}}',
                             f"damage @e[tag=victim,x={x},y={y},z={z},distance=..2,limit=1] 100 player_attack by alice")
             s.step()
+            if t in (93, 97):
+                for x, pair in enumerate(PLATES, 12):
+                    kind = pair[int(t == 97)]
+                    state = "power=1" if "weighted" in kind else "powered=true"
+                    s.require(f"block {x} -60 10 {kind}[{state}]")
             if t == 50:
                 s.setup(*(f"setblock {x} -60 {z} tube_coral_fan[waterlogged=false]" for x, z in FANS))
             if t == 100:
@@ -108,8 +122,8 @@ def run(context):
                 s = Scene(context, settle=0)
                 s.setup("tp bob 8.5 318 10.5")
                 now = server.game_time() - begin
-                if now < t or now >= 199:
-                    raise ProbeError(f"clock resumed at {now}, cannot compare furnace deadlines")
+                if now < t or now >= 115:
+                    raise ProbeError(f"clock resumed at {now}, missed a treatment")
                 log["resumed"] = now
                 observe(now, reopening=True)
         log["fan cells"] = FANS

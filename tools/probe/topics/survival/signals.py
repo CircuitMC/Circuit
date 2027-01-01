@@ -53,7 +53,11 @@ def run(context):
 
         def switch(tick):
             if tick in range(1, 48, 3):
-                s.setup(f"setblock 7 -60 8 {'redstone_block' if tick % 6 == 1 else 'air'}")
+                source = "lever[face=wall,facing=west,powered=true]" if tick % 6 == 1 else "air"
+                s.setup(f"setblock 7 -60 8 {source}")
+                if tick == 1:
+                    s.require("block 7 -60 8 lever[powered=true]")
+        s.require("block 8 -59 8 redstone_torch[lit=true]")
         return follow(215, lambda: s.blocks("8 -59 8 redstone_torch[lit=true]", "9 -59 8 redstone_lamp[lit=true]"), switch)
     context.case("eight shutoffs and relight", burn)
 
@@ -100,8 +104,9 @@ def run(context):
                 s.alice.request(op="settle")
 
         def see():
+            outputs = s.blocks(*(f"8 -60 8 calibrated_sculk_sensor[power={n}]" for n in range(16)))
             return {"position": s.data("entity alice Pos"), "sensor": s.data("block 8 -60 8"),
-                    "quiet": s.check("block 8 -60 8 calibrated_sculk_sensor[power=0]"),
+                    "power": outputs.index(True) if any(outputs) else None,
                     "comparator": s.data("block 7 -60 8")}
         return follow(45, see, act)
     for power in (10, 1):
