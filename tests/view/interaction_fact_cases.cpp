@@ -145,6 +145,25 @@ CIRCUIT_TEST("recorded interactions with a plain name tag depend on the creature
     }
 }
 
+CIRCUIT_TEST("recorded interactions distinguish a cat and a wolf offered their current collar color") {
+    for (auto game : games) {
+        Clicks clicks(game);
+        const ItemStack dye{items::red_dye, 4};
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        for (bool hurt : {false, true}) {
+            SpawnGroundMob cat{.species = GroundSpecies::cat, .position = target, .health = hurt ? 2.f : 10.f,
+                               .no_ai = true, .no_gravity = true, .silent = true};
+            cat.cat.owner = visitor;
+            clicks.check(hurt ? "red_dye on own hurt cat" : "red_dye on own cat", "minecraft:cat", cat, dye, use);
+            SpawnGroundMob wolf{.species = GroundSpecies::wolf, .position = target, .health = hurt ? 2.f : 8.f,
+                                .no_ai = true, .no_gravity = true, .silent = true};
+            wolf.equipment = EquipmentProfile::initial(wolf.species);
+            wildlife::as<wildlife::Wolf>(*wolf.equipment).owner = visitor;
+            clicks.check(hurt ? "red_dye on own hurt wolf" : "red_dye on own wolf", "minecraft:wolf", wolf, dye, use);
+        }
+    }
+}
+
 CIRCUIT_TEST("recorded interactions with shorn sheep leave the shears alone") {
     for (auto game : games) {
         Scene s(game);

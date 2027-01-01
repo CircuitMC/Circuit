@@ -3286,14 +3286,19 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     ctx.replaced().open = false;
     if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {
-        // The conditions see the creature as the use left it. Untying it or
-        // telling it to sit is the creature's own answer to a hand, whatever
-        // the hand holds (probe progress/interaction_items).
+        // The conditions see the creature as the use left it.
         const auto key = interaction->player;
         if (const auto* after = ctx.peek_entity(touched)) {
             const auto now = detail::criteria::seat(*after);
-            if ((tied && !after->leash()) || (seat && now && seat->first == now->first && seat->second != now->second))
+            if (tied && !after->leash()) {
                 interaction->stack = {};
+            } else if (seat && now && seat->first == now->first && seat->second != now->second) {
+                // With the existing collar color the cat reports the dye
+                // and the wolf reports no interaction (progress/interaction_items).
+                const bool dye = wool::dye_color(interaction->stack.item).has_value();
+                if (dye && after->kind == EntityKind::wolf) return;
+                if (!dye || after->kind != EntityKind::cat) interaction->stack = {};
+            }
             detail::criteria::name(*interaction, *after);
         }
         ctx.credit(key, std::move(*interaction));
