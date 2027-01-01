@@ -65,7 +65,8 @@ The next scenes speak the protocol directly (`probekit/bare.py`), which needs th
 | `seen/locks` | The lock of the difficulty across restarts with the same and another difficulty in the properties | 2 |
 | `seen/standing` | What a player who joins and stands still is shown, and which movement ends it | 2 |
 | `seen/cadence` | In which ticks and by which packets a viewer learns that a player, a rider, a vehicle or one of 24 other kinds moved | 7 |
-| `seen/steps` | The footsteps of a player on each group of blocks and of every creature, as another player hears them | 8 |
+| `seen/steps` | The footsteps and wounds of a player on each group of blocks, as another player hears them | 5 |
+| `seen/treads` | The footsteps of every creature, grown and young | 10 |
 | `seen/score` | What raises or clears the score of a player, and which entity data and experience packets show it | 3 |
 
 ## Reading the evidence

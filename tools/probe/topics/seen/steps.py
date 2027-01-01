@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Alice walks along a strip of each kind of block, a quarter of a block per move, and bob hears her.
-Then a command block pushes one creature of each kind along planks. A row lists the sounds in order with
-their category, place, volume and pitch. On planks a creature without a step sound of its own plays
-`block.wood.step`.
+A row lists the sounds in order with their category, place, volume and pitch.
 """
 import struct
 import time
 
-from probekit import Unsupported
 from probekit.bare import Bare, Packets, f64, unvar, varint
 
 # One block of each group of sounds, and the shapes that are not a full cube.
@@ -23,12 +20,6 @@ FLOORS = ("stone grass_block gravel sand oak_planks iron_block gold_block glass 
           "soul_fire").split()
 ON_TOP = ("white_carpet snow[layers=1] snow[layers=3] snow[layers=8] moss_carpet pale_moss_carpet stone_pressure_plate rail redstone_wire short_grass "
           "torch lily_pad water water[level=7] lava scaffolding candle sea_pickle powder_snow pink_petals leaf_litter sculk_vein cobweb").split()
-CREATURES = ("allay armadillo axolotl bat bee blaze bogged breeze camel cat cave_spider chicken cod cow creaking creeper dolphin donkey drowned "
-             "elder_guardian enderman endermite evoker fox frog ghast giant glow_squid goat guardian hoglin horse husk illusioner iron_golem llama "
-             "magma_cube mooshroom mule ocelot panda parrot phantom pig piglin piglin_brute pillager polar_bear pufferfish rabbit ravager salmon sheep "
-             "shulker silverfish skeleton skeleton_horse slime sniffer snow_golem spider squid stray strider tadpole trader_llama tropical_fish turtle "
-             "vex villager vindicator wandering_trader warden witch wither wither_skeleton wolf zoglin zombie zombie_horse zombie_villager "
-             "zombified_piglin happy_ghast armor_stand").split()
 
 
 def run(context):
@@ -36,8 +27,8 @@ def run(context):
     packets = Packets(context.reports)
     sounds = context.reports.names("sound_event")
     known = {state.split("[")[0] for state in context.reports.states().values()}
-    server.setup("fill -3 -61 -3 40 -61 20 stone", "difficulty normal",
-                 '?setblock 0 -62 -3 repeating_command_block{auto:1b,Command:"execute as @e[tag=pushed] run data merge entity @s {Motion:[0.25d,-0.1d,0.0d],Rotation:[-90f,0f]}"}')
+    server.setup("fill -3 -61 -3 40 -61 20 stone", "difficulty normal")
+
     alice, bob = (Bare(server, packets, name) for name in ("alice", "bob"))
     server.clients += [alice, bob]
     server.setup("?tp bob 8.5 -60 12.5", "?gamemode creative bob", "?gamemode creative alice", "?effect give alice fire_resistance infinite")
@@ -61,7 +52,7 @@ def run(context):
     def walk(y=-60, count=32, ground=1, before=(), step=.25, rise=0):
         server.setup("?tp alice 0.5 -60 2.5", *["?" + line for line in before])
         at(.5, y)
-        time.sleep(.4)
+        time.sleep(.2)
         begin = len(bob.rows)
         for n in range(count):
             at(.5 + step * (n + 1), y + rise * (n + 1), ground=ground)
@@ -104,6 +95,7 @@ def run(context):
     context.case("sneaking", sneaking)
     context.case("survival", lambda: walk(before=["gamemode survival alice"]))
     context.case("spectator", lambda: walk(before=["gamemode spectator alice"]))
+
     def hurts():
         server.setup("?gamemode survival alice", "?effect give alice regeneration infinite 9 true", "?effect give alice saturation infinite 9 true")
         begin = len(bob.rows)
@@ -123,18 +115,3 @@ def run(context):
         return heard(begin)
 
     context.case("by command", carried)
-
-    server.setup("?gamemode spectator alice", "?fill 0 -61 2 40 -61 2 oak_planks")
-    at(8.5, -50)
-    for kind in CREATURES:
-        begin = len(bob.rows)
-        try:
-            server.setup(f'?summon {kind} 0.5 -60 2.5 {{Tags:["pushed"],Invulnerable:1b}}')
-        except Unsupported:
-            continue
-        time.sleep(3)
-        bob.fence()
-        rows = heard(begin)
-        server.ask("tp @e[type=!player] 0.5 -200 0.5", "kill @e[type=!player]")
-        time.sleep(.3)
-        context.case(f"{kind} pushed", lambda: rows)
