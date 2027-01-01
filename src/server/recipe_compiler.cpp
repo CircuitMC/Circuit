@@ -41,11 +41,11 @@ constexpr std::array<std::string_view, 12> special_types{
     "minecraft:crafting_special_firework_star_fade", "minecraft:crafting_special_mapcloning",
     "minecraft:crafting_special_mapextending", "minecraft:crafting_special_repairitem",
     "minecraft:crafting_special_shielddecoration", "minecraft:crafting_special_tippedarrow", "minecraft:crafting_decorated_pot"};
-constexpr std::array<std::string_view, 4> crafting_categories{"building", "redstone", "equipment", "misc"};
-constexpr std::array<std::string_view, 3> cooking_categories{"food", "blocks", "misc"};
 // Data pack format of 1.21.5, whose transmute results and trims changed.
 constexpr std::int32_t format_1_21_5 = 71;
 
+// A category, a count, a cooking time or an amount of experience that is none
+// counts as absent (tests/fixtures/commands/talk_recipes-*.txt).
 class Compiler {
 public:
     Compiler(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries)
@@ -62,14 +62,12 @@ public:
         recipes::Recipe r;
         r.id = id;
         if (type == "minecraft:crafting_shaped") {
-            category(j, crafting_categories);
             optional_string(j, "group");
             shaped(j, r);
             r.result = result(j.find("result"));
             return r;
         }
         if (type == "minecraft:crafting_shapeless") {
-            category(j, crafting_categories);
             optional_string(j, "group");
             r.kind = recipes::Recipe::Kind::shapeless;
             const auto* list = j.find("ingredients");
@@ -80,7 +78,6 @@ public:
             return r;
         }
         if (type == "minecraft:crafting_transmute") {
-            category(j, crafting_categories);
             optional_string(j, "group");
             r.kind = recipes::Recipe::Kind::transmute;
             r.ingredients.push_back(ingredient(j.find("input")));
@@ -96,7 +93,6 @@ public:
             return r;
         }
         if (std::ranges::find(special_types, type) != special_types.end()) {
-            category(j, crafting_categories);
             using Kind = gameplay::recipes::Special::Kind;
             static constexpr std::array<std::pair<std::string_view, Kind>, 12> made{{
                 {"minecraft:crafting_special_repairitem", Kind::repair_item}, {"minecraft:crafting_special_armordye", Kind::armor_dye},
@@ -114,7 +110,6 @@ public:
             return std::nullopt;
         }
         if (type == "minecraft:smelting" || type == "minecraft:blasting" || type == "minecraft:smoking" || type == "minecraft:campfire_cooking") {
-            category(j, cooking_categories);
             optional_string(j, "group");
             gameplay::recipes::Cooking c;
             c.id = std::string(id);
@@ -123,10 +118,10 @@ public:
                    : type == "minecraft:smoking" ? gameplay::recipes::Cooking::Kind::smoking : gameplay::recipes::Cooking::Kind::campfire;
             c.ingredient = ingredient(j.find("ingredient"));
             c.result = result(j.find("result"));
-            if (const auto* xp = j.find("experience"); xp && xp->kind() != Json::Kind::number) invalid("experience is not a number");
-            else if (xp) c.experience = static_cast<float>(std::clamp<double>(xp->as_number(), -FLT_MAX, FLT_MAX));
-            if (const auto* time = j.find("cookingtime"); time && !whole(*time, 1, INT32_MAX)) invalid("cooking time");
-            else c.time = time ? static_cast<std::int32_t>(time->as_number()) : c.kind == gameplay::recipes::Cooking::Kind::smelting ? 200 : 100;
+            if (const auto* xp = j.find("experience"); xp && xp->kind() == Json::Kind::number) c.experience = static_cast<float>(std::clamp<double>(xp->as_number(), -FLT_MAX, FLT_MAX));
+            c.time = c.kind == gameplay::recipes::Cooking::Kind::smelting ? 200 : 100;
+            if (const auto* time = j.find("cookingtime"); time && time->kind() == Json::Kind::number && std::abs(time->as_number()) <= INT32_MAX)
+                c.time = static_cast<std::int32_t>(time->as_number());
             if (cooking_) cooking_->push_back(std::move(c));
             return std::nullopt;
         }
@@ -140,28 +135,33 @@ public:
             return std::nullopt;
         }
         if (type == "minecraft:smithing_transform" || type == "minecraft:smithing_trim") {
-            // The template and the addition may be absent (minecraft.wiki).
-            const auto* template_ = j.find("template");
-            const auto* addition = j.find("addition");
-            const auto taken = template_ ? ingredient(template_) : recipes::Ingredient{};
-            const auto added = addition ? ingredient(addition) : recipes::Ingredient{};
-            const auto base = ingredient(j.find("base"));
+            // A transformation needs neither template nor addition. Before
+            // 1.21.5 no part is needed, since then a trim needs all.
+            const bool modern = bundle_.schema.data_pack_format >= format_1_21_5, trims = type == "minecraft:smithing_trim";
+            const auto part = [&](const char* name, bool needed) {
+                const auto* given = j.find(name);
+                return given || needed ? ingredient(given) : recipes::Ingredient{};
+            };
+            const auto taken = part("template", modern && trims);
+            const auto added = part("addition", modern && trims);
+            const auto base = part("base", modern);
             gameplay::recipes::Smithing s;
             s.id = std::string(id);
-            if (template_) s.template_item = taken;
-            if (addition) s.addition = added;
+            if (j.find("template")) s.template_item = taken;
+            if (j.find("addition")) s.addition = added;
             s.base = base;
-            if (type == "minecraft:smithing_transform") {
+            if (!trims) {
                 s.result = result(j.find("result"));
             } else {
                 s.kind = gameplay::recipes::Smithing::Kind::trim;
             }
-            if (type == "minecraft:smithing_trim" && bundle_.schema.data_pack_format >= format_1_21_5) {
-                const auto* pattern = j.string("pattern");
-                if (!pattern) invalid("no trim pattern");
-                if (!registry_index(registries_, "minecraft:trim_pattern", with_namespace(*pattern))) invalid("unknown trim pattern");
-                s.pattern = with_namespace(*pattern);
-            }
+            const auto* drawn = trims && modern ? j.find("pattern") : nullptr;
+            if (trims && modern && !drawn) invalid("no trim pattern");
+            if (drawn && drawn->kind() == Json::Kind::string) {
+                const auto pattern = with_namespace(drawn->as_string());
+                if (!registry_index(registries_, "minecraft:trim_pattern", pattern)) invalid("unknown trim pattern");
+                s.pattern = pattern;
+            } else if (drawn && !(drawn->kind() == Json::Kind::object && drawn->string("asset_id") && drawn->find("description"))) invalid("trim pattern");
             // A valid recipe's items join the property sets.
             const auto add = [](std::vector<std::uint16_t>* to, const recipes::Ingredient& i) {
                 if (to) to->insert(to->end(), i.items.begin(), i.items.end());
@@ -169,6 +169,8 @@ public:
             add(smithing_template_, taken);
             add(smithing_addition_, added);
             add(smithing_base_, base);
+            if (!j.find("base")) throw NotCrafted{"smithing without a base"};
+            if (drawn && s.pattern.empty()) throw NotCrafted{"trim pattern inside a recipe"};
             if (smithing_) smithing_->push_back(std::move(s));
             return std::nullopt;
         }
@@ -176,19 +178,9 @@ public:
     }
 
 private:
-    static bool whole(const Json& j, double min, double max) {
-        return j.kind() == Json::Kind::number && j.as_number() == std::floor(j.as_number()) && j.as_number() >= min && j.as_number() <= max;
-    }
     static void optional_string(const Json& j, std::string_view key) {
         if (const auto* v = j.find(key); v && v->kind() != Json::Kind::string) invalid(std::format("{} is not a string", key));
     }
-    template <std::size_t N>
-    static void category(const Json& j, const std::array<std::string_view, N>& allowed) {
-        const auto* v = j.find("category");
-        if (!v) return; // misc
-        if (v->kind() != Json::Kind::string || std::ranges::find(allowed, v->as_string()) == allowed.end()) invalid("unknown category");
-    }
-
     // An item of the version's registry, other than air.
     std::uint16_t item(std::string_view name) const {
         const auto full = with_namespace(name);
@@ -233,8 +225,8 @@ private:
         if (!id) invalid("result without an id");
         contracts::ItemStack out{item(*id), 1};
         if (const auto* count = j->find("count")) {
-            if (!whole(*count, 1, 99)) invalid("result count");
-            out.count = static_cast<std::uint8_t>(count->as_number());
+            if (count->kind() == Json::Kind::number && count->as_number() >= 1 && count->as_number() < 100)
+                out.count = static_cast<std::uint8_t>(count->as_number());
         }
         if (const auto* components = j->find("components")) {
             if (!components_) throw NotCrafted{"result components"};
