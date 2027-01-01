@@ -10,6 +10,7 @@
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt_list.hpp>
+#include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -41,6 +42,10 @@ std::optional<std::string> color(const std::string& name) {
     const auto [last, error] = std::from_chars(name.data() + 1, end, value, 16);
     if (error != std::errc{} || last != end) return {};
     return std::format("#{:06X}", value);
+}
+
+const std::string* typed(const Json& value) {
+    return value.kind() == Json::Kind::object && value.members().size() == 1 ? value.string(typed_number) : nullptr;
 }
 
 // The members of a compound without the empty wrappers of mixed lists.
@@ -77,33 +82,25 @@ struct Reader {
     [[nodiscard]] bool modern() const { return tables.protocol() == 772; }
 
     // A number or a truth value as the argument of a translation. The JSON
-    // of 1.21.4 takes the smallest type that holds it.
+    // of 1.21.4 takes the smallest type that holds it. A number that 1.21.8
+    // wrote with a type comes as an object with its text.
     std::optional<Tag> argument(const Json& value) const {
         if (value.kind() == Json::Kind::boolean) return Tag::boolean(value.as_bool());
+        if (const auto* written = typed(value)) {
+            auto read = storage_literal(*written, true);
+            return read && protocol::text_numbers::number(*read) ? std::optional(std::move(*read)) : std::nullopt;
+        }
         if (value.kind() != Json::Kind::number) return {};
         const auto n = value.as_number();
-        if (n != std::trunc(n) || std::abs(n) > 9e15) {
-            if (!modern() && static_cast<double>(static_cast<float>(n)) == n) return Tag::float_(static_cast<float>(n));
-            return Tag::double_(n);
-        }
+        if (!modern()) return protocol::text_numbers::smallest(n);
+        if (n != std::trunc(n) || std::abs(n) > 9e15) return Tag::double_(n);
         const auto whole = static_cast<std::int64_t>(n);
-        if (!modern() && whole == static_cast<std::int8_t>(whole)) return Tag::byte(static_cast<std::int8_t>(whole));
-        if (!modern() && whole == static_cast<std::int16_t>(whole)) return Tag::short_(static_cast<std::int16_t>(whole));
         return whole == static_cast<std::int32_t>(whole) ? Tag::int_(static_cast<std::int32_t>(whole)) : Tag::long_(whole);
     }
 
     // 1.21.4 sends a list of whole numbers of one type as an array.
     Tag arguments(std::vector<Tag> parts) const {
-        const auto all = [&](TagType type) { return !modern() && std::ranges::all_of(parts, [&](const Tag& part) { return part.type() == type; }); };
-        const auto numbers = [&]<class T>(T) {
-            std::vector<T> out;
-            for (const auto& part : parts) out.push_back(static_cast<T>(part.integer()));
-            return out;
-        };
-        if (all(TagType::byte_)) return Tag::byte_array(numbers(std::int8_t{}));
-        if (all(TagType::int_)) return Tag::int_array(numbers(std::int32_t{}));
-        if (all(TagType::long_)) return Tag::long_array(numbers(std::int64_t{}));
-        return protocol::nbt::list_elements(std::move(parts));
+        return modern() ? protocol::nbt::list_elements(std::move(parts)) : protocol::text_numbers::arguments(std::move(parts));
     }
 
     std::optional<std::vector<Tag>> list(const Json* value, int depth, bool arguments = false) const {
@@ -111,7 +108,7 @@ struct Reader {
         if (!value) return parts;
         if (value->kind() != Json::Kind::array) return {};
         for (const auto& item : value->items()) {
-            const bool value = item.kind() == Json::Kind::number || item.kind() == Json::Kind::boolean;
+            const bool value = item.kind() == Json::Kind::number || item.kind() == Json::Kind::boolean || typed(item);
             auto part = arguments && value ? argument(item) : component(item, depth + 1);
             if (!part) return {};
             parts.push_back(std::move(*part));
@@ -129,6 +126,7 @@ struct Reader {
     std::string missing(std::string_view key, const Json& value) const { return std::format("No key {} in MapLike[{}]", key, shown(value)); }
     // A value as the messages quote it: JSON on 1.21.4, SNBT on 1.21.8.
     std::string shown(const Json& value) const {
+        if (const auto* written = typed(value)) return *written;
         switch (value.kind()) {
         case Json::Kind::null: return "null";
         case Json::Kind::boolean: return modern() ? value.as_bool() ? "1b" : "0b" : value.as_bool() ? "true" : "false";

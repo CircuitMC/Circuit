@@ -8,6 +8,7 @@
 #include <array>
 #include <format>
 #include <string>
+#include <vector>
 
 namespace circuit::view {
 namespace {
@@ -20,9 +21,18 @@ using protocol::nbt::TagType;
 // A command block holds 32,500 characters, a line of a function more.
 constexpr std::size_t max_component = std::size_t{1} << 16;
 
+bool after_colon(std::string_view json) { // before its last character
+    json.remove_suffix(1);
+    const auto last = json.find_last_not_of(" \t\r\n");
+    return last != json.npos && json[last] == ':';
+}
+
 std::optional<std::string> literal_json(std::string_view text) {
     std::string result;
     char quote{};
+    // The open brackets: whether each is the list of a translation's arguments.
+    std::vector<bool> open;
+    std::string word; // the last name or text
     while (!text.empty()) {
         const auto rest = text;
         const char c = text.front();
@@ -39,17 +49,27 @@ std::optional<std::string> literal_json(std::string_view text) {
             } else {
                 if (c == '"') result += '\\';
                 result += c;
+                word += c;
             }
         } else if (c == '"' || c == '\'') {
             quote = c;
             result += '"';
+            word.clear();
         } else if (std::string_view(" \t\r\n[]{}:,").contains(c)) {
             result += c;
+            if (c == '[' || c == '{') {
+                open.push_back(c == '[' && word == "with" && !open.empty() && result.size() > 1 && after_colon(result));
+                // [I;1,2] and its like are lists here.
+                if (open.back() && text.size() > 1 && std::string_view("BIL").contains(text.front()) && text[1] == ';') text.remove_prefix(2);
+            } else if ((c == ']' || c == '}') && !open.empty()) open.pop_back();
         } else {
             const auto token = rest.substr(0, rest.find_first_not_of(
                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.+-"));
             if (token.empty()) return {};
-            if (token == "1b" || token == "0b") result += token == "1b" ? "true" : "false";
+            const bool argument = !open.empty() && open.back() && std::string_view("+-.0123456789").contains(c);
+            if (argument && (std::string_view("bBsSlLfFdD").contains(token.back()) || token.find_first_of(".eE") != token.npos))
+                result.append("{\"\\u0001\":\"").append(token).append("\"}");
+            else if (token == "1b" || token == "0b") result += token == "1b" ? "true" : "false";
             else if (token == "true" || token == "false" || std::string_view("+-.0123456789").contains(c)) {
                 // The suffix of a number only tells its type.
                 const bool typed = token.size() > 1 && std::string_view("bBsSlLfFdD").contains(token.back()) &&
@@ -60,6 +80,7 @@ std::optional<std::string> literal_json(std::string_view text) {
                 result += '"';
                 result += token;
                 result += '"';
+                word = token;
             }
             text = rest.substr(token.size());
         }

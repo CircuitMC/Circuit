@@ -18,6 +18,11 @@ namespace circuit::protocol { class ContentTables; }
 namespace circuit::server::text {
 using protocol::nbt::Tag;
 
+// The only member of an object that stands for a number of 1.21.8 that was
+// written with its type, such as 2b or 1.5f, among the arguments of a
+// translation. JSON alone would lose the type.
+inline constexpr const char* typed_number = "\x01";
+
 // Check one parsed argument and give it its network form. Selectors, scores
 // and data paths keep their fields until resolve() replaces them. An item that
 // an event shows may only have components that name no registry entries.

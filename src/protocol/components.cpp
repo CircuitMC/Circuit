@@ -15,6 +15,7 @@
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/protocol/nbt_list.hpp>
+#include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -783,12 +784,11 @@ bool text_769(const Tag& text, unsigned depth) {
         if (key == "shadow_color" && value.type() == TagType::int_) continue;
         if (key == "clickEvent" || key == "hoverEvent") {
             if (!event_769(value, key == "clickEvent", depth)) return false;
+        } else if (key == "with" && text_numbers::array(value)) {
         } else if ((key == "extra" || key == "with") && value.type() == TagType::list && !value.items().empty()) {
             for (const auto& entry : value.items()) {
                 const auto& child = nbt::list_element(entry);
-                // The recorded mixed translation arguments wrap integers
-                // alongside strings. An all-numeric list has no such form.
-                if (key == "with" && value.element() == TagType::compound && child.type() == TagType::int_) continue;
+                if (key == "with" && text_numbers::number(child)) continue;
                 if (!text_769(child, depth + 1)) return false;
             }
         } else return false;
@@ -820,6 +820,16 @@ std::optional<Tag> text_part_769(const Json& text, bool uuid = false) {
     auto out = Tag::compound();
     for (const auto& [key, value] : text.members()) {
         if (key.empty() || out.find(key)) return {};
+        if (key == "with" && value.kind() == Json::Kind::array) {
+            std::vector<Tag> parts;
+            for (const auto& part : value.items()) {
+                auto child = part.kind() == Json::Kind::number ? std::optional(text_numbers::smallest(part.as_number())) : text_part_769(part);
+                if (!child) return {};
+                parts.push_back(std::move(*child));
+            }
+            out.set(key, text_numbers::arguments(std::move(parts)));
+            continue;
+        }
         auto child = text_part_769(value, key == "id");
         if (!child) return {};
         out.set(key, std::move(*child));
@@ -843,11 +853,13 @@ void quote_text(std::string& out, std::string_view text) {
     out += '"';
 }
 
-void append_part_769(std::string& out, const Tag& value) {
+void append_part_769(std::string& out, const Tag& value, bool argument = false) {
     if (value.type() == TagType::string) quote_text(out, value.text());
+    else if (argument && (value.type() == TagType::float_ || value.type() == TagType::double_)) out += std::format("{}", value.real());
+    else if (argument && text_numbers::number(value)) out += std::to_string(value.integer());
     else if (value.type() == TagType::byte_) out += value.integer() ? "true" : "false";
     else if (value.type() == TagType::int_) out += std::to_string(value.integer());
-    else if (value.type() == TagType::int_array) {
+    else if (text_numbers::array(value)) {
         out += '[';
         for (std::size_t i = 0; i < value.array().size(); ++i) {
             if (i) out += ',';
@@ -863,7 +875,8 @@ void append_part_769(std::string& out, const Tag& value) {
                 quote_text(out, value.keys()[i]);
                 out += ':';
             }
-            append_part_769(out, list ? nbt::list_element(value.items()[i]) : value.items()[i]);
+            if (list) append_part_769(out, nbt::list_element(value.items()[i]), argument);
+            else append_part_769(out, value.items()[i], value.keys()[i] == "with");
         }
         out += list ? ']' : '}';
     }

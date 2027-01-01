@@ -4,6 +4,7 @@
 #include "text_admission.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/nbt_list.hpp>
+#include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
 #include <utility>
 
@@ -30,7 +31,7 @@ std::optional<std::string> color(std::string value) {
 
 // Decode JSON syntax for 769 commands without changing the strict
 // conversion of stored JSON. The latter must retain every field.
-std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 0) {
+std::optional<Tag> json_value(const Json& value, std::size_t& left, bool legacy, int depth = 0) {
     if (!left || depth > 16) return {};
     --left;
     switch (value.kind()) {
@@ -40,7 +41,7 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 
     case Json::Kind::array: {
         std::vector<Tag> values;
         for (const auto& item : value.items()) {
-            auto child = json_value(item, left, depth + 1);
+            auto child = json_value(item, left, legacy, depth + 1);
             if (!child) return {};
             values.push_back(std::move(*child));
         }
@@ -50,7 +51,18 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 
         auto result = Tag::compound();
         for (const auto& [key, item] : value.members()) {
             if (key.empty() || result.find(key)) return {};
-            auto child = json_value(item, left, depth + 1);
+            if (legacy && key == "with" && item.kind() == Json::Kind::array) {
+                std::vector<Tag> parts;
+                for (const auto& part : item.items()) {
+                    auto child = part.kind() == Json::Kind::number ? std::optional(protocol::text_numbers::smallest(part.as_number()))
+                                                                   : json_value(part, left, legacy, depth + 2);
+                    if (!child) return {};
+                    parts.push_back(std::move(*child));
+                }
+                result.set(key, protocol::text_numbers::arguments(std::move(parts)));
+                continue;
+            }
+            auto child = json_value(item, left, legacy, depth + 1);
             if (!child) return {};
             result.set(key, std::move(*child));
         }
@@ -64,7 +76,7 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 
 std::optional<Tag> legacy_line(const Tag& value, std::size_t& left) {
     if (value.type() != TagType::string || !left) return {};
     const std::string_view raw(value.text());
-    if (auto parsed = Json::parse(raw)) return json_value(*parsed, left);
+    if (auto parsed = Json::parse(raw)) return json_value(*parsed, left, true);
     const auto first = raw.find_first_not_of(" \t\n\r");
     if (first == raw.npos) return {};
     const auto word = raw.substr(first, raw.find_last_not_of(" \t\n\r") - first + 1);
@@ -144,7 +156,7 @@ std::optional<Tag> normalized(const Tag& value, bool legacy, int depth = 0) {
 
 std::optional<Tag> pack_text(const auth::Json& source, std::int32_t protocol) {
     std::size_t budget = 4096;
-    const auto raw = json_value(source, budget);
+    const auto raw = json_value(source, budget, protocol == 769);
     if (!raw) return {};
     if (auto text = normalized(*raw, false)) return text;
     // Rich components outside item-name syntax can still carry translation
