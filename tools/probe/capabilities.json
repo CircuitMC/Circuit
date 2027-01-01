@@ -175,6 +175,7 @@
         "survival/mining",
         "survival/restart",
         "survival/signals",
+        "survival/vibrations",
         "survival/water",
         "survival/weather"
       ],
