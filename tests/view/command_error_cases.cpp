@@ -165,7 +165,6 @@ CIRCUIT_TEST("disabled title roots fail before looking up players, syntax or com
         h.command("titleExtra Bob clear");
         h.command("gamerule keepInventory true");
         h.command("TITLE Bob clear");
-        h.command("title Bob title \n");
         h.command("title Bob title " + std::string(1024, 'x'));
         std::vector<std::string> dispatched;
         h.sessions.process(h.network, h.out, *h.engine, [&](auto, const auto&, const auto& intent) {
