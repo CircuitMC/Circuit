@@ -453,7 +453,11 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
         lift_in_columns(ctx, self->kind == EntityKind::minecart ? position : start, position, velocity, width, height, true);
     if (landed && self && live(ctx) && made != Vec3{})
         if (const auto on = ground_cell(ctx, physics::box_at(position, width, height), position, made, true, 1.0e-5);
-            ctx.world().contains_y(on.y) && vibration::sensor(ctx.block(on))) vibration::stepped(ctx, on, *self, position);
+            ctx.world().contains_y(on.y)) {
+            const auto floor = ctx.block(on);
+            if (vibration::sensor(floor)) vibration::stepped(ctx, on, *self, position);
+            else if (floor.is(BlockType::other)) light_ore(ctx, on, floor);
+        }
     // Honey and soul sand slow what moves in or on them: the block at its
     // feet, or the one half a block below, in the column that holds it up
     // (items and primed TNT observed), but not under water or, with the v15

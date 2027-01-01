@@ -658,6 +658,8 @@ void footsteps(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, Po
             vibration::avoided(ctx, p.position, inv.player);
         return;
     }
+    if (p.on_ground && delta != Vec3{})
+        if (const auto floor = read(ctx, below(p.position)); floor.is(BlockType::other)) detail::light_ore(ctx, below(p.position), floor);
     auto& stride = p.stride;
     const auto length = horizontal(delta) + (delta.y != 0 && on_ladder(ctx, p.position) ? delta.y * delta.y : 0.);
     stride.distance += .6f * static_cast<float>(std::sqrt(length));

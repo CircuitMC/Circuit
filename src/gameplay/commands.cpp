@@ -2063,7 +2063,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
             // block is placed; for other clicks see plan(PlayerUse).
             if (put && detail::growth::live(ctx) && c.sneaking && detail::is_dark_ore(clicked))
                 return [&ctx, at = c.pos, clicked, put = std::move(*put)] {
-                    set_block(ctx, at, detail::growth::with(clicked, "lit", "true"));
+                    detail::light_ore(ctx, at, clicked);
                     put();
                 };
             return put;
@@ -2167,8 +2167,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         !detail::is_dark_ore(clicked)) return use;
     if (c.sneaking && (!inventory->slots[contracts::hotbar_first + inventory->avatar->held].empty() ||
                        !inventory->slots[contracts::offhand_slot].empty())) return use;
-    return [&ctx, at = c.pos, lit = detail::growth::with(clicked, "lit", "true"), use = std::move(use)] {
-        set_block(ctx, at, lit);
+    return [&ctx, at = c.pos, clicked, use = std::move(use)] {
+        detail::light_ore(ctx, at, clicked);
         if (use) (*use)();
     };
 }
