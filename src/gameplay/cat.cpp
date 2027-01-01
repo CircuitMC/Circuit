@@ -60,7 +60,7 @@ contracts::Result<std::function<void()>> care_for_cat(RuleContext& ctx, contract
         status = 18;
         eat = true;
     } else if (owner && color) {
-        // A matching dye still counts as an item interaction on a cat.
+        // Matching dye still counts as an interaction with the full stack.
         dye = *color != p.collar;
         p.collar = *color;
     } else if (owner) {

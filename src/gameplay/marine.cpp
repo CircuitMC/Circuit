@@ -123,7 +123,8 @@ void thank_helper(RuleContext& ctx, const Entity& actor) {
     const auto level = now == life.effects.end() ? effects::Level{0, 0} : now->levels.front();
     std::erase_if(life.effects, [fatigue](const auto& e) { return e.id == fatigue; });
     if (level.duration < 0) return;
-    living::give(life, regeneration, {0, std::min(2400, level.duration + 100)});
+    constexpr std::int32_t bonus = 100, limit = 2400;
+    living::give(life, regeneration, {0, std::min(level.duration, limit - bonus) + bonus});
     if (level.amplifier) return;
     ctx.credit(killer.owner, {.trigger = "minecraft:effects_changed", .actors = {criteria::describe(actor, "source")}});
 }
