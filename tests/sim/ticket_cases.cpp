@@ -67,6 +67,24 @@ CIRCUIT_TEST("ticket updates remove only the old dimension's share of overlappin
     }
 }
 
+CIRCUIT_TEST("restored force marks remain dimension-local when the spawn ticket is removed") {
+    constexpr ChunkPos home{-1, -1}, edge{2, -1};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_simulation(version));
+        const auto saved = run.step({{surface, AddTicket{1, home, 0, TicketType::start, 30}},
+                                     {surface, ticket(2, home, 0)}, {nether, ticket(3, home, 0)},
+                                     {end, ticket(4, home, 0)}});
+        require(at(saved, surface, home) == ChunkLevels{30, 30} && at(saved, surface, edge) == ChunkLevels{33, 33},
+                "radius two covers the mark and adds an outer ring");
+        run.open(&saved);
+        const auto after = run.step({{surface, RemoveTicket{1}}, {nether, RemoveTicket{3}}});
+        require(at(after, surface, home) == ChunkLevels{31, 31} && at(after, surface, edge) == ChunkLevels{},
+                "the Overworld mark alone remains at spawn");
+        require(at(after, nether, home) == ChunkLevels{} && at(after, end, home) == ChunkLevels{31, 31},
+                "clearing the Nether leaves the End alone");
+    }
+}
+
 CIRCUIT_TEST("ticket updates combine simulation and loading across expiry and restore") {
     for (auto version : versions) {
         Replay run(**BundleRegistry::select_for_simulation(version));
