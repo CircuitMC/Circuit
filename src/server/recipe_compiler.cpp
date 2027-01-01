@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "recipe_compiler.hpp"
 #include <circuit/auth/json.hpp>
+#include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
@@ -86,7 +87,7 @@ public:
             // An item id before 1.21.5, then a stack template.
             const auto* res = j.find("result");
             if (bundle_.schema.data_pack_format >= format_1_21_5) {
-                r.result = crafted(res);
+                r.result = crafted(res, true);
             } else {
                 if (!res || res->kind() != Json::Kind::string) invalid("result is not an item id");
                 r.result = {item(res->as_string()), 1};
@@ -251,11 +252,19 @@ private:
         }
         return {out, with_components};
     }
-    // The result of a crafting recipe the rules match. Component values in
-    // results are not read yet: such a recipe is valid but not crafted.
-    contracts::ItemStack crafted(const Json* j) const {
-        const auto [stack, with_components] = result(j);
-        if (with_components) throw NotCrafted{"result components"};
+    // The result of a crafting recipe the rules match. Of component values in
+    // results only the effects of a stew are read: a recipe with others, or a
+    // transmute with any, is valid but not crafted.
+    contracts::ItemStack crafted(const Json* j, bool transmute = false) const {
+        auto [stack, with_components] = result(j);
+        if (!with_components) return stack;
+        const auto& members = j->find("components")->members();
+        if (transmute || members.size() != 1 || with_namespace(members.front().first) != "minecraft:suspicious_stew_effects")
+            throw NotCrafted{"result components"};
+        auto effects = stew_effects(members.front().second);
+        if (!effects) invalid("result component value");
+        stack.components = contracts::ComponentPatch::make(
+            components_->protocol(), {{*components_->type_id("suspicious_stew_effects"), std::move(*effects)}}, {}, {});
         return stack;
     }
 
@@ -365,6 +374,22 @@ std::unordered_map<std::uint16_t, std::string> trim_patterns(const data::DataPac
     return out;
 }
 } // namespace
+
+std::optional<std::vector<std::byte>> stew_effects(const Json& list) {
+    if (list.kind() != Json::Kind::array) return {};
+    protocol::Writer w;
+    w.varint(static_cast<std::int32_t>(list.items().size()));
+    for (const auto& e : list.items()) {
+        const auto* name = e.kind() == Json::Kind::object ? e.string("id") : nullptr;
+        const auto effect = name ? gameplay::effects::id(with_namespace(*name)) : std::nullopt;
+        if (!effect) return {};
+        const auto* duration = e.find("duration");
+        w.varint(*effect)
+            .varint(duration && duration->kind() == Json::Kind::number ? static_cast<std::int32_t>(duration->as_number()) : 160);
+    }
+    const auto bytes = w.take();
+    return std::vector<std::byte>(bytes.begin(), bytes.end());
+}
 
 RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                   const std::vector<RegistryEntries>& registries) {
