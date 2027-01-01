@@ -672,24 +672,26 @@ void DataPacks::stand_in(const std::string& kind, const std::string& id, std::st
     external_ids_[kind].insert(id);
 }
 
-bool readable_pack(const fs::path& path, const contracts::VersionBundle& bundle) {
+std::optional<std::string> readable_pack(const fs::path& path, const contracts::VersionBundle& bundle) {
     std::error_code ec;
     std::string text, note;
     if (fs::is_directory(path, ec)) {
         const auto meta = read_file(path / "pack.mcmeta", 1u << 20);
-        if (!meta) return false;
+        if (!meta) return {};
         text = text_of(*meta);
     } else {
         const auto bytes = read_file(path);
-        if (!bytes) return false;
+        if (!bytes) return {};
         const auto zip = ZipArchive::open(*bytes);
         const auto* meta = zip ? zip->find("pack.mcmeta") : nullptr;
         const auto content = meta ? std::optional(zip->read(*meta, 1u << 20)) : std::nullopt;
-        if (!content || !*content) return false;
+        if (!content || !*content) return {};
         text = text_of(**content);
     }
     PackFilter filter;
-    return check_meta(text, bundle, path.string(), filter, {}, nullptr, &note).has_value();
+    std::string description;
+    if (!check_meta(text, bundle, path.string(), filter, {}, &description, &note)) return {};
+    return description;
 }
 
 std::vector<std::string_view> split_experiments(std::string_view selection) {

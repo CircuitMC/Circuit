@@ -3,6 +3,11 @@
 #include "server_data.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/storage/filesystem.hpp>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace circuit::server {
 
@@ -12,16 +17,43 @@ using PackList = std::vector<std::string>;
 [[nodiscard]] PackList pack_names(const data::PackOptions&);
 [[nodiscard]] std::expected<data::PackOptions, std::string> select_packs(const data::PackOptions&, const PackList&);
 
-// A reload leaves out the packs whose pack.mcmeta cannot be read.
+// The configured packs followed by those in the folder of the world, by
+// name. One that is configured under the same name hides the other.
+[[nodiscard]] data::PackOptions find_packs(const contracts::VersionBundle&, const data::PackOptions&);
+// The names and descriptions of the same packs, for the clients. An archive
+// is read again only when it changes.
+class PackFolder {
+public:
+    using Entry = std::pair<std::string, std::string>;
+    PackFolder(const contracts::VersionBundle& bundle, data::PackOptions options) : bundle_(bundle), options_(std::move(options)) {}
+    [[nodiscard]] std::vector<Entry> list();
+
+private:
+    struct Seen {
+        std::filesystem::file_time_type time;
+        std::uintmax_t size;
+        std::optional<std::string> description;
+    };
+    const contracts::VersionBundle& bundle_;
+    data::PackOptions options_;
+    std::map<std::filesystem::path, Seen> seen_;
+};
+
+// A reload leaves out the packs that are gone and those whose pack.mcmeta
+// cannot be read.
 [[nodiscard]] std::expected<data::PackOptions, std::string> select_readable(const contracts::VersionBundle&, const data::PackOptions&,
                                                                             const PackList&);
 
 // The existing checkpoint fingerprint selects the matching list. An
 // interrupted reload can leave an unused list, never a new active pointer.
 [[nodiscard]] storage::Status save_pack_list(storage::Filesystem&, const storage::Path&, const std::string& fingerprint,
-                                              const PackList&);
-[[nodiscard]] data::PackOptions restore_pack_list(const storage::Filesystem&, const storage::Path&,
-                                                   const std::string& fingerprint, const data::PackOptions&);
+                                              const PackList&, const PackList& disabled = {});
+struct SavedPacks {
+    data::PackOptions options;
+    PackList disabled{}; // packs that a player turned off. Others that appear are enabled
+};
+[[nodiscard]] SavedPacks restore_pack_list(const contracts::VersionBundle&, const storage::Filesystem&, const storage::Path&,
+                                            const std::string& fingerprint, const data::PackOptions&);
 
 // The numbers of entries that packs add to registries, such as their own
 // enchantments, in a file that only grows. Saved items refer to them.
@@ -32,9 +64,10 @@ using PackList = std::vector<std::string>;
 // What item components may refer to without any entry of a pack.
 [[nodiscard]] protocol::ComponentContext game_components(const contracts::VersionBundle&, const ServerData&);
 
+// While a world starts, packs can also add entries to registries.
 [[nodiscard]] std::expected<std::shared_ptr<const ServerData>, std::string>
 reload_data(const contracts::VersionBundle&, const data::PackOptions&, const ServerData& active,
-            const data::DataPacks::TagReads& generator_tags = {});
+            const data::DataPacks::TagReads& generator_tags = {}, bool starting = false);
 
 // Bind rule ordinals through recipe names before changing the data of a
 // live world. Leave all other state in the dump, including command storage.

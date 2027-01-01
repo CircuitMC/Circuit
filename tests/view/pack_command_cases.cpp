@@ -153,7 +153,11 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         bool hold = true;
         Server* running{};
         Server host(version, data, {}, false, [&](view::Sessions::Config& config) {
-            config.pack_catalogue = server::pack_names(files.options);
+            config.find_packs = [&files] {
+                std::vector<std::pair<std::string, std::string>> found;
+                for (auto& name : server::pack_names(files.options)) found.emplace_back(std::move(name), "x");
+                return found;
+            };
             const auto apply = [&](const server::PackList& names, const view::Sessions::PreparePacks& prepare) -> storage::Status {
                 const auto selection = server::select_packs(files.options, names);
                 require(selection.has_value(), "valid pack name");

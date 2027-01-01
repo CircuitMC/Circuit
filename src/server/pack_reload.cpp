@@ -4,6 +4,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
 #include <format>
+#include <iostream>
 #include <ranges>
 #include <stdexcept>
 
@@ -23,12 +24,13 @@ storage::Path list_path(const storage::Path& root, const std::string& fingerprin
 
 // Startup deliberately tolerates files outside the implemented subset.
 // Do not silently replace working definitions with a partial compilation.
-storage::Status check(const contracts::VersionBundle& bundle, const ServerData& active, const ServerData& next) {
+storage::Status check(const contracts::VersionBundle& bundle, const ServerData& active, const ServerData& next, bool starting) {
     if (!next.game || !next.packs || !next.recipe_book || !active.packs || !active.game || !active.recipe_book)
         return std::unexpected("Reload requires data packs.");
-    if (!std::ranges::equal(active.registries, next.registries, [](const auto& a, const auto& b) {
-            return a.registry == b.registry && a.entries == b.entries;
-        })) return std::unexpected("The synchronized registries changed.");
+    if (!std::ranges::equal(active.registries, next.registries, [&](const auto& a, const auto& b) {
+            return a.registry == b.registry && (starting ? std::ranges::mismatch(a.entries, b.entries).in1 == a.entries.end()
+                                                         : a.entries == b.entries);
+        })) return std::unexpected("The synchronized registries changed. New entries need a start of the server.");
     const auto& packs = *next.packs;
     // DataPacks already distinguishes malformed fixed-registry tags
     // (skipped with a note) from invalid data-driven tags (fatal).
@@ -106,25 +108,83 @@ std::expected<data::PackOptions, std::string> select_packs(const data::PackOptio
     return result;
 }
 
+namespace {
+bool archive(const storage::Path& path) { return path.extension() == ".zip"; }
+
+std::vector<storage::Path> entries_of(const data::PackOptions& options) {
+    std::vector<storage::Path> found;
+    std::error_code error;
+    if (!options.folder.empty())
+        for (std::filesystem::directory_iterator at(options.folder, error), end; !error && at != end; at.increment(error)) {
+            const auto name = at->path().filename().string();
+            if (at->is_symlink(error) || name.find_first_of("\n\r") != name.npos) continue;
+            if (at->is_directory(error) || (archive(at->path()) && at->is_regular_file(error))) found.push_back(at->path());
+        }
+    std::ranges::sort(found);
+    std::erase_if(found, [&](const auto& path) {
+        return std::ranges::contains(options.packs, path.filename(), [](const auto& pack) { return pack.filename(); });
+    });
+    return found;
+}
+} // namespace
+
+data::PackOptions find_packs(const contracts::VersionBundle& bundle, const data::PackOptions& options) {
+    auto result = options;
+    for (auto& path : entries_of(options))
+        if (data::readable_pack(path, bundle)) result.packs.push_back(std::move(path));
+    return result;
+}
+
+std::vector<PackFolder::Entry> PackFolder::list() {
+    std::vector<Entry> out;
+    const auto add = [&](const storage::Path& path) {
+        std::error_code error;
+        std::optional<std::string> description;
+        if (!std::filesystem::is_regular_file(path, error)) description = data::readable_pack(path, bundle_);
+        else {
+            const auto time = std::filesystem::last_write_time(path, error);
+            const auto size = std::filesystem::file_size(path, error);
+            auto& seen = seen_[path];
+            if (error || seen.time != time || seen.size != size) seen = {time, size, data::readable_pack(path, bundle_)};
+            description = seen.description;
+        }
+        if (description) out.emplace_back("file/" + path.filename().string(), std::move(*description));
+    };
+    for (const auto& path : options_.packs) add(path);
+    for (const auto& path : entries_of(options_)) add(path);
+    return out;
+}
+
 std::expected<data::PackOptions, std::string> select_readable(const contracts::VersionBundle& bundle, const data::PackOptions& options,
                                                               const PackList& names) {
-    auto result = select_packs(options, names);
+    const auto all = find_packs(bundle, options);
+    auto there = names;
+    if (!options.folder.empty())
+        std::erase_if(there, [known = pack_names(all)](const auto& name) {
+            return name.starts_with("file/") && name.size() > 5 && name.find('/', 5) == name.npos && !std::ranges::contains(known, name);
+        });
+    auto result = select_packs(all, there);
     if (result) std::erase_if(result->packs, [&](const auto& path) { return !data::readable_pack(path, bundle); });
     return result;
 }
 
 storage::Status save_pack_list(storage::Filesystem& fs, const storage::Path& root, const std::string& fingerprint,
-                               const PackList& names) {
+                               const PackList& names, const PackList& disabled) {
     if (!valid_fingerprint(fingerprint)) return std::unexpected("Missing data fingerprint.");
     std::string text;
     for (const auto& name : names) text += name + "\n";
+    const auto enabled = text.size();
+    for (const auto& name : disabled) text += "-" + name + "\n";
     if (text.size() > list_limit) return std::unexpected("Too many data pack names.");
     const auto path = list_path(root, fingerprint);
     const auto bytes = std::as_bytes(std::span{text});
     if (fs.exists(path)) {
         auto saved = fs.read_file(path);
-        if (!saved || !std::ranges::equal(bytes, *saved)) return std::unexpected("Conflicting saved pack list.");
-        return {};
+        if (saved && std::ranges::equal(bytes, *saved)) return {};
+        // The same data has the same enabled packs. Others can change.
+        const auto known = saved ? std::string_view(reinterpret_cast<const char*>(saved->data()), saved->size()) : std::string_view{};
+        if (!saved || known.substr(0, enabled) != std::string_view(text).substr(0, enabled) ||
+            (known.size() > enabled && known[enabled] != '-')) return std::unexpected("Conflicting saved pack list.");
     }
     auto temp = path;
     temp += ".tmp";
@@ -133,24 +193,32 @@ storage::Status save_pack_list(storage::Filesystem& fs, const storage::Path& roo
     return fs.sync_directory(root);
 }
 
-data::PackOptions restore_pack_list(const storage::Filesystem& fs, const storage::Path& root,
-                                     const std::string& fingerprint, const data::PackOptions& options) {
-    if (!valid_fingerprint(fingerprint)) return options;
+SavedPacks restore_pack_list(const contracts::VersionBundle& bundle, const storage::Filesystem& fs, const storage::Path& root,
+                              const std::string& fingerprint, const data::PackOptions& options) {
+    if (!valid_fingerprint(fingerprint)) return {options};
     const auto path = list_path(root, fingerprint);
-    if (!fs.exists(path)) return options;
+    if (!fs.exists(path)) return {options};
     const auto bytes = fs.read_file(path);
     if (!bytes || bytes->size() > list_limit) throw std::runtime_error("Unreadable saved pack list");
     std::string_view text(reinterpret_cast<const char*>(bytes->data()), bytes->size());
-    PackList names;
+    PackList names, disabled;
     while (!text.empty()) {
         const auto end = text.find('\n');
         if (end == text.npos) throw std::runtime_error("Invalid saved pack list");
-        names.emplace_back(text.substr(0, end));
+        if (text.starts_with('-')) disabled.emplace_back(text.substr(1, end - 1));
+        else names.emplace_back(text.substr(0, end));
         text.remove_prefix(end + 1);
     }
-    auto selected = select_packs(options, names);
+    const auto all = find_packs(bundle, options);
+    if (!options.folder.empty())
+        std::erase_if(names, [known = pack_names(all)](const auto& name) {
+            const bool gone = !std::ranges::contains(known, name);
+            if (gone) std::cerr << "Missing data pack " << name << '\n';
+            return gone;
+        });
+    auto selected = select_packs(all, names);
     if (!selected) throw std::runtime_error(selected.error());
-    return std::move(*selected);
+    return {std::move(*selected), std::move(disabled)};
 }
 
 namespace {
@@ -228,7 +296,7 @@ std::vector<std::string> restore_numbered(const storage::Filesystem& fs, const s
 
 std::expected<std::shared_ptr<const ServerData>, std::string>
 reload_data(const contracts::VersionBundle& bundle, const data::PackOptions& options, const ServerData& active,
-            const data::DataPacks::TagReads& generator_tags) {
+            const data::DataPacks::TagReads& generator_tags, bool starting) {
     try {
         const auto experiment = active.experiment();
         auto next = experiment.empty() ? load_server_data(bundle, options) : load_experimental_server_data(bundle, options, experiment);
@@ -236,7 +304,7 @@ reload_data(const contracts::VersionBundle& bundle, const data::PackOptions& opt
         if (active.packs && next->packs)
             if (const auto changed = active.packs->changed_generator_input(*next->packs, generator_tags))
                 return std::unexpected("World generation is fixed while the world is open. Changed " + *changed + ".");
-        if (auto ok = check(bundle, active, *next); !ok) return std::unexpected(ok.error());
+        if (auto ok = check(bundle, active, *next, starting); !ok) return std::unexpected(ok.error());
         return std::make_shared<const ServerData>(std::move(*next));
     } catch (const std::exception& e) {
         return std::unexpected(e.what());

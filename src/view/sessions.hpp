@@ -134,7 +134,9 @@ public:
         // here, once per kind, and the affected clients get the current
         // state. Without it the mismatch is thrown, as tests need it.
         std::function<void(std::string_view)> presentation_fault{};
-        std::vector<std::string> pack_catalogue{};
+        // Names and descriptions of the packs there are now, active or not.
+        std::function<std::vector<std::pair<std::string, std::string>>()> find_packs{};
+        std::vector<std::string> disabled_packs{}; // turned off by a player
         std::function<std::future<ApplyPacks>(const std::vector<std::string>&)> reload{};
     };
 
@@ -331,6 +333,9 @@ private:
     std::optional<PackRequest> pack_request_{};
     bool packs_changed_{};
     std::map<std::string, std::string> pack_descriptions_{};
+    std::vector<std::string> pack_catalogue_{};
+    bool packs_scanned_{};
+    void scan_packs();
     struct PackAnswer;
     PackAnswer plan_pack(std::string_view text, std::size_t at);
     void request_packs(net::ConnId, std::vector<std::string>, net::Outbox&);

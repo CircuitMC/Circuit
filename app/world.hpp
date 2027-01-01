@@ -40,9 +40,11 @@ public:
     // operation once, on this owner between published ticks.
     using PreparePacks = std::function<storage::Status(std::shared_ptr<const server::ServerData>)>;
     using ApplyPacks = std::function<storage::Status(std::uint64_t, const PreparePacks&)>;
-    [[nodiscard]] std::future<ApplyPacks> prepare_reload(const std::vector<std::string>& selection);
+    [[nodiscard]] std::future<ApplyPacks> prepare_reload(const std::vector<std::string>& selection, bool starting = false);
     [[nodiscard]] storage::Status reload(const std::vector<std::string>& selection, std::uint64_t next_ticket,
                                           const PreparePacks& prepare = {});
+    // Packs of the world's folder that a player turned off.
+    [[nodiscard]] const std::vector<std::string>& disabled_packs() const noexcept { return disabled_packs_; }
     // Like the constructor. If the state of the current checkpoint is
     // refused, it opens the last good generation and replays the log.
     [[nodiscard]] static World open(const Config& config, Open mode, const server::ServerData* data = nullptr);
@@ -176,7 +178,8 @@ private:
     void recover_selection(const std::string& fingerprint);
     storage::Status install_packs(Config settings, std::shared_ptr<const server::ServerData> next,
                                   std::shared_ptr<const Generators> shared, std::uint64_t next_ticket,
-                                  const PreparePacks& prepare);
+                                  const PreparePacks& prepare, bool starting = false);
+    void adopt_packs();
     // During a start the world that was read back takes the place of the one
     // in memory. Set and read only while no check runs.
     struct Handover {
@@ -209,6 +212,7 @@ private:
     std::optional<storage::FlatColumns> column_template() const;
 
     Config config_;
+    std::vector<std::string> disabled_packs_{};
     const Config launch_; // as given: a restart starts from the same
     const contracts::VersionBundle& bundle_;
     std::shared_ptr<const server::ServerData> loaded_;

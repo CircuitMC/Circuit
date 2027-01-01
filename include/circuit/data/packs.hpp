@@ -29,8 +29,8 @@ struct BuiltinStructures;
 // (without "minecraft:"). Biomes and dialogs have rules of their own.
 [[nodiscard]] std::span<const std::string_view> pack_registries(std::int32_t protocol) noexcept;
 
-// Whether a directory or archive has a pack.mcmeta that describes a pack.
-[[nodiscard]] bool readable_pack(const std::filesystem::path&, const contracts::VersionBundle&);
+// The description of a directory or archive whose pack.mcmeta describes a pack.
+[[nodiscard]] std::optional<std::string> readable_pack(const std::filesystem::path&, const contracts::VersionBundle&);
 
 // The built-in experiments, in the order of the jar's own pack list.
 inline constexpr std::string_view experiment_names[]{"minecart_improvements", "redstone_experiments", "trade_rebalance"};
@@ -62,6 +62,8 @@ struct PackOptions {
     // in that order. They keep their numbers, and one that no pack defines any
     // more keeps its place, as saved items may still name it.
     std::vector<std::string> numbered{};
+    // A world's own folder. What lies in it is found again on each reload.
+    std::filesystem::path folder{};
 };
 
 struct PackInfo {

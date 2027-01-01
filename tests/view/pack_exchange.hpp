@@ -66,7 +66,8 @@ struct PackExchange {
     // Read synchronously in this test. Publish at the server's normal
     // between-ticks boundary, including re-binding the players and #load.
     void configure(view::Sessions::Config& config) {
-        config.pack_catalogue = server::pack_names(options);
+        options.folder = root;
+        config.find_packs = [this] { return server::PackFolder(host->bundle, options).list(); };
         config.reload = [this](const server::PackList& names) {
             std::promise<view::Sessions::ApplyPacks> ready;
             ready.set_value([this, names](auto, const auto& prepare) -> storage::Status {

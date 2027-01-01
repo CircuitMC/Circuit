@@ -64,10 +64,23 @@ std::vector<std::string> Sessions::pack_list(bool enabled) const {
     const auto& stack = *config_.data->packs;
     const auto own = stack.has_vanilla() ? 1 + data::split_experiments(stack.builtin_experiment()).size() : 0;
     for (const auto& pack : stack.packs()) current.push_back((current.size() < own ? "" : "file/") + pack.name);
+    // An active pack whose files are gone is no longer listed.
+    if (packs_scanned_)
+        std::erase_if(current, [&](const auto& name) { return name.starts_with("file/") && !std::ranges::contains(pack_catalogue_, name); });
     if (enabled) return current;
-    auto available = config_.pack_catalogue;
+    auto available = pack_catalogue_;
     std::erase_if(available, [&](const auto& name) { return std::ranges::contains(current, name); });
     return available;
+}
+
+void Sessions::scan_packs() {
+    packs_scanned_ = true;
+    if (!config_.find_packs) return;
+    pack_catalogue_.clear();
+    for (auto& [name, description] : config_.find_packs()) {
+        pack_catalogue_.push_back(name);
+        pack_descriptions_[name] = std::move(description);
+    }
 }
 
 std::optional<Tag> Sessions::pack_enchantment(const std::string& name) const {
@@ -88,11 +101,15 @@ std::optional<Tag> Sessions::pack_enchantment(const std::string& name) const {
 
 Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) {
     PackAnswer answer;
+    // A choice is made among the packs of the last look at the folder.
+    server::CommandReader in(text, at);
+    const bool reload = in.token() == "reload";
+    for (const auto& pack : config_.data->packs->packs())
+        pack_descriptions_["file/" + pack.name] = pack.description;
+    if (!packs_scanned_ || reload || text.substr(at).starts_with("datapack list")) scan_packs();
     auto current = pack_list(true);
     const auto available = pack_list(false);
     const bool modern = bundle_.protocol == 772;
-    for (const auto& pack : config_.data->packs->packs())
-        pack_descriptions_["file/" + pack.name] = pack.description;
     const auto display = [&](const auto& name, bool enabled = true) {
         return label(name, pack_descriptions_[name], enabled, modern);
     };
@@ -119,10 +136,10 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
         }
         return typed_arguments(key + "success", {Tag::int_(count), std::move(joined)}, modern);
     };
-    server::CommandReader in(text, at);
-    const bool reload = in.token() == "reload";
     if (reload) {
         in.finish();
+        for (const auto& name : available)
+            if (!std::ranges::contains(config_.disabled_packs, name)) current.push_back(name);
         if (in.ok()) answer.replies.push_back(translated("commands.reload.success"));
     } else {
         in.need();
@@ -310,6 +327,8 @@ void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
     }
     if (!draft) throw std::logic_error("data packs committed without client preparation");
     config_.data = std::move(draft->config_.data);
+    scan_packs();
+    config_.disabled_packs = pack_list(false);
     config_.tool_seed = draft->config_.tool_seed;
     config_.permission_trees = std::move(draft->config_.permission_trees);
     config_.permission_help = std::move(draft->config_.permission_help);

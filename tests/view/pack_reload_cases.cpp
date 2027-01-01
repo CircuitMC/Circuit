@@ -246,6 +246,85 @@ CIRCUIT_TEST("unsupported pack functions and conditions fail reload with a Circu
     }
 }
 
+CIRCUIT_TEST("packs in the folder of a world join it at a start and keep the choice of a player") {
+    using app::World;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        auto config = files.config(version);
+        config.packs.packs = {files.root / "base"};
+        config.packs.folder = config.world / "datapacks";
+        const auto put = [&](const std::string& name, std::string_view text = "say a", bool described = true) {
+            if (described) files.write("world/datapacks/" + name + "/pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})");
+            files.write("world/datapacks/" + name + "/data/t/function/" + name + ".mcfunction", text);
+        };
+        const auto names = [](const World& world) {
+            std::string out;
+            for (const auto& pack : world.loaded_data()->packs->packs()) out += pack.name + " ";
+            return out;
+        };
+        const auto stop = [](World& world) {
+            world.advance();
+            world.save(world.next_ticket(), World::SavePoint::shutdown);
+        };
+        put("mmm");
+        put("bare", "say a", false);
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "base mmm ", "a new world takes what its folder holds: " + names(world));
+            stop(world);
+        }
+        put("zzz");
+        put("aaa");
+        put("odd", "perf start"); // Circuit cannot run it
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "base mmm aaa zzz ", "new packs follow the others by name, but for one that Circuit cannot use: " + names(world));
+            stop(world);
+        }
+        fs::remove_all(config.packs.folder / "odd");
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "base mmm aaa zzz ", "the same packs again: " + names(world));
+            stop(world);
+            put("kkk");
+            world.reload({"file/mmm", "file/base", "file/zzz"}, world.next_ticket()).value();
+            require(names(world) == "mmm base zzz " && world.disabled_packs() == std::vector<std::string>{"file/aaa", "file/kkk"},
+                    "a choice turns off all that it leaves out: " + names(world));
+            stop(world);
+        }
+        put("new");
+        fs::remove_all(config.packs.folder / "zzz");
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "mmm base new " && world.disabled_packs() == std::vector<std::string>{"file/aaa", "file/kkk"},
+                    "the order and the choice last, and a pack that is gone stops nothing: " + names(world));
+            // A player asks for one that has just gone.
+            world.advance();
+            world.reload({"file/mmm", "file/base", "file/gone"}, world.next_ticket()).value();
+            require(names(world) == "mmm base " && !world.reload({"file/../base"}, world.next_ticket()), names(world));
+        }
+    }
+}
+
+CIRCUIT_TEST("the packs that clients can choose follow the folder") {
+    const Packs files;
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    server::PackFolder folder(bundle, {{}, {files.root / "base"}, {}, {}, files.root / "world"});
+    using Entries = std::vector<server::PackFolder::Entry>;
+    require(folder.list() == Entries{{"file/base", "x"}}, "no folder");
+    files.write("world/b/pack.mcmeta", R"({"pack":{"pack_format":81,"description":"B"}})");
+    files.write("world/a/pack.mcmeta", R"({"pack":{"pack_format":4,"description":"A"}})");
+    files.write("world/base/pack.mcmeta", R"({"pack":{"pack_format":81,"description":"hidden"}})");
+    files.write("world/torn/pack.mcmeta", "{");
+    files.write("world/notes/readme.txt", "x");
+    files.write("world/fake.zip", "x");
+    files.write("world/plain.txt", "x");
+    fs::create_directory_symlink(files.root / "more", files.root / "world/link");
+    require(folder.list() == Entries{{"file/base", "x"}, {"file/a", "A"}, {"file/b", "B"}}, "readable packs by name");
+    fs::remove_all(files.root / "world/a");
+    require(folder.list() == Entries{{"file/base", "x"}, {"file/b", "B"}}, "a pack that is gone");
+}
+
 CIRCUIT_TEST("pack reload finishes a later save under the old packs before preparing clients") {
     using app::World;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

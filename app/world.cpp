@@ -89,7 +89,7 @@ bool interrupted_creation(const fs::path& root) {
             if (!std::ranges::all_of(holder, [](char c) { return (c >= '0' && c <= '9') || c == '\n' || !c; })) return false;
             continue;
         }
-        if (name == "manifest.tmp") continue;
+        if (name == "manifest.tmp" || (name == "datapacks" && !entry.is_symlink() && entry.is_directory())) continue;
         if (name == std::format("wal-{}.log", first)) {
             if (entry.file_size() > 16) return false;
             continue;
@@ -110,8 +110,8 @@ void check_directory(const fs::path& root, bool creating) {
     if (creating) throw std::invalid_argument("import requires an empty or missing destination");
     for (const auto& entry : fs::directory_iterator(root)) {
         const auto name = entry.path().filename();
-        // Structure files, see World::keep_templates.
-        if (name == "generated" && !entry.is_symlink() && entry.is_directory()) continue;
+        // Structure files, see World::keep_templates, and packs, see World::adopt_packs.
+        if ((name == "generated" || name == "datapacks") && !entry.is_symlink() && entry.is_directory()) continue;
         if (name == "level.dat" || name == "level.dat_old" || name == "region" || entry.is_symlink() ||
             !entry.is_regular_file() || entry.hard_link_count() != 1)
             throw std::invalid_argument("unsafe world entry: " + entry.path().string());
@@ -615,7 +615,9 @@ void World::recover_selection(const std::string& fingerprint) {
     generator_tags_.clear();
     data_ = nullptr;
     loaded_.reset();
-    config_.packs = server::restore_pack_list(fs_, config_.world, fingerprint, launch_.packs);
+    auto saved = server::restore_pack_list(bundle_, fs_, config_.world, fingerprint, launch_.packs);
+    config_.packs = std::move(saved.options);
+    disabled_packs_ = std::move(saved.disabled);
 }
 
 std::shared_ptr<const World::Generators> World::generators() const {
@@ -941,6 +943,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
         }
     } else {
         creating_ = directory_ != nullptr;
+        config_.packs = server::find_packs(bundle_, config_.packs);
         config_.apply_survival_defaults();
         if (config_.host_rules.hardcore) config_.difficulty = max_difficulty;
         density_preset_.swap(config_.density_preset);
@@ -993,6 +996,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
         }
         engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
     }
+    if (saved && mode != Open::existing) adopt_packs();
     shared_home_ = engine_->globals().world_spawn;
     prepared_ = mode != Open::existing;
     if (mode == Open::play) start();
@@ -1614,8 +1618,8 @@ void World::start() {
     prepared_ = false;
     const auto handover = std::make_shared<Handover>();
     if (directory_ && data_) require(server::save_numbered(fs_, config_.world, server::numbered_entries(bundle_, *data_)));
-    if (directory_ && config_.packs.packs != launch_.packs.packs)
-        require(server::save_pack_list(fs_, config_.world, data_->fingerprint(), server::pack_names(config_.packs)));
+    if (directory_ && data_ && (config_.packs.packs != launch_.packs.packs || !disabled_packs_.empty()))
+        require(server::save_pack_list(fs_, config_.world, data_->fingerprint(), server::pack_names(config_.packs), disabled_packs_));
     if (directory_) {
         auto settings = launch_;
         settings.packs = config_.packs;
@@ -1716,11 +1720,32 @@ void World::request_save(std::uint64_t next_ticket, ForcedSaves selection) {
     changed_columns_ = false;
 }
 
-std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& selection) {
+// Packs that were put into the folder since the last run join the others, as
+// on the official servers. The world goes on without one it cannot use.
+void World::adopt_packs() {
+    if (launch_.packs.folder.empty() || !data_ || !data_->packs) return;
+    auto names = server::pack_names(config_.packs);
+    auto found = server::pack_names(server::find_packs(bundle_, launch_.packs));
+    std::erase_if(found, [&](const auto& name) { return std::ranges::contains(names, name) || std::ranges::contains(disabled_packs_, name); });
+    if (found.empty()) return;
+    const auto add = [&](std::span<const std::string> more) {
+        auto wanted = names;
+        wanted.insert(wanted.end(), more.begin(), more.end());
+        auto result = prepare_reload(wanted, true).get()(ticket_, {});
+        if (result) names = std::move(wanted);
+        return result;
+    };
+    if (add(found)) return;
+    for (const auto& name : found)
+        if (const auto result = add({&name, 1}); !result)
+            std::cerr << "The new data pack " << name << " stays disabled. " << result.error() << '\n';
+}
+
+std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& selection, bool starting) {
     // Capture only immutable input. The worker never reads the live world,
     // the command queue or a client. Its result runs on the owner.
     return std::async(std::launch::async,
-        [this, &bundle = bundle_, active = data_, keep = loaded_, settings = launch_, selection,
+        [this, &bundle = bundle_, active = data_, keep = loaded_, settings = launch_, selection, starting,
          tags = generator_tags_, sources = generators()]() mutable -> ApplyPacks {
             const auto failed = [](std::string reason) -> ApplyPacks {
                 return [reason = std::move(reason)](auto, const auto&) -> storage::Status { return std::unexpected(reason); };
@@ -1731,7 +1756,7 @@ std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& sel
             if (!packs) return failed(packs.error());
             settings.packs = std::move(*packs);
             settings.packs.numbered = server::numbered_entries(bundle, *active);
-            auto result = server::reload_data(bundle, settings.packs, *active, tags);
+            auto result = server::reload_data(bundle, settings.packs, *active, tags, starting);
             if (!result) return failed(result.error());
             auto next = std::move(*result);
             // Identical inputs and no load functions need no new history.
@@ -1755,10 +1780,10 @@ std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& sel
                 }
                 sources = std::move(changed);
             }
-            return [this, active, keep, settings = std::move(settings), next = std::move(next),
+            return [this, active, keep, starting, settings = std::move(settings), next = std::move(next),
                     sources = std::move(sources)](std::uint64_t ticket, const PreparePacks& prepare) mutable -> storage::Status {
                 if (active != data_ || !next) return std::unexpected("The active packs changed during reload.");
-                return install_packs(std::move(settings), std::move(next), std::move(sources), ticket, prepare);
+                return install_packs(std::move(settings), std::move(next), std::move(sources), ticket, prepare, starting);
             };
         });
 }
@@ -1769,16 +1794,29 @@ storage::Status World::reload(const server::PackList& selection, std::uint64_t n
 
 storage::Status World::install_packs(Config settings, std::shared_ptr<const server::ServerData> next,
                                      std::shared_ptr<const Generators> shared, std::uint64_t next_ticket,
-                                     const PreparePacks& prepare) {
-    if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
+                                     const PreparePacks& prepare, bool starting) {
+    if (starting) {
+        if (prepared_ || writer_ || lifecycle_ != runtime::ChunkLifecycle::live)
+            return std::unexpected("The saved world needs one start with its own data packs.");
+    } else if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
         return std::unexpected("Data packs can only change between completed ticks.");
-    if (directory_ && !writer_) return std::unexpected("World opened for reading.");
+    if (directory_ && !writer_ && !starting) return std::unexpected("World opened for reading.");
     // A check can start another check of a newer save. Drain both under
     // the old packs before changing the checker. Even an unchanged reload
     // must see a save or log failure before preparing a client reply.
     finish_check();
     try {
-        if (next == loaded_) return prepare ? prepare(next) : storage::Status{};
+        // What is not chosen now waits for a player to enable it.
+        auto disabled = server::pack_names(server::find_packs(bundle_, launch_.packs));
+        std::erase_if(disabled, [chosen = server::pack_names(settings.packs)](const auto& name) { return std::ranges::contains(chosen, name); });
+        if (launch_.packs.folder.empty() || starting) disabled = disabled_packs_;
+        if (next == loaded_) {
+            if (directory_ && !starting && disabled != disabled_packs_)
+                if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs), disabled); !ok)
+                    return ok;
+            disabled_packs_ = std::move(disabled);
+            return prepare ? prepare(next) : storage::Status{};
+        }
         // Validate against the tick that actually finished, even if other
         // columns or scheduled calls arrived during compilation.
         World candidate(Probe{}, settings, *next);
@@ -1795,9 +1833,10 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
             bonus_chest_, structures_, revision_);
         candidate.restore(recovery, true);
         if (prepare) if (auto ok = prepare(next); !ok) return ok;
-        if (directory_ && settings.packs.packs != launch_.packs.packs)
-            if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs)); !ok)
+        if (directory_ && !starting && (settings.packs.packs != launch_.packs.packs || !disabled.empty()))
+            if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs), disabled); !ok)
                 return ok;
+        disabled_packs_ = std::move(disabled);
 
         engine_ = std::move(candidate.engine_);
         programs_ = std::move(candidate.programs_);
@@ -1812,7 +1851,7 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
     // replay new inputs against the old data, even for a change at tick zero.
     // As with save(), a storage error from publication is fatal to this owner.
     config_.packs = settings.packs;
-    if (directory_) {
+    if (directory_ && !starting) {
         directory_->check_generations(generation_check(settings, *data_, loaded_, generators(), {}));
         save(next_ticket);
         if (!directory_->settle_fallback()) throw std::runtime_error("Cannot reopen the data pack checkpoint");

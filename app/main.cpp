@@ -142,6 +142,7 @@ int run(int argc, char** argv) {
         if (command != "--serve") throw std::invalid_argument("--bonus-chest requires --serve");
         config.bonus_chest = true;
     }
+    if (!config.world.empty()) config.packs.folder = config.world / "datapacks";
     const auto& bundle = config.bundle();
     if (!anvil.empty() && !bundle.save_conversion) throw std::invalid_argument("Anvil conversion unavailable for the selected version");
     if (command == "--data-report") {

@@ -184,7 +184,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     };
     options.template_file = [&world](std::string_view name) { return world.template_file(name); };
     if (reloadable) {
-        options.pack_catalogue = server::pack_names(config.packs);
+        options.find_packs = [folder = std::make_shared<server::PackFolder>(bundle, config.packs)] { return folder->list(); };
+        options.disabled_packs = world.disabled_packs();
         options.reload = [&world](const auto& names) { return world.prepare_reload(names); };
     }
     Sessions sessions(bundle, std::move(options), world.commands());
