@@ -132,11 +132,10 @@ const stages = {
     // Lava lakes are too rare to wait for; the water, the obsidian and the digging are the player's.
     // Poured water runs to the nearest hole within four blocks: keep the two pools apart.
     const p = hero.feet
-    await hero.help('a pool of lava and one of water', `fill ${p.x + 2} ${p.y - 1} ${p.z - 2} ${p.x + 6} ${p.y + 5} ${p.z + 3} air`,
-      `fill ${p.x + 2} ${p.y - 3} ${p.z - 2} ${p.x + 6} ${p.y - 1} ${p.z + 3} stone`,
+    await hero.help('a pool of lava and one of water', `fill ${p.x - 9} ${p.y} ${p.z - 7} ${p.x + 11} ${p.y + 5} ${p.z + 8} air`,
+      `fill ${p.x - 9} ${p.y - 3} ${p.z - 7} ${p.x + 11} ${p.y - 1} ${p.z + 8} stone`,
       `fill ${p.x + 3} ${p.y - 1} ${p.z - 1} ${p.x + 5} ${p.y - 1} ${p.z + 2} lava`,
-      `fill ${p.x - 7} ${p.y} ${p.z - 2} ${p.x + 1} ${p.y + 4} ${p.z + 3} air`, `fill ${p.x - 7} ${p.y - 3} ${p.z - 2} ${p.x + 1} ${p.y - 1} ${p.z + 3} stone`,
-      `fill ${p.x - 6} ${p.y - 1} ${p.z} ${p.x - 5} ${p.y - 1} ${p.z + 1} water`, `setblock ${p.x} ${p.y - 1} ${p.z} stone`)
+      `fill ${p.x - 6} ${p.y - 1} ${p.z} ${p.x - 5} ${p.y - 1} ${p.z + 1} water`)
     await sleep(1500)
     const pour = async (kind, cell) => {
       for (let n = 0; n < 4 && hero.count(kind); n++) {
