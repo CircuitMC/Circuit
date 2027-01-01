@@ -236,7 +236,7 @@ CIRCUIT_TEST("scoreboard, team, trigger and bossbar reply in the official words"
 CIRCUIT_TEST("debug, perf and version answer like the official servers") { both("profile"); }
 CIRCUIT_TEST("command blocks keep the official output") { both("output"); }
 CIRCUIT_TEST("entity tags survive death, travel and conversion like the official servers") { both("life", false, "pack", 9); }
-CIRCUIT_TEST("random sequences belong to one dimension and restart like the official servers") { both("seq2"); }
+CIRCUIT_TEST("all dimensions share the random sequences and resets restart them like the official servers") { both("seq2"); }
 CIRCUIT_TEST("the schedule of an official level.dat reads and writes back unchanged") {
     for (const auto* version : {"1.21.4", "1.21.8"}) {
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/schedule-level-" + version + ".txt");

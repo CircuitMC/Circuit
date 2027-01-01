@@ -478,7 +478,7 @@
 = 1 1
 < {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 # reload with a waiting function
-> schedule function t:value 40t
+* schedule function t:value 40t
 = 1 1667
 < {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":1667L}]}
 > reload

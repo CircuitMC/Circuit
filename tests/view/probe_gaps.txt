@@ -86,11 +86,6 @@ column away after 300 ticks, run 2
 column away after 300 ticks, run 3
 column away after a gift, run 2
 
-[villages/offers-1.21.4]
-fletcher 5 plains
-mason 4 plains
-shepherd 2 plains
-
 # Rows without a packet of one player: broken frames, samples of the tick
 # and the end of the recording. net_tests sends the frames.
 [join/inputs]

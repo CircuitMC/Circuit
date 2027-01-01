@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The size of the first wave of a raid on each difficulty",
+  "families": ["V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 10,
+  "seed": 479,
+  "samples": 1,
+  "world": {"load": [-112, -112, 127, 127]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

@@ -5,6 +5,7 @@
     recording_fixture.py <recordings>/official/<version>/<topic>/<name>.jsonl > tests/fixtures/probes/<topic>/<name>-<version>.jsonl
     recording_fixture.py --talk <recordings>/official/<version>/commands/talk_<name>.jsonl > tests/fixtures/commands/<name>-<version>.txt
     recording_fixture.py --said <recordings>/official/<version>/commands/<name>.jsonl > tests/fixtures/commands/<name>-<version>.txt
+    recording_fixture.py --crowd <recordings>/official/<version>/creatures/crowding.jsonl > tests/fixtures/behavior/crowding-<version>.txt
     recording_fixture.py --gear <recordings>/official/<version>/creatures/gear_choice.jsonl > tests/fixtures/behavior/gear_choice-<version>.txt
     recording_fixture.py --packs topics/commands/talk_<name>.json <version> tests/fixtures/commands/<name>
 
@@ -99,7 +100,45 @@ def gear(path):
             print("has", held or "-", *takes)
 
 
+def crowd(path):
+    """Pairs and groups without own movement, 60 blocks higher than recorded."""
+    header, cases = rows(path)
+    print(f"# {header['probe']}, Java {header['version']}, revision {header['revision']}, official server;")
+    print("# tools/probe/recording_fixture.py --crowd writes this file.")
+    print("# body: name, kind, where it starts and its data. at: turn, place and velocity after it.")
+    for row in cases:
+        value = row["value"]
+        if "bodies" not in value or any(word in row["case"] for word in ("others", "slime", "water", "sleeper", "player")):
+            continue
+        turns = (1, 2, 3, 10) if row["case"].startswith("groups") else (2,)
+        print("case", row["case"])
+        for line in value["built"]:
+            words = line.removeprefix("?").split(" ")
+            for i in (2, 5) if words[0] == "fill" else (2,):
+                words[i] = str(int(words[i]) + 60)
+            print("set", *words)
+        # What pushes a body inside a shulker is not known. Carts have a rule of their own.
+        other = {name[1:] for name, (kind, *_) in value["bodies"].items()
+                 if kind == "minecart" or kind == "shulker" and row["case"] == "conditions"}
+        for name, (kind, data, x, y, z) in value["bodies"].items():
+            if name[1:] in other:
+                continue
+            if name not in value:   # a dying body has no frames
+                print("body", name, kind, x, y + 60, z, "{" + data + "}")
+                continue
+            at = {}
+            for turn in (0, *turns):
+                known = [frame for frame in value[name] if frame[0] <= turn]
+                at[turn] = [known[-1][1], known[-1][2] + 60, *known[-1][3:]]
+            print("body", name, kind, *at[0][:3], "{" + data + "}")
+            for turn in turns:
+                print("at", turn, *at[turn])
+
+
 def main():
+    if sys.argv[1] == "--crowd":
+        crowd(sys.argv[2])
+        return
     if sys.argv[1] == "--gear":
         gear(sys.argv[2])
         return

@@ -463,7 +463,7 @@ inline void replay(Server& server, const std::string& name) {
             // Start at that game time so the stored score can be checked
             // exactly, independently of the speed of the recording client.
             if (store && text.starts_with("schedule function ") && i < lines.size()) {
-                static const std::regex deadline(R"re(\{"":(\d+)\},\{"":(?:\[0, )?(\d+)\]?L\})re");
+                static const std::regex deadline(R"re(\{"":(\d+)\},\{"":\[0, (\d+)\]L\})re");
                 std::smatch fields;
                 if (std::regex_search(lines[i], fields, deadline)) {
                     const auto when = std::stoll(fields[2]) - std::stoll(fields[1]);

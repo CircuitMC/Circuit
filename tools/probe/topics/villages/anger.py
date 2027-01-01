@@ -47,7 +47,7 @@ def run(context):
         else:
             stage.setup("kill alice")
         result["away"] = history(server, 100)
-        stage.setup("tp alice 8.5 -60 7.5", "effect give alice resistance infinite 4 true")
+        stage.setup("tp alice 8.5 -60 7.5", "?effect give alice resistance infinite 4 true")
         result["back"] = history(server, 700)
         return result
 

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cow_navigation.hpp"
-#include "cow_contact.hpp"
 #include "entity_bearing.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/sky.hpp>
@@ -243,13 +242,7 @@ plan_cow_approach(const GroundView& terrain, const Cow& self, std::span<const Co
     auto next = walk_toward_cow(terrain, body, direction, input, follow, self.species);
     if (!next) return std::unexpected(next.error());
     CowApproach result{*next, choice->pairing, direction.route.end};
-    if (const auto* birth = std::get_if<Calving>(&result.pairing)) {
-        const auto pushed = birth_contact(birth->position, result.motion.position, result.motion.velocity, self.species);
-        if (!pushed) return std::unexpected(NavigationError::unsupported);
-        result.motion.waypoint.reset();
-        result.motion.velocity = pushed->parent;
-        result.calf_velocity = pushed->calf;
-    }
+    if (std::holds_alternative<Calving>(result.pairing)) result.motion.waypoint.reset();
     return result;
 }
 

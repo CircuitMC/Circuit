@@ -932,7 +932,7 @@ Versions 1–52 remain readable under the historical rules.
 - versions before 26 have no difficulty: the world is peaceful until the server sets the configured one at its start;
 - versions before 25 have no fall distances: every entity starts its count again;
 - versions before 24 have no random sequences: each loot table's starts when it is first used, with the default settings;
-- all dimensions draw from the sequences stored with the overworld. Earlier builds also stored loot sequences with the Nether and the End. Those are kept but no longer read, so such a table continues from the overworld's state or starts anew;
+- under the current rules all dimensions draw from the sequences stored with the overworld, and older rule sets keep a set for each dimension. Earlier builds also stored loot sequences with the Nether and the End. Those are kept but no longer read, so such a table continues from the overworld's state or starts anew;
 - versions before 23 have no minecart yaw (0, not flipped);
 - versions before 22 have no redstone torch turn-offs;
 - versions before 21 have no piston pushes: no entity was pushed in the tick;
@@ -1047,9 +1047,11 @@ Marker 307 selects the clock of the sounds creatures make by themselves: for eve
 
 Marker 316 selects the darkness of the sky as the last tick computed it: one byte from 0 to 11, before the zombie siege. A tick computes it before its functions and command blocks run. It is stored only when one of those changed the time, the weather or `doDaylightCycle` afterwards, so that the saved time no longer gives the same value. A world saved before the marker opens with the darkness of its saved time.
 
+Marker 328 selects the doors that villagers, piglins, piglin brutes and vindicators mean to close. Each of them stores a byte after its target of marker 306: zero for none, otherwise one more than the number of doors, at most two. Then follow the turns until it looks again, from 1 to 20, the cell it was on its way to and the lower halves of the doors. For a vindicator that cell is the door it is about to open. A column that is unloaded forgets them, as an official server does. A world saved before the marker opens with no door in mind.
+
 Marker 326 selects one boolean before the server rules, which must be true: an operator locked the difficulty. World operation 18 under replay tag 303 sets or clears it with one byte.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 321, 323, 307, 306, 301, 316, 299, 298, 297, 295, 294.
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 321, 323, 328, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 

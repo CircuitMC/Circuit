@@ -26,12 +26,6 @@
       "note": "Advancement identifiers"
     },
     {
-      "id": "poi_types",
-      "family": "V28",
-      "milestone": "C8",
-      "note": "Point-of-interest types"
-    },
-    {
       "id": "game_events",
       "family": "V14",
       "milestone": "C4",

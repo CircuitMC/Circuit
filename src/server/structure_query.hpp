@@ -21,4 +21,11 @@ private:
     std::size_t requests_{64};
 };
 
+// The types behind a name or a tag, as a set of gameplay::places. None for a
+// name or a tag that does not exist.
+std::optional<std::uint32_t> place_types(const data::DataPacks* packs, std::int32_t protocol, std::string_view id, bool tag);
+// The nearest point of interest within 256 blocks.
+std::expected<StructureSearch::Result, std::string> find_place(const CommandSource& source, contracts::DimensionId level,
+                                                               contracts::BlockPos origin, const std::string& name);
+
 } // namespace circuit::server
