@@ -148,6 +148,27 @@ CIRCUIT_TEST("only a player who cannot fly is wounded beyond the buffer, by dist
         }
 }
 
+CIRCUIT_TEST("a shrinking border reaches the same player after a mid-move restore") {
+    constexpr PlayerKey player{33, 77};
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"}) {
+        Yard yard(game, 100);
+        auto border = yard.strict->globals().border;
+        border.damage = 1;
+        border.move(20, 1000);
+        yard.step({WorldBorderChange{0, border}, SetGameRule{"naturalRegeneration", 0}, place({25, 63, 0}, blocks::stone()),
+                   PlayerPresence{player, {25.5, 64, .5}}, PlayerMode{player, 0}});
+        const auto saved = yard.step({WorldBorderChange{500}});
+        require(saved.border.size() == 60 && yard.strict->player(player)->avatar->living.health == 20,
+                "still inside at the halfway point");
+        // Continue the runtime and reopen the oracle. The final edge and
+        // wound are the recorded x=25.5 case above, without moving the player.
+        yard.oracle = circuit::oracle::oracle_engine_factory()(yard.bundle, 7, {}, &saved);
+        const auto end = yard.step({WorldBorderChange{500}});
+        require(!end.border.moving() && end.border.size() == 20 && yard.strict->player(player)->avatar->living.health == 10,
+                "ten damage beyond the five-block buffer");
+    }
+}
+
 CIRCUIT_TEST("a pit is too full with one body more than the rule allows") {
     // Pigs in one cell on both official servers: rule, bodies, wounded.
     struct Trial { int rule, count; bool wounded; };

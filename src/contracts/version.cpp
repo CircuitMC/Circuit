@@ -334,21 +334,21 @@ constexpr std::array reference_v4_mechanisms{
         "blocks as they stood at the end of the previous tick, read by rules in every phase (light_spread, sky_light, "
         "light_shapes, light_timing, mushrooms). Not covered: columns at the edge of the loaded area."},
     MechanismEntry{"game_rules", l0_exact, l2_declared_deviation, controlled_experiment,
-        "The version's game rules are world state, set by a logged command within the bounds both official "
-        "servers enforce (booleans 0 or 1, spawnChunkRadius 0-32, other integers unbounded); random ticks "
-        "read randomTickSpeed, water and lava waterSourceConversion and lavaSourceConversion (fluid_sources). /gamerule gave the official replies for 45 commands on both versions. Gaps: the "
-        "other rules are kept but change nothing; compared through a protocol client, not harness traces."},
+        "Game rules are logged world state. /gamerule gave the official replies for 45 commands on both "
+        "versions. Circuit caps randomTickSpeed at 250000 and maxCommandChainLength at 65536. "
+        "Under v15 spectatorsGenerateChunks has no effect on spectator tickets. See SIMULATION.md for "
+        "the effects of each rule."},
     MechanismEntry{"day_time", l0_exact, l2_declared_deviation, controlled_experiment,
         "The world's day time advances by one after each tick's commands while doDaylightCycle is on; a "
         "logged command sets it. 59 /time commands gave the official replies and set_time packets on both "
-        "versions. Gaps: nothing reads the time of day yet (daylight detectors, sleeping, mobs); compared "
-        "through a protocol client, not harness traces."},
+        "versions. Daylight detectors read the sky (daylight_cycle). Under v15 sleep can advance the day. "
+        "The command comparisons do not cover the timing of sleep updates to other players."},
     MechanismEntry{"weather", l1_region_equivalent, l2_declared_deviation, controlled_experiment,
         "Rain and thunder flags with their timers and the clear timer, advanced after the commands while "
         "doWeatherCycle is on, and levels following the flags by 0.01 a tick in single precision; /weather as "
         "a logged command. 16 /weather commands gave 1,348 identical replies and events on both versions. "
-        "Gaps: durations come from Circuit's own stream, not the level's random sequence; no lightning, snow, "
-        "ice or other effects of rain; compared through a protocol client, not harness traces."},
+        "Durations come from Circuit's own stream. The command comparisons do not cover random draws for "
+        "lightning or precipitation under v15."},
     MechanismEntry{"falling_block", l0_exact, l2_declared_deviation, harness_trace,
         "Sand, red sand, gravel, concrete powders and anvils fall two ticks after they are placed or a neighbor changes, "
         "when the block below can be replaced; the falling block moves like an item in the air and becomes its "

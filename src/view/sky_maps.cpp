@@ -48,7 +48,7 @@ void Sessions::calendar_command(const Player& p, const std::vector<std::string_v
         day_time_ = time->time;
         broadcast(wire_.set_time(engine.time(), *day_time_, daylight_.value_or(sky.daylight_cycle)), out);
     }
-    send(calendar_reply(*result, modern));
+    if (rule_set("sendCommandFeedback")) send(calendar_reply(*result, modern));
 }
 
 void Sessions::clock_sync(const runtime::Engine& engine, net::Outbox& out) {
