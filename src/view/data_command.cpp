@@ -936,7 +936,7 @@ std::optional<Tag> data_get_reply(const server::DataAnswer& answer, const runtim
         kind = std::ranges::find(inventory, answer.field) != std::end(inventory) ? Record::inventory : Record::avatar;
     }
     auto label = describe(answer.value, answer.path, answer.scale, std::move(subject), kind,
-                          kind != Record::storage && tables.protocol() == 772, answer.result);
+                          tables.protocol() == 772, answer.result);
     if (!label.find("translate")) return {};
     return label;
 }

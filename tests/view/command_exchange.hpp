@@ -236,6 +236,8 @@ struct Server {
               config.command_blocks = true;
               config.local_seed = 1;
               config.max_players = 20;
+              // This client sends no positions: it may hang over ground that a talk took away.
+              config.allow_flight = true;
               if (setup) setup(config);
               return config;
           }(), queue), wire(bundle.protocol) {
