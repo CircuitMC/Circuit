@@ -130,12 +130,13 @@ const stages = {
   async obsidian () {
     await surface()
     // Lava lakes are too rare to wait for; the water, the obsidian and the digging are the player's.
+    // Poured water runs to the nearest hole within four blocks: keep the two pools apart.
     const p = hero.feet
     await hero.help('a pool of lava and one of water', `fill ${p.x + 2} ${p.y - 1} ${p.z - 2} ${p.x + 6} ${p.y + 5} ${p.z + 3} air`,
       `fill ${p.x + 2} ${p.y - 3} ${p.z - 2} ${p.x + 6} ${p.y - 1} ${p.z + 3} stone`,
       `fill ${p.x + 3} ${p.y - 1} ${p.z - 1} ${p.x + 5} ${p.y - 1} ${p.z + 2} lava`,
-      `fill ${p.x - 5} ${p.y} ${p.z - 1} ${p.x + 1} ${p.y + 4} ${p.z + 2} air`, `fill ${p.x - 5} ${p.y - 3} ${p.z - 1} ${p.x - 1} ${p.y - 1} ${p.z + 2} stone`,
-      `fill ${p.x - 4} ${p.y - 1} ${p.z} ${p.x - 3} ${p.y - 1} ${p.z + 1} water`, `setblock ${p.x} ${p.y - 1} ${p.z} stone`)
+      `fill ${p.x - 7} ${p.y} ${p.z - 2} ${p.x + 1} ${p.y + 4} ${p.z + 3} air`, `fill ${p.x - 7} ${p.y - 3} ${p.z - 2} ${p.x + 1} ${p.y - 1} ${p.z + 3} stone`,
+      `fill ${p.x - 6} ${p.y - 1} ${p.z} ${p.x - 5} ${p.y - 1} ${p.z + 1} water`, `setblock ${p.x} ${p.y - 1} ${p.z} stone`)
     await sleep(1500)
     const pour = async (kind, cell) => {
       for (let n = 0; n < 4 && hero.count(kind); n++) {
@@ -144,10 +145,11 @@ const stages = {
         await sleep(300)
         hero.bot.activateItem()
         await sleep(700)
+        note('poured', kind, 'from', hero.at, 'at', cell, 'holds', hero.bot.heldItem?.name, 'there', block(cell.x, cell.y + 1, cell.z).name)
       }
     }
-    await hero.walk(new Vec3(p.x - 2, p.y, p.z), 1)
-    await pour('bucket', new Vec3(p.x - 3, p.y - 1, p.z))
+    await hero.walk(new Vec3(p.x - 4, p.y, p.z), 0.9)
+    await pour('bucket', new Vec3(p.x - 5, p.y - 1, p.z))
     has('water_bucket')
     await hero.walk(new Vec3(p.x + 1, p.y, p.z), 0.9)
     await pour('water_bucket', new Vec3(p.x + 2, p.y - 1, p.z))
@@ -156,7 +158,7 @@ const stages = {
     await pour('bucket', source.offset(0, -0.4, 0))
     await sleep(4000)
     const pool = hero.bot.findBlocks({ matching: hero.bot.registry.blocksByName.obsidian.id, maxDistance: 10, count: 12 })
-    need(pool.length >= 10, `the water made ${pool.length} obsidian`)
+    need(pool.length >= 10, `the water made ${pool.length} obsidian beside ${block(p.x + 3, p.y - 1, p.z).name}`)
     for (const q of pool) { if (hero.count('obsidian') >= 10) break; await hero.mine(q, 3); await hero.collect(6, 3) }
     if (hero.count('obsidian') < 10) await hero.help('obsidian lost in lava', `give ${hero.name} obsidian ${10 - hero.count('obsidian')}`)
     has('obsidian', 10)
