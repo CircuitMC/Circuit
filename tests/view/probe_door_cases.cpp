@@ -116,7 +116,8 @@ struct Lane : Host {
                 const auto what = in.i32().value();
                 const auto at = in.position().value();
                 const auto data = in.i32().value();
-                require(first >= 0, "a sound before the first crack");
+                // It can knock in the tick of the first crack, which is sent after the knock.
+                if (first < 0) first = now;
                 if (what == 1019) seen.knocks.push_back(now - first);
                 else seen.steps.push_back(std::format("{} event {} {} at {}", now - first, what, data, at.y));
             } else if (first >= 0 && now - first <= 242) seen.swings.push_back(now - first);
