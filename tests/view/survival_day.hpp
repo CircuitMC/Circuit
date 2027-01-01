@@ -83,10 +83,10 @@ struct FirstDay : Live {
                         "the drop lies near the oak");
                 for (int y = root.y; y >= ground; --y) step(y);
                 ticks(2);
-                // Back above the ground between, which can be as high as the oak's.
+                // Back the way it came: along x first, since the longer way
+                // of a move goes first and the trees leave no other gap.
                 step(root.y);
-                step(root.y + 1);
-                input(packets.play("move_player_pos").f64(root.x + .5).f64(root.y + 1).f64(root.z + .5).u8(0).take());
+                input(packets.play("move_player_pos").f64(root.x + .5).f64(root.y).f64(std::floor(e.position.z) + .5).u8(0).take());
                 turn();
                 return move(root);
             }

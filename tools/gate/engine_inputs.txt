@@ -330,6 +330,7 @@ machine dust_machines plain 6 1.21.8 1.21.4
 machine dust_nets plain 5 1.21.8 1.21.4
 machine egg_falls plain 8 1.21.4
 machine falling_into_blocks plain 6 1.21.8 1.21.4
+machine fire_soul plain 14 1.21.8 1.21.4
 machine floor_edges_a plain 6 1.21.8 1.21.4
 machine floor_reach plain 2 1.21.8 1.21.4
 machine front_draws plain 9 1.21.8 1.21.4
