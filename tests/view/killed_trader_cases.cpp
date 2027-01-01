@@ -36,7 +36,41 @@ CIRCUIT_TEST("a trader killed in the tick of its summon leaves a state that a wo
             for (const auto& line : {"summon " + what, std::string("kill @e[tag=s]")})
                 host.network.receive(host.id, host.play("chat_command").string(line).take());
             for (int i = 0; i < 25; ++i) host.tick(1), keep(std::format("killed at once, {} ticks", i));
+            for (int batch = 0; batch < 3; ++batch) {
+                for (int i = 0; i < 10; ++i)
+                    for (const auto& line : {"summon " + what, std::string("data get entity @e[tag=s,limit=1]"), std::string("kill @e[tag=s]")})
+                        host.network.receive(host.id, host.play("chat_command").string(line).take());
+                for (int i = 0; i < 2; ++i) host.tick(1), keep(std::format("ten at once, batch {}, {} ticks", batch, i));
+            }
         }
+    }
+}
+
+CIRCUIT_TEST("villagers and zombie villagers arrive with the offers of the careers scene") {
+    for (const bool modern : {false, true}) {
+        const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const char* version = modern ? "java-1.21.8" : "java-1.21.4";
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        const auto data = std::make_shared<const server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Server host(version, data);
+        for (const std::string job : {"armorer", "none"})
+            for (const std::string kind : {"villager", "zombie_villager"}) {
+                std::string line = "summon " + kind + " .5 -60 1.5 {UUID:[I;7,0,0,1],VillagerData:{type:\"minecraft:plains\",profession:\"minecraft:" +
+                    job + "\",level:1},Xp:9,Offers:{Recipes:[{buy:{id:\"minecraft:emerald\",count:8},buyB:{id:\"minecraft:book\",count:1},"
+                    "sell:{id:\"minecraft:clock\",count:1},uses:0,maxUses:4,xp:1,priceMultiplier:0.1f,rewardExp:1b},"
+                    "{buy:{id:\"minecraft:paper\",count:12},sell:{id:\"minecraft:emerald\",count:1},uses:0,maxUses:8,xp:1,"
+                    "priceMultiplier:0.05f,rewardExp:1b}]},Silent:1b";
+                if (kind == "zombie_villager") line += ",active_effects:[{id:\"minecraft:weakness\",duration:900}]";
+                std::string heard;
+                for (const auto& text : host.command(line + "}")) heard += text + "\n";
+                int found{};
+                for (const auto& e : host.engine->dump().overworld().entities)
+                    if (e.village_family()) ++found, require(e.resident().profile.offers.size() == 2, "both offers");
+                require(found == 1, std::string(version) + " " + job + " " + kind + ": " + heard);
+                (void)host.command("kill @e[type=" + kind + "]");
+                host.tick(25);
+            }
     }
 }
 

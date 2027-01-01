@@ -704,7 +704,11 @@ CIRCUIT_TEST("wall metadata and summon directions use the release-specific regis
         const auto art = read("painting",R"({variant:"minecraft:skull_and_roses",facing:0b})");
         require(art && art->hanging && art->hanging->object.center(true) == Vec3{1.,-58.,2.03125} &&
                 !read("painting","{Fixed:1b}") && !read("item_frame","{Facing:6b}") &&
-                read("painting","{variant:dennis}").has_value() == modern,"even canvas and release membership");
+                read("painting","{variant:dennis}"),"even canvas");
+        // A release without the painting hangs the one of an unknown name
+        // (talk_custom).
+        const auto later = read("painting","{variant:dennis}"), unknown = read("painting","{variant:\"lab:nope\"}");
+        require(unknown && (later->hanging->object == unknown->hanging->object) == !modern,"release membership");
         const auto id = h.packet("set_entity_data");
         const auto panel = h.wire.wall_metadata(17,{},false,false,2,24,{},{});
         auto data = protocol::Writer{};
