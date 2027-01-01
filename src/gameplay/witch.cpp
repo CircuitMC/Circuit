@@ -78,7 +78,7 @@ std::optional<Target> current(RuleContext& ctx, const Entity& actor, std::option
 void consume(Entity& actor, WitchDrink drink) {
     auto& m = actor.mob();
     if (drink == WitchDrink::healing) {
-        m.health = std::min(26.f, m.health + 4.f);
+        m.health = std::min(actor.maximum_health(), m.health + 4.f);
         return;
     }
     LivingState state;

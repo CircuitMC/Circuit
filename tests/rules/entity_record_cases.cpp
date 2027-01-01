@@ -479,7 +479,7 @@ CIRCUIT_TEST("animal health and prior hit preserve exact fractions without alias
         for (float bad : {-0.f, -1.f, limit + 1, std::numeric_limits<float>::quiet_NaN(),
                           std::numeric_limits<float>::infinity()}) {
             require(!e.set_animal_health(bad, weak) && !e.set_animal_health(limit - weak, bad) &&
-                    e == copy && !read_animal_health(encode_animal_health(bad == limit + 1 ? 11.f : bad)),
+                    e == copy && !read_animal_health(encode_animal_health(bad == limit + 1 ? 1025.f : bad)),
                     "reject invalid health before mutation");
         }
         for (float bad : {-0.f, -1.f, 1.f, limit, .25f, std::numeric_limits<float>::quiet_NaN()}) {

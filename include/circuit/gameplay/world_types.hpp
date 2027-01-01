@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/projectile.hpp>
+#include <circuit/contracts/saved_attributes.hpp>
 #include <circuit/contracts/cat.hpp>
 #include <circuit/gameplay/village.hpp>
 #include <circuit/gameplay/raid_state.hpp>
@@ -1266,6 +1267,16 @@ struct CreeperPayload : HostileMobPayload {
     bool operator==(const CreeperPayload&) const = default;
 };
 
+// Payload rules know the limit of the kind only. A creature whose saved
+// attribute allows more, `raised`, passes them with its health set aside.
+template<class Body, class Rule>
+[[nodiscard]] bool sound_body(const Body& body, float raised, Rule&& rule) {
+    if (!(body.health > 1.f && body.health <= raised)) return rule(body);
+    auto ordinary = body;
+    ordinary.health = 1.f;
+    return rule(ordinary);
+}
+
 struct FishPayload {
     // The release item stores the fish's health and individual flags.
     // The native actor additionally keeps its pose and transient clocks.
@@ -1670,6 +1681,8 @@ struct Leash {
 
 struct EntityFields {
     std::optional<Leash> leash{};
+    contracts::SavedAttributes attributes{};
+    float raised_health{}; // livestock above the limit of its kind
     // Items: the stack, its age (a merge keeps the younger one's) and the
     // ticks until players may pick it up. Experience orbs: their age too.
     ItemStack stack;
@@ -1942,6 +1955,27 @@ struct Entity : EntityHeader {
     void set_kind(EntityKind); // start with that kind's defaults, keeping the common header
     [[nodiscard]] const Leash* leash() const noexcept;
     [[nodiscard]] bool set_leash(std::optional<Leash>);
+    // The attributes that only this living creature has. Most have none.
+    [[nodiscard]] const contracts::SavedAttributes& saved_attributes() const noexcept;
+    [[nodiscard]] bool set_saved_attributes(contracts::SavedAttributes);
+    [[nodiscard]] bool living_body() const noexcept {
+        return animal_species(kind) || kind == EntityKind::endermite || undead_family() || fish_family() || has_ground_body();
+    }
+    // The value of an attribute: the base of the kind, which a saved base
+    // replaces, the terms that the payload adds and the saved modifiers.
+    [[nodiscard]] double attribute(contracts::AttributeKey key, double own,
+                                   std::initializer_list<contracts::AttributeTerm> terms = {}) const noexcept {
+        const auto& saved = saved_attributes();
+        return saved.empty() || !saved.find(key) ? contracts::combine_attribute(own, terms) : saved.value(key, own, terms);
+    }
+    // The health that the kind, or a payload with a size or a pedigree, can
+    // have, and the same with the saved attribute.
+    [[nodiscard]] float own_health() const noexcept;
+    [[nodiscard]] float maximum_health() const noexcept;
+    // The health of livestock above the limit of its kind, otherwise zero.
+    [[nodiscard]] float raised_health() const noexcept;
+    [[nodiscard]] bool valid_raised_health(float hp) const noexcept;
+    bool set_raised_health(float hp);
     [[nodiscard]] bool supports_leash(const contracts::VersionBundle& bundle,
                                       const contracts::WorldShape& shape) const noexcept {
         const auto* data = leash();
@@ -2137,6 +2171,7 @@ struct Entity : EntityHeader {
         if (animal_fractions().present() && rules != contracts::portal_rules) return false;
         if (rules != contracts::portal_rules && animal_attacker().present()) return false;
         if (rules != contracts::portal_rules && animal_display().present()) return false;
+        if (rules != contracts::portal_rules && !saved_attributes().empty()) return false;
         if (leash() && (rules != contracts::portal_rules || !leash_body() ||
                         (uuid != entity::Uuid{} && leash()->holder == uuid))) return false;
         if (rules != contracts::portal_rules && ground_roam()) return false;

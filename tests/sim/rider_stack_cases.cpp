@@ -9,6 +9,7 @@
 #include <format>
 
 namespace {
+namespace contracts = circuit::contracts;
 using namespace circuit::contracts;
 using namespace circuit::gameplay;
 using namespace circuit::test;
@@ -129,24 +130,38 @@ CIRCUIT_TEST("a player rides what has no seat for them and gets off again") {
 }
 
 CIRCUIT_TEST("riders change the level with what they ride, under new ids") {
-    for (auto game : saved::games) {
+    using contracts::AttributeKey;
+    for (auto game : saved::games) for (const bool tuned : {false, true}) {
         Herd herd(game);
+        // Saved attributes of the lowest body and of one in the middle go along.
+        const auto attributes = [&](const Entity& e) -> const contracts::SavedAttributes& { return e.saved_attributes(); };
+        const auto speed = contracts::SavedAttributes::make({{AttributeKey::movement_speed, .125, {}}}).value();
+        const auto health = contracts::SavedAttributes::make({{AttributeKey::max_health, 16., {}}}).value();
+        if (tuned) {
+            for (auto& e : herd.state.level(level).entities) {
+                if (e.kind == EntityKind::pig) require(e.set_saved_attributes(speed), "a pig of its own speed");
+                if (e.kind == EntityKind::cow) require(e.set_saved_attributes(health), "a cow of more health");
+            }
+            herd.f.open(herd.state);
+        }
         herd.ride(EntityKind::cow, EntityKind::pig);
         herd.ride(EntityKind::chicken, EntityKind::cow);
         herd.state = herd.f.saved_step({order(RideAction{person, actor(one(herd.state, EntityKind::cow))})});
         const auto pig = one(herd.state, EntityKind::pig).uuid;
-        herd.state = herd.f.step({order(MoveActors{.to = Vec3{8.5, 70., 8.5}, .targets = {actor(one(herd.state, EntityKind::pig))},
-                                                  .level = DimensionId::the_nether})});
-        const auto there = std::ranges::count_if(herd.state.level(DimensionId::the_nether).entities,
-            [](const Entity& e) { return animal_species(e.kind).has_value(); });
-        if (!there) { // the column has to be there first
-            herd.f.save(herd.state);
-            continue;
-        }
-        require(there == 3 && one(herd.state, EntityKind::pig, DimensionId::the_nether).uuid == pig, "all three arrive");
+        herd.state = herd.f.saved_step({order(MoveActors{.to = Vec3{8.5, 70., 8.5}, .targets = {actor(one(herd.state, EntityKind::pig))},
+                                                        .level = DimensionId::the_nether})});
+        const auto arrived = [&] {
+            return std::ranges::count_if(herd.state.level(DimensionId::the_nether).entities,
+                [](const Entity& e) { return animal_species(e.kind).has_value(); });
+        };
+        for (int i = 0; i < 60 && !arrived(); ++i) herd.state = herd.f.saved_step();
+        require(arrived() == 3, std::format("{} of three arrive", arrived()));
+        const auto& root = one(herd.state, EntityKind::pig, DimensionId::the_nether);
         const auto& cow = one(herd.state, EntityKind::cow, DimensionId::the_nether);
+        require(root.uuid == pig && root.aboard.read().seats.size() == 1, "the cow still rides the pig");
         require(cow.aboard.read().seats.size() == 2 && herd.state.players.front().avatar->vehicle == cow.id, "the player still rides the cow");
-        herd.f.save(herd.state);
+        require(attributes(root) == (tuned ? speed : contracts::SavedAttributes{}) && attributes(cow) == (tuned ? health : contracts::SavedAttributes{}),
+                "with their attributes");
     }
 }
 
