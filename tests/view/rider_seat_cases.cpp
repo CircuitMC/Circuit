@@ -78,7 +78,7 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                 else {
                     const auto riders = gameplay::detail::travel::riders(*low);
                     const bool rides = !riders.empty() && riders.front() == top->id;
-                    if (rides != seated) differ += std::format("\n{} | {}: {}", table->first, name, rides ? "rides" : "does not ride");
+                    if (rides != seated) differ += std::format("\n{} | {}: {} ({})", table->first, name, rides ? "rides" : "does not ride", t->said().substr(0, 300));
                     else if (rides) {
                         const auto foot = place(value.items()[0]), seat = place(value.items()[1].items()[0]);
                         const Vec3 want{seat.x - foot.x, seat.y - foot.y, seat.z - foot.z};
