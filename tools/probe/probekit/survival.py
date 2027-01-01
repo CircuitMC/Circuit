@@ -118,10 +118,20 @@ class Trial:
 
     def entities(self, kind, fields, dimension="overworld"):
         """One reply per entity, in selection order. A failed selector has no data rows."""
-        selector = f"@e[type={kind},distance=0..]"
-        command = f"execute in minecraft:{dimension} as {selector} run data get entity @s"
+        return self.snapshot({kind: fields}, dimension)[kind]
+
+    def snapshot(self, groups, dimension="overworld", mark=None):
+        commands = [f"execute in minecraft:{dimension} as @e[type={kind},distance=0..] run data get entity @s"
+                    for kind in groups]
+        if mark is not None:
+            commands.append(f"say trial-{mark}-end")
+        answers = self.server.answers(commands, asking=True)
+        return {kind: self.records(lines, fields) for (kind, fields), lines in zip(groups.items(), answers)}
+
+    @staticmethod
+    def records(lines, fields):
         result = []
-        for line in checked(self.server.ask(command)):
+        for line in checked(lines):
             if "entity data: " in line:
                 entity = value([line])
                 result.append({key: entity[key] for key in fields if key in entity})
@@ -179,11 +189,15 @@ class Trial:
             state = {key: value(lines, key in optional) for key, lines in zip(fields, answers[1:1 + len(fields)], strict=True)}
             state.update({key: score(lines) for key, lines in zip(scores, answers[1 + len(fields):-1], strict=True)})
             rows.append({"turn": score(answers[0]) - start, "sent": packets, **state})
+        return self.timeline(rows, extra=extra)
+
+    def timeline(self, rows, *names, extra=()):
         tail = {}
-        for name, viewer in self.players.items():
+        for name in names or self.players:
+            viewer = self.players[name]
             at, group = 0, []
             for row in viewer.rows():
-                if row[0:2] == ["rx", "system_chat"] and f"trial-{at}-end" in json.dumps(row[2]):
+                if row[0] == "rx" and f"trial-{at}-end" in json.dumps(row[2]):
                     rows[at][name] = self.packets(group, extra)
                     at, group = at + 1, []
                 else:

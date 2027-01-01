@@ -153,6 +153,10 @@ class Dry(server.Server):
         self.tree.check(f"tick step {ticks}")
         self.now += ticks
 
+    def game_time(self):
+        self.tree.check("time query gametime")
+        return self.now
+
     def answers(self, commands, **options):
         self.now += 1
         return [self.reply(command) for command in commands]
@@ -168,6 +172,8 @@ class Dry(server.Server):
                 player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1 if "sheep" in command else 2}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
+        if command == "data get storage stage:log e":
+            return ["Storage stage:log has the following contents: [{n:killed,p:alice,t:1}]"]
         if command == "data get storage fight:log hits":
             return ["Storage fight:log has the following contents: [{turn:4}]"]
         if command == "data get storage fight:log":
@@ -177,6 +183,8 @@ class Dry(server.Server):
             return [f"Storage landing:log has the following contents: {{turn:{index},Health:10f,foodLevel:0,"
                     "foodExhaustionLevel:0f,foodSaturationLevel:0f,foodTickTimer:0}"]
         if command.startswith("execute ") and "run data get entity" in command:
+            if "type=trident" in command:
+                return ["Trident has the following entity data: {Motion:[0d,0d,-1d],inGround:1b}"]
             return ["Arrow has the following entity data: {Motion:[0d,0d,3d]}"]
         if command.startswith("data get entity "):
             key = command.split()[-1]
