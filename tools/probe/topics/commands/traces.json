@@ -7,6 +7,6 @@
   "minutes": 2,
   "seed": 0,
   "samples": 1,
-  "world": {"load": [0, 0, 15, 15], "properties":{"op-permission-level": 3}},
+  "world": {"load": [0, 0, 15, 15], "operators": {}, "properties":{"op-permission-level": 3}},
   "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
 }

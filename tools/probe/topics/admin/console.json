@@ -7,6 +7,6 @@
   "minutes": 5,
   "seed": 0,
   "samples": 1,
-  "world": {"properties":{"broadcast-console-to-ops": true}},
+  "world": {"operators": {}, "properties":{"broadcast-console-to-ops": true}},
   "rules": {}
 }

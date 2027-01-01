@@ -45,6 +45,12 @@ def offline_uuid(name):
     return str(uuid.UUID(bytes=bytes(raw)))
 
 
+def operators(settings):
+    levels = {OPERATOR: 4, **settings.get("operators", {})}
+    return json.dumps([{"uuid": offline_uuid(name), "name": name, "level": level, "bypassesPlayerLimit": False}
+                       for name, level in levels.items()])
+
+
 def file_hash(path, kind="sha256"):
     digest = hashlib.new(kind)
     with open(path, "rb") as handle:
@@ -270,9 +276,7 @@ class OfficialServer(Server):
         write("eula.txt", "eula=true\n")
         plain = lambda value: str(value).lower() if isinstance(value, bool) else value
         write("server.properties", "".join(f"{key}={plain(value)}\n" for key, value in self.properties().items()))
-        operators = {OPERATOR: 4, **self.settings.get("operators", {})}
-        write("ops.json", json.dumps([{"uuid": offline_uuid(name), "name": name, "level": level,
-                                       "bypassesPlayerLimit": False} for name, level in operators.items()]))
+        write("ops.json", operators(self.settings))
         self.cache.mkdir(parents=True, exist_ok=True)
         self.launch([self.java, f"-Xmx{self.memory}", f"-DbundlerRepoDir={self.cache / self.identity}", "-jar",
                      str(self.jar), "nogui"], r"\]: Done \(", 900)
@@ -352,7 +356,13 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
+        if "operators" in self.settings:
+            # Local commands give everyone level four and disable spawn protection.
+            lines["allow-local-commands"] = "false"
+            self.world.mkdir(exist_ok=True)
+            (self.world / "ops.json").write_text(operators(self.settings), encoding="utf-8")
         for key in ("difficulty", "view-distance", "simulation-distance", "hardcore", "enable-command-block", "max-players",
+                    "spawn-monsters",
                     "spawn-protection", "entity-broadcast-range-percentage", "op-permission-level",
                     "enable-query", "query.port", "hide-online-players", "require-resource-pack"):
             if key in wanted:
@@ -428,11 +438,15 @@ class CircuitServer(Server):
         """Chat overtakes what an earlier packet does to the world. So first the client's packets have to be
         handled, then two ticks have to pass."""
         early = f"{mark.removesuffix('-end')}-early"
-        client.send("chat_command", command=f"say {early}")
+        sender = client
+        if "operators" in self.settings and client is not self.operator:
+            client.request(op="settle")
+            sender = self._operator()
+        sender.send("chat_command", command=f"say {early}")
         client.until(early)
         if not self.frozen:
             self._reach(self.game_time() + 2, 60)
-        client.send("chat_command", command=f"say {mark}")
+        sender.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
         if self.process:

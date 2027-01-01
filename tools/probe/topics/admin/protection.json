@@ -7,6 +7,6 @@
   "minutes": 4,
   "seed": 0,
   "samples": 1,
-  "world": {"load": [-16, -16, 31, 31], "properties":{"spawn-protection": 5}},
+  "world": {"load": [-16, -16, 31, 31], "operators": {}, "properties":{"spawn-protection": 5}},
   "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
 }

@@ -279,6 +279,28 @@ class Console:
 
 
 class Dry(unittest.TestCase):
+    def test_operator_levels(self):
+        definitions = probes.load()
+        version = next(iter(versions.load().values()))
+        for name in ("commands/tests", "admin/protection"):
+            with self.subTest(scene=name), tempfile.TemporaryDirectory() as tmp:
+                world = definitions[name].data["world"]
+                circuit = server.CircuitServer.__new__(server.CircuitServer)
+                server.Server.__init__(circuit, version, Path(tmp) / "server", world, port=25565)
+                circuit.binary, circuit.jar, circuit.packs = "unused", "unused", []
+                circuit.launch = Mock()
+                circuit.start()
+                config = (circuit.directory / "circuit.properties").read_text().splitlines()
+                self.assertIn("allow-local-commands=false", config)
+                entries = json.loads((circuit.world / "ops.json").read_text())
+                self.assertEqual({entry["name"]: entry["level"] for entry in entries}, {"ProbeOp": 4, **world["operators"]})
+                operator, observer = Mock(), Mock()
+                circuit.operator, circuit.frozen = operator, True
+                circuit.mark_client(observer, "probe-mark-2-end")
+                observer.request.assert_called_once_with(op="settle")
+                observer.send.assert_not_called()
+                operator.send.assert_called_with("chat_command", command="say probe-mark-2-end")
+
     def test_catalogue(self):
         args = cli.parser().parse_args(["run", "--server", "official", "--retries", "0", *SCENES])
         selected = cli.chosen_probes(args)

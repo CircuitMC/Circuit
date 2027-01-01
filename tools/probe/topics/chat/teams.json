@@ -7,6 +7,6 @@
   "minutes": 6,
   "seed": 0,
   "samples": 1,
-  "world": {"load": [0, 0, 15, 15], "properties":{"enable-command-block": true}},
+  "world": {"load": [0, 0, 15, 15], "operators": {}, "properties":{"enable-command-block": true}},
   "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
 }
