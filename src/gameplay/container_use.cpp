@@ -5,6 +5,7 @@
 #include "internal.hpp"
 #include "criteria.hpp"
 #include "item_wear.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -79,6 +80,9 @@ ContainerPlan plan_collection(RuleContext& ctx, Collection use, BlockPos source,
         if (action != evaporate)
             vibration::block(ctx, pour ? vibration::Event::fluid_place : vibration::Event::fluid_pickup, source, use.player);
         auto& inventory = ctx.player(use.player);
+        // The statistics probe counts the empty bucket used to draw water.
+        if (use.survival && action == take_water)
+            statistics::item(ctx, inventory, statistics::used, items::bucket);
         // A hive consumes a glass bottle even in creative. Other creative
         // collections only supply a missing result. Pouring keeps the bucket.
         if (use.survival || action == bottle_honey) {

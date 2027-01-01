@@ -81,6 +81,21 @@ struct Source {
     void none() const { require(of_kind(strict->events(), TraceKind::container_use).empty(), "no recorded use"); }
 };
 
+CIRCUIT_TEST("a bucket counts one use for drawing water and none for a miss") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Source w(version);
+        const auto miss = w.step({SetPlayerSlot{owner, 36, {items::bucket, 1}}, w.use(36, true, -90)});
+        w.none();
+        require(!miss.players.at(0).statistics.get(StatisticKind::used, "minecraft:bucket"), "empty sky");
+        const auto filled = w.step({place(target, blocks::water_source()), w.use()});
+        w.event(ContainerUse::take_water);
+        const auto& player = filled.players.at(0);
+        require(player.slots[36] == ItemStack{items::water_bucket, 1} &&
+                player.statistics.get(StatisticKind::used, "minecraft:bucket") == 1 &&
+                !player.statistics.get(StatisticKind::used, "minecraft:water_bucket"), "count the original hand");
+    }
+}
+
 CIRCUIT_TEST("source and hive direct uses distinguish replenishment, collection and pouring") {
     using enum ContainerUse;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

@@ -102,6 +102,20 @@ CIRCUIT_TEST("shared cooldown permits cauldron exchanges but suppresses placemen
     }
 }
 
+CIRCUIT_TEST("drawing water from a cauldron counts both the glass bottle and the cauldron") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Station w(version);
+        const auto filled = w.step({place(target, w.state("water_cauldron", 3)),
+                                    SetPlayerSlot{owner, 36, {items::glass_bottle, 2}}, w.click()});
+        w.event(VesselUse::fill_bottle);
+        const auto& player = filled.players.at(0);
+        require(player.slots[36] == ItemStack{items::glass_bottle, 1} &&
+                player.statistics.get(StatisticKind::used, "minecraft:glass_bottle") == 1 &&
+                player.statistics.get(StatisticKind::custom, "minecraft:use_cauldron") == 1,
+                "one bottle from the stack and one use of the block");
+    }
+}
+
 CIRCUIT_TEST("cauldron exchanges cover eight fill states and all six hand containers on both protocols") {
     using enum VesselUse;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
