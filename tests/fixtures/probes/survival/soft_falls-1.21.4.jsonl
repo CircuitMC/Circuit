@@ -1,0 +1,41 @@
+{"probe": "survival/soft_falls", "revision": "464feb1fe5d54ef0", "version": "1.21.4"}
+{"case": "on hay_block", "value": [[4.5, 1.0, [10], []], [9.3, 2.0, [10], []], [13.7, 3.0, [10], []], [20.6, 4.0, [10], []]]}
+{"case": "on hay_block sneaking", "value": [[4.5, 1.0, [10], []], [9.3, 2.0, [10], []], [13.7, 3.0, [10], []], [20.6, 4.0, [10], []]]}
+{"case": "on honey_block", "value": [[4.5, 1.0, [10], []], [9.3, 2.0, [10], []], [13.7, 3.0, [10], []], [20.6, 4.0, [10], []]]}
+{"case": "on honey_block sneaking", "value": [[4.5, 1.0, [10], []], [9.3, 2.0, [10], []], [13.7, 3.0, [10], []], [20.6, 4.0, [10], []]]}
+{"case": "on red_bed[part=foot]", "value": [[4.5, 0.0, [], []], [9.3, 2.0, [10], []], [13.7, 4.0, [10], []], [20.6, 7.0, [10], []]]}
+{"case": "on red_bed[part=foot] sneaking", "value": [[4.5, 0.0, [], []], [9.3, 2.0, [10], []], [13.7, 4.0, [10], []], [20.6, 7.0, [10], []]]}
+{"case": "on slime_block", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []], [13.7, 0.0, [], []], [20.6, 0.0, [], []]]}
+{"case": "on slime_block sneaking", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []], [13.7, 0.0, [], []], [20.6, 0.0, [], []]]}
+{"case": "on powder_snow", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []], [13.7, 0.0, [], []], [20.6, 0.0, [], []]]}
+{"case": "on powder_snow sneaking", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []], [13.7, 0.0, [], []], [20.6, 0.0, [], []]]}
+{"case": "on pointed_dripstone[vertical_direction=up]", "value": [[1.2, 0.0, [], []], [1.7, 0.0, [], []], [2.2, 2.0, [38], []], [2.7, 2.0, [38], []], [3.3, 4.0, [38], []], [3.8, 6.0, [38], []], [4.3, 6.0, [38], []], [5.1, 7.0, [38], []], [6.4, 11.0, [38], []]]}
+{"case": "on pointed_dripstone[vertical_direction=up] sneaking", "value": [[1.2, 0.0, [], []], [1.7, 0.0, [], []], [2.2, 2.0, [38], []], [2.7, 2.0, [38], []], [3.3, 4.0, [38], []], [3.8, 6.0, [38], []], [4.3, 6.0, [38], []], [5.1, 7.0, [38], []], [6.4, 11.0, [38], []]]}
+{"case": "on pointed_dripstone[vertical_direction=up,thickness=base]", "value": [[1.2, 0.0, [], []], [1.7, 0.0, [], []], [2.2, 0.0, [], []], [2.7, 0.0, [], []], [3.3, 0.0, [], []], [3.8, 1.0, [10], []], [4.3, 1.0, [10], []], [5.1, 2.0, [10], []], [6.4, 4.0, [10], []]]}
+{"case": "on pointed_dripstone[vertical_direction=up,thickness=base] sneaking", "value": [[1.2, 0.0, [], []], [1.7, 0.0, [], []], [2.2, 0.0, [], []], [2.7, 0.0, [], []], [3.3, 0.0, [], []], [3.8, 1.0, [10], []], [4.3, 1.0, [10], []], [5.1, 2.0, [10], []], [6.4, 4.0, [10], []]]}
+{"case": "on stone", "value": [[4.5, 1.0, [10], []], [9.3, 6.0, [10], []], [13.7, 11.0, [10], []], [20.6, 17.0, [10], []]]}
+{"case": "on stone sneaking", "value": [[4.5, 1.0, [10], []], [9.3, 6.0, [10], []], [13.7, 11.0, [10], []], [20.6, 17.0, [10], []]]}
+{"case": "through water", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through cobweb", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through sweet_berry_bush[age=0]", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through sweet_berry_bush[age=3]", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through powder_snow", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through ladder[facing=north]", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through vine[south=true]", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through scaffolding", "value": [[4.5, 0.0, [], []], [9.3, 6.0, [10], []]]}
+{"case": "through twisting_vines", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through bubble_column", "value": [[4.5, 0.0, [], []], [9.3, 0.0, [], []]]}
+{"case": "through lava", "value": [[4.5, 1.0, [31], []], [9.3, 13.0, [31, 31, 24], ["entity.generic.burn player 0.4 2.146", "entity.generic.burn player 0.4 2.336"]]]}
+{"case": "through fire", "value": [[4.5, 3.0, [21, 21, 21], []], [9.3, 10.0, [31, 31, 21, 21, 21, 21], []]]}
+{"case": "through ladder[facing=south]", "value": [[4.5, 2.0, [31, 31], []], [9.3, 2.0, [31, 31], []]]}
+{"case": "through oak_trapdoor[facing=north,open=true]", "value": [[4.5, 1.0, [10], []], [9.3, 6.0, [10], []]]}
+{"case": "through air", "value": [[4.5, 1.0, [10], []], [9.3, 6.0, [10], []]]}
+{"case": "effects", "value": [["slow_falling 60", 9.3, 0.0, [], []], ["jump_boost 60 0", 9.3, 5.0, [10], []], ["jump_boost 60 4", 9.3, 1.0, [10], []], ["levitation 60", 9.3, 0.0, [], []], ["resistance 60 0", 9.3, 4.8, [10], []]]}
+{"case": "tramples farmland, mobGriefing true", "value": [[0.4, 0, 40], [0.7, 0, 40], [0.9, 0, 40], [1.1, 16, 40], [1.25, 17, 40], [1.6, 16, 40], [3, 40, 40]]}
+{"case": "tramples farmland, mobGriefing false", "value": [[0.4, 0, 40], [0.7, 0, 40], [0.9, 0, 40], [1.1, 14, 40], [1.25, 23, 40], [1.6, 17, 40], [3, 40, 40]]}
+{"case": "tramples farmland in creative", "value": [[1.1, 5, 20], [3, 20, 20]]}
+{"case": "eggs under a fall", "value": [[0.3, 3, 60], [1.2, 20, 60], [3, 24, 60]]}
+{"case": "eggs under a still player", "value": [0, 1, 2, 0]}
+{"case": "eggs under a still player sneaking", "value": [4, 4, 4, 4]}
+{"case": "eggs under steps", "value": [0, 0, 0, 0]}
+{"case": "eggs under steps sneaking", "value": [4, 4, 4, 4]}

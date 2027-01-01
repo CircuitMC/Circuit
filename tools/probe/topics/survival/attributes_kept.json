@@ -1,0 +1,36 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Attribute bases and modifiers of a player through death, the return from the End, rejoining and a restart",
+  "families": [
+    "V23",
+    "V22",
+    "V34"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [
+    "tick_command"
+  ],
+  "minutes": 4,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false
+  }
+}

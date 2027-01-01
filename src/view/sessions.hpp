@@ -826,7 +826,10 @@ private:
                     std::optional<contracts::BlockPos>, net::Outbox&);
     void give_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     void item_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
-    [[nodiscard]] std::optional<gameplay::PlayerInventory> command_inventory(const Player&, const runtime::Engine&) const;
+    [[nodiscard]] std::optional<gameplay::PlayerInventory> command_inventory(
+        const Player&, const runtime::Engine&, bool reading = false) const;
+    // No admitted step of this player waits, in a frozen world as well.
+    [[nodiscard]] bool standing_still(const Player&, const runtime::Engine&) const;
     [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
         const Player&, gameplay::attributes::Attribute, const runtime::Engine&) const;
     void transfer_command(Player*, std::string_view, net::Outbox&);

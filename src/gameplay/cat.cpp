@@ -34,7 +34,7 @@ contracts::Result<std::function<void()>> care_for_cat(RuleContext& ctx, contract
             cat.flee_ticks = 0;
         } else status = 6;
         keep_random(next, random);
-    } else if (food && owner && mob.health < 10.f) {
+    } else if (food && owner && mob.health < actor.maximum_health()) {
         eat = true;
         int nutrition = 2;
         if (!held.components.empty()) {
@@ -44,7 +44,7 @@ contracts::Result<std::function<void()>> care_for_cat(RuleContext& ctx, contract
             if (!meal || !meal->food || meal->nutrition < 0) return std::unexpected(ErrorCode::unsupported);
             nutrition = meal->nutrition;
         }
-        mob.health = std::min(10.f, mob.health + static_cast<float>(nutrition));
+        mob.health = std::min(actor.maximum_health(), mob.health + static_cast<float>(nutrition));
     } else if (food && p.age < 0) {
         // Only whole seconds of growth are credited. Feeding at -11995
         // ticks yielded 1180 ForcedAge ticks in both captures.

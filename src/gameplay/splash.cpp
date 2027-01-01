@@ -87,10 +87,7 @@ bool apply_to_body(RuleContext& ctx, const Entity& potion, EntityId id, double s
         const auto result = undead ? (effect == 5 ? 6 : 5) : effect;
         const auto amount = splash_amount(result, level.amplifier, strength);
         if (!(amount > 0)) continue;
-        const auto* ground = ground_mob_profile(before->kind);
-        const auto limit = before->undead_family() ? contracts::skeleton_max_health(skeleton_species(before->kind)) :
-                           ground ? ground_body(*before).health :
-                           mite ? 8.f : before->fish_family() ? 3.f : static_cast<float>(AnimalInjury::maximum(before->kind));
+        const auto limit = before->maximum_health();
         if (result == 5) {
             if (before->undead_family()) {
                 auto& health = ctx.entity(id)->undead().health;
