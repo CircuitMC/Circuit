@@ -4,7 +4,7 @@ or disconnect after the custom action is different from silently ignoring it. Ch
 an uncleared notice is sent again on reconnect, including in configuration. Escape itself
 is client UI and this scripted client can only model no reply.
 """
-from probekit.scene import CHAT, View, varint, wire
+from probekit.views import CHAT, View, varint, wire
 
 KEEP = CHAT | {"show_dialog", "clear_dialog", "configuration:show_dialog", "configuration:clear_dialog"}
 NOTICE = ('{type:"notice",title:{text:"Welcome",color:"blue",bold:true},'

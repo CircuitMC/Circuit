@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/probe"))
 import probe as cli
-from probekit import ProbeError, listing, nbt, probes, rcon, runner, scene, server, versions
+from probekit import ProbeError, listing, nbt, probes, rcon, runner, server, views, versions
 
 SCENES = [name for group in versions.catalogue()["scenes"].values() for name in group]
 
@@ -372,15 +372,15 @@ class Dry(unittest.TestCase):
             replies = [[holds[key]] for key in ("score", "diamonds", "lying")]
             host = Mock()
             host.answers.return_value = replies
-            self.assertEqual(scene.check(host, "score", "count", "test"),
+            self.assertEqual(views.check(host, "score", "count", "test"),
                              {"score": ["alice has 1 [done]"], "count": ["Test passed, count: 3"], "test": ["Test failed"]})
             rows = cases["both in one tick"]["alice"]
             message = next(row[1] for row in rows if row[0] == "chat")
             _, menu, slot = next(row for row in rows if row[0] == "set_slot")
-            client, view = Mock(), scene.View(host)
+            client, view = Mock(), views.View(host)
             client.rows.return_value = [["rx", "set_slot", {"windowId": menu, "slot": slot, "stateId": 9}],
                                         ["rx", "system_chat", {"content": message}]]
-            self.assertEqual(view.read(client, scene.CHAT), [["system_chat", {"content": message}]])
+            self.assertEqual(view.read(client, views.CHAT), [["system_chat", {"content": message}]])
             view.click(client, menu, slot)
             client.click.assert_called_once_with(menu, slot, 0, 0, state=9)
 
@@ -406,7 +406,7 @@ class Dry(unittest.TestCase):
                     self.assertFalse(v.can("dialogs"))
                     continue
                 self.assertIn(f'play, Bound::serverbound, {number:#04x}, "{name}"', packets)
-        self.assertEqual(scene.varint(200), b"\xc8\x01")
+        self.assertEqual(views.varint(200), b"\xc8\x01")
 
     def test_split_multibyte_reply(self):
         connection = rcon.Rcon.__new__(rcon.Rcon)

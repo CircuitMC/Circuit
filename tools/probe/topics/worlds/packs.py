@@ -4,7 +4,7 @@ windows of 60 ticks per visit, world seed zero. First sight records tick, gear a
 Repeated zeros in peaceful are a control. Compare frequencies across days, never a particular
 mob roll. This is the low inhabited time arm only. There is no command to set inhabited time.
 """
-from probekit.scene import check
+from probekit.views import check
 
 MOBS = ("zombie", "zombie_villager", "skeleton", "creeper", "spider", "enderman", "witch", "slime")
 

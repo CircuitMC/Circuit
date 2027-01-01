@@ -6,7 +6,7 @@ without a display cannot be placed from the book. Compare the two flowers' previ
 consumption effects. The map swap should be judged by all slots plus drops after closing.
 """
 from probekit import ProbeError
-from probekit.scene import BODY, WINDOW, View, check, inventory, player_slots, varint, window, wire
+from probekit.views import BODY, WINDOW, View, check, inventory, player_slots, varint, window, wire
 
 SHOWN = WINDOW | BODY | {"recipe_book_add", "recipe_book_remove", "advancements", "position", "system_chat"}
 

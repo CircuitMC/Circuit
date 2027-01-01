@@ -4,7 +4,7 @@ the four combinations with two operators and an ordinary player. Check progress 
 completion separately. Read shutdown passively, since a marker cannot follow stop.
 """
 from probekit import Unsupported
-from probekit.scene import CHAT, View
+from probekit.views import CHAT, View
 
 KEEP = CHAT | {"kick_disconnect", "disconnect", "set_ticking_state", "step_tick"}
 

@@ -4,7 +4,7 @@ fresh columns. Compare received chunk coordinates with loaded tests and the age 
 in a previously forced chunk. Delivery without aging is distinct from simulation. Check
 the rule itself after a hardcore death before overriding it.
 """
-from probekit.scene import BODY, GROUND, View, check
+from probekit.views import BODY, GROUND, View, check
 
 CHUNKS = {"map_chunk", "level_chunk_with_light", "unload_chunk", "update_view_position"}
 KEEP = BODY | CHUNKS | {"position", "respawn", "game_state_change"}

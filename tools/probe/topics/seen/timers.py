@@ -4,7 +4,7 @@ the same key and value marks a refresh independent of state changes. Compare the
 viewer with entry during the interval. Use observed eggs, poses and airborne positions
 to select successful trials. Animals that never start are censored.
 """
-from probekit.scene import BODY, BLOCK, View, check
+from probekit.views import BODY, BLOCK, View, check
 
 KEEP = BODY | BLOCK | {"entity_velocity", "sync_entity_position", "rel_entity_move"}
 

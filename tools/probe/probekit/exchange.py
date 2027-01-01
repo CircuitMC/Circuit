@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """A command in chat with witnesses. Preserve components and both score replies, even on failure."""
 from . import ProbeError
-from .scene import CHAT, View, check
+from .views import CHAT, View, check
 
 
 class Exchange:

@@ -4,7 +4,7 @@ itself count as activity. Compare login, action and disconnect times in millisec
 the common start. A delay of about thirty seconds relative to the control indicates that
 the action renewed the timeout. The frozen trial separates wall time from world time.
 """
-from probekit.scene import BODY, CHAT
+from probekit.views import BODY, CHAT
 
 KEEP = CHAT | BODY | {"login", "player_info", "player_remove", "player_info_remove", "keep_alive", "position",
                      "respawn", "client_command", "window_click", "look", "held_item_slot", "disconnect", "kick_disconnect"}

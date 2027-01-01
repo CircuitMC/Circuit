@@ -4,7 +4,7 @@ distinguish rotation from retention. Compare connector positions, orientation an
 records with the lapis and oak replacements. An unchanged root without dirt means no build,
 distinct from a build that retained only its root.
 """
-from probekit.scene import BLOCK, CHAT, View, check, template, wire
+from probekit.views import BLOCK, CHAT, View, check, template, wire
 
 
 def prepare(context):

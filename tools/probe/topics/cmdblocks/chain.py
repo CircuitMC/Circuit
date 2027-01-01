@@ -4,7 +4,7 @@ placement. An immediate pulse and activation on the next tick are distinct. Reop
 placement and stepping to force eviction of both halves. Only infer a one-sided unload if
 the loaded tests actually show it. A ticking head with no tail distinguishes chain loss.
 """
-from probekit.scene import check, template
+from probekit.views import check, template
 
 
 def prepare(context):

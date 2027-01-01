@@ -5,7 +5,7 @@ lifetime or rate limiting. Compare the player count with names independently. Ei
 on seed zero expose shuffled order. An absent icon despite a file tests PNG publication.
 """
 from probekit import listing
-from probekit.scene import wire
+from probekit.views import wire
 
 
 def prepare(context):

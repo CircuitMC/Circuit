@@ -29,7 +29,7 @@
     "text_component": "snbt",
     "item": "components",
     "sneaking": "player_input",
-    "enchantments": "map",
+    "enchantments": "direct",
     "turtle_nest": "vector",
     "window_click_carried": "optional_hash"
   },

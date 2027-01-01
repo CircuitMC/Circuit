@@ -5,7 +5,7 @@ import struct
 import zlib
 
 from . import ProbeError
-from .scene import varint
+from .views import varint
 
 
 def icon():

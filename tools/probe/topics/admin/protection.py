@@ -4,7 +4,7 @@ without changing permission distinguishes cached from current geometry. A succes
 control establishes editability. Bucket results on each side of the radius distinguish
 strict and inclusive protection, dimension scope and creative or spectator exemptions.
 """
-from probekit.scene import BLOCK, BODY, CHAT, WINDOW, View, check, inventory, wire
+from probekit.views import BLOCK, BODY, CHAT, WINDOW, View, check, inventory, wire
 
 KEEP = BLOCK | BODY | CHAT | WINDOW | {"open_sign_entity", "acknowledge_player_digging", "block_changed_ack"}
 

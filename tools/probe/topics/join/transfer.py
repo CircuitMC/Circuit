@@ -6,7 +6,7 @@ from configuration failure. Compare server links, brand and continued play after
 channel. No cookie exchange can be inferred from an absent cookie request.
 """
 from probekit import ProbeError, server as servers
-from probekit.scene import varint, wire
+from probekit.views import varint, wire
 
 KEEP = {"transfer", "set_protocol", "success", "login", "compress", "disconnect", "kick_disconnect",
         "server_links", "custom_payload", "cookie_request", "store_cookie", "finish_configuration"}

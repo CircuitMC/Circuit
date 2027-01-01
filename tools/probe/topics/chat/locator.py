@@ -5,7 +5,7 @@ angle. Compare the base and effective ranges to distinguish concealment from a r
 A vanished icon after death, End return or restart dates its lifetime. Creature re-entry
 separates ordinary tracking from locator eligibility.
 """
-from probekit.scene import BODY, CHAT, GROUND, View, check, wire
+from probekit.views import BODY, CHAT, GROUND, View, check, wire
 
 KEEP = BODY | CHAT | {"waypoint", "tracked_waypoint", "update_waypoint", "position", "respawn",
                       "entity_update_attributes", "game_state_change"}

@@ -5,7 +5,7 @@ An immediate change on a settings packet is a stationary refresh. A delayed chan
 the next move means the old subscription survived. The fourth run raises the server
 limit to four so a requested radius of four can take effect. Keep column traffic as a control.
 """
-from probekit.scene import BODY, View, wire
+from probekit.views import BODY, View, wire
 
 COLUMNS = {"map_chunk", "level_chunk_with_light", "unload_chunk", "update_view_position", "update_view_distance"}
 TRACK = BODY | COLUMNS | {"rel_entity_move", "entity_move_look", "entity_teleport", "sync_entity_position"}

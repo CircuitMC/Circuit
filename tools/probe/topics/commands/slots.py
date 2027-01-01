@@ -5,7 +5,7 @@ Adding a fraction to ten keeps negative rounding visible even when direct assign
 the stack. The add and replace controls distinguish floor, truncation and clamping.
 """
 from probekit.exchange import Exchange
-from probekit.scene import CHAT, WINDOW, inventory
+from probekit.views import CHAT, WINDOW, inventory
 
 
 def prepare(context):

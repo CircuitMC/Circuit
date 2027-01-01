@@ -8,7 +8,7 @@ import secrets
 
 from probekit import ProbeError, Unsupported
 from probekit.rcon import Rcon
-from probekit.scene import CHAT, View
+from probekit.views import CHAT, View
 
 
 def prepare(context):

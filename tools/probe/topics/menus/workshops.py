@@ -5,7 +5,7 @@ item. Curses left after grinding are the ones to preserve. The stone and gold co
 admission by ingredient from choice of trim by component. No window, read-only window and a
 working slot imply three different spectator policies.
 """
-from probekit.scene import CHAT, WINDOW, View, inventory, player_slots, varint, window, wire
+from probekit.views import CHAT, WINDOW, View, inventory, player_slots, varint, window, wire
 
 
 def run(context):

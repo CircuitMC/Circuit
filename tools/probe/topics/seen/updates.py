@@ -3,7 +3,7 @@
 existing viewer, the same column resent to a returning viewer and both after restart. A level
 change without a beacon data update distinguishes periodic recomputation from a field write.
 """
-from probekit.scene import BLOCK, View, check
+from probekit.views import BLOCK, View, check
 
 COLUMNS = {"map_chunk", "level_chunk_with_light", "unload_chunk"}
 KEEP = BLOCK | COLUMNS

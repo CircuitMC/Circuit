@@ -6,7 +6,7 @@ replacement from refusal. Four trials per phase on seed zero alternate release o
 Compare the three timelines on one millisecond clock to reject missed races.
 """
 from probekit import ProbeError
-from probekit.scene import BODY, CHAT, View, check, wire
+from probekit.views import BODY, CHAT, View, check, wire
 
 ROSTER = CHAT | BODY | {"player_info", "player_remove", "player_info_remove", "login", "abilities",
                         "player_abilities", "respawn", "position", "kick_disconnect", "disconnect", "game_state_change",

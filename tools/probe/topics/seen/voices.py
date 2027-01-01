@@ -8,7 +8,7 @@ The Giant trial uses a custom cow egg. A Giant spawn with a different call disti
 using the supplied entity type from using the egg item to choose the sound.
 """
 from probekit import ProbeError
-from probekit.scene import BODY, CHAT, WINDOW, View, check, inventory, player_slots, window
+from probekit.views import BODY, CHAT, WINDOW, View, check, inventory, player_slots, window
 
 HEARD = {"sound_effect", "entity_sound_effect"}
 KEEP = HEARD | BODY | WINDOW | CHAT | {"trade_list"}

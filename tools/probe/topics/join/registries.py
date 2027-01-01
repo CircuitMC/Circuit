@@ -5,7 +5,7 @@ login and respawn with the entries each client received. A refusal is different 
 fallback that enters play but cannot follow a dimension change.
 """
 from probekit import ProbeError
-from probekit.scene import varint
+from probekit.views import varint
 
 PACKETS = {"select_known_packs", "known_packs", "registry_data", "tags", "update_tags", "finish_configuration",
            "custom_payload", "server_links", "login", "respawn", "position", "disconnect", "kick_disconnect"}

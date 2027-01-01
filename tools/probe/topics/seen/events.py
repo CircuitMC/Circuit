@@ -4,7 +4,7 @@ without a chunk indicates distance-based delivery. A sound without the action se
 the two audiences. Entry without a replay distinguishes events from persistent state.
 The 0.01 and exact tie trials separate strict and inclusive cutoffs.
 """
-from probekit.scene import BLOCK, WINDOW, View, window
+from probekit.views import BLOCK, WINDOW, View, window
 
 COLUMNS = {"map_chunk", "level_chunk_with_light", "unload_chunk", "update_view_position"}
 

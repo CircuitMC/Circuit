@@ -4,7 +4,7 @@ means binding precedes the danger check. The two sides of the bed and diagonal d
 a box around the pillow from a circle or a check at the player. A wall tests line of sight.
 An elevated floor lets the zombie float below the bed.
 """
-from probekit.scene import BODY, BLOCK, CHAT, View, check
+from probekit.views import BODY, BLOCK, CHAT, View, check
 
 KEEP = BLOCK | BODY | CHAT | {"position"}
 

@@ -4,7 +4,7 @@ first execution and spacing with a load gap after step three. Check loaded state
 calling the gap an unload. Chest-first and command-first at 0 and 26 distinguish priority,
 insertion order, clipping and a stale comparator after one cart leaves.
 """
-from probekit.scene import check
+from probekit.views import check
 
 CART = "@e[type=command_block_minecart,limit=1]"
 CHEST = "@e[type=chest_minecart,limit=1]"

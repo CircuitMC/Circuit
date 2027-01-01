@@ -7,7 +7,7 @@ The natural trial stops short of the saved transition, then steps across it. A t
 or absent timer is a limit on the observation, never evidence that rain cannot start.
 """
 from probekit import nbt
-from probekit.scene import View, check
+from probekit.views import View, check
 
 KEEP = {"game_state_change", "update_time", "respawn", "position"}
 

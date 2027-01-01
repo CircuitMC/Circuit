@@ -4,7 +4,7 @@ Compare the envelope before and after shrinkage. A fixed landing, a clamped land
 different portal imply different destination searches. Match damage to the measured size,
 including the size on reopening a world mid-shrink. Wall time advances even under freeze.
 """
-from probekit.scene import BODY, View, check
+from probekit.views import BODY, View, check
 
 BORDER = {"initialize_world_border", "initialize_border", "world_border", "world_border_center", "world_border_lerp_size",
           "world_border_size", "set_border_center", "set_border_size", "set_border_lerp_size"}

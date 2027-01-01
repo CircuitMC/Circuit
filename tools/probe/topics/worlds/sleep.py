@@ -5,7 +5,7 @@ when the vote locks in. Log actual SleepTimer values before the intervention, ra
 assuming packet arrival on a particular tick. The first light tick and weather packets date
 the wake. A missing intervention marker means the requested boundary was never reached.
 """
-from probekit.scene import BODY, CHAT, View, check
+from probekit.views import BODY, CHAT, View, check
 
 RESIDENTS = ("alice", "bob", "cara")
 ACTIONS = ("kill bob", "gamemode spectator bob", "setblock 3 -60 4 air", "kick bob")

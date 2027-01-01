@@ -5,7 +5,7 @@ halves' lid actions and wire power after each viewer leaves. Moving away may its
 the menu, so record that before checking unload. Distinct payments show which player is
 charged and whether death or removal releases the other stack under each inventory rule.
 """
-from probekit.scene import BLOCK, BODY, CHAT, GROUND, WINDOW, View, check, inventory, player_slots, window
+from probekit.views import BLOCK, BODY, CHAT, GROUND, WINDOW, View, check, inventory, player_slots, window
 
 KEEP = WINDOW | BODY | BLOCK | CHAT | {"position", "respawn"}
 

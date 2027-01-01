@@ -6,7 +6,7 @@ messages and stored results before and after stop, unload and restart. The only 
 built-in instance is always_pass. A missing id is a lookup failure, never a failing test.
 """
 from probekit.exchange import Exchange
-from probekit.scene import BLOCK, CHAT, View, check
+from probekit.views import BLOCK, CHAT, View, check
 
 KEEP = BLOCK | CHAT | {"tab_complete", "test_instance_block_status"}
 

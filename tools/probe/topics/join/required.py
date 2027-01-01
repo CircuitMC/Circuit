@@ -7,7 +7,7 @@ refusal. Check the phase prefix on the last packet, including late acceptance in
 from uuid import UUID
 
 from probekit import ProbeError
-from probekit.scene import varint
+from probekit.views import varint
 
 PACKETS = {"resource_pack_push", "resource_pack_send", "add_resource_pack", "resource_pack", "finish_configuration",
            "disconnect", "kick_disconnect", "login", "keep_alive", "custom_payload", "server_links", "success"}

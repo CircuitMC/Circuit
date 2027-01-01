@@ -5,7 +5,7 @@ Damage and absorbed counters distinguish mitigation from health loss. A statisti
 frozen belongs to use itself, one first sent on stepping belongs to the following turn.
 """
 from probekit import ProbeError
-from probekit.scene import BODY, WINDOW, View, check, inventory, player_slots
+from probekit.views import BODY, WINDOW, View, check, inventory, player_slots
 
 
 def run(context):

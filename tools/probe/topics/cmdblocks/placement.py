@@ -3,7 +3,7 @@
 Compare auto and powered immediately and on the first two steps. A delayed change or
 LastExecution without a command identifies an update independent of a command edit.
 """
-from probekit.scene import BLOCK, CHAT, View, check
+from probekit.views import BLOCK, CHAT, View, check
 
 LOOK = {"south": (0, 0), "north": (180, 0), "east": (-90, 0), "west": (90, 0), "up": (0, -90), "down": (0, 90)}
 

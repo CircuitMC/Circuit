@@ -7,7 +7,7 @@ These clients are offline. They cannot test authenticated message history.
 """
 import json
 
-from probekit.scene import BODY, CHAT, GROUND, View, check
+from probekit.views import BODY, CHAT, GROUND, View, check
 
 KEEP = CHAT | BODY | {"teams", "scoreboard_team", "set_player_team", "player_info", "player_remove",
                       "position", "entity_velocity", "respawn"}

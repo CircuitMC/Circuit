@@ -5,7 +5,7 @@ loss of the target differs from a retained id that resolves on return. Read the 
 metadata too, since actual loss of aggression can explain an apparent visibility change.
 A timeout does not establish that a species has no target field.
 """
-from probekit.scene import BODY, View, check
+from probekit.views import BODY, View, check
 
 
 def run(context):
