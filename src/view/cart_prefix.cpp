@@ -597,7 +597,7 @@ void Sessions::frozen_menu(const MenuNotice& notice, const runtime::Engine& engi
             out.send(player->id, packet);
             if (const auto seen = followers_.find(player->id); seen != followers_.end())
                 for (auto id : seen->second) out.send(id, packet);
-        } else if ((e.kind >= mount_board && e.kind <= pig_boost) ||
+        } else if ((e.kind >= mount_board && e.kind <= pig_boost) || e.kind == armor_shear ||
                    (e.kind >= donkey_chest && e.kind <= pack_slot) ||
                    (e.kind >= ghast_harness && e.kind <= goggles_up) ||
                    (e.kind >= lead_tie && e.kind <= knot_break) ||
