@@ -97,14 +97,15 @@ namespace {
 using Words = std::vector<std::string_view>;
 
 // Additional resource limits for operator-supplied command programs.
-constexpr std::size_t max_depth = 32, max_steps = 4096, max_source_steps = 65536;
+// A function may have as many lines as one chain runs. A pack may have more.
+constexpr std::size_t max_steps = 4096, max_lines = 65536, max_source_steps = 262144;
 constexpr std::size_t max_writes = 32768;
 // Parse each external file at most once, including malformed resources.
 // Bound the decoded index independently of the compressed pack limit.
 constexpr std::size_t max_templates = 64, max_template_cells = 4 * max_writes;
 // A command remains one instruction. Bound its straight-line work and
 // storage separately, retaining the original two-modifier source budget.
-constexpr std::size_t max_modifiers = 16, max_source_modifiers = max_source_steps * 2;
+constexpr std::size_t max_modifiers = 16, max_source_modifiers = 131072, max_pack_modifiers = max_source_steps * 2;
 
 struct Axis {
     std::int32_t value{};
@@ -1886,7 +1887,6 @@ struct Program {
     std::string name;
     std::vector<Step> steps;
     std::vector<std::string> lines; // the commands of the steps, as text
-    std::size_t work{}, depth{1};
     std::string error;
     bool tag{}, macro{}, forbidden{};
     bool mistaken{}; // official servers leave the function out as well
@@ -2013,36 +2013,15 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             index->ids.emplace("#" + name, index->ids.size());
     }
     index->programs.resize(index->ids.size());
-    struct Dependency {
-        std::size_t pending{};
-        std::vector<std::pair<std::size_t, std::size_t>> callers;
-    };
-    std::vector<Dependency> dependencies(index->ids.size());
-    struct ArgumentCall { std::size_t caller, child, line; };
-    std::vector<ArgumentCall> calls;
-    auto budget = max_source_steps, modifiers = max_source_modifiers;
+    auto budget = max_source_steps, modifiers = max_pack_modifiers;
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
         program.name = name;
-        const auto append = [&](Step step, std::size_t line) {
-            const auto link = [&](std::size_t child) {
-                ++dependencies[i].pending;
-                dependencies[child].callers.emplace_back(i, line);
-            };
-            if (const auto* child = std::get_if<std::size_t>(&step.action)) {
-                if (step.arguments) calls.push_back({i, *child, line});
-                else link(*child);
-            }
-            for (const auto& modifier : step.modifiers)
-                if (const auto* test = function_test(modifier)) link(test->id);
-            program.steps.push_back(std::move(step));
-        };
         // Each tag is one program of calls in first-occurrence order.
-        // Members share the caller's cycle, work and atomic admission checks.
         if (name.starts_with('#')) {
             program.tag = true;
             const auto* members = packs.ordered_tag("function", std::string_view(name).substr(1));
-            if (!members || members->size() > max_steps) {
+            if (!members || members->size() > max_lines) {
                 program.error = "missing or oversized function tag";
                 continue;
             }
@@ -2055,10 +2034,9 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 }
                 Step step;
                 step.action = child->second;
-                append(std::move(step), line);
+                program.steps.push_back(std::move(step));
                 program.lines.push_back("function " + member);
             }
-            program.work = program.steps.size();
             continue;
         }
         const auto& source = sources->at(name);
@@ -2077,7 +2055,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             }
             auto words = command_words(text);
             if (words.empty() || words.front().starts_with('#')) continue;
-            if (!budget || program.steps.size() == max_steps) {
+            if (!budget || program.steps.size() == max_lines) {
                 program.reject(line, "exceeds the source instruction limit");
                 break;
             }
@@ -2093,7 +2071,8 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 Step step;
                 step.action = std::make_shared<function_macro::Line>(std::move(*compiled));
                 program.macro = true;
-                append(std::move(step), line);
+                program.steps.push_back(std::move(step));
+                program.lines.emplace_back(raw);
                 continue;
             }
             auto step = parse_step(text, words, bundle, index->ids, index->models, &packs, components);
@@ -2110,45 +2089,12 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 break;
             }
             modifiers -= step->modifiers.size();
-            append(std::move(*step), line);
+            program.steps.push_back(std::move(*step));
             program.lines.emplace_back(text);
-        }
-        program.work = program.steps.size();
-    }
-
-    // Only a macro called with an argument source may acquire a new
-    // body on re-entry. Its depth and work are charged during execution.
-    for (const auto& call : calls) {
-        if (index->programs[call.child].macro) continue;
-        ++dependencies[call.caller].pending;
-        dependencies[call.child].callers.emplace_back(call.caller, call.line);
-    }
-
-    // Resolve all incoming edges once, including repeated calls. A remaining
-    // dependency reaches a cycle. No recursive expansion or call stack is
-    // needed to reject cyclic or exponentially growing pack input.
-    std::vector<std::size_t> ready;
-    for (std::size_t i = 0; i < dependencies.size(); ++i)
-        if (!dependencies[i].pending) ready.push_back(i);
-    while (!ready.empty()) {
-        const auto i = ready.back();
-        ready.pop_back();
-        const auto& child = index->programs[i];
-        for (auto [caller, line] : dependencies[i].callers) {
-            auto& parent = index->programs[caller];
-            if (!child.error.empty()) parent.reject(line, "calls a rejected function");
-            else if (child.depth >= max_depth) parent.reject(line, "exceeds the call depth limit");
-            else if (child.work > max_steps - parent.work) parent.reject(line, "exceeds the expanded instruction limit");
-            else {
-                parent.work += child.work;
-                parent.depth = std::max(parent.depth, child.depth + 1);
-            }
-            if (!--dependencies[caller].pending) ready.push_back(caller);
         }
     }
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
-        if (dependencies[i].pending && program.error.empty()) program.error = "recursive function chain";
         if (!program.error.empty())
             index->notes.push_back(std::format("{} {} disabled ({})", program.mistaken ? "broken function" : "function", name, program.error));
         else if (program.tag) ++index->tags;
@@ -2171,7 +2117,24 @@ const std::vector<std::string>* Functions::lines(std::string_view name) const {
     const auto found = index_->ids.find(std::string(name));
     if (found == index_->ids.end()) return nullptr;
     const auto& program = index_->programs[found->second];
-    return program.error.empty() && !program.macro ? &program.lines : nullptr;
+    return program.error.empty() ? &program.lines : nullptr;
+}
+
+std::vector<CommandReport::Call::Member> Functions::members(std::string_view name) const {
+    std::vector<CommandReport::Call::Member> result;
+    const auto add = [&](const Program& program) {
+        if (!program.error.empty() || program.macro) return false;
+        result.push_back({program.name, &program.lines});
+        return true;
+    };
+    const auto found = index_ ? index_->ids.find(std::string(name)) : Ids::const_iterator{};
+    if (!index_ || found == index_->ids.end()) return {};
+    const auto& program = index_->programs[found->second];
+    if (!program.tag) (void)add(program);
+    else
+        for (const auto& step : program.steps)
+            if (!add(index_->programs[std::get<std::size_t>(step.action)])) return {};
+    return result;
 }
 
 std::size_t Functions::tag_count() const noexcept { return index_ ? index_->tags : 0; }
@@ -4643,8 +4606,9 @@ struct Plan {
     // Resolve the complete body before its first instruction. A malformed
     // substitution fails only this call. Resource and authority errors
     // still reject the complete admission.
+    using Expanded = std::vector<std::pair<std::size_t, std::string>>;
     std::expected<bool, std::string> prepare(const Program& body, const Tag* input, bool visible,
-                                             std::vector<const Step*>& lines) {
+                                             std::vector<const Step*>& lines, Expanded* texts = nullptr) {
         const auto fail = [&](std::string key, std::vector<std::string> details = {}) {
             if (visible) {
                 details.insert(details.begin(), body.name);
@@ -4684,8 +4648,56 @@ struct Plan {
                 if (command->size() > 4096) return std::unexpected("Expanded diagnostic limit exceeded.");
                 return fail("commands.function.error.parse", {std::move(*command), std::move(message)});
             }
-            lines.push_back(&instantiated.emplace_back(std::move(*parsed)));
+            if (texts) texts->emplace_back(static_cast<std::size_t>(&step - body.steps.data()), std::move(*command));
+            else lines.push_back(&instantiated.emplace_back(std::move(*parsed)));
         }
+        return true;
+    }
+
+    // Hands a call to the interpreter. False for one that cannot start.
+    std::expected<bool, std::string> split(const Program& program, const Frame& frame, const Tag* input, bool visible) {
+        CallFrame from{origin(frame), frame.level, frame.rotation, frame.eyes, frame.entity};
+        if (frame.actor) from.executor = EntityTarget{frame.actor->dimension, {}, {frame.actor->key.hi, frame.actor->key.lo}};
+        CommandReport::Call call{.members = {}, .start = std::move(from), .forwards = frame.forwarding};
+        const auto add = [&](const Program& body) -> std::expected<bool, std::string> {
+            if (!body.error.empty()) return false;
+            auto& member = call.members.emplace_back(body.name, &body.lines);
+            if (!body.macro) return true;
+            auto texts = std::make_shared<Expanded>();
+            std::vector<const Step*> lines;
+            auto ready = prepare(body, input, visible, lines, texts.get());
+            if (!ready || !*ready) {
+                call.members.pop_back();
+                return ready;
+            }
+            member.expanded = std::move(texts);
+            return true;
+        };
+        if (visible && program.tag)
+            for (const auto& step : program.steps) report.scheduled.push_back(programs[std::get<std::size_t>(step.action)].name);
+        else if (visible) report.scheduled.push_back(program.name);
+        if (!program.tag) {
+            auto ready = add(program);
+            if (!ready || !*ready) return ready;
+        } else
+            for (const auto& step : program.steps) {
+                auto ready = add(programs[std::get<std::size_t>(step.action)]);
+                if (!ready) return ready;
+                if (*ready) continue;
+                if (call.members.empty()) return false;
+                call.incomplete = true;
+                break;
+            }
+        if (frame.stores) {
+            auto receipt = std::make_shared<Suspension>();
+            receipt->step = root;
+            receipt->stored = stored;
+            auto& saved = receipt->sources.emplace_back(frame);
+            saved.invocation = nullptr;
+            saved.actor = nullptr;
+            call.receipt = std::move(receipt);
+        }
+        report.calls.push_back(std::move(call));
         return true;
     }
 
@@ -6308,13 +6320,6 @@ struct Plan {
                 if (top && source.spoken) return refuse({"arguments.function.unknown", {program.name}}, frame, top, fork);
                 return fail();
             }
-            if (source.split_call && !step.arguments && !frame.capturing() && frame.invocation == root_invocation &&
-                source.split_call(program.name)) {
-                CallFrame from{origin(frame), frame.level, frame.rotation, frame.eyes, frame.entity};
-                if (frame.actor) from.executor = EntityTarget{frame.actor->dimension, {}, {frame.actor->key.hi, frame.actor->key.lo}};
-                report.calls.emplace_back(program.name, std::move(from));
-                return {};
-            }
             std::optional<Tag> loaded;
             const Tag* input{};
             if (step.arguments) {
@@ -6327,6 +6332,12 @@ struct Plan {
                     loaded = std::move(*selected);
                     input = &*loaded;
                 }
+            }
+            if (source.split_calls && frame.invocation == root_invocation) {
+                if (program.tag && program.steps.empty()) return deliver(frame, false, 0);
+                const auto ready = split(program, frame, input, top);
+                if (!ready) return std::unexpected(ready.error());
+                return *ready ? std::expected<void, std::string>{} : fail();
             }
             const auto result = invoke(program, frame, false, top, input);
             if (!result) return std::unexpected(result.error());
@@ -6541,8 +6552,10 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     const auto& index = index_ ? *index_ : empty;
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
+    // The interpreter counts the lines of its calls itself.
     Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
-              std::min({max_steps, static_cast<std::size_t>(std::max(1, chain)), source.work ? source.work->left() + 1 : max_steps})};
+              std::min({max_steps, source.split_calls ? max_steps : static_cast<std::size_t>(std::max(1, chain)),
+                        source.work ? source.work->left() + 1 : max_steps})};
     plan.root = root;
     plan.called = called;
     Invocation invocation;
@@ -6581,7 +6594,8 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
         return std::unexpected(planned.error());
     }
     auto& report = plan.report;
-    if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
+    if (invocation.answer && invocation.answer->failed_call) report.stopped = true;
+    else if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
     // A storage-only destination needs no extra scoreboard marker.
     if (report.direct_score == report.last_score) report.direct_score = 0;
     if (report.reply == CommandReport::Reply::function) {
@@ -6607,6 +6621,18 @@ std::expected<CommandReport, std::string> Functions::resume(
     CommandQueue& queue) const {
     if (source.item_error) *source.item_error = {};
     return run({rest.step, rest.called, &rest, born}, source, queue);
+}
+
+std::expected<CommandReport, std::string> Functions::deliver(
+    const Suspension& receipt, bool success, std::int32_t value, const CommandSource& source, CommandQueue& queue) const {
+    if (source.item_error) *source.item_error = {};
+    const auto& index = *index_;
+    Plan plan{source, queue, index.programs, index.ids, index.models, 0, source.day_time, 1};
+    plan.root = receipt.step;
+    plan.stored = receipt.stored;
+    if (auto ok = plan.store_result(receipt.sources.front().stores, success, value); !ok) return std::unexpected(ok.error());
+    if (!queue.can_admit(plan.report.admissions) || !plan.admit(queue)) return std::unexpected("Command does not fit the queue.");
+    return std::move(plan.report);
 }
 
 std::expected<CommandReport, std::string> Functions::execute(
@@ -6649,23 +6675,17 @@ std::expected<CommandReport, std::string> Functions::execute(
                              source.spoken && source.sender.allowed && !source.block_source);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
-    std::size_t work = 1;
     if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
         const auto& program = index.programs[*call];
         if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
             return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
-        work = program.work;
     }
     for (const auto& modifier : root->modifiers) {
         const auto* test = function_test(modifier);
         if (!test) continue;
         const auto& program = index.programs[test->id];
         if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
-        if (program.work > max_steps - work) return std::unexpected("Command chain limit exceeded.");
-        work += program.work;
     }
-    const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
-    if (std::cmp_greater(work, chain) && !(source.block_source && work == 1)) return std::unexpected("Command chain limit exceeded.");
     return run({root, words.back()}, source, queue);
 }
 

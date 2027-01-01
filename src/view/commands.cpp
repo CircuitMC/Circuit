@@ -368,13 +368,15 @@ void Sessions::track_summon(std::uint64_t admission, net::ConnId sender) {
 }
 
 namespace {
-// A call of a function without arguments, alone or behind "execute ... run".
+// A call of a function, alone or behind "execute ... run".
 bool splits_call(const server::Functions& functions, std::span<const std::string_view> args) {
-    if (args.size() < 2 || args[args.size() - 2] != "function" || (args.size() > 2 && args[args.size() - 3] != "run")) return false;
-    const auto id = args.back();
-    const bool tag = id.starts_with('#');
-    const auto name = id.substr(tag);
-    return functions.lines((tag ? "#" : "") + (name.contains(':') ? std::string(name) : "minecraft:" + std::string(name))) != nullptr;
+    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
+        if (args[i] != "function" || (i && args[i - 1] != "run")) continue;
+        const bool tag = args[i + 1].starts_with('#');
+        const auto name = args[i + 1].substr(tag);
+        return functions.lines((tag ? "#" : "") + (name.contains(':') ? std::string(name) : "minecraft:" + std::string(name))) != nullptr;
+    }
+    return false;
 }
 } // namespace
 

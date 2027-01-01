@@ -179,10 +179,10 @@ struct CommandSource {
     std::function<bool(contracts::PlayerKey, gameplay::PlayerInventory&)> open_inventory{};
     std::optional<EntityTarget> vehicle{};
     float vehicle_yaw{};
-    // In the world only: the start of a line, and the functions whose calls
-    // the interpreter wants to run itself, one line after the other.
+    // In the world only: the start of a line, and whether the interpreter
+    // runs the called functions itself, one line after the other.
     const CallFrame* start{};
-    std::function<bool(std::string_view)> split_call{};
+    bool split_calls{};
     // Available only on an authorized v15 command path.
     bool settings{};
     std::optional<std::uint8_t> difficulty{};
@@ -290,8 +290,24 @@ struct CommandReport {
     // With one admission in `summons` for each source of the second step.
     std::shared_ptr<const Suspension> suspended{};
     std::vector<std::uint64_t> summons{};
-    std::vector<std::pair<std::string, CallFrame>> calls{};
+    // A call that the interpreter runs after the writes of this line.
+    struct Call {
+        struct Member {
+            std::string name;
+            const std::vector<std::string>* lines{};
+            // The expanded macro lines, in order, by their place in `lines`.
+            std::shared_ptr<const std::vector<std::pair<std::size_t, std::string>>> expanded{};
+        };
+        std::vector<Member> members; // several for a tag
+        std::optional<CallFrame> start{}; // absent: the source's own place
+        // Receives the result ("execute store ... run function").
+        std::shared_ptr<const Suspension> receipt{};
+        bool forwards{};  // the calling function returns what this returns
+        bool incomplete{}; // the member after these could not start
+    };
+    std::vector<Call> calls{};
     std::optional<std::pair<bool, std::int32_t>> answer{}; // the line returned from its function
+    bool stopped{}; // or ended it without a result
     struct FunctionResult {
         std::string name;
         bool success;
@@ -341,8 +357,11 @@ public:
     [[nodiscard]] std::size_t tag_count() const noexcept;
     [[nodiscard]] std::span<const std::string> notes() const noexcept;
     // The commands of a function, or of a tag as calls of its members. Null
-    // for one that is unknown, rejected or has macro lines.
+    // for one that is unknown or rejected.
     [[nodiscard]] const std::vector<std::string>* lines(std::string_view name) const;
+    // The members whose lines a call without arguments runs. Empty for a
+    // call that only the planner can answer.
+    [[nodiscard]] std::vector<CommandReport::Call::Member> members(std::string_view name) const;
     [[nodiscard]] bool known(std::string_view name) const;
 
     // Only for an authorized local command. Validate and enqueue the entire
@@ -353,6 +372,10 @@ public:
     // is dropped.
     [[nodiscard]] std::expected<CommandReport, std::string> resume(
         const Suspension&, std::span<const std::optional<EntityTarget>> born, const CommandSource& source,
+        contracts::CommandQueue& queue) const;
+    // Stores the result of a call that the interpreter ran.
+    [[nodiscard]] std::expected<CommandReport, std::string> deliver(
+        const Suspension& receipt, bool success, std::int32_t value, const CommandSource& source,
         contracts::CommandQueue& queue) const;
 
 private:
