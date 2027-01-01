@@ -43,10 +43,10 @@ def run(context):
 
     kinds = sorted(name for name in context.reports.names("entity_type").values() if name not in SPARED)
     for kind in kinds:
-        # Everything that has health and a mind answers to an attribute, and the rest cannot be a monster.
+        # Whatever has no health cannot be a monster.
         bed()
         s.setup(f"?summon {kind} 11.5 -60 8.5 {{NoAI:1b,NoGravity:1b}}")
-        if not any("value of attribute" in line.lower() for line in s.ask(f"attribute @e[type={kind},limit=1] max_health base get")):
+        if body(s, f"@e[type={kind},limit=1]", "Health", optional=True)["Health"] is None:
             continue
         context.case(f"kind {kind}", lambda: near(kind))
 

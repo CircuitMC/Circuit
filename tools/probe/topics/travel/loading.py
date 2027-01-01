@@ -17,6 +17,7 @@ def run(context):
     s.setup("scoreboard objectives add turn minecraft.custom:minecraft.play_time", "setworldspawn 0 -60 0",
             "fill -2 -61 -2 12 -61 12 stone")
     load(s, "the_nether", -16, -16, 15, 15)
+    load(s, "the_end", -16, -16, 15, 15)
     s.setup("execute in the_nether run fill -2 99 -2 2 99 2 stone", "execute in the_nether run fill -2 100 -2 2 104 2 air")
     names = (f"guest{i}" for i in range(100))
 
