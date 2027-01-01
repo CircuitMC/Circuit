@@ -4,6 +4,7 @@
 // back (saved_ticks.cpp), and must come out the same in both.
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
+#include "../support/saved_ticks.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -86,6 +87,38 @@ Entity full_boat(std::uint64_t id, Vec3 position, std::uint64_t rider) {
     e.boat().fittings.no_gravity = true;
     e.boat().ride.edit().seats[0].creature = {rider};
     return e;
+}
+
+CIRCUIT_TEST("moving honey carries an armor stand through a restart in each direction") {
+    // The first lane of carry_honey_a, stopped halfway through both strokes.
+    constexpr BlockPos drive{2, 1, 2}, base{3, 1, 2}, start{4, 1, 2}, end{5, 1, 2};
+    constexpr auto kind = GroundSpecies::armor_stand;
+    for (auto game : games) {
+        Yard yard(game);
+        yard.step({place({4, 0, 2}, blocks::obsidian()), place({5, 0, 2}, blocks::obsidian()),
+                   place(base, blocks::piston(Direction::east, true)), place(start, blocks::honey())});
+        yard.step();
+        yard.step({SpawnGroundMob{.species = kind, .position = {4.5, 2, 2.5}, .health = 20,
+                                  .equipment = EquipmentProfile::initial(kind)}});
+        for (int tick = 3; tick <= 20; ++tick) {
+            const auto state = tick == 8 ? yard.step({place(drive, blocks::redstone_block())}) :
+                               tick == 18 ? yard.step({place(drive, blocks::air())}) : yard.step();
+            if (tick < 7) continue;
+            const auto& stand = yard.body(state, 1);
+            const bool halfway = tick == 8 || tick == 18;
+            const double x = halfway ? 5.0 : tick > 8 && tick < 18 ? 5.5 : 4.5;
+            require(stand.position == Vec3{x, 1.9375, 2.5}, "the stand travels half a block each step");
+            require(stand.on_ground == (tick < 8 || (tick >= 10 && tick < 18) || tick == 20), "feet on settled honey");
+            if (halfway) {
+                const auto* load = block_entity_at(state, tick == 8 ? end : start);
+                require(load && load->progress == 1 && load->moving == blocks::honey().raw(), "halfway with honey");
+                const auto& b = yard.bundle;
+                yard.open(round_trip({std::string(b.id), std::string(b.rules->id), 5, state, {}}).state);
+            }
+            if (tick == 10 || tick == 20)
+                require(state_at(state, tick == 10 ? end : start) == blocks::honey(), "load arrived");
+        }
+    }
 }
 
 CIRCUIT_TEST("a piston that comes back at the edge of the height range changes nothing beyond it") {

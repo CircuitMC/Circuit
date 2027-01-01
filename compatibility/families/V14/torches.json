@@ -13,9 +13,7 @@
     "trace/water_torch_button"
   ],
   "deviations": [
-    "players place torches on the clicked face, not by their view",
-    "floor support comes from collision shapes",
     "no burnout sound or smoke"
   ],
-  "note": "Floor and wall torches power every neighbor but their block and the block above them strongly; power in their block turns them off two ticks after an update; the eighth turn-off of a position within 60 ticks burns a torch out for 160 ticks"
+  "note": "In v15 placement tries the clicked support first when placing alongside it, then checks supports in view order. Floor torches need center support and wall torches need a sturdy face. A torch powers every neighbor except its support and strongly powers the block above it. Power in its support turns it off after two ticks. The eighth turn-off at the same position within 60 ticks burns it out for 160 ticks."
 }

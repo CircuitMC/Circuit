@@ -1627,7 +1627,7 @@ In v15 ordinary sensors listen within eight blocks. Calibrated sensors reach six
 
 A listener selects the closest offer from a tick and prefers the higher frequency at equal distance. The particle travels for the whole number of blocks between the source and listener. Wool blocks can occlude this path. Once activated, an ordinary sensor emits a 30-tick pulse and a calibrated sensor emits a 10-tick pulse. Both spend ten more ticks cooling down. Waterlogged sensors omit their clicks. Adjacent amethyst blocks relay the frequency to other listeners.
 
-Sources include supported block placement, breaking, switches, doors, notes, containers, buckets, player steps and swimming, food, equipment, goat horns, player damage, projectile launches and impacts, explosions and lightning. Sneaking suppresses footsteps. Some mob movement and item interaction sources remain outside this set. Click pitch uses a separate reproducible random sequence and can differ from an official recording.
+Sources include supported block placement, breaking, switches, doors, notes, containers, buckets, player steps and swimming, food, equipment, goat horns, player damage, projectile launches and impacts, explosions and lightning. Sneaking suppresses footsteps. Some mob movement and item interaction sources remain outside this set. Each audible click draws its pitch from the level's random sequence.
 
 ### Sculk catalysts
 

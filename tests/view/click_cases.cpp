@@ -362,9 +362,12 @@ struct Yard {
             in >> kind >> x >> y >> z;
             std::getline(in, rest);
             // The recorded ones were held still, which not every kind here can be.
-            for (const std::string held : {"NoAI:1b", "NoGravity:1b", "Silent:1b"})
+            for (const std::string held : {"NoAI:1b", "NoGravity:1b", "Silent:1b"}) {
+                // A suspended stand does not tread on a plate placed at its feet.
+                if (kind == "armor_stand" && held == "NoGravity:1b") continue;
                 for (const auto& text : {held + ",", "," + held, held})
                     if (const auto cut = rest.find(text); cut != std::string::npos) rest.erase(cut, text.size());
+            }
             if (rest == " {}") rest.clear();
             const auto at = place_of({x, y, z});
             return std::tuple{kind, std::format("{} {} {}", at.x + .5, at.y, at.z + .5), rest};
@@ -580,10 +583,10 @@ std::set<std::string> left_out(const Click& c) {
     // Some kinds cannot be held in the air here, the bat flies and the slime jumps.
     if (c.name.ends_with("pig above") || c.name.ends_with("minecart above") || c.name.ends_with("bat there") || c.name.ends_with("slime there")) return {"cells", "carried", "witness", "data", "entities"};
     if (c.name.ends_with("glow_item_frame there")) return {"entities", "drops"}; // it finds no hold
-    if (c.name.ends_with("arrow above") || c.name.starts_with("oak_pressure_plate on short_grass, armor_stand")) return {"heard", "witness"}; // it was held in the air
+    if (c.name.ends_with("arrow above")) return {"heard", "witness"}; // it was held in the air
     if (c.name.contains(" on short_grass")) {
         // These states follow from the surroundings here (docs/SIMULATION.md).
-        for (const auto* one : {"chest{type:", "crafter{triggered:", "scaffolding{distance:", "hopper{enabled:", "powered_rail{powered:"})
+        for (const auto* one : {"chest{type:", "crafter{triggered:", "scaffolding{distance:", "hopper{enabled:"})
             if (c.name.starts_with(one)) return {"cells", "heard", "witness", "data"};
     }
     if (c.item.starts_with("vault")) return {"data"}; // when it saw the player
