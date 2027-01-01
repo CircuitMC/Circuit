@@ -782,6 +782,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     if (metered) caller.work = &source.work;
     caller.start = from.start;
     caller.split_calls = true;
+    caller.scripted = from.script != nullptr;
     caller.settings = caller.allow_default_mode = true;
     caller.force_game_mode = world.force_game_mode();
     caller.allow_spawnpoint = caller.allow_experience = true;

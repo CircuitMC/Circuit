@@ -1303,9 +1303,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 args = args.subspan(3);
             } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
-                if (!current || !id || args.size() == 3)
+                // A line of a pack may ask for a function that does not exist.
+                const bool named = id || ((expanded || !error) && function_name(args[2].substr(args[2].starts_with('#') ? 1 : 0)));
+                if (!current || !named || args.size() == 3)
                     return std::unexpected("expected a known v15 function and a following modifier or run");
-                condition.target = FunctionTest{*id};
+                condition.target = FunctionTest{id.value_or(ids.size())};
                 args = args.subspan(3);
             } else if (args[1] == "blocks") {
                 AreaTest area;
@@ -3008,9 +3010,11 @@ struct Plan {
         }
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
-            const auto& program = programs[call->id];
-            // An empty tag schedules nothing, even for "unless". An
+            // A missing function, a broken one and an empty tag end the line,
+            // even for "unless" (tests/fixtures/commands/talk_calls-*.txt). An
             // existing function with no return instead tests false.
+            if (call->id >= programs.size() || !programs[call->id].error.empty()) return false;
+            const auto& program = programs[call->id];
             if (program.tag && program.steps.empty()) return false;
             auto value = invoke(program, frame, true, false);
             if (!value) return std::unexpected(value.error());
@@ -6368,6 +6372,7 @@ struct Plan {
                 if (top && source.spoken) return refuse({"arguments.function.unknown", {program.name}}, frame, top, fork);
                 return fail();
             }
+            if (!program.error.empty() && (source.scripted || frame.invocation != root_invocation)) return fail();
             std::optional<Tag> loaded;
             const Tag* input{};
             if (step.arguments) {
@@ -6382,7 +6387,7 @@ struct Plan {
                 }
             }
             if (source.split_calls && frame.invocation == root_invocation) {
-                if (program.tag && program.steps.empty()) return deliver(frame, false, 0);
+                if (program.tag && program.steps.empty()) return fail();
                 const auto ready = split(program, frame, input, top);
                 if (!ready) return std::unexpected(ready.error());
                 return *ready ? std::expected<void, std::string>{} : fail();
@@ -6719,20 +6724,20 @@ std::expected<CommandReport, std::string> Functions::execute(
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                             false, source.permission, source.live || source.item_error,
+                             source.scripted, source.permission, source.live || source.item_error,
                              source.spoken && source.sender.allowed && !source.block_source);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
-    if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call >= index.programs.size() && words.front() == "function")
-        return std::unexpected("Invalid command (references an unknown function).");
-    if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
+    // Only the call of a function's line fails, and not the line.
+    if (const auto* call = std::get_if<std::size_t>(&root->action); call && !source.scripted) {
+        if (*call >= index.programs.size()) return std::unexpected("Invalid command (references an unknown function).");
         const auto& program = index.programs[*call];
         if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
             return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
     }
     for (const auto& modifier : root->modifiers) {
         const auto* test = function_test(modifier);
-        if (!test) continue;
+        if (!test || source.scripted) continue;
         const auto& program = index.programs[test->id];
         if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
     }

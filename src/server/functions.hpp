@@ -183,6 +183,7 @@ struct CommandSource {
     // runs the called functions itself, one line after the other.
     const CallFrame* start{};
     bool split_calls{};
+    bool scripted{}; // the line of a function, whose calls may name no function
     // Available only on an authorized v15 command path.
     bool settings{};
     std::optional<std::uint8_t> difficulty{};

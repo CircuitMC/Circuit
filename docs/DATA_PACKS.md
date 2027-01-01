@@ -43,7 +43,7 @@ A report is read-only. To select an experiment for a new world or an Anvil impor
 
 Circuit reads the bundled game jar under `META-INF/versions/` in memory. The default pack includes its `data/` JSON resources, excluding the nested experimental packs. Circuit also reads `assets/minecraft/lang/en_us.json` for item names used in anvil comparisons.
 
-The added packs together may hold up to 262,144 other resource files and 256 MiB, besides 65,536 functions of 64 MiB, and separate limits for tags and structures, and `pack.mcmeta` in an archive may have up to 1 MiB. References between tags may be 512 deep, and 32 for dialogs and structures. Functions may call each other and themselves. A function has up to 65,536 commands, and all packs together 262,144. A pack beyond a limit is refused when it is loaded.
+The added packs together may hold up to 262,144 other resource files and 256 MiB, besides 65,536 functions of 64 MiB, and separate limits for tags and structures, and `pack.mcmeta` in an archive may have up to 1 MiB. A function whose lines call a missing function still loads, and only those calls fail. References between tags may be 512 deep, and 32 for dialogs and structures. Functions may call each other and themselves. A function has up to 65,536 commands, and all packs together 262,144. A pack beyond a limit is refused when it is loaded.
 
 Other packs need a readable `pack.mcmeta`. Its `pack_format` or `supported_formats` range should include the target data pack format (81 for 1.21.8 and 61 for 1.21.4). As on the official servers, a pack of another format still loads, and the log names it. A pack whose `pack.mcmeta` cannot be read fails the start. On a reload it leaves the enabled packs, and the others stay.
 
