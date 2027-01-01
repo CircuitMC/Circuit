@@ -16,7 +16,7 @@ using namespace gameplay;
 using auth::Json;
 
 std::vector<std::string> blocks_differing(std::string_view release, std::size_t& checked) {
-    const auto& bundle = **contracts::BundleRegistry::find(std::format("java-{}", release));
+    const auto& bundle = **contracts::BundleRegistry::select_for_replay(std::format("java-{}", release), contracts::portal_rules);
     const bool modern = bundle.protocol == 772;
     const auto data = server::load_server_data(bundle, {official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4"), {}}).value();
     const auto& game = *data.game;
@@ -45,6 +45,9 @@ std::vector<std::string> blocks_differing(std::string_view release, std::size_t&
     while (std::getline(file, line)) {
         const auto row = Json::parse(line).value();
         const auto& name = *row.string("case");
+        // These do not stand on the floor of the scene. The command failed and
+        // the chest still held the stacks of the draw before it.
+        if (name == "soul_fire" || name == "twisting_vines_plant" || name == "weeping_vines_plant") continue;
         const auto block = registry::find_block(bundle.schema.content_release, "minecraft:" + name);
         require(block.has_value(), name);
         const auto table = game.block_loot.find(*block);
