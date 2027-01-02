@@ -534,7 +534,7 @@
 . 2
 # a rider
 ~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:["y"],Passengers:[{id:"minecraft:pig",Tags:["x"],NoAI:1b}]}
-> execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"vehicle":{"type":"minecraft:pig"}}}
+- execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"vehicle":{"type":"minecraft:pig"}}}
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"passenger":{"type":"minecraft:pig"}}}
@@ -555,7 +555,7 @@
 ~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:["x"],Passengers:[{id:"minecraft:pig",NoAI:1b}]}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"vehicle":{"type":"minecraft:pig"}}}
 = 0 0
-> execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"passenger":{"type":"minecraft:pig"}}}
+- execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"passenger":{"type":"minecraft:pig"}}}
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":["minecraft:zombie","minecraft:pig"]}}

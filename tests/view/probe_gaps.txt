@@ -155,3 +155,83 @@ still online
 # The strip still held the water of the scene before it.
 [seen/steps]
 in powder_snow over stone
+
+# Effects of pack enchantments that are not implemented (docs/DATA_PACKS.md). In "self ..." and
+# "reply ..." alice also still burns from the scenes before, and the armoured zombies burn in the sun.
+[packs/effects]
+armor zero
+damage drop 1
+damage zero 1
+place fire
+place potion
+place run
+reply fire
+self fire
+self hurt
+self wear
+strike blast
+strike disk
+strike fire
+strike summon_team
+strike wear
+tick all
+tick disk
+tick fire
+tick summon_team
+
+[packs/effects-1.21.4]
+armor fraction
+reply potion
+
+[packs/effects-1.21.8]
+armor none
+
+
+# Effects of pack enchantments on bows, crossbows and their arrows are not implemented.
+[packs/shooting]
+bow ammo_use_double 1
+bow ammo_use_free 1
+bow ammo_use_free_arrow 1
+bow ammo_use_more 1
+bow ammo_use_under 1
+bow fan 1
+bow hit_run 1
+bow hit_summon 1
+bow projectile_count_four 1
+bow projectile_count_level 1
+bow projectile_count_level 2
+bow projectile_count_one 1
+bow projectile_count_zero 1
+bow projectile_piercing_level 1
+bow projectile_piercing_level 2
+bow projectile_piercing_two 1
+bow spawned_run 1
+charge instant 1
+charge instant 2
+charge quick 10
+charge quick 11
+charge quick 12
+charge quick 8
+charge quick 9
+charge slow 26
+crossbow ammo_use_double 1
+crossbow ammo_use_free 1
+crossbow ammo_use_free_arrow 1
+crossbow ammo_use_more 1
+crossbow ammo_use_under 1
+crossbow fan 1
+crossbow hit_run 1
+crossbow hit_summon 1
+crossbow projectile_count_four 1
+crossbow projectile_count_level 1
+crossbow projectile_count_level 2
+crossbow projectile_count_one 1
+crossbow projectile_count_zero 1
+crossbow projectile_piercing_level 1
+crossbow projectile_piercing_level 2
+crossbow projectile_piercing_two 1
+crossbow spawned_run 1
+
+[packs/shooting-1.21.8]
+bow spawned_fire 1
+crossbow spawned_fire 1

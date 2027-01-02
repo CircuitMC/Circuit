@@ -65,6 +65,7 @@ void pack_talk(const std::string& name, bool modern, PackTalk from = {"talk_pack
         // Position of the recorded player for commands with no coordinates.
         (void)server.command(modern ? "tp @s -2.5 -60 -5.5" : "tp @s -6.5 -60 3.5");
     }
+    if (name.starts_with("talk_selected-")) (void)server.command(modern ? "tp @s 2.5 -60 -7.5" : "tp @s 7.5 -60 -8.5");
     auto state = server.engine->dump();
     require(server::rebind_packs(state, *files.active, *files.active).has_value(), "initial load");
     server.engine = runtime::server_engine_factory()(bundle, 0, server.options, &state);

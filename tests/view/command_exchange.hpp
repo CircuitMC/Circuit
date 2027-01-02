@@ -191,6 +191,9 @@ inline void settle_line(std::string& line) {
     }
     static const std::regex uuid("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     line = std::regex_replace(line, uuid, "U");
+    // The same player has one UUID in the recordings and another one here.
+    static const std::regex numbers("1089854291|-1909943975|-1535495186|540293654|-1309222130|-1766219866|551476948|931433275");
+    line = std::regex_replace(line, numbers, "N");
 }
 
 struct Server {

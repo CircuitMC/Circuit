@@ -145,6 +145,8 @@ Circuit numbers added entries after the game's own, sorted by path and then by n
 An added entry takes effect on the next start. A `/reload` that would change these registries is refused.
 
 - **Enchantments** work in `/enchant`, `/give`, loot tables and predicates. An effect component that Circuit cannot read has no effect, and the log names it.
+  - Not implemented yet: what an enchantment does to ammunition, charge time, spread, the number of projectiles and their piercing, and the effects of an arrow when it appears or hits.
+  - Effects each tick or after an attack can run functions, give potion effects, play sounds and show particles. Setting fire, wearing the item, explosions, changed blocks and summoned entities have no effect, and nothing happens at a change of place. Damage removed by chance (`remove_binomial`) stays, and an attack reduced to nothing neither pushes nor wears the weapon.
 - **Damage types** work in `/damage`. The tags of a type decide whether it passes armor, counts as fire, ignores invulnerability and pushes its victim.
 - **Paintings** hang from items, commands and saves. The `placeable` tag decides what the plain painting item chooses from. Sides may have 1 to 16 blocks.
 
