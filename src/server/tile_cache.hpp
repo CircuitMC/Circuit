@@ -28,17 +28,22 @@ class TileCache {
         return static_cast<std::size_t>((p.z & (side - 1)) * side + (p.x & (side - 1)));
     }
 public:
+    [[nodiscard]] std::optional<Value> find(contracts::ChunkPos key) const {
+        const std::lock_guard lock(mutex_);
+        if (slots_.empty()) return std::nullopt;
+        const auto& slot = slots_[index(key)];
+        return slot.key == key ? slot.value : std::nullopt;
+    }
+    void keep(contracts::ChunkPos key, Value value) const {
+        const std::lock_guard lock(mutex_);
+        if (slots_.empty()) slots_.resize(side * side);
+        slots_[index(key)] = {key, std::move(value)};
+    }
     template<class Make>
     [[nodiscard]] Value get(contracts::ChunkPos key, Make&& make) const {
-        {
-            const std::lock_guard lock(mutex_);
-            if (slots_.empty()) slots_.resize(side * side);
-            const auto& slot = slots_[index(key)];
-            if (slot.value && slot.key == key) return *slot.value;
-        }
+        if (auto known = find(key)) return *std::move(known);
         auto value = make();
-        const std::lock_guard lock(mutex_);
-        slots_[index(key)] = {key, value};
+        keep(key, value);
         return value;
     }
 };

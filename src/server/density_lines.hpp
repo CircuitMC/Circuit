@@ -2,6 +2,7 @@
 #pragma once
 #include "density_graph.hpp"
 #include "level_mask.hpp"
+#include "tile_cache.hpp"
 #include <memory>
 #include <optional>
 #include <span>
@@ -56,6 +57,24 @@ private:
 
 class Field;
 
+// The interpolated fields at the corners of noise cells that lie on the border
+// of a chunk. Up to four columns read each of them, so an evaluation starts with
+// what the ones before it found there. At 384 blocks of height and five fields
+// a corner takes 2 KiB, and the whole store 4 MiB.
+class Seams {
+public:
+    struct Corner {
+        std::vector<Mask> done; // by interpolated field
+        std::vector<double> values;
+    };
+    using Saved = std::shared_ptr<const Corner>;
+    [[nodiscard]] Saved find(contracts::ChunkPos corner) const { return corners_.find(corner).value_or(nullptr); }
+    void keep(contracts::ChunkPos corner, Saved values) const { corners_.keep(corner, std::move(values)); }
+
+private:
+    TileCache<Saved, 64> corners_;
+};
+
 // An interval for each sample of a line.
 struct Bounds {
     const double *low{}, *high{};
@@ -76,6 +95,12 @@ public:
     [[nodiscard]] const double* need(int step, const Mask& want);
     // Intervals around the values, without evaluating a noise along Y.
     [[nodiscard]] Bounds bounds(int step, const Mask& want);
+    // Exchange the values of the interpolated fields with other evaluations.
+    void adopt(Seams::Saved corner);
+    [[nodiscard]] Seams::Saved publish() const;
+    [[nodiscard]] std::optional<contracts::ChunkPos> place() const {
+        return placed_ ? std::optional(contracts::ChunkPos{x_, z_}) : std::nullopt;
+    }
 
 private:
     Field& field_;
@@ -88,6 +113,7 @@ private:
     std::vector<Row*> rows_;
     std::vector<Limits*> limits_;
     std::vector<int> used_, limited_;
+    Seams::Saved adopted_;
 
     // The samples of the line with the bounds that stand for these, and back.
     [[nodiscard]] Mask coarse(const Mask& samples) const;
@@ -115,6 +141,9 @@ public:
     [[nodiscard]] Line cell_line() { return {*this, Line::Kind::cell, graph_.shape.height / graph_.height, graph_.height}; }
     // Ask for bounds again after this: what is known by now makes them closer.
     void sharpen(Precision precision) noexcept { precision_ = precision; }
+    // Use the corners that other columns left there, and leave the new ones.
+    void share_corners(const Seams& seams) { seams_ = &seams; }
+    void leave_corners() const;
     // Share the distant islands of an area below 64 blocks.
     void share_islands() { islands_.emplace(); }
 
@@ -129,6 +158,7 @@ private:
     std::vector<Line> tile_lines_, corner_lines_;
     std::optional<IslandDensity::Window> islands_;
     Precision precision_{};
+    const Seams* seams_{};
     // By interpolated field: samples at the stride of a block line along the
     // vertical edges of the cells, and along their north and south faces at
     // each X within a cell.

@@ -75,10 +75,43 @@ void Line::move(int x, int y, int z) {
     for (const int i : used_)
         if (steps[i].op != Op::value && !(turned && steps[i].constant_y)) rows_[i]->done = {};
     for (const int i : limited_) limits_[i]->done = {};
+    adopted_ = {};
     x_ = x;
     y_ = y;
     z_ = z;
     placed_ = true;
+}
+
+void Line::adopt(Seams::Saved corner) {
+    const auto& grids = field_.graph().grids;
+    for (std::size_t n = 0; n < grids.size(); ++n) {
+        if (!corner->done[n].any()) continue;
+        auto*& row = rows_[grids[n]];
+        if (!row) {
+            row = field_.row(count_);
+            used_.push_back(grids[n]);
+        }
+        row->done = corner->done[n];
+        std::copy_n(corner->values.data() + n * static_cast<std::size_t>(count_), count_, row->values);
+    }
+    adopted_ = std::move(corner);
+}
+
+// Nothing if the line has no values beyond those that it adopted.
+Seams::Saved Line::publish() const {
+    const auto& grids = field_.graph().grids;
+    Seams::Corner result{std::vector<Mask>(grids.size()), std::vector<double>(grids.size() * static_cast<std::size_t>(count_))};
+    bool more = false;
+    for (std::size_t n = 0; n < grids.size(); ++n) {
+        const auto* row = rows_[grids[n]];
+        if (!row) continue;
+        result.done[n] = row->done;
+        row->done.runs([&](int first, int last) {
+            std::copy(row->values + first, row->values + last, result.values.data() + n * static_cast<std::size_t>(count_) + first);
+        });
+        more |= adopted_ ? row->done.without(adopted_->done[n]).any() : row->done.any();
+    }
+    return more ? std::make_shared<const Seams::Corner>(std::move(result)) : nullptr;
 }
 
 const double* Line::need(int i, const Mask& want) {
@@ -524,8 +557,17 @@ double Field::island(int x, int z) {
 
 Line& Field::corner(int x, int z) {
     auto& line = corner_lines_[static_cast<std::size_t>(modulo(z / graph_.width, corners_) * corners_ + modulo(x / graph_.width, corners_))];
+    if (line.place() == contracts::ChunkPos{x, z}) return line;
     line.move(x, graph_.shape.min_y, z);
+    if (seams_ && (x % 16 == 0 || z % 16 == 0))
+        if (const auto known = seams_->find({x / graph_.width, z / graph_.width})) line.adopt(known);
     return line;
+}
+
+void Field::leave_corners() const {
+    for (const auto& line : corner_lines_)
+        if (const auto at = line.place(); at && (at->x % 16 == 0 || at->z % 16 == 0))
+            if (auto values = line.publish()) seams_->keep({at->x / graph_.width, at->z / graph_.width}, std::move(values));
 }
 
 void Field::enclose(int grid, int x, int z, const Mask& cells, double* low, double* high) {

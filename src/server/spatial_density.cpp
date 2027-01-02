@@ -39,6 +39,7 @@ std::string key_of(const Json& value) {
 
 struct SpatialDensity::Plan : density::Graph {
     struct Builder;
+    density::Seams seams;
 
     Plan(contracts::WorldShape s, int w, int h) : Graph{s, w, h} {}
 
@@ -80,6 +81,7 @@ struct SpatialDensity::Plan : density::Graph {
         // Round the window out to whole noise cells before sampling.
         density::Field field(*this, 16 + 2 * (margin ? width : 0), stride);
         field.share_islands();
+        field.share_corners(seams);
         constexpr int side = (16 + 2 * margin) / stride;
         const int count = shape.height / stride;
         std::vector<double> out(static_cast<std::size_t>(side * side * count));
@@ -107,6 +109,7 @@ struct SpatialDensity::Plan : density::Graph {
                         });
                     }
             }
+        field.leave_corners();
         return out;
     }
 
