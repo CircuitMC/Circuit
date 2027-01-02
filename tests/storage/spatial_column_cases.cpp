@@ -931,19 +931,24 @@ CIRCUIT_TEST("a save generates only changed columns again to compare them, and w
     for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
         std::vector<ChunkKey> asked;
-        const auto ground = [&](DimensionId level, std::string rock) {
+        const auto ground = [&](DimensionId level, std::string rock, std::string biome) {
             auto layout = b;
             layout.world = b.shape(level);
             const std::array materials{std::move(rock)};
+            const std::array names{std::move(biome)};
+            const auto map = circuit::gameplay::BiomeField::create(layout, 49, names, [height = static_cast<std::size_t>(layout.world.height)](ChunkPos) {
+                return circuit::gameplay::BiomeField::Cells(height * 4);
+            }).value();
             return Terrain::create(layout, 49, materials, [&asked, level, height = static_cast<std::size_t>(layout.world.height)](ChunkPos at) {
                 asked.push_back({level, at});
                 Terrain::Cells cells(height * 256);
                 std::fill_n(cells.begin() + 70 * 256, 256, 1);
                 return cells;
-            }).value();
+            }, map).value();
         };
         FlatColumns policy;
-        policy.terrain = Terrain::with_dimension(b, ground(primary, "minecraft:stone"), end, ground(end, "minecraft:end_stone")).value();
+        policy.terrain = Terrain::with_dimension(b, ground(primary, "minecraft:stone", "minecraft:plains"), end,
+                                                ground(end, "minecraft:end_stone", "minecraft:the_end")).value();
         circuit::runtime::EngineOptions options;
         options.terrain = policy.terrain;
         circuit::gameplay::WorldDump fresh;
