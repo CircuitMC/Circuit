@@ -165,23 +165,28 @@ void shut(const std::string& version) {
         const auto kind = kinds.find(name);
         if (kind == kinds.end()) return;
         Transit world("java-" + version);
-        world.advance(world.admit({ticket(1, {}, 3), SetGameRule{"doMobSpawning", 0}, SetGameRule{"doTileDrops", 0}}));
+        world.advance(world.admit({ticket(1, {}, 3), SetDifficulty{2}, SetGameRule{"doMobSpawning", 0}, SetGameRule{"doTileDrops", 0}}));
         std::vector<CommandBody> floor;
         for (int x = 0; x <= 15; ++x)
             for (int z = 0; z <= 15; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
         world.advance(world.admit(std::move(floor)));
         ignite(world, surface, {{4, 64, 8}, Direction::east, 3, 3}, 8);
+        if (kind->second == EntityKind::pig)
+            world.advance(world.admit({SpawnAnimal{.species = AnimalSpecies::pig, .position = {5.5, 64, 12.5}}}));
         auto state = world.strict->dump();
         state.host_rules.nether = false;
-        auto& body = state.level(surface).entities.emplace_back(kind->second);
+        auto& all = state.level(surface).entities;
+        auto& body = kind->second == EntityKind::pig ? all.back() : all.emplace_back(kind->second);
         body.position = {5.5, 65.3, 8.5};
-        body.assign_spawn_id({state.next_entity_id++});
+        if (!body.id.value) body.assign_spawn_id({state.next_entity_id++});
         body.uuid = {21, body.id.value};
         if (body.kind != EntityKind::pig) body.seeded = true;
         if (body.kind == EntityKind::trident) {
             body.trident().projectile = {items::trident, 1};
             body.trident().ownerless = true;
         }
+        if (body.kind == EntityKind::primed_tnt) body.tnt().fuse = 100;
+        if (body.kind == EntityKind::ender_pearl) body.ender_pearl().thrown.emplace().ownerless = true;
         if (body.kind == EntityKind::item) body.item().stack = {items::apple, 1};
         try {
             world.open(state);
@@ -248,11 +253,12 @@ CIRCUIT_TEST("a closed Nether does not hold the drag and the gravity of a turn")
                 }
             }
             world.open(state);
-            for (int turn = 1; turn <= 4; ++turn) {
+            for (int turn = 1; turn <= 3; ++turn) { // then the sand lies on the frame
                 state = world.advance({});
                 const auto& bodies = state.level(surface).entities;
                 require(bodies.size() == 2 && bodies[0].velocity == bodies[1].velocity && bodies[0].position.y == bodies[1].position.y &&
-                            bodies[0].position.z == bodies[1].position.z, std::format("{} turn {}", version, turn));
+                            bodies[0].position.z == bodies[1].position.z,
+                        std::format("{} {} turn {}", version, entity_kind_name(kind), turn));
             }
         }
 }

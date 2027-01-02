@@ -290,8 +290,9 @@ float facing_origin(int dx, int dz) {
 }
 
 // Nobody is put into these or onto them (both official servers, probe
-// travel/bedside). Blocks around the head are not asked.
-bool unwelcome(BlockState s) {
+// travel/bedside). Blocks around the head are not asked. An End portal keeps
+// them out only on 1.21.4; on 1.21.8 it takes them on.
+bool unwelcome(BlockState s, std::int32_t protocol) {
     if (is_lava(s)) return true;
     const auto state = physics::registry_state_of(s);
     const auto id = state ? registry::block_of(*state) : std::nullopt;
@@ -299,7 +300,7 @@ bool unwelcome(BlockState s) {
     const auto name = registry::game_name(*id);
     if (name == "campfire" || name == "soul_campfire") return registry::property_value(*state, "lit") == "true";
     return name == "fire" || name == "soul_fire" || name == "sweet_berry_bush" || name == "wither_rose" || name == "powder_snow" ||
-           name == "magma_block" || name == "cactus" || name == "end_portal";
+           name == "magma_block" || name == "cactus" || (name == "end_portal" && protocol == 769);
 }
 
 // A ladder and an open trapdoor carry nobody, whatever height they have.
@@ -321,6 +322,7 @@ struct SpawnSearch {
     std::optional<SpawnLanding> stand(BlockPos pos) {
         if (missing || !within_border(pos) || !ctx.world().contains_y(pos.y)) return {};
         const auto release = ctx.bundle().schema.content_release;
+        const auto protocol = ctx.bundle().protocol;
         const auto read = [&](int dy) {
             const BlockPos p{pos.x, pos.y + dy, pos.z};
             if (!ctx.world().contains_y(p.y)) return blocks::air();
@@ -332,14 +334,14 @@ struct SpawnSearch {
             return b.max_x > .2 && b.min_x < .8 && b.max_z > .2 && b.min_z < .8;
         };
         const auto here = read(0);
-        if (missing || unwelcome(here)) return {};
+        if (missing || unwelcome(here, protocol)) return {};
         double height = -1.;
         if (!carries_nobody(here))
             for (auto b : physics::collision_boxes(here, release)) height = std::max(height, b.max_y);
         if (height >= 1.) return {};
         if (height < 0.) {
             const auto base = read(-1);
-            if (missing || unwelcome(base) || carries_nobody(base)) return {};
+            if (missing || unwelcome(base, protocol) || carries_nobody(base)) return {};
             for (auto b : physics::collision_boxes(base, release)) height = std::max(height, b.max_y - 1.);
             if (height < 0. || height >= 1.) return {}; // full ground, or a fence
         }

@@ -207,13 +207,22 @@ CIRCUIT_TEST("a player returns beside a bed or an anchor to the place that the o
             if (forced) room.push_back(place({16, -61, 8}, recorded::block(floor)));
             else if (anchor) room.push_back(place(home, recorded::block("respawn_anchor[charges=4]")));
             else room.push_back(place({15, -60, 8}, Bedroom::half("foot"))), room.push_back(place(home, Bedroom::half("head")));
-            room.push_back(place(at, recorded::block(text)));
+            // No command sets a moving piston: a real one pushes stone into the cell.
+            const bool moving = text == "moving_piston";
+            if (moving) {
+                room.push_back(place({at.x - 2, at.y, at.z}, blocks::piston(Direction::east)));
+                room.push_back(place({at.x - 1, at.y, at.z}, blocks::stone()));
+            } else room.push_back(place(at, recorded::block(text)));
             world.step(std::move(room), level);
             world.step({PlayerPresence{sleeper, {2.5, -60, 2.5}}, PlayerMode{sleeper, 0}});
             world.step({PlayerHurt{sleeper, 1000, static_cast<std::uint8_t>(circuit::gameplay::Harm::kill)}});
             auto state = world.strict->dump();
             state.players.front().avatar->respawn = circuit::gameplay::RespawnPoint{level, home, 90, true};
             world.open(state);
+            if (moving) {
+                world.step({place({at.x - 2, at.y, at.z - 1}, blocks::redstone_block())});
+                require(world.strict->block(level, at)->is(BlockType::moving_piston), "the piston moves");
+            }
             world.step({PlayerRespawn{sleeper, {2.5, -60, 2.5}}}, level);
             const auto back = world.strict->dump().players.front().avatar.value();
             const auto here = back.dimension == level ? std::format("{} {} {}", back.position.x, back.position.y, back.position.z) : "the world spawn";
@@ -228,6 +237,9 @@ CIRCUIT_TEST("a player returns beside a bed or an anchor to the place that the o
                 ++compared;
                 return;
             }
+            // The End portal in the chosen cell has taken the recorded player on.
+            if (level != nether && recorded::at(body, "Dimension").as_string() == "minecraft:the_end")
+                expected = std::format("{} {} {}", at.x + .5, at.y, at.z + .5);
             ++compared;
             if (here != expected) wrong += std::format("\n  {} {}: {}, recorded {}", version, name, here, expected);
         });
