@@ -127,9 +127,9 @@ void Window::undo(const Mark& mark) {
         if (changes.size() == kept) continue;
         changes.resize(kept);
         // The remaining changes hold every write since the ground.
-        auto& cells = tiles_[static_cast<std::size_t>(i)].cells;
-        cells = plan.ground->column({source.x + i % 3 - 1, source.z + i / 3 - 1});
-        for (const auto& change : changes) cells[static_cast<std::size_t>(change.cell)] = change.state;
+        auto& tile = tiles_[static_cast<std::size_t>(i)];
+        tile.ready.reset();
+        for (const auto& change : changes) plane(tile, change.cell / 256)[change.cell % 256] = change.state;
     }
     changes_.objects.resize(mark.objects);
     changes_.residents.resize(mark.residents);
@@ -147,14 +147,29 @@ Window::Window(const Program& program, Chunk center, Terrain::Cells initial)
     : plan(program), source(center) {
     if (initial.size() != static_cast<std::size_t>(plan.shape.height) * 256)
         throw std::invalid_argument("wrong number of flat structure cells");
-    tiles_[4].cells = std::move(initial);
+    tiles_[4].ground = std::make_shared<const gameplay::PackedColumn>(initial, Terrain::FluidUpdates{});
 }
 
-Terrain::Cells& Window::column(Chunk pos, int index) {
-    auto& cells = tiles_[index].cells;
-    if (cells.empty()) {
+Window::Tile& Window::column(Chunk pos, int index) {
+    auto& tile = tiles_[static_cast<std::size_t>(index)];
+    if (!tile.ground) {
         if (!plan.ground) throw std::logic_error("flat piece crossed its owner column");
-        cells = plan.ground->column(pos);
+        tile.ground = plan.ground->packed(pos);
+    }
+    if (!tile.cells) {
+        tile.cells = std::make_unique_for_overwrite<Slot[]>(static_cast<std::size_t>(plan.shape.height) * 256);
+        tile.top = tile.ground->top();
+    }
+    return tile;
+}
+
+// The cells of one level of a tile.
+Slot* Window::plane(Tile& tile, int y) {
+    const auto level = static_cast<std::size_t>(y);
+    auto* cells = tile.cells.get() + level * 256;
+    if (!tile.ready[level]) {
+        tile.ground->copy_plane(level, cells);
+        tile.ready.set(level);
     }
     return cells;
 }
@@ -166,10 +181,22 @@ Slot& Window::slot(Site pos) {
         return known != touched_.end() ? known->second : touched_.emplace(key, live_(pos)).first->second;
     }
     const auto chunk = contracts::chunk_of(pos);
-    return column(chunk, tile(chunk))[cell(pos)];
+    auto& tile = column(chunk, this->tile(chunk));
+    const int y = pos.y - plan.shape.min_y;
+    tile.top = std::max(tile.top, y + 1);
+    return plane(tile, y)[(pos.z & 15) * 16 + (pos.x & 15)];
 }
 
-Slot Window::get(Site pos) { return inside(pos) ? slot(pos) : Slot{0}; }
+Slot Window::get(Site pos) {
+    if (!plan.shape.contains_y(pos.y)) return 0;
+    const auto chunk = contracts::chunk_of(pos);
+    const int i = tile(chunk);
+    if (i < 0) return 0;
+    if (live_) return slot(pos);
+    auto& tile = column(chunk, i);
+    const int y = pos.y - plan.shape.min_y;
+    return y < tile.top ? plane(tile, y)[(pos.z & 15) * 16 + (pos.x & 15)] : Slot{0};
+}
 
 const Material& Window::at(Site pos) { return plan.materials[get(pos)]; }
 
@@ -243,20 +270,41 @@ int Window::top(Site pos, Surface surface) {
     if (surface == Surface::initial_world) surface = Surface::world;
     if (surface == Surface::initial_ocean) surface = Surface::ocean;
     if (!initial || !plan.ground) return this->surface(column(chunk, i), at, surface);
-    auto& heights = tiles_[i].heights[surface == Surface::ocean];
-    if (heights.empty()) {
-        auto& cells = tiles_[i].initial;
-        if (cells.empty()) cells = (plan.initial ? plan.initial : plan.ground)->column(chunk);
-        heights.resize(256);
-        for (int j = 0; j < 256; ++j) heights[j] = this->surface(cells, j, surface);
+    auto& heights = tiles_[static_cast<std::size_t>(i)].heights;
+    if (!heights) {
+        const auto survey = [&] {
+            return InitialHeights::survey(*(plan.initial ? plan.initial : plan.ground)->packed(chunk), plan.materials, plan.shape.min_y);
+        };
+        heights = plan.initial && plan.initial_heights ? plan.initial_heights->get(chunk, survey) : survey();
     }
-    return heights[at];
+    return (surface == Surface::ocean ? heights->ocean : heights->world)[static_cast<std::size_t>(at)];
 }
 
-int Window::surface(const Terrain::Cells& data, int column, Surface surface) const {
-    int p = column + (plan.shape.height - 1) * 256;
-    for (int y = plan.shape.height; y > 0; --y, p -= 256) {
-        const auto& m = plan.materials[data[p]];
+InitialHeights::Saved InitialHeights::survey(const gameplay::PackedColumn& column, const Materials& materials, int min_y) {
+    auto result = std::make_shared<Maps>();
+    const auto fill = [&](auto& map, auto&& stops) {
+        map.fill(static_cast<std::int16_t>(min_y));
+        std::array<Slot, 256> cells;
+        int missing = 256;
+        for (int y = column.top(); y > 0 && missing; --y) {
+            const auto level = static_cast<std::size_t>(y) - 1;
+            if (column.uniform(level) && !stops(materials[column.at(level * 256)])) continue;
+            column.copy_plane(level, cells.data());
+            for (std::size_t i = 0; i < map.size(); ++i) {
+                if (map[i] != min_y || !stops(materials[cells[i]])) continue;
+                map[i] = static_cast<std::int16_t>(min_y + y);
+                --missing;
+            }
+        }
+    };
+    fill(result->world, [](const Material& m) { return !m.air; });
+    fill(result->ocean, [](const Material& m) { return !m.air && m.solid; });
+    return result;
+}
+
+int Window::surface(Tile& tile, int column, Surface surface) {
+    for (int y = tile.top; y > 0; --y) {
+        const auto& m = plan.materials[plane(tile, y - 1)[column]];
         if (m.air) continue;
         if (surface == Surface::world ||
             (surface == Surface::ocean ? m.solid :
@@ -475,13 +523,15 @@ public:
                 const auto x0 = std::max(dx * 16, -reach), z0 = std::max(dz * 16, -reach);
                 const auto x1 = std::min(dx * 16 + 16, 16 + reach), z1 = std::min(dz * 16 + 16, 16 + reach);
                 if (plan_.wooded_ground) {
-                    const auto original = plan_.ground->column(other);
-                    for (int y = first; y <= last; ++y)
+                    const auto original = plan_.ground->packed(other);
+                    std::array<Slot, 256> level;
+                    for (int y = first; y <= last; ++y) {
+                        original->copy_plane(static_cast<std::size_t>(y), level.data());
                         for (int z = z0; z < z1; ++z)
-                            std::copy_n(original.begin() + y * 256 + (z & 15) * 16 + (x0 & 15), x1 - x0,
-                                        halo.begin() + index(x0, y, z));
+                            std::copy_n(level.begin() + (z & 15) * 16 + (x0 & 15), x1 - x0, halo.begin() + index(x0, y, z));
+                    }
                 }
-                Terrain::Cells substrate;
+                std::shared_ptr<const gameplay::PackedColumn> substrate;
                 visit(other, [&](const Change& change) {
                     const int y = change.cell / 256;
                     if (y < first || y > last) return;
@@ -491,8 +541,8 @@ public:
                     if (!touched.empty() && !touched[at]) {
                         touched[at] = true;
                         if (change.guard() || materials[change.state].leaves) {
-                            if (substrate.empty()) substrate = plan_.ground->column(other);
-                            halo[at] = substrate[change.cell];
+                            if (!substrate) substrate = plan_.ground->packed(other);
+                            halo[at] = substrate->at(static_cast<std::size_t>(change.cell));
                         }
                     }
                     place(halo[at], change);
@@ -566,7 +616,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
 
 Undecorated undecorated(Terrain::Handle source) {
     auto cached = Terrain::cache_columns(source, base_budget);
-    return {std::move(source), std::move(cached)};
+    return {std::move(source), std::move(cached), std::make_shared<const InitialHeights>()};
 }
 
 Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::Handle ground, Program plan) {
@@ -604,6 +654,7 @@ Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::Dat
     if (now.size() < before.size() || !std::ranges::equal(now.first(before.size()), before))
         throw std::logic_error("decoration replaced the terrain palette");
     plan.initial = bare.cached;
+    plan.initial_heights = bare.heights;
     if (ground == bare.source) plan.ground = bare.cached;
     Compiler compiler{bundle, packs, plan};
     for (unsigned step = first; step < last; ++step) {

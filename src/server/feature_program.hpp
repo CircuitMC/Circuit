@@ -2,8 +2,10 @@
 #pragma once
 #include "biome_source.hpp"
 #include "feature_order.hpp"
+#include "tile_cache.hpp"
 #include <circuit/gameplay/decoration_random.hpp>
 #include <circuit/gameplay/growth.hpp>
+#include <circuit/gameplay/packed_column.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/world_generator.hpp>
 #include <array>
@@ -105,14 +107,32 @@ struct Edits {
 // as they were before the first feature or structure of the world.
 enum class Surface { world, ocean, motion, no_leaves, initial_world, initial_ocean };
 
+// The first free heights above the undecorated terrain, which every pass asks
+// for around every source: of any block and of the ocean floor, in Z,X order.
+class InitialHeights {
+public:
+    struct Maps { std::array<std::int16_t, 256> world, ocean; };
+    using Saved = std::shared_ptr<const Maps>;
+    [[nodiscard]] static Saved survey(const gameplay::PackedColumn& column, const Materials& materials, int min_y);
+    template<class Make>
+    [[nodiscard]] Saved get(Chunk pos, Make&& make) const { return maps_.get(pos, std::forward<Make>(make)); }
+
+private:
+    TileCache<Saved, 64> maps_; // 4 MiB at most
+};
+
 // A feature sees the immutable substrate and its own source's earlier
 // changes. Never use a living chunk, even when it happens to be loaded.
 class Window {
     struct Tile {
-        Terrain::Cells cells, initial;
+        // The substrate, and the planes that somebody has read or written.
+        std::shared_ptr<const gameplay::PackedColumn> ground;
+        std::unique_ptr<Slot[]> cells;
+        std::bitset<384> ready;
+        int top{}; // planes up to the highest that can hold more than air
         gameplay::BiomeField::Cells biomes;
         std::optional<Mask> included;
-        std::array<std::vector<int>, 2> heights; // of the initial world and ocean floor
+        InitialHeights::Saved heights;
     };
     std::array<Tile, 9> tiles_{};
     Edits changes_{};
@@ -124,8 +144,9 @@ class Window {
     Slot& slot(Site site);
     int tile(Chunk pos) const;
     int cell(Site site) const;
-    Terrain::Cells& column(Chunk pos, int index);
-    int surface(const Terrain::Cells& cells, int column, Surface kind) const;
+    Tile& column(Chunk pos, int index);
+    Slot* plane(Tile& tile, int y);
+    int surface(Tile& tile, int column, Surface kind);
 public:
     const Program& plan;
     Chunk source;
@@ -184,6 +205,7 @@ struct Program {
     contracts::WorldShape generated{}; // the blocks that the noise fills; height anchors count from its ends
     Terrain::Handle ground;
     Terrain::Handle initial; // undecorated; `ground` stands in without it
+    std::shared_ptr<const InitialHeights> initial_heights; // of `initial`, shared by the passes of a level
     Materials materials;
     BiomeMap biomes;
     std::int64_t hash{};
@@ -254,7 +276,10 @@ using LiveFeature = std::function<gameplay::WorldGenerator::Result(
                                                contracts::WorldShape shape, contracts::WorldShape generated, const BiomeMap&);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
 // `cached` is `source`, the undecorated terrain, with a column cache.
-struct Undecorated { Terrain::Handle source, cached; };
+struct Undecorated {
+    Terrain::Handle source, cached;
+    std::shared_ptr<const InitialHeights> heights;
+};
 [[nodiscard]] Undecorated undecorated(Terrain::Handle);
 [[nodiscard]] Terrain::Handle decorate(const contracts::VersionBundle&, const data::DataPacks&, Terrain::Handle ground,
                                       const Undecorated&, const BiomeMap&, const Schedule&, unsigned first, unsigned last,

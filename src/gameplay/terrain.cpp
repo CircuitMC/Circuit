@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/generation_meter.hpp>
+#include <circuit/gameplay/packed_column.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include "generated_column.hpp"
@@ -322,58 +323,11 @@ bool Terrain::matches(const contracts::VersionBundle& bundle, std::uint64_t seed
 // compares every saved cell and verifies the original field on recovery.
 class Terrain::ColumnCache {
     using Key = contracts::ChunkPos;
-    static constexpr std::size_t plane = 16 * 16;
     static constexpr std::size_t column_limit = 4096;
-
     struct Entry {
         Key pos;
-        std::bitset<384> uniform;
-        std::vector<std::uint8_t> bytes;
-        Cells words;
-        FluidUpdates updates;
-
-        Entry(Key key, const Cells& cells, const FluidUpdates& initial) : pos(key), updates(initial) {
-            // Most planes below the surface and above the canopy are
-            // uniform. A mixed plane stays literal, including its air.
-            const auto height = cells.size() / plane;
-            for (std::size_t y = 0; y < height; ++y) {
-                const auto* row = cells.data() + y * plane;
-                uniform[y] = std::memcmp(row, row + 1, (plane - 1) * sizeof(MaterialId)) == 0;
-            }
-            const auto pack = [&](auto& result) {
-                result.resize(cells.size() - uniform.count() * (plane - 1));
-                auto* out = result.data();
-                for (std::size_t y = 0; y < height; ++y) {
-                    const auto* row = cells.data() + y * plane;
-                    if (uniform[y]) *out++ = *row;
-                    else out = std::copy_n(row, plane, out);
-                }
-            };
-            if (std::ranges::max(cells) < 256) pack(bytes);
-            else pack(words);
-        }
-
-        [[nodiscard]] std::size_t cost() const noexcept {
-            return sizeof(Entry) + bytes.capacity() + words.capacity() * sizeof(MaterialId) +
-                   updates.capacity() * sizeof(FluidUpdate);
-        }
-
-        [[nodiscard]] Cells unpack(std::size_t height) const {
-            Cells cells;
-            cells.reserve(height * plane);
-            const auto decode = [&](const auto* in) {
-                for (std::size_t y = 0; y < height; ++y) {
-                    if (uniform[y]) cells.insert(cells.end(), plane, *in++);
-                    else {
-                        cells.insert(cells.end(), in, in + plane);
-                        in += plane;
-                    }
-                }
-            };
-            if (words.empty()) decode(bytes.data());
-            else decode(words.data());
-            return cells;
-        }
+        PackedColumn column;
+        [[nodiscard]] std::size_t cost() const noexcept { return sizeof(Entry) - sizeof(PackedColumn) + column.bytes(); }
     };
     using Saved = std::shared_ptr<const Entry>;
     std::mutex lock_;
@@ -398,7 +352,7 @@ public:
 
     void remember(Key pos, const Cells& cells, const FluidUpdates& pending) {
         if (pending.size() > budget_ / sizeof(FluidUpdate)) return;
-        auto entry = std::make_shared<const Entry>(pos, cells, pending);
+        auto entry = std::make_shared<const Entry>(pos, PackedColumn(cells, pending));
         const auto cost = entry->cost();
         if (cost > budget_) return;
         const std::lock_guard guard(lock_);
@@ -432,6 +386,27 @@ Terrain::Handle Terrain::cache_columns(Handle source, std::size_t bytes) {
     return result;
 }
 
+namespace {
+// A plain loop, which the compiler turns into a vector one.
+Terrain::MaterialId highest(const Terrain::Cells& cells) {
+    Terrain::MaterialId result{};
+    for (const auto id : cells) result = std::max(result, id);
+    return result;
+}
+} // namespace
+
+std::shared_ptr<const PackedColumn> Terrain::packed(contracts::ChunkPos pos) const {
+    const auto known = [&]() -> std::shared_ptr<const PackedColumn> {
+        const auto entry = cache_ ? cache_->get(pos) : nullptr;
+        return entry ? std::shared_ptr<const PackedColumn>(entry, &entry->column) : nullptr;
+    };
+    if (auto entry = known()) return entry;
+    FluidUpdates updates;
+    const auto cells = column(pos, &updates);
+    if (auto entry = known()) return entry;
+    return std::make_shared<const PackedColumn>(cells, updates);
+}
+
 Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) const {
     constexpr auto limit = contracts::world_border / 16;
     if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
@@ -440,8 +415,8 @@ Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) c
     if (cache_) {
         if (const auto entry = cache_->get(pos)) {
             const GenerationMeter::Scope scope("column from a cache", cache_.get(), pos);
-            if (pending) *pending = entry->updates;
-            return entry->unpack(shape_.height);
+            if (pending) *pending = entry->column.updates();
+            return entry->column.unpack();
         }
     }
     // A save may ask first, before gameplay installs this column. Keep
@@ -450,7 +425,7 @@ Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) c
     auto* updates = cache_ && !pending ? &scratch : pending;
     auto cells = contacts_ ? contacts_(pos, updates) : sample_(pos);
     if (cells.size() != static_cast<std::size_t>(shape_.height) * 256 ||
-        std::ranges::max(cells) >= palette_.size())
+        highest(cells) >= palette_.size())
         throw std::invalid_argument("invalid terrain column");
     if (updates && !initial_fluids_.empty()) {
         FluidUpdates extra;

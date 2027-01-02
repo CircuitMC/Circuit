@@ -28,6 +28,7 @@ class StructureProgram;
 struct FlatTree;
 struct TreeSelector;
 struct TreeLayer;
+class PackedColumn;
 
 // Evaluated against the undecorated column, before the simulation can
 // alter the site. A survival check precedes the tree's shape draws.
@@ -192,6 +193,8 @@ public:
     // Only first installation consumes the queue. Regeneration for a
     // saved column uses its persisted queue, even when that queue is empty.
     [[nodiscard]] Cells column(contracts::ChunkPos pos, FluidUpdates* pending = nullptr) const;
+    // The same column for a reader of a few cells, shared with the cache.
+    [[nodiscard]] std::shared_ptr<const PackedColumn> packed(contracts::ChunkPos pos) const;
 
 private:
     Terrain();
