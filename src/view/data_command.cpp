@@ -459,7 +459,8 @@ struct Selection {
                 path.remove_prefix(end + 1);
             } else {
                 key = path.substr(0, path.find_first_of(".["));
-                if (!simple(key)) return false;
+                // Such as minecraft:damage.
+                if (key.empty() || key.find_first_of(" \"'{}]") != key.npos) return false;
                 path.remove_prefix(key.size());
             }
             for (auto& value : matches) value = value->type() == TagType::compound ? value->find(key) : nullptr;

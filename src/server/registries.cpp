@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "registries.hpp"
+#include "reward_tables.hpp"
 #include <algorithm>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/protocol/content.hpp>
@@ -390,6 +391,16 @@ protocol::ComponentContext component_context(const contracts::VersionBundle& bun
         const std::size_t id = painting.variant - (older && painting.variant > 14);
         if (!r || id >= r->entries.size() || (older && painting.variant == 14)) return std::nullopt;
         return std::string(r->entries[id]);
+    };
+    // Loaded packs replace it by one that knows their tags.
+    ctx.part_test = [bundle = bundle, context = ctx](std::string_view component, std::string_view value, const data::DataPacks& packs)
+        -> std::function<bool(const contracts::ItemStack&)> {
+        static const gameplay::GameData none;
+        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema);
+        const auto* tables = protocol::ContentTables::for_protocol(bundle.schema.component_schema);
+        const auto json = auth::Json::parse(value);
+        if (!json || !codec || !tables) return {};
+        return compile_component_test(component, *json, true, none, packs, *tables, *codec, context);
     };
     return ctx;
 }

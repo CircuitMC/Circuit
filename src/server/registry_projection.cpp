@@ -30,7 +30,7 @@ enum class Kind {
     biome, ambience, track, music, mood, additions, particle, typed,
     chat, decoration, style, translation, colored, trim_pattern, trim_material, overrides,
     wolf, assets, sounds, model, variant, painting, dimension, light, damage, banner,
-    enchantment, cost, components, modifier, charging, conditional, immunity, effect, level, pitch,
+    enchantment, cost, levels, components, modifier, charging, conditional, immunity, effect, level, pitch,
     condition, predicate, flag, motion, minimum, block, tag, location, state, block_state, properties,
     position_provider, velocity, horizontal_velocity, song, instrument, environment, instance, dialog, button,
 };
@@ -218,6 +218,9 @@ Result Projection::project(const Json& node, Kind kind) const {
         if (!is_integer(node) || number < std::numeric_limits<std::int32_t>::min() || number > std::numeric_limits<std::int32_t>::max())
             return std::unexpected("expected signed 32-bit integer");
         return Tag::int_(static_cast<std::int32_t>(number));
+    case levels: // as the game data counts them
+        if (!is_integer(node)) return std::unexpected("expected an integer");
+        return Tag::int_(static_cast<std::int32_t>(std::clamp(number, -double(1 << 22), double(1 << 22))));
     case wide:
         // JSON numbers use double. Reject ambiguous large integers before conversion.
         if (!is_integer(node) || std::abs(number) >= 0x1p53) return std::unexpected("expected exact integer");
@@ -321,7 +324,7 @@ Result Projection::project(const Json& node, Kind kind) const {
         return fields({list("slots", text), optional("primary_items", reference), optional("effects", components), {"max_cost", cost},
                        {"min_cost", cost}, {"supported_items", reference}, {"max_level", integer}, {"description", translation},
                        {"anvil_cost", integer}, {"weight", integer}, optional("exclusive_set", reference)});
-    case cost: return fields({{"per_level_above_first", integer}, {"base", integer}});
+    case cost: return fields({{"per_level_above_first", levels}, {"base", levels}});
     case components: {
         const auto effects = [](std::string_view name, Kind item = conditional) { return list(name, item, true); };
         return fields({
