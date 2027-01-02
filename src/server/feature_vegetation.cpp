@@ -32,7 +32,7 @@ struct Patch {
             auto slot = ground(rng, p);
             const auto& prior = view.at(p);
             if (view.plan.materials[slot].name != prior.name) {
-                if (!allowed.contains(prior.name)) break;
+                if (!allowed.contains(prior)) break;
                 view.put(p, slot);
             }
             painted = true;
@@ -126,7 +126,7 @@ struct RootSystem {
                 for (int i = 0; i < tries; ++i) {
                     view.consume();
                     Site q{p.x + rng.difference(radius - 1), p.y + y, p.z + rng.difference(radius - 1)};
-                    if (replace.contains(view.at(q).name)) view.put(q, soil(rng, q));
+                    if (replace.contains(view.at(q))) view.put(q, soil(rng, q));
                 }
             }
             for (int i = 0; i < attempts; ++i) {

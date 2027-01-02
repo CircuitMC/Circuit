@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/aquifer.hpp"
 #include "../../src/server/density_json.hpp"
 #include "../../src/server/spatial_density.hpp"
 #include <circuit/data/packs.hpp>
@@ -43,7 +44,7 @@ double cell(const std::vector<double>& column, int x, int y, int z) {
 
 CIRCUIT_TEST("spatial density rounds the gradient product before the zero threshold") {
     const auto field = profile(R"({"type":"y_clamped_gradient","from_y":0,"to_y":3,"from_value":1,"to_value":-2})").value();
-    std::vector<double> work;
+    SpatialDensity::Work work;
     require(field.point(0, 1, 0, work) == 0. && cell(field.column({}), 0, 1, 0) == 0.,
             "separate rounding keeps the surface below Y=1");
 }
@@ -378,7 +379,7 @@ CIRCUIT_TEST("old blended noise validates scales and cannot be treated as consta
 CIRCUIT_TEST("spatial noise accepts high frequencies without aliasing distinct spline ordinates") {
     const auto field = profile(R"({"type":"noise","xz_scale":1000000,"y_scale":-2048.5,"noise":"lab:plates"})").value();
     const auto noise = server::TerrainNoise::compile(835017, "lab:plates", auth::Json::parse(resources.at("lab:plates")).value()).value();
-    std::vector<double> work;
+    SpatialDensity::Work work;
     for (const int x : {-29999983, -17, 0, 37, 29999983}) {
         for (const int y : {-64, 0, 319}) {
             const double expected = noise.sample(x * 1.e6, y * -2048.5, x * -1.e6);
@@ -428,13 +429,132 @@ CIRCUIT_TEST("all named noise settings in each supplied server pack have executa
             for (const auto& [channel, expr] : object(entry, "noise_router", 15).members()) {
                 auto graph = SpatialDensity::compile(expr, *functions, *noises, 41, shape, width, step, mode);
                 require(graph.has_value(), id + "/" + channel);
-                std::vector<double> work;
+                SpatialDensity::Work work;
                 const double initial = graph->point(-193, shape.min_y, 144, work);
                 const double other = graph->point(77, shape.min_y + shape.height - 1, -93, work);
                 require(std::isfinite(initial) && std::isfinite(other) && graph->point(-193, shape.min_y, 144, work) == initial,
                         "repeatable samples through every channel");
             }
         }
+    }
+}
+
+CIRCUIT_TEST("the ground of a column has the sign of every density and the density itself where it is asked") {
+    // Caves below a surface, an entrance that only some cells can need, and a
+    // cell-wise interpolation around both.
+    const auto sloped = binary("add", R"("lab:y")", ridge);
+    const auto choice = R"({"type":"range_choice","input":"lab:slope","min_inclusive":-1000000,"max_exclusive":0.4,
+        "when_in_range":)" + binary("min", R"("lab:slope")", binary("mul", "5", edge)) +
+        R"(,"when_out_of_range":)" + binary("max", binary("min", under, edge), binary("add", "-0.6", unary("square", under))) + "}";
+    const Resources graph{{"lab:y", height}, {"lab:slope", unary("cache_once", sloped)}, {"lab:caves", choice}};
+    for (const auto& root : {unary("squeeze", unary("interpolated", R"("lab:caves")")),
+                             binary("min", unary("interpolated", R"("lab:caves")"), binary("add", "0.3", edge)),
+                             binary("mul", "0.64", unary("interpolated", unary("blend_density", R"("lab:caves")"))), choice}) {
+        const auto field = profile(root, graph, 835017, 4, 8).value();
+        for (const contracts::ChunkPos pos : {contracts::ChunkPos{-1, 0}, {256, -1}}) {
+            const auto whole = field.column(pos);
+            server::TileLevels exact{};
+            for (int tile = 0; tile < 16; ++tile) exact[static_cast<std::size_t>(tile)] = server::LevelMask::range(tile * 20, tile * 24 + 7);
+            const auto ground = field.ground(pos, exact);
+            require(ground.size() == whole.size() && std::ranges::count_if(whole, [](double v) { return v > 0.; }) > 1000,
+                    "the sample has ground");
+            for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
+                const auto at = static_cast<std::size_t>(i);
+                const auto tile = static_cast<std::size_t>(i / 64 % 4 * 4 + i / 4 % 4);
+                require((ground[at] > 0.) == (whole[at] > 0.), "solid or open");
+                require(whole[at] > 0. || !exact[tile].test(i / 256) || ground[at] == whole[at], "an open cell that was asked");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("a column interpolates between the corners of its noise cells for every width of a cell") {
+    // Outside a column the interpolated function itself is known at any point.
+    for (const int width : {4, 8, 16}) for (const int rise : {4, 8}) {
+        const auto field = profile(unary("interpolated", binary("add", R"("lab:y")", under)), {{"lab:y", height}}, 835017, width, rise).value();
+        SpatialDensity::Work work;
+        for (const contracts::ChunkPos pos : {contracts::ChunkPos{0, 0}, {-1, 2}, {5, -7}}) {
+            const auto between = [](double a, double b, double t) { return a + t * (b - a); };
+            const auto below = [](int v, int size) { return v - ((v % size) + size) % size; };
+            const auto whole = field.column(pos), ground = field.ground(pos, {});
+            server::BlockLevels wanted{};
+            wanted.fill(server::LevelMask::range(100, 140));
+            const auto part = field.sparse(pos, wanted, 0., -1.);
+            const auto quarts = field.quart_column(pos);
+            for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
+                const auto at = static_cast<std::size_t>(i);
+                require((ground[at] > 0.) == (whole[at] > 0.), "the ground has the same sign");
+                const int level = i / 256, x = pos.x * 16 + i % 16, z = pos.z * 16 + i / 16 % 16;
+                if (level >= 100 && level < 140) require(part[at] == whole[at], "a wanted level");
+                if (level % 4 == 0 && x % 4 == 0 && z % 4 == 0)
+                    require(quarts[static_cast<std::size_t>((level / 4 * 4 + i / 64 % 4) * 4 + i % 16 / 4)] == whole[at], "a quart");
+                if (i % 97) continue;
+                const int y = level - 64, left = below(x, width), low = below(y, rise), back = below(z, width);
+                const auto edge = [&](int px, int pz) {
+                    return between(field.point(px, low, pz, work), field.point(px, low + rise, pz, work), (y - low) / static_cast<double>(rise));
+                };
+                const auto side = [&](int pz) { return between(edge(left, pz), edge(left + width, pz), (x - left) / static_cast<double>(width)); };
+                require(whole[at] == between(side(back), side(back + width), (z - back) / static_cast<double>(width)),
+                        "interpolated between the corners of its cell");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("a sparse column holds the density at each wanted level outside the idle range") {
+    const auto cave = unary("interpolated", binary("add", R"("lab:y")", under));
+    for (const auto& root : {cave, binary("max", unary("abs", cave), binary("mul", "0.5", edge)), under}) {
+        const auto field = profile(root, {{"lab:y", height}}, 835017, 4, 8).value();
+        const auto whole = field.column({-1, 3});
+        server::BlockLevels wanted{};
+        for (int i = 0; i < 256; ++i) if (i % 7 != 3) wanted[static_cast<std::size_t>(i)] = server::LevelMask::range(i, i + 90);
+        const auto all = field.sparse({-1, 3}, wanted, 0., -1.);
+        const auto part = field.sparse({-1, 3}, wanted, -.25, .5);
+        int skipped{};
+        for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
+            const auto at = static_cast<std::size_t>(i);
+            const bool asked = wanted[at % 256].test(i / 256);
+            require(all[at] == whole[at] || (!asked && all[at] == 0.), "the whole demand");
+            require(part[at] == all[at] || (part[at] == 0. && whole[at] >= -.25 && whole[at] <= .5), "only idle cells are left out");
+            skipped += asked && part[at] != all[at];
+        }
+        require(skipped > 100 || root == under, "idle cells cost nothing");
+    }
+}
+
+CIRCUIT_TEST("a set of levels keeps its members across words") {
+    using server::LevelMask;
+    auto levels = LevelMask::range(60, 130);
+    levels.set(383);
+    std::vector<int> found, runs;
+    levels.each([&](int i) { found.push_back(i); });
+    levels.runs([&](int first, int last) { runs.insert(runs.end(), {first, last}); });
+    require(found.size() == 71 && found.front() == 60 && levels.front() == 60 && found.back() == 383, "members in order");
+    require(runs == std::vector{60, 130, 383, 384}, "runs are joined at the edge of a word");
+    const auto odd = levels.where([](int i) { return i % 2 != 0; });
+    require(odd.test(61) && !odd.test(62) && odd.test(383) && !odd.test(59) && !levels.without(odd).test(61), "subsets");
+    require(!LevelMask::range(7, 7).any() && LevelMask::range(0, 384).test(383), "bounds");
+}
+
+CIRCUIT_TEST("a filled column holds the pools that its cells resolve one by one") {
+    const auto router = auth::Json::parse(R"({"initial_density_without_jaggedness":"lab:y","barrier":"lab:edge",
+        "fluid_level_floodedness":"lab:under","fluid_level_spread":"lab:edge","lava":"lab:under","erosion":0,"depth":0})").value();
+    const Resources functions{{"lab:y", height}, {"lab:edge", edge}, {"lab:under", binary("mul", "8", under)}};
+    const server::Aquifer aquifer(router, functions, resources, 835017, {-64, 384}, 4, 8, 63, false);
+    for (const contracts::ChunkPos pos : {contracts::ChunkPos{-1, 0}, {256, -1}}) {
+        const auto cells = aquifer.fill(pos, std::vector<double>(384 * 256));
+        const auto single = aquifer.cavity_probe(pos);
+        std::array<int, 4> seen{};
+        for (int i = 0; i < static_cast<int>(cells.size()); ++i) {
+            const auto cell = cells[static_cast<std::size_t>(i)];
+            ++seen[static_cast<std::size_t>(cell)];
+            require(cell == single({pos.x * 16 + i % 16, -64 + i / 256, pos.z * 16 + i / 16 % 16}), "one cell alone");
+        }
+        require(seen[0] && seen[1] && seen[2] && seen[3], "air, walls and both fluids");
+        // A wall depends on the density only where pools meet.
+        const auto field = profile(binary("add", under, edge), {}, 835017, 4, 8).value();
+        const auto ground = server::survey_ground(field, aquifer, pos);
+        require(ground.local == aquifer.fill(pos, field.column(pos)), "the survey asks for all it needs");
     }
 }
 } // namespace

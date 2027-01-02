@@ -424,10 +424,17 @@ class CircuitServer(Server):
 
     def _operator(self):
         if self.operator is None:
-            # A generated world is closed to a client without the core pack.
-            generated = self.settings.get("circuit", {}).get("level-type") == "minecraft:normal"
-            self.operator = self.join(**({"selection": core(self.version)} if generated else {}))
+            self.operator = self.join()
         return self.operator
+
+    def join(self, name=OPERATOR, **options):
+        # Circuit keeps a client without the core pack out of generated worlds and other dimensions. A real one has it.
+        if not options.get("defer_selection") and options.get("pack") is None:
+            options.setdefault("selection", core(self.version))
+        client = super().join(name, **options)
+        if self.frozen and client.entity is not None:
+            self.step(1)   # Circuit makes the player in the next tick, and loses what a command gives before
+        return client
 
     def answers(self, commands, timeout=300, asking=False):
         result = []

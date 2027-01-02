@@ -57,7 +57,7 @@ struct Mangrove {
         const auto valid = [&](Site p) {
             if (!g.view.inside(p)) return false;
             const auto& m = g.view.at(p);
-            return g.free(m) || through.contains(m.name) || mud.contains(m.name);
+            return g.free(m) || through.contains(m) || mud.contains(m);
         };
         std::vector<Site> points;
         std::set<Site> seen;
@@ -101,7 +101,7 @@ struct Mangrove {
         };
         for (const auto& p : points) {
             if (!valid(p)) continue;
-            const bool buried = mud.contains(g.view.at(p).name);
+            const bool buried = mud.contains(g.view.at(p));
             set(p, buried ? muddy : root);
             g.roots.push_back(p);
             if (buried || !carpet.sample || g.rng.unit() >= cover) continue;

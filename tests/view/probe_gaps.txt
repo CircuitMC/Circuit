@@ -51,8 +51,6 @@ shears on wolf armor with damage 0
 stick on cow
 stick on end_crystal
 stick on furnace_minecart
-stick on interaction {width:1f,height:1f,response:1b}
-stick on interaction {width:1f,height:1f}
 stick on minecart
 wheat in the other hand on cow
 wheat on cow {Age:6000}
