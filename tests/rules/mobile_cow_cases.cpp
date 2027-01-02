@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include "../../src/gameplay/cow_breeding.hpp"
+#include "../../src/gameplay/crowding.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <limits>
@@ -177,6 +178,7 @@ CIRCUIT_TEST("mobile entity turns cross once and publish the linked family befor
                 const auto before = pasture.animals.at({1});
                 const auto moved = advance_mobile_cow(pasture, {1}, 0, 0, state);
                 require(moved && moved->observed == pasture.at, "one step per admitted turn");
+                circuit::gameplay::detail::press(pasture, {1}); // as every turn ends
                 state = *moved;
                 const auto& cow = pasture.animals.at({1});
                 require(cow.last_tick == pasture.at && cow.tick_count == unsigned(turn), "count exactly once");
@@ -280,11 +282,13 @@ CIRCUIT_TEST("stored steering and actor order reproduce a pair through the same 
         for (int i = 1; i <= 58; ++i, ++herd.at) {
             const auto before = b;
             require(advance_cow(herd, a.id, 0, 0).has_value(), "first adult");
+            circuit::gameplay::detail::press(herd, a.id);
             require(b.last_tick == before.last_tick && b.animal() == before.animal() &&
                     b.tick_count == before.tick_count && b.position == before.position, "no borrowed peer turn");
             if (i == 11)
                 require((b.velocity.x > 0) == (bundle.protocol == 772), "contact before peer movement");
             require(advance_cow(herd, b.id, 1, 0).has_value(), "second adult");
+            circuit::gameplay::detail::press(herd, b.id);
             require(!advance_cow(herd, a.id, 0, 0) && a.tick_count == unsigned(i) && b.tick_count == unsigned(i),
                     "one opening slot per actor");
             if (i == 6)

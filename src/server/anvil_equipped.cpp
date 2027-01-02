@@ -24,7 +24,7 @@ bool cold(const Entity& e) {
            m.hurt_time || m.spawn_guard || a.hit_window || a.boost || a.shivering || a.mate.value || a.graze || a.rear || a.mouth ||
            a.celebration || a.flee || a.dancing || a.charge || a.charging || a.jump || a.dash || a.saddled_jump
            || a.casting || a.warmup || a.primary || a.secondary || a.conjure || a.sight ||
-           a.last_blind != PlayerKey{} || a.shot_delay;
+           a.last_blind != PlayerKey{} || a.shot_delay || !a.doors.empty();
 }
 
 bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save) {

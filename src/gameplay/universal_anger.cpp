@@ -51,7 +51,7 @@ PlayerKey next(RuleContext& ctx, const Entity& e, PlayerKey former) {
         const double square = x * x + y * y + z * z;
         if (square > best || (result != PlayerKey{} && square == best && p.player > result)) continue;
         const auto pose = ctx.player_pose(p.player);
-        const Vec3 head{p.position.x, p.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f), p.position.z};
+        const Vec3 head{p.position.x, p.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), p.position.z};
         if (first_block(ctx, {from.x, from.y + *eyes, from.z}, head, RayPurpose::item)) continue;
         best = square;
         result = p.player;

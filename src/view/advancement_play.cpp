@@ -287,7 +287,7 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
     adv::Entity seen;
     adv::Location seen_at;
     if (active && step && wanted("minecraft:using_item")) {
-        const Vec3 eye{point.x, point.y + (avatar && avatar->glide ? .4 : p.sneaking ? 1.27 : 1.62), point.z};
+        const Vec3 eye{point.x, point.y + gameplay::player::tall(avatar && avatar->glide ? .4 : p.sneaking ? 1.27 : 1.62, scale(p)), point.z};
         if (const auto body = gaze(engine, bundle_, p.dimension, eye, p.yaw, p.pitch, avatar ? avatar->vehicle : EntityId{})) {
             seen.type = entity_kind_name(body->kind);
             seen_at.position = body->position;

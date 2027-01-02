@@ -100,6 +100,7 @@ struct EquipmentState {
     // In-progress goals are preserved by native checkpoints. The
     // interoperable record only has the remaining casting animation.
     std::uint8_t casting{}, warmup{}, sight{};
+    DoorKeeping doors{}; // piglins, piglin brutes and vindicators
     std::uint16_t conjure{}, secondary{}, primary{};
     contracts::PlayerKey last_blind{}, wool_target{};
 
@@ -108,6 +109,7 @@ struct EquipmentState {
         if (!aim.read().valid(type) || !profile.valid(type) || restored_hurt > 10 || hit_window > 6 || courtship > (type == horse ? 58 : 110) ||
             jump > 100 || charge > 25 || dash > 55 || (courtship && !mate.value)) return false;
         if (type != armor_stand && hit_window) return false;
+        if (!doors.valid() || (type != piglin && type != piglin_brute && type != vindicator && !doors.empty())) return false;
         if (type == wandering_trader) {
             const auto& state = market.read();
             if (!state.valid(false) || state.profile.data != contracts::VillagerData{} || state.age ||

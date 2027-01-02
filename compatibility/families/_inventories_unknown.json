@@ -14,28 +14,10 @@
       "note": "Data-pack directories and dynamic registries per pack format"
     },
     {
-      "id": "ticket_types",
-      "family": "V05",
-      "milestone": "C2",
-      "note": "Chunk ticket types and their levels"
-    },
-    {
       "id": "advancements",
       "family": "V30",
       "milestone": "C9",
       "note": "Advancement identifiers"
-    },
-    {
-      "id": "poi_types",
-      "family": "V28",
-      "milestone": "C8",
-      "note": "Point-of-interest types"
-    },
-    {
-      "id": "game_events",
-      "family": "V14",
-      "milestone": "C4",
-      "note": "Vibration game events"
     },
     {
       "id": "statistics",

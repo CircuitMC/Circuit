@@ -96,11 +96,12 @@ class Server:
         self.directory.mkdir(parents=True)
         self.world = self.directory / "world"
         self.client_origin = time.time_ns() // 1_000_000
-        self.process, self.lines, self.marks, self.clients = None, [], 0, []
+        self.process, self.lines, self.marks, self.clients, self.rate = None, [], 0, [], 20
         self.changed = threading.Condition()
 
     # The process.
     def launch(self, command, ready, timeout):
+        self.rate = 20
         self.process = subprocess.Popen(command, cwd=self.directory, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, bufsize=1, errors="replace",
                                         start_new_session=True, preexec_fn=_end_with_parent)
@@ -178,6 +179,8 @@ class Server:
         """Commands that must work; a refusal ends the case, because its scene does not exist.
         A leading '?' marks a command that may find nothing to do, such as clearing an empty place."""
         for command, answer in zip(commands, self.answers([command.lstrip("?") for command in commands])):
+            if command.startswith("tick rate "):
+                self.rate = float(command.split()[2])
             for line in answer:
                 if TROUBLE.search(line) and (not command.startswith("?") or REFUSED in line):
                     raise ProbeError(f"setup {command[:200]!r}: {line[:200]}")
@@ -243,7 +246,15 @@ class Server:
             time.sleep(0.2)
 
     def join(self, name=OPERATOR, **options):
-        client = Client(self, name, self.modules, **options)
+        # A server counts the time that a login may take in ticks, so a fast clock can end it.
+        fast = self.rate > 100
+        if fast:
+            self.answers(["tick rate 20"])
+        try:
+            client = Client(self, name, self.modules, **options)
+        finally:
+            if fast:
+                self.answers([f"tick rate {self.rate}"])
         self.clients.append(client)
         return client
 

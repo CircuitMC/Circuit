@@ -1143,7 +1143,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                     if (op.relative & 1) point.x -= entry->from.x;
                     if (op.relative & 2) point.y -= entry->from.y;
                     if (op.relative & 4) point.z -= entry->from.z;
-                    const auto flags = op.relative | ((op.relative & 7u) << 5);
+                    // Farmland that turns to dirt lifts by a pixel and also
+                    // names the turn of the velocity (survival/landings).
+                    const bool lifted = op.relative == 31 && !op.look && !point.x && !point.z && point.y == 1. / 16;
+                    const auto flags = op.relative | ((op.relative & 7u) << 5) | (lifted ? 256u : 0u);
                     out.send(id, wire_.player_position(++c.teleport, point, op.yaw, op.pitch, flags));
                     p.awaiting_position = true;
                 }

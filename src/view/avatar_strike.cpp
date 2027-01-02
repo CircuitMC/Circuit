@@ -89,7 +89,9 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
             a.use.reset();
             a.released = a.data.living = a.data.living.value_or(0) & 2;
         }
-        if (bundle_.protocol >= 772) {
+        if (has(strike::unnoticed)) {
+            // The shield only wears.
+        } else if (bundle_.protocol >= 772) {
             sound(victim, disabled ? Sound::shield_break : Sound::shield_block, true, disabled ? 0.8f : 1);
         } else {
             audience([&](auto id, int n) {
@@ -116,7 +118,7 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
                                                        actor->position.z - victim.position.z, victim.yaw);
         out.send(victim.id, wire_.hurt_animation(victim.number, angle));
     }
-    if (fresh || blocked) {
+    if (fresh || (blocked && !has(strike::unnoticed))) {
         const bool later = thorns && bundle_.protocol >= 772;
         sound(victim, has(strike::killed) ? Sound::death : thorns && !later ? Sound::thorns_hit : Sound::hurt, false);
         if (later) sound(victim, Sound::thorns_hit, true);

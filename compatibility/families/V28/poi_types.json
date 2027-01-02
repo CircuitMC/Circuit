@@ -1,0 +1,15 @@
+{
+  "name": "Point-of-interest types",
+  "milestone": "C8",
+  "impl": "implemented",
+  "evidence": "compared",
+  "note": "All 20 types of 1.21.4 and 21 of 1.21.8 with their block states, and /locate poi.",
+  "cases": [
+    "observation/village_places"
+  ],
+  "sources": [
+    "src/gameplay/places.hpp",
+    "src/server/place_query.cpp",
+    "tests/view/probe_place_cases.cpp"
+  ]
+}

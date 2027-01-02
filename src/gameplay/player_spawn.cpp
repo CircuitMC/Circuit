@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
+#include "door_keeping.hpp"
 #include "player_spawn.hpp"
+#include "sensor.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
@@ -219,6 +221,7 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
         const auto changed = with_charge(clicked, fuel + 1);
         return SpawnPlan{[&ctx, c, changed] {
             play_block_sound(ctx, c.pos, contracts::SoundEvent::anchor_charge, changed);
+            vibration::block(ctx, vibration::Event::block_change, c.pos, c.player);
             set_block(ctx, c.pos, changed);
             if (c.survival) {
                 auto& inv = ctx.player(c.player);
@@ -362,6 +365,7 @@ bool villager_bed(RuleContext& ctx, EntityId id, bool entering) {
         if (entering && (!whole || pillow->occupied || other->occupied ||
                          !ctx.chunk_generation(chunk_of(head)) || ctx.vehicle_of(id).value)) return false;
         if (entering) {
+            door_keeping::rest(ctx, *actor);
             destination = {head.x + .5, head.y + .5625, head.z + .5};
             actor->velocity = {};
             v.last_slept = now;

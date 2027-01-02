@@ -108,6 +108,7 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             a.spit_delay = 0;
             a.spit_target = {};
             a.flight_goal.reset();
+            a.doors = {}; // The saves do not hold them (creatures/door_rows).
             a.flight_delay = 0;
             a.descending = false;
             const auto* home = std::get_if<contracts::HappyGhastData>(&a.profile.data);
@@ -136,6 +137,7 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             v.skipped_jobs = 0;
             v.gift_delay = 0; // The saves do not hold the wait (villages/hero_breaks).
             v.returning_home = false;
+            v.doors = {};
             v.promotion = v.refusal = 0;
         }
         if (e.kind == EntityKind::cat) {

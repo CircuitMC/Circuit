@@ -14,6 +14,7 @@
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/fireball_direction.hpp>
 #include "player_internal.hpp"
+#include "sensor.hpp"
 #include "creeper_hit.hpp"
 #include "cart.hpp"
 #include "dragon_parts.hpp"
@@ -37,10 +38,11 @@ double value(const player::Attributes& attrs, Attribute a) {
 }
 
 bool in_reach(const PlayerAvatar& actor, const PlayerAvatar& victim, double range) {
-    const auto box = physics::box_at(victim.position, 0.6, 1.8);
-    const auto eye = actor.position;
+    const auto box = player::body(victim.position, player::stance(victim));
+    auto eye = actor.position;
+    eye.y += player::tall(1.62, player::stance(actor));
     const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
-    const auto dy = eye.y + 1.62 - std::clamp(eye.y + 1.62, box.min_y, box.max_y);
+    const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     return dx * dx + dy * dy + dz * dz < range * range;
 }
@@ -249,10 +251,7 @@ struct Attack {
                     if (info && std::string_view(info->name).ends_with("_axe")) flags |= strike::disabled;
                     if (amount >= 3) player::damage_slot(ctx, to, shield,
                         static_cast<int>(std::min(1.0f + amount, static_cast<float>(max_held_wear))));
-                    if (victim.living.hurt_cooldown <= 10) {
-                        victim.living.hurt_cooldown = 20;
-                        victim.living.last_hurt = 0;
-                    }
+                    if (!living::block(victim.living)) flags |= strike::unnoticed;
                     motion.knock(victim, 0.4 * scale, dx, dz);
                     statistics::award(ctx, to, "minecraft:damage_blocked_by_shield", living::damage_units(amount));
                     report(from, to, flags | strike::blocked, {}, motion);
@@ -335,7 +334,8 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
 
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
-    const auto weapon = weapon_strike(ctx, from, "minecraft:player");
+    auto weapon = weapon_strike(ctx, from, "minecraft:player");
+    weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
     const auto& bonus = weapon.bonus;
     if (!(base > 0 || bonus.extra * charge > 0)) return std::vector<PlayerKey>{};
     const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
@@ -353,7 +353,8 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
 
     Attack action{ctx, admission, ignitions};
     const auto ratio = value(attrs, Attribute::sweeping_damage_ratio);
-    const auto around = physics::box_at(target->position, 0.6, 1.8).inflate(1, 0.25, 1);
+    const auto around = player::body(target->position, ctx.bundle().rules->id == portal_rules ? ctx.player_pose(target->player) : player::Stance{})
+                            .inflate(1, 0.25, 1);
     animal::SweepCommit mobs;
     if (sweep && ctx.bundle().rules->id == portal_rules) {
         auto pending = animal::sweep_mobs(ctx, from, around, admission, {0, base, flags, {}, bonus, ratio, charge});
@@ -453,7 +454,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     const auto range = value(attrs, Attribute::entity_interaction_range) + 3;
     const auto box = attack.dragon_part ? detail::dragon_parts(*target)[attack.dragon_part-1].box() :
                                          detail::entity_box(*target);
-    const Vec3 eye{p.position.x, p.position.y + (pose == 5 ? 1.27f : 1.62f), p.position.z};
+    const Vec3 eye{p.position.x, p.position.y + player::tall(pose == 5 ? 1.27f : 1.62f, pose), p.position.z};
     const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
     const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
@@ -488,6 +489,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         state.damage += 10.f * amount;
         state.hurt = 10;
         state.reversed = !state.reversed;
+        const auto hull = target->position;
         const bool creative = p.game_mode == 1;
         const bool prime = minecart && !creative && state.damage > 40.f && detail::cart::fast_explosive(*target);
         const bool breaks = creative || (state.damage > 40.f && !prime);
@@ -500,6 +502,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         if (breaks) detail::cart::destroy(ctx, *target, !creative, RemovalReason::hurt);
         else if (prime) detail::cart::prime_after_hit(ctx, *ctx.entity(attack.target), std::move(state));
         else ctx.entity(attack.target)->vehicle_load() = CartRecord(std::move(state));
+        vibration::player_event(ctx, vibration::Event::entity_damage, hull, attack.player);
         return {};
     }
     if (target->kind == EntityKind::shulker_bullet) {
@@ -530,8 +533,12 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
                    block_of(shot->position), attack.target.value, angles, strong);
         return {};
     }
-    if (target->kind == EntityKind::armor_stand)
-        return detail::stand::attack(ctx, *target, *inventory, admission);
+    if (target->kind == EntityKind::armor_stand) {
+        const auto feet = target->position;
+        auto struck = detail::stand::attack(ctx, *target, *inventory, admission);
+        if (struck) vibration::player_event(ctx, vibration::Event::entity_damage, feet, attack.player);
+        return struck;
+    }
     if (target->kind == EntityKind::end_crystal) {
         const bool creative = p.game_mode == 1;
         const bool breaks = creative || !target->crystal().invulnerable;
@@ -542,7 +549,8 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         return {};
     }
     const detail::mace::Target impact{target->position, target->on_ground, target->id};
-    const auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind));
+    auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind));
+    weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
     const auto& bonus = weapon.bonus;
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
@@ -585,6 +593,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     }();
     if (!result) return std::unexpected(result.error());
     if (*result) {
+        vibration::harmed(ctx, attack.target, impact.position, attack.player);
         auto& from = ctx.player(attack.player);
         if (sweep && !attack.dragon_part && !puppet && action)
             action->sweep_players(from, {}, box.inflate(1, .25, 1), base, ratio, charge);

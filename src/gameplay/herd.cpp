@@ -17,7 +17,7 @@ void alarm(RuleContext& ctx, PlayerKey key, Vec3 at, bool sight, EntityId hurt) 
     if (!inventory || !inventory->avatar || inventory->avatar->dimension != ctx.dimension() ||
         !survival_like(inventory->avatar->game_mode) || !ctx.difficulty()) return;
     const auto p = inventory->avatar->position;
-    const Vec3 eye{p.x, p.y + (ctx.player_pose(key) == 5 ? 1.27f : 1.62f), p.z};
+    const Vec3 eye{p.x, p.y + player::eyes(ctx.player_pose(key)), p.z};
     const physics::Aabb box{at.x - 16., at.y - 16., at.z - 16., at.x + 16., at.y + 16., at.z + 16.};
     for (const auto id : entities_intersecting(ctx, box)) {
         const auto* actor = ctx.peek_entity(id);

@@ -75,6 +75,7 @@ std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState
 [[nodiscard]] Planned move(RuleContext&, const contracts::MoveActors&);
 [[nodiscard]] Planned damage(RuleContext&, const contracts::DamageAction&);
 [[nodiscard]] Planned enchant(RuleContext&, const contracts::EnchantAction&);
+[[nodiscard]] Planned set_attribute(RuleContext&, const contracts::SetAttribute&);
 [[nodiscard]] Planned clone(RuleContext&, const contracts::CloneAction&, const PlacementBudget&);
 [[nodiscard]] Planned fill_blocks(RuleContext&, const contracts::FillBlocks&, const PlacementBudget&);
 [[nodiscard]] Planned fill_biome(RuleContext&, const contracts::FillBiome&, const PlacementBudget&);

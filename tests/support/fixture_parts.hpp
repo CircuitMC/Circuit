@@ -3,6 +3,7 @@
 // Walks over the large fixture directories, divided between several cases.
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <initializer_list>
 #include <vector>
@@ -36,6 +37,15 @@ inline std::vector<std::filesystem::directory_entry> part_of(const std::vector<s
     std::vector<std::filesystem::directory_entry> mine;
     for (std::size_t i = part; i < all.size(); i += parts) mine.push_back(all[i]);
     return mine;
+}
+
+// How much later than Circuit a trace may load its columns, in ticks
+// (FixtureOptions::late_loading). The official servers load them beside the
+// tick: fresh runs of these two skeletons had the same columns 1 to 17 ticks
+// after their tickets, and every other status change in the same tick.
+inline std::uint64_t loading_delay(const std::filesystem::path& trace) {
+    const auto name = trace.stem().string();
+    return name == "chunk_level_rings" || name == "spawn_chunk_radius" ? 8 : 0;
 }
 
 } // namespace circuit::test

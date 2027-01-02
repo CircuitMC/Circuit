@@ -250,6 +250,7 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
             owner.on_ground = false;
             owner.fall_distance = 0;
             ctx.relocate_player(seat.player, owner.position);
+            vibration::player_event(ctx, vibration::Event::entity_dismount, boat.position, seat.player);
         }
     }
     ctx.record(TraceKind::boat_leave, cell, boat.id.value, seat.player.hi, seat.player.lo);
@@ -306,7 +307,7 @@ Plan deploy(RuleContext& ctx, const PlayerBoat& use, const PlayerAvatar& actor) 
         return std::unexpected(ErrorCode::not_usable);
     auto eye = actor.position;
     const auto pose = ctx.player_pose(use.player);
-    eye.y += pose == 5 ? 1.27f : (pose == 1 || pose == 3 || pose == 4) ? .4f : 1.62f;
+    eye.y += player::tall(pose == 5 ? 1.27f : (pose == 1 || pose == 3 || pose == 4) ? .4f : 1.62f, pose);
     const auto contact = aim(ctx, eye, use.yaw, use.pitch, actor.game_mode == 1 ? 5. : 4.5);
     if (!contact || !within_border(*contact)) return std::unexpected(ErrorCode::not_usable);
     hull.position = *contact;
@@ -397,6 +398,7 @@ Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
         if (seats[0].creature.value) std::swap(seats[0], seats[1]); // a player sits in front of it (storage/vehicle_return)
         sync(ctx, boat);
         ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
+        vibration::player_event(ctx, vibration::Event::entity_mount, boat.position, key);
     };
 }
 
@@ -579,7 +581,7 @@ Plan interact(RuleContext& ctx, const PlayerBoat& c) {
     const auto& ride = hull->vehicle_ride().read();
     if (c.action == Action::open || c.action == Action::board) {
         const auto bounds = entity_box(*hull);
-        const auto eye = a.position.y + (ctx.player_pose(c.player) == 5 ? 1.27f : 1.62f);
+        const auto eye = a.position.y + player::eyes(ctx.player_pose(c.player));
         const auto sq = [](double d) { return d*d; };
         if (sq(a.position.x - std::clamp(a.position.x, bounds.min_x, bounds.max_x)) +
             sq(eye - std::clamp(eye, bounds.min_y, bounds.max_y)) +

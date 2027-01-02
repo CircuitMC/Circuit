@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
 #include "natural_gear.hpp"
 #include "pale_heart.hpp"
 #include "creaking.hpp"
@@ -47,7 +48,7 @@
 #include "animal_environment.hpp"
 #include "creature_targets.hpp"
 #include "creeper_hit.hpp"
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include "hostile.hpp"
 #include "airborne.hpp"
 #include "witch.hpp"
@@ -216,6 +217,7 @@ void temperature(RuleContext& ctx, Entity& e) {
     a.shivering = !(heat(e.position.y) || heat(e.position.y - .5000001) || in_lava(ctx, entity_box(e)));
 }
 void land(RuleContext& ctx, EntityId id, double distance) {
+    tread::land(ctx, id, distance);
     auto& actor = *ctx.entity(id);
     if (actor.kind == EntityKind::allay || actor.kind == EntityKind::armor_stand ||
         actor.kind == EntityKind::wither || actor.kind == EntityKind::shulker ||
@@ -233,11 +235,8 @@ void land(RuleContext& ctx, EntityId id, double distance) {
             c.swell = static_cast<std::uint16_t>(std::min(limit, c.swell + 1.5 * distance));
         }
     }
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(actor.animal_effects()).safe_fall_distance() + (actor.kind == EntityKind::goat ? 10.f : 0.f);
     const bool mount = mounts::mount(actor.kind);
-    const auto points = mount ? fall_points(static_cast<float>(distance) * .5f, (safe + 3.f) * .5f, last)
-                              : fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, actor, distance, AnimalMotionEffects::read(actor.animal_effects()).safe_fall_bonus());
     if (points <= 0) return;
     const auto riders = mounts::rideable(actor.kind) ? mounts::passengers(actor) : mounts::Riders{};
     expose_hostile_mob(ctx, id, TraceKind::animal_fall_hurt, static_cast<float>(points));
@@ -307,7 +306,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         return;
     }
     // A turn that skips walking still spends a tick of the route's life.
-    if (const auto trip = initial.ground_roam(); trip && initial.tick_count - trip->started >= GroundRoam::limit)
+    if (const auto trip = initial.ground_roam(); trip && !trip->at_door() && initial.tick_count - trip->started >= GroundRoam::limit)
         cancel_roam(initial);
     if (kind == EntityKind::creaking) {
         if (!hearts::advance(ctx,initial)) {

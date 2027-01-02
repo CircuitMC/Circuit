@@ -39,6 +39,12 @@ def enter(stage, level):
 
 
 def effects(server):
+    if server.kind == "circuit":
+        # It does not know in which order the release lists several effects.
+        found = {key: value(server.ask(f"data get entity alice {key}")) for key in (ORIGIN, "Dimension", "Pos")}
+        rows = [value(server.ask(f'data get entity alice active_effects[{{id:"minecraft:{name}"}}]'))
+                for name in ("saturation", "resistance", "bad_omen", "raid_omen", "hero_of_the_village")]
+        return {"active_effects": [row for row in rows if row] or None, **found}
     return {key: value(reply) for key, reply in zip(("active_effects", ORIGIN, "Dimension", "Pos"), server.answers(
         [f"data get entity alice {key}" for key in ("active_effects", ORIGIN, "Dimension", "Pos")], asking=True))}
 

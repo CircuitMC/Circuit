@@ -6,6 +6,7 @@
 #include "criteria.hpp"
 #include "statistics.hpp"
 #include "item_wear.hpp"
+#include "sensor.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -89,6 +90,7 @@ Plan cast(RuleContext& ctx, const PlayerFishing& action, Vec3 feet, double eye, 
         const auto id = ctx.spawn_entity(body);
         projectile_sound(ctx, TraceKind::fishing_cast, id, feet, sound);
         record_spawn(ctx, id, body);
+        vibration::player_event(ctx, vibration::Event::projectile_shoot, body.position, body.fishing().owner);
         statistics::item(ctx, ctx.player(body.fishing().owner), statistics::used, items::fishing_rod);
     };
 }
@@ -238,7 +240,7 @@ Plan plan_fishing(RuleContext& ctx, const PlayerFishing& action, const AvatarPos
     const auto id = ctx.fishing_line(action.player);
     if (!id.value) {
         const auto pose = poses->get(action.player).pose.id();
-        return cast(ctx, action, a.position, pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, rod);
+        return cast(ctx, action, a.position, player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), rod);
     }
     const auto* body = ctx.peek_entity(id);
     if (!body || body->kind != EntityKind::fishing_bobber || body->fishing().owner != action.player)

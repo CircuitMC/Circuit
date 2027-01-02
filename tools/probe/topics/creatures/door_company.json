@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Who keeps a villager from closing a door behind it, and how near it must still be",
+  "families": ["V26", "V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 6,
+  "seed": 547,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_griefing": false, "spawn_chunk_radius": 0}
+}

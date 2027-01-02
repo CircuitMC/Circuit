@@ -1,0 +1,417 @@
+circuit-trace 2
+title Blocks a shape update breaks are heard
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms redstone_torch
+area 0 0 0 47 15 63
+ticks 20
+changes ordered
+entities observed
+rng observed
+
+at 1 set 5 4 5 minecraft:stone
+change 1 commands 5 4 5 minecraft:air minecraft:stone
+at 1 set 5 5 5 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 1 commands 5 5 5 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 1 set 5 5 9 minecraft:repeater[delay=1,facing=south,locked=false,powered=false]
+change 1 commands 5 5 9 minecraft:air minecraft:repeater[delay=1,facing=south,locked=false,powered=false]
+at 1 set 5 5 7 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 5 5 7 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+entity-added 1 commands e1 minecraft:item 5.615483893688329 5.245268207835743 7.568708712675054 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:redstone count=1
+change 1 commands 5 5 7 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+entity-added 1 commands e2 minecraft:item 5.416609199738325 5.31759459237036 9.742420770099905 0.07583650357449603 0.2 0.08824983589642288 item=minecraft:repeater count=1
+change 1 commands 5 5 9 minecraft:repeater[delay=1,facing=south,locked=false,powered=false] minecraft:air
+at 1 set 25 4 5 minecraft:stone
+change 1 commands 25 4 5 minecraft:air minecraft:stone
+at 1 set 25 5 5 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 1 commands 25 5 5 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 1 set 25 5 7 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 25 5 7 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+entity-added 1 commands e3 minecraft:item 25.38747698301774 5.189448575436888 7.3233008288232595 -0.09535237550322212 0.2 0.009347951439693108 item=minecraft:redstone count=1
+change 1 commands 25 5 7 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+at 1 set 25 5 9 minecraft:repeater[delay=1,facing=south,locked=false,powered=false]
+change 1 commands 25 5 9 minecraft:air minecraft:repeater[delay=1,facing=south,locked=false,powered=false]
+at 1 set 45 4 5 minecraft:stone
+change 1 commands 45 4 5 minecraft:air minecraft:stone
+at 1 set 45 5 5 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 1 commands 45 5 5 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 1 set 45 5 8 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 45 5 8 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+entity-added 1 commands e4 minecraft:item 45.73224343033843 5.1772453431254855 8.56257318173278 -0.017840760901787656 0.2 0.05526245825498652 item=minecraft:redstone count=1
+change 1 commands 45 5 8 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+at 1 set 5 4 25 minecraft:stone
+change 1 commands 5 4 25 minecraft:air minecraft:stone
+at 1 set 5 5 25 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 1 commands 5 5 25 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 1 set 5 4 29 minecraft:stone
+change 1 commands 5 4 29 minecraft:air minecraft:stone
+at 1 set 5 5 29 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 5 5 29 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 1 set 5 4 27 minecraft:stone
+change 1 commands 5 4 27 minecraft:air minecraft:stone
+at 1 set 5 5 27 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 5 5 27 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 1 set 25 4 25 minecraft:stone
+change 1 commands 25 4 25 minecraft:air minecraft:stone
+at 1 set 25 5 25 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 1 commands 25 5 25 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 1 set 25 4 29 minecraft:stone
+change 1 commands 25 4 29 minecraft:air minecraft:stone
+at 1 set 25 5 29 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 25 5 29 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 1 set 25 4 27 minecraft:stone
+change 1 commands 25 4 27 minecraft:air minecraft:stone
+at 1 set 25 5 27 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 25 5 27 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 1 set 45 4 25 minecraft:stone
+change 1 commands 45 4 25 minecraft:air minecraft:stone
+at 1 set 45 5 25 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 1 commands 45 5 25 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 1 set 45 4 28 minecraft:stone
+change 1 commands 45 4 28 minecraft:air minecraft:stone
+at 1 set 45 5 28 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 1 commands 45 5 28 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 1 set 45 5 26 minecraft:comparator[facing=north,mode=compare,powered=false]
+change 1 commands 45 5 26 minecraft:air minecraft:comparator[facing=north,mode=compare,powered=false]
+draws 1 commands level 40
+entity-order 1 entities e1 e2 e3 e4
+entity 1 e1 5.625571294711856 5.405268207835743 7.588217768234494 0.009885653195458158 0.1568 0.01911887482035725 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 1 e2 5.4924457033128204 5.47759459237036 9.830670605996328 0.07431977494947263 0.1568 0.08648484086172646 item=minecraft:repeater count=1 age=1 pickup-delay=9 on-ground=false
+entity 1 e3 25.29212460751452 5.349448575436888 7.332648780262953 -0.0934453298118599 0.1568 0.00916099258919727 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 1 e4 45.71440266943664 5.337245343125486 8.617835639987767 -0.01748394602403741 0.1568 0.05415721014393453 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 2 entities e1 e2 e3 e4
+entity 2 e1 5.635456947907314 5.522068207835742 7.607336643054851 0.009687940320102865 0.11446399999999998 0.018736497688613702 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 2 e2 5.566765478262293 5.594394592370359 9.917155446858054 0.0728333808680204 0.11446399999999998 0.08475514569405936 item=minecraft:repeater count=1 age=2 pickup-delay=8 on-ground=false
+entity 2 e3 25.19867927770266 5.466248575436888 7.34180977285215 -0.09157642499795093 0.11446399999999998 0.008977772912145392 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 2 e4 45.6969187234126 5.454045343125485 8.671992850131701 -0.017134267437036468 0.11446399999999998 0.05307406697402264 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 3 entities e1 e2 e3 e4
+entity 3 e1 5.645144888227417 5.596532207835742 7.626073140743465 0.009494181698483605 0.07297471999999998 0.01836176809221176 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 3 e2 5.639598859130314 5.668858592370359 10.001910592552113 0.07137671463984648 0.07297471999999998 0.08306004439675428 item=minecraft:repeater count=1 age=3 pickup-delay=7 on-ground=false
+entity 3 e3 25.10710285270471 5.5407125754368876 7.3507875457642955 -0.0897448982446736 0.07297471999999998 0.008798217625139913 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 3 e4 45.679784455975565 5.528509343125485 8.725066917105725 -0.016791582415105952 0.07297471999999998 0.052012586646849684 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 4 entities e1 e2 e3 e4
+entity 4 e1 5.654639069925901 5.629506927835743 7.6444349088356764 0.009304298245601078 0.032315225599999976 0.017994533080590458 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 4 e2 5.710975573770161 5.7018333123703595 10.084970636948867 0.06994918170845234 0.032315225599999976 0.08139884509306382 item=minecraft:repeater count=1 age=4 pickup-delay=6 on-ground=false
+entity 4 e3 25.017357954460035 5.573687295436888 7.359585763389435 -0.08795000199152822 0.032315225599999976 0.008622253440449798 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 4 e4 45.662992873560455 5.561484063125485 8.777079503752574 -0.01645575108707785 0.032315225599999976 0.05097233590597405 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+
+at 5 set 5 4 29 minecraft:air
+change 5 commands 5 4 29 minecraft:stone minecraft:air
+entity-added 5 commands e5 minecraft:item 5.745361392857392 5.368616423515071 29.623120702661165 0.04663041403899876 0.2 0.06345941428186488 item=minecraft:redstone count=1
+change 5 commands 5 5 29 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+at 5 set 5 4 27 minecraft:air
+change 5 commands 5 4 27 minecraft:stone minecraft:air
+entity-added 5 commands e6 minecraft:item 5.669445175023509 5.388349717302433 27.699667505805746 -0.07321203188262156 0.2 -0.08338752035501702 item=minecraft:redstone count=1
+change 5 commands 5 5 27 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+at 5 set 25 4 27 minecraft:air
+change 5 commands 25 4 27 minecraft:stone minecraft:air
+entity-added 5 commands e7 minecraft:item 25.73928717007392 5.486178559594425 27.60751550692524 -0.07135592293988065 0.2 -0.007408436315515424 item=minecraft:redstone count=1
+change 5 commands 25 5 27 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+at 5 set 25 4 29 minecraft:air
+change 5 commands 25 4 29 minecraft:stone minecraft:air
+entity-added 5 commands e8 minecraft:item 25.25224280109144 5.160749157439947 29.424210114895832 -0.032246069292849275 0.2 0.0718713102709296 item=minecraft:redstone count=1
+change 5 commands 25 5 29 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+at 5 set 45 4 28 minecraft:air
+change 5 commands 45 4 28 minecraft:stone minecraft:air
+entity-added 5 commands e9 minecraft:item 45.73577349442586 5.5578729401070195 28.556290552354934 -0.06420240309423655 0.2 -0.05648591755806281 item=minecraft:redstone count=1
+change 5 commands 45 5 28 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+entity-added 5 commands e10 minecraft:item 45.67724358352115 5.129836748650487 26.596146503476465 0.05426259323413593 0.2 0.04253748562913787 item=minecraft:comparator count=1
+change 5 commands 45 5 26 minecraft:comparator[facing=north,mode=compare,powered=false] minecraft:air
+at 5 set 5 4 45 minecraft:stone
+change 5 commands 5 4 45 minecraft:air minecraft:stone
+at 5 set 5 5 45 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 5 commands 5 5 45 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 5 set 5 4 48 minecraft:stone
+change 5 commands 5 4 48 minecraft:air minecraft:stone
+at 5 set 25 4 45 minecraft:stone
+change 5 commands 25 4 45 minecraft:air minecraft:stone
+at 5 set 25 5 45 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 5 commands 25 5 45 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 5 set 25 4 48 minecraft:stone
+change 5 commands 25 4 48 minecraft:air minecraft:stone
+at 5 set 45 4 45 minecraft:stone
+change 5 commands 45 4 45 minecraft:air minecraft:stone
+at 5 set 45 5 45 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+change 5 commands 45 5 45 minecraft:air minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false]
+at 5 set 45 4 48 minecraft:stone
+change 5 commands 45 4 48 minecraft:air minecraft:stone
+at 5 set 5 4 49 minecraft:stone
+change 5 commands 5 4 49 minecraft:air minecraft:stone
+at 5 set 5 5 49 minecraft:lever[face=floor,facing=north,powered=false]
+change 5 commands 5 5 49 minecraft:air minecraft:lever[face=floor,facing=north,powered=false]
+at 5 set 25 4 49 minecraft:stone
+change 5 commands 25 4 49 minecraft:air minecraft:stone
+at 5 set 25 5 49 minecraft:lever[face=floor,facing=north,powered=false]
+change 5 commands 25 5 49 minecraft:air minecraft:lever[face=floor,facing=north,powered=false]
+at 5 set 45 4 49 minecraft:stone
+change 5 commands 45 4 49 minecraft:air minecraft:stone
+at 5 set 45 5 49 minecraft:lever[face=floor,facing=north,powered=false]
+change 5 commands 45 5 49 minecraft:air minecraft:lever[face=floor,facing=north,powered=false]
+at 5 set 5 5 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 5 commands 5 5 48 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 5 set 25 5 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 5 commands 25 5 48 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 5 set 45 5 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 5 commands 45 5 48 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+at 5 set 5 6 48 minecraft:repeater[delay=1,facing=south,locked=false,powered=false]
+change 5 commands 5 6 48 minecraft:air minecraft:repeater[delay=1,facing=south,locked=false,powered=false]
+change 5 commands 5 5 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]
+entity-added 5 commands e11 minecraft:item 5.355617687464948 6.51654624488359 48.72266661947982 -0.09715272897926641 0.2 -0.021159289444533783 item=minecraft:repeater count=1
+change 5 commands 5 6 48 minecraft:repeater[delay=1,facing=south,locked=false,powered=false] minecraft:air
+at 5 set 25 6 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+change 5 commands 25 6 48 minecraft:air minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]
+entity-added 5 commands e12 minecraft:item 25.676895387654035 6.518021225407276 48.74673597750291 0.07662088119629581 0.2 -0.06594169395045921 item=minecraft:redstone count=1
+change 5 commands 25 6 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:air
+change 5 commands 25 5 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]
+at 5 set 45 6 48 minecraft:comparator[facing=south,mode=compare,powered=false]
+change 5 commands 45 6 48 minecraft:air minecraft:comparator[facing=south,mode=compare,powered=false]
+change 5 commands 45 5 48 minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none] minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]
+entity-added 5 commands e13 minecraft:item 45.73103445910377 6.487147516789435 48.58867708062494 0.06087908344492715 0.2 -0.011714645264841644 item=minecraft:comparator count=1
+change 5 commands 45 6 48 minecraft:comparator[facing=south,mode=compare,powered=false] minecraft:air
+draws 5 commands level 90
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 5 e1 5.663943368171502 5.621822153435742 7.662429441916267 0.009118212458154463 -0.007531078912000024 0.01763464276219713 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 5 e2 5.780924755478613 5.694148537970359 10.166369482041931 0.06855019940845805 -0.007531078912000024 0.0797708697437623 item=minecraft:repeater count=1 age=5 pickup-delay=5 on-ground=false
+entity 5 e3 24.929407952468505 5.5660025210368875 7.368208016829885 -0.08619100362921081 -0.007531078912000024 0.008449808536097236 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 5 e4 45.646537122473376 5.553799288725485 8.82805183965855 -0.016126636379204837 -0.007531078912000024 0.049952890160074724 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 5 e5 5.791991806896391 5.528616423515071 29.68658011694303 0.045697806647623344 0.1568 0.062190227206619854 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e6 5.596233143140887 5.548349717302433 27.616279985450728 -0.07174779264137782 0.1568 -0.08171977153840741 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e7 25.66793124713404 5.646178559594425 27.600107070609724 -0.06992880584208926 0.1568 -0.007260267730509824 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e8 25.21999673179859 5.3207491574399475 29.49608142516676 -0.03160114852203725 0.1568 0.07043388543634747 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e9 45.67157109133162 5.71787294010702 28.49980463479687 -0.06291835625691548 0.1568 -0.05535620028428493 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e10 45.73150617675528 5.289836748650488 26.6386839891056 0.05317734240443004 0.1568 0.04168673672789326 item=minecraft:comparator count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e11 5.258464958485681 6.67654624488359 48.701507330035284 -0.09520967625272234 0.1568 -0.020736104059224526 item=minecraft:repeater count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e12 25.75351626885033 6.678021225407276 48.68079428355245 0.07508846503379722 0.1568 -0.06462286132918803 item=minecraft:redstone count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e13 45.79191354254869 6.647147516789435 48.5769624353601 0.05966150293720497 0.1568 -0.011480352582983938 item=minecraft:comparator count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 6 e1 5.673061580629656 5.574291074523742 7.680064084678464 0.008935848382907475 -0.04658045733376002 0.017281950243307306 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 6 e2 5.849474954887071 5.646617459058359 10.246140351785694 0.06717919672778018 -0.04658045733376002 0.07817545387039565 item=minecraft:repeater count=1 age=6 pickup-delay=4 on-ground=false
+entity 6 e3 24.843216948839295 5.518471442124888 7.3766578253659825 -0.08446718520058952 -0.04658045733376002 0.008280812526542598 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 6 e4 45.63041048609417 5.506268209813485 8.878004729818624 -0.015804103959211918 -0.04658045733376002 0.048953833309648996 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 6 e5 5.837689613544014 5.645416423515071 29.74877034414965 0.04478385138628737 0.11446399999999998 0.0609464238486719 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e6 5.52448535049951 5.665149717302433 27.53456021391232 -0.07031283815703081 0.11446399999999998 -0.0800853776663202 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e7 25.59800244129195 5.7629785595944245 27.592846802879215 -0.0685302310590336 0.11446399999999998 -0.007115062514378244 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e8 25.188395583276556 5.437549157439947 29.56651531060311 -0.030969126154340578 0.11446399999999998 0.06902520907104027 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e9 45.608652735074706 5.834672940107019 28.444448434512584 -0.06165999033184958 0.11446399999999998 -0.05424907733443496 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e10 45.784683519159714 5.406636748650487 26.680370725833495 0.05211379657061875 0.11446399999999998 0.0408530027884468 item=minecraft:comparator count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e11 5.163255282232959 6.7933462448835895 48.68077122597606 -0.09330548454364834 0.11446399999999998 -0.020321382373549832 item=minecraft:repeater count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e12 25.828604733884127 6.794821225407276 48.61617142222326 0.07358669716532008 0.11446399999999998 -0.06333040533518752 item=minecraft:redstone count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e13 45.851575045485895 6.763947516789434 48.565482082777116 0.05846827401641373 0.11446399999999998 -0.011250745750294607 item=minecraft:comparator count=1 age=2 pickup-delay=8 on-ground=false
+
+change 7 block_entities 5 5 45 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false] minecraft:sculk_sensor[power=10,sculk_sensor_phase=active,waterlogged=false]
+change 7 block_entities 45 5 45 minecraft:sculk_sensor[power=0,sculk_sensor_phase=inactive,waterlogged=false] minecraft:sculk_sensor[power=10,sculk_sensor_phase=active,waterlogged=false]
+draws 7 block_entities level 2
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 7 e1 5.681997429012563 5.4877106171899825 7.697346034921772 0.008757131585687108 -0.08484884818708481 0.016936311568068203 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 7 e2 5.916654151614851 5.5600370017245995 10.32431580565609 0.06583561407456606 -0.08484884818708481 0.07661194628406619 item=minecraft:repeater count=1 age=7 pickup-delay=3 on-ground=false
+entity 7 e3 24.758749763638704 5.431890984791128 7.3849386378925255 -0.08277784310766143 -0.08484884818708481 0.00811519643395571 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 7 e4 45.61460638213496 5.419687752479725 8.926958563128274 -0.01548802218146704 -0.08484884818708481 0.047974757577176286 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 7 e5 5.882473464930301 5.719880423515071 29.809716767998324 0.0438881752127458 0.07297471999999998 0.05972749653415925 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e6 5.454172512342479 5.739613717302433 27.454474836246 -0.06890658273500115 0.07297471999999998 -0.07848367164050116 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e7 25.529472210232917 5.837442559594424 27.58573174036484 -0.06715962774496335 0.07297471999999998 -0.006972761399799727 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e8 25.157426457122217 5.512013157439947 29.635540519674148 -0.030349744221942972 0.07297471999999998 0.06764470620617086 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e9 45.54699274474286 5.909136940107019 28.390199357178147 -0.06042679170128357 0.07297471999999998 -0.05316409682246529 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e10 45.83679731573033 5.481100748650487 26.72122372862194 0.05107152163319816 0.07297471999999998 0.04003594351188705 item=minecraft:comparator count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e11 5.06994979768931 6.867810244883589 48.66044984360251 -0.09143937663243626 0.07297471999999998 -0.019914955113678443 item=minecraft:repeater count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e12 25.90219143104945 6.869285225407276 48.552841016888074 0.07211496462556855 0.07297471999999998 -0.06206379843641539 item=minecraft:redstone count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e13 45.91004331950231 6.838411516789434 48.55423133702682 0.05729890965127928 0.07297471999999998 -0.01102573104987966 item=minecraft:comparator count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 8 e1 5.690754560598251 5.3628617690028975 7.71428234648984 0.008581989121002396 -0.12235187122334311 0.016597585659741346 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 8 e2 5.982489765689417 5.435188153537514 10.400927751940156 0.06451890304878942 -0.12235187122334311 0.07507970881964178 item=minecraft:repeater count=1 age=8 pickup-delay=2 on-ground=false
+entity 8 e3 24.675971920531044 5.307042136604043 7.393053834326481 -0.08112228782437025 -0.12235187122334311 0.007952892660061684 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 8 e4 45.59911835995349 5.29483890429264 8.97493332070545 -0.015178262033248279 -0.12235187122334311 0.04701526334067864 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 8 e5 5.926361640143047 5.752855143515071 29.869444264532483 0.043010412545591396 0.032315225599999976 0.058532947742687656 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e6 5.3852659296074785 5.772588437302433 27.375991164605498 -0.06752845239458989 0.032315225599999976 -0.07691399970464838 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e7 25.462312582487954 5.870417279594425 27.578758978965038 -0.06581643647103233 0.032315225599999976 -0.006833306304798602 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e8 25.127076712900273 5.544987877439947 29.70318522588032 -0.029742749916379544 0.032315225599999976 0.06629181337226782 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e9 45.48656595304158 5.942111660107019 28.337035260355684 -0.059218257019807485 0.032315225599999976 -0.05210081590004066 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e10 45.88786883736353 5.514075468650487 26.76125967213383 0.05005009217464617 0.032315225599999976 0.039235225405274333 item=minecraft:comparator count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e11 4.978510421056874 6.90078496488359 48.64053488848883 -0.08961059084385524 0.032315225599999976 -0.0195166563912525 item=minecraft:repeater count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e12 25.97430639567502 6.902259945407276 48.49077721845166 0.07067266670854097 0.032315225599999976 -0.0608225236514601 item=minecraft:redstone count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e13 45.96734222915359 6.8713862367894345 48.543205605976944 0.05615293255114367 0.032315225599999976 -0.010805216639181197 item=minecraft:comparator count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 9 e1 5.699336549719253 5.200509897779554 7.730879932149581 0.0084103495022708 -0.15910483379887624 0.016265634263120343 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 9 e2 6.047008668738206 5.272836282314171 10.476007460759797 0.06322852621841404 -0.15910483379887624 0.07357811607528074 item=minecraft:repeater count=1 age=9 pickup-delay=1 on-ground=false
+entity 9 e3 24.594849632706673 5.144690265380699 7.401006726986543 -0.0794998436151677 -0.15910483379887624 0.00779383495854984 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 9 e4 45.58394009792025 5.132487033069297 9.021948584046129 -0.014874697082085686 -0.15910483379887624 0.04607495897061005 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 9 e5 5.969372052688638 5.745170369115071 29.92797721227517 0.042150205115038086 -0.007531078912000024 0.05736228990426128 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e6 5.317737477212889 5.764903662902433 27.29907716490085 -0.0661778846347011 -0.007531078912000024 -0.07537572117757353 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e7 25.396496146016922 5.862732505194424 27.57192567266024 -0.06450010899696058 -0.007531078912000024 -0.006696640309037605 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e8 25.097333962983893 5.537303103039947 29.769477039252585 -0.029147895485349885 -0.007531078912000024 0.06496597836923845 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e9 45.42734769602177 5.934426885707019 28.284934444455644 -0.05803389300890995 -0.007531078912000024 -0.05105880057578405 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e10 45.93791892953817 5.506390694250487 26.800494897539103 0.049049091285783 -0.007531078912000024 0.03845052164552138 item=minecraft:comparator count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e11 4.888899830213019 6.893100190483589 48.621018232097576 -0.08781838073616452 -0.007531078912000024 -0.01912632363567813 item=minecraft:repeater count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e12 26.04497906238356 6.894575171007276 48.4299546948002 0.0692592147223443 -0.007531078912000024 -0.05960607433852847 item=minecraft:redstone count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e13 46.02349516170473 6.863701462389434 48.53240038933776 0.055029874971152984 -0.007531078912000024 -0.010589112512490725 item=minecraft:comparator count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 10 e1 5.707746899221524 5.001405063980678 7.747145566412701 0.008242142672640071 -0.1951227371228987 0.015940321888100288 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 10 e2 6.11023719495662 5.073731448515295 10.549585576835078 0.061963956900034194 -0.1951227371228987 0.07210655515716631 item=minecraft:repeater count=1 age=10 pickup-delay=0 on-ground=false
+entity 10 e3 24.515349789091506 4.945585431581823 7.4088005619450925 -0.07790984825920352 -0.1951227371228987 0.007637958408034448 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 10 e4 45.56906540083816 4.9333821992704205 9.06802354301674 -0.014577203424156304 -0.1951227371228987 0.04515346067000795 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 10 e5 6.011522257803676 5.697639290203071 29.985339502179432 0.041307201816688684 -0.04658045733376002 0.056215045200274906 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e6 5.251559592578188 5.717372583990433 27.22370144372328 -0.06485432820425006 -0.04658045733376002 -0.07386820819169986 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e7 25.331996037019962 5.8152014262824245 27.5652290323512 -0.06321010804726332 -0.04658045733376002 -0.00656270763058513 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e8 25.068186067498544 5.489772024127947 29.834443017621822 -0.028564938131594872 -0.04658045733376002 0.06366666004098138 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e9 45.36931380301286 5.886895806795019 28.23387564387986 -0.056873216255640416 -0.04658045733376002 -0.0500376255381377 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e10 45.98696802082395 5.458859615338487 26.838945419184626 0.04806811039560451 -0.04658045733376002 0.03768151194599645 item=minecraft:comparator count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e11 4.801081449476854 6.8455691115715895 48.6018919084619 -0.08606201479644392 -0.04658045733376002 -0.01874379752777024 item=minecraft:repeater count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e12 26.114238277105905 6.847044092095276 48.37034862046168 0.0678740317489121 -0.04658045733376002 -0.058413953988653546 item=minecraft:redstone count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e13 46.078525036675885 6.816170383477434 48.52181127682527 0.053929278521341495 -0.04658045733376002 -0.010377330464212202 item=minecraft:comparator count=1 age=6 pickup-delay=4 on-ground=false
+
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 11 e1 5.715989041894164 4.766282326857779 7.763085888300802 0.008077299976393665 -0.23042028238044074 0.015621515754375793 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 11 e2 6.172201151856655 4.838608711392396 10.621692131992244 0.0607246789439022 -0.23042028238044074 0.07066442542934638 item=minecraft:repeater count=1 age=11 pickup-delay=0 on-ground=false
+entity 11 e3 24.437439940832302 4.710462694458925 7.416438520353127 -0.07635165278003188 -0.23042028238044074 0.007485199385556254 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 11 e4 45.55448819741401 4.698259462147522 9.113177003686747 -0.014285659633711268 -0.23042028238044074 0.044250392317841704 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 11 e5 6.052829459620365 5.611058832869311 30.041554547379707 0.04048105856822726 -0.08484884818708481 0.0550907453684863 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e6 5.186705264373938 5.630792126656673 27.149833235531577 -0.0635572428771632 -0.08484884818708481 -0.07239084543679011 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e7 25.2687859289727 5.728620968948665 27.558666324720615 -0.06194590709195518 -0.08484884818708481 -0.006431453603147142 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e8 25.03962112936695 5.403191566794187 29.898109677662802 -0.027993639913795932 -0.08484884818708481 0.062393328054506925 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e9 45.31244058675722 5.800315349461259 28.18383801834172 -0.05573575301529812 -0.08484884818708481 -0.04903687398176691 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e10 46.035036131219556 5.372279158004727 26.876626931130623 0.04710674910451887 -0.08484884818708481 0.036927882425794326 item=minecraft:comparator count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e11 4.71501943468041 6.75898865423783 48.58314811093413 -0.0843407761420177 -0.08484884818708481 -0.018368921934724402 item=minecraft:repeater count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e12 26.182112308854816 6.760463634761516 48.31193466647302 0.06651655240852827 -0.08484884818708481 -0.057245676023038226 item=minecraft:redstone count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e13 46.13245431519723 6.7295899261436745 48.51143394636106 0.05285069397953402 -0.08484884818708481 -0.010169784052859829 item=minecraft:comparator count=1 age=7 pickup-delay=3 on-ground=false
+
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 12 e1 5.724066341870558 4.495862044477339 7.778707404055178 0.007915754130928062 -0.26501187673283194 0.015309085737245045 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 12 e2 6.232925830800557 4.568188429011956 10.69235655742159 0.05951018652325549 -0.26501187673283194 0.0692511382685764 item=minecraft:repeater count=1 age=12 pickup-delay=0 on-ground=false
+entity 12 e3 24.36108828805227 4.440042412078484 7.423923719738683 -0.07482462118072344 -0.26501187673283194 0.007335495540613977 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 12 e4 45.540202537780296 4.427839179767082 9.15742739600459 -0.013999946713514377 -0.26501187673283194 0.04336538531549412 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 12 e5 6.093310518188592 5.486209984682226 30.096645292748192 0.03967143816897763 -0.12235187122334311 0.05398893151188915 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e6 5.123148021496775 5.505943278469588 27.077442390094788 -0.06228609923187814 -0.12235187122334311 -0.07094302990880011 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e7 25.206840021880744 5.60377212076158 27.552234871117466 -0.06070699013164049 -0.12235187122334311 -0.0063028246537544415 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e8 25.011627489453154 5.278342718607102 29.96050300571731 -0.02743376764945632 -0.12235187122334311 0.06114546268347507 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e9 45.25670483374192 5.675466501274174 28.134801144359955 -0.05462103901806729 -0.12235187122334311 -0.04805613743743572 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e10 46.08214288032408 5.247430309817642 26.913554813556416 0.046164615020918426 -0.12235187122334311 0.036189325481621896 item=minecraft:comparator count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e11 4.630678658538392 6.634139806050745 48.56477918899941 -0.08265396222784999 -0.12235187122334311 -0.018001543846389294 item=minecraft:repeater count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e12 26.248628861263345 6.635614786574431 48.254688990449985 0.06518622262906026 -0.12235187122334311 -0.05610076359445208 item=minecraft:redstone count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e13 46.185305009176766 6.604741077956589 48.501264162308196 0.051793681107990326 -0.12235187122334311 -0.009966388565775868 item=minecraft:comparator count=1 age=8 pickup-delay=2 on-ground=false
+
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 13 e1 5.731982096001486 4.190850167744507 7.794016489792423 0.007757439199290529 -0.29891163919817526 0.015002904314497781 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 13 e2 6.292436017323813 4.263176552279124 10.761607695690167 0.05831998392785711 -0.29891163919817526 0.06786611682406551 item=minecraft:repeater count=1 age=13 pickup-delay=0 on-ground=false
+entity 13 e3 24.286263666871545 4.135030535345653 7.431259215279297 -0.07332813018427536 -0.29891163919817526 0.007188785769715171 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 13 e4 45.526202591066784 4.12282730303425 9.200792781320084 -0.013719948046271881 -0.29891163919817526 0.04249807843631333 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 13 e5 6.13298195635757 5.323858113458883 30.15063422426008 0.03887801016227071 -0.15910483379887624 0.05290915391140852 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e6 5.0608619222648965 5.343591407246245 27.006499360185988 -0.06104037843525364 -0.15910483379887624 -0.06952417066375502 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e7 25.146133031749102 5.441420249538236 27.54593204646371 -0.05949285148690163 -0.15910483379887624 -0.006176768280896193 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e8 24.9841937218037 5.115990847383759 30.021648468400784 -0.026885092819724787 -0.15910483379887624 0.059922554596062716 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e9 45.202083794723855 5.513114630050831 28.08674500692252 -0.05352861927951958 -0.15910483379887624 -0.04709501560528508 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e10 46.128307495345 5.085078438594299 26.94974413903804 0.04524132360102021 -0.15910483379887624 0.03546553966224606 item=minecraft:comparator count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e11 4.548024696310542 6.471787934827401 48.54677764515302 -0.08100088455979221 -0.15910483379887624 -0.01764151331281371 item=minecraft:repeater count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e12 26.313815083892404 6.473262915351087 48.198588226855534 0.06388249941980759 -0.15910483379887624 -0.05497874939260019 item=minecraft:redstone count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e13 46.23709869028475 6.442389206733246 48.49129777374242 0.05075780847371659 -0.15910483379887624 -0.009767060984554127 item=minecraft:comparator count=1 age=9 pickup-delay=1 on-ground=false
+
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 14 e1 5.739739535200777 3.851938528546332 7.809019394106921 0.007602290563266129 -0.33213340641421174 0.014702846514365516 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 14 e2 6.35075600125167 3.924264913080949 10.829473812514232 0.057153585361665385 -0.33213340641421174 0.06650879578202766 item=minecraft:repeater count=1 age=14 pickup-delay=0 on-ground=false
+entity 14 e3 24.21293553668727 3.7961188961474774 7.438448001049013 -0.07186156897921295 -0.33213340641421174 0.007045010191436075 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 14 e4 45.51248264302051 3.783915663836075 9.243290859756398 -0.013445549347033686 -0.33213340641421174 0.04164811767817358 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 14 e5 6.171859966519841 5.124753279660006 30.20354337817149 0.03810045070056449 -0.1951227371228987 0.05185097184234237 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e6 4.9998215438296425 5.144486573447368 26.936975189522233 -0.05981957203080139 -0.1951227371228987 -0.06813368857654824 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e7 25.0866401802622 5.24231541573936 27.539755278182817 -0.058302995591899685 -0.1951227371228987 -0.006053233033090774 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e8 24.957308628983974 4.916886013584882 30.081571022996847 -0.026347391476122743 -0.1951227371228987 0.058724104647073484 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e9 45.148555175444336 5.314009796251955 28.039649991317233 -0.052458047914906575 -0.1951227371228987 -0.04615311619144552 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e10 46.17354881894602 4.8859736047954225 26.985209678700286 0.04433649799190958 -0.1951227371228987 0.03475622954545263 item=minecraft:comparator count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e11 4.46702381175075 6.272683101028525 48.52913613184021 -0.07938086841356563 -0.1951227371228987 -0.0172886833830426 item=minecraft:repeater count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e12 26.377697583312212 6.274158081552211 48.14360947746293 0.06260485064987341 -0.1951227371228987 -0.05387917545338461 item=minecraft:redstone count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e13 46.28785649875847 6.24328437293437 48.481530712757866 0.049742653272370624 -0.1951227371228987 -0.009571719951154948 item=minecraft:comparator count=1 age=10 pickup-delay=0 on-ground=false
+
+entity-order 15 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 15 e1 5.747341825764043 3.4798051221321202 7.8237222406212865 0.007450244897002992 -0.36469073828592746 0.014408789864512748 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 15 e2 6.407909586613336 3.552131506666737 10.89598260829626 0.056010514744550204 -0.36469073828592746 0.06517862113494172 item=minecraft:repeater count=1 age=15 pickup-delay=0 on-ground=false
+entity 15 e3 24.141073967708056 3.4239854897332656 7.4454930112404485 -0.07042433897027935 -0.36469073828592746 0.006904110121980259 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 15 e4 45.49903709367348 3.411782257421863 9.284938977434571 -0.013176638616546514 -0.36469073828592746 0.04081515611898491 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 15 e5 6.2099604172204055 4.889630542537108 30.25539435001383 0.037338442413261626 -0.23042028238044074 0.05081395339447433 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e6 4.940001971798841 4.90936383632447 26.868841500945685 -0.058623181731153155 -0.23042028238044074 -0.06677101610456425 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e7 25.028337184670303 5.007192678616462 27.533702045149727 -0.057136936792103084 -0.23042028238044074 -0.0059321684878852156 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e8 24.93096123750785 4.681763276461984 30.14029512764392 -0.0258204441491369 -0.23042028238044074 0.05754962367420542 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e9 45.09609712752943 5.078887059129056 27.99349687512579 -0.051408887957166305 -0.23042028238044074 -0.04523005474791744 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e10 46.217885316937924 4.650850867672524 27.019965908245737 0.04344976887772298 -0.23042028238044074 0.034061105617466045 item=minecraft:comparator count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e11 4.387642943337185 6.037560363905627 48.51184744845717 -0.07779325255936423 -0.23042028238044074 -0.016942910045137215 item=minecraft:repeater count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e12 26.440302433962085 6.039035344429313 48.08973030200955 0.061352754830968706 -0.23042028238044074 -0.052801592971980636 item=minecraft:redstone count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e13 46.33759915203084 6.008161635811471 48.47195899280671 0.04874780115568903 -0.23042028238044074 -0.009380285734697917 item=minecraft:comparator count=1 age=11 pickup-delay=0 on-ground=false
+
+entity-order 16 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 16 e1 5.754792070661046 3.0751143838461927 7.838131030485799 0.007301240141165076 -0.39659692352020887 0.01412061434204835 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 16 e2 6.4639201013578855 3.1474407683808097 10.961161229431202 0.05489030551797499 -0.39659692352020887 0.06387504995542642 item=minecraft:repeater count=1 age=16 pickup-delay=0 on-ground=false
+entity 16 e3 24.070649628737776 3.019294751447338 7.452397121362429 -0.06901585353411142 -0.39659692352020887 0.0067660280512261035 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 16 e4 45.48586045505693 3.0070915191359355 9.325754133553556 -0.012913106095540021 -0.39659692352020887 0.03999885377509253 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 16 e5 6.247298859633667 4.619210260156668 30.306208303408305 0.036591674277170666 -0.26501187673283194 0.04979767529578409 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e6 4.8813787900676875 4.63894355394403 26.80207048484112 -0.05745071921467855 -0.26501187673283194 -0.06543559705602903 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e7 24.9712002478782 4.736772396236021 27.527769876661843 -0.0559941991460616 -0.26501187673283194 -0.005813525231274646 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e8 24.905140793358715 4.411342994081544 30.197844751318126 -0.02530403575864005 -0.26501187673283194 0.05639863229839327 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e9 45.04468823957227 4.808466776748616 27.94826682037787 -0.0503807111785697 -0.26501187673283194 -0.04432545451565392 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e10 46.261335085815645 4.380430585292084 27.0540270138632 0.04258077432890709 -0.26501187673283194 0.033379884154780756 item=minecraft:comparator count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e11 4.3098496907778205 5.767140081525186 48.49490453841203 -0.07623738899196549 -0.26501187673283194 -0.016604052167394835 item=minecraft:repeater count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e12 26.501655188793055 5.768615062048872 48.03692870903757 0.060125700904560264 -0.26501187673283194 -0.051745562119651485 item=minecraft:redstone count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e13 46.38634695318653 5.737741353431031 48.46257870707201 0.04777284606236577 -0.26501187673283194 -0.009192680198918711 item=minecraft:comparator count=1 age=12 pickup-delay=0 on-ground=false
+
+entity-order 17 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 17 e1 5.762093310802211 2.6385174603259838 7.852251644827848 0.0071552154776018785 -0.42786498504980464 0.013838202324536728 item=minecraft:redstone count=1 age=17 pickup-delay=0 on-ground=false
+entity 17 e2 6.51881040687586 2.7108438448606007 11.025036279386628 0.05379250045456498 -0.42786498504980464 0.06259755017463779 item=minecraft:repeater count=1 age=17 pickup-delay=0 on-ground=false
+entity 17 e3 24.001633775203665 2.582697827927129 7.459163149413655 -0.06763553777980214 -0.42786498504980464 0.006630707619253325 item=minecraft:redstone count=1 age=17 pickup-delay=0 on-ground=false
+entity 17 e4 45.47294734896139 2.5704945956157266 9.365752987328648 -0.012654844219927174 -0.42786498504980464 0.039198877462508275 item=minecraft:redstone count=1 age=17 pickup-delay=0 on-ground=false
+entity 17 e5 6.283890533910838 4.314198383423836 30.35600597870409 0.03585984148955805 -0.29891163919817526 0.04880172273968369 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e6 4.823928070853009 4.333931677211198 26.73663488778509 -0.05630170592617049 -0.29891163919817526 -0.06412688636299341 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e7 24.915206048732138 4.4317605195031895 27.521956351430568 -0.054874316231144964 -0.29891163919817526 -0.005697254837533347 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e8 24.879836757600074 4.106331117348712 30.25424338361652 -0.024797955526103428 -0.29891163919817526 0.05527066072814395 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e9 44.9943075283937 4.503454900015784 27.903941365862217 -0.04937309791593411 -0.29891163919817526 -0.04343894627078179 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e10 46.30391586014455 4.075418708559252 27.08740689801798 0.04172915965449277 -0.29891163919817526 0.03271228710835591 item=minecraft:comparator count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e11 4.233612301785855 5.4621282047923545 48.478300486244635 -0.07471264266623898 -0.29891163919817526 -0.0162719714407441 item=minecraft:repeater count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e12 26.561780889697616 5.463603185316041 47.98518314691792 0.05892318803327579 -0.29891163919817526 -0.05071065186422673 item=minecraft:redstone count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e13 46.4341197992489 5.432729476698199 48.45338602687309 0.04681739005231318 -0.29891163919817526 -0.009008826770276797 item=minecraft:comparator count=1 age=13 pickup-delay=0 on-ground=false
+
+entity-order 18 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 18 e1 5.769248526279813 2.1706524752761793 7.866089847152384 0.007012111304524745 -0.45850768534880854 0.013561438541988756 item=minecraft:redstone count=1 age=18 pickup-delay=0 on-ground=false
+entity 18 e2 6.572602907330426 2.2429788598107963 11.087633829561266 0.0527166514714842 -0.45850768534880854 0.061345600365098556 item=minecraft:repeater count=1 age=18 pickup-delay=0 on-ground=false
+entity 18 e3 23.933998237423864 2.1148328428773246 7.465793857032908 -0.0662828283142516 -0.45850768534880854 0.00649809359333897 item=minecraft:redstone count=1 age=18 pickup-delay=0 on-ground=false
+entity 18 e4 45.46029250474147 2.102629610565922 9.404951864791157 -0.012401747576900629 -0.45850768534880854 0.038414900660917364 item=minecraft:redstone count=1 age=18 pickup-delay=0 on-ground=false
+entity 18 e5 6.319750375400396 3.9752867442256608 30.404807701443772 0.035142645343739086 -0.33213340641421174 0.047825689215709004 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e6 4.767626364926839 3.9950200380130227 26.6725080014221 -0.055175672881516896 -0.33213340641421174 -0.06284434985885683 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e7 24.860331732500992 4.092848880305015 27.516259096593036 -0.053776830953166585 -0.33213340641421174 -0.005583309849449192 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e8 24.85503880207397 3.767419478150537 30.309514044344663 -0.024301996888564825 -0.33213340641421174 0.05416524856778526 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e9 44.944934430477765 4.164543260817609 27.860502419591434 -0.048385636899332535 -0.33213340641421174 -0.042570168173898304 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e10 46.34564501979904 3.736507069361077 27.120119185126338 0.04089457725732347 -0.33213340641421174 0.03205804199012615 item=minecraft:comparator count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e11 4.158899659119616 5.123216565594179 48.46202851480389 -0.07321839123794477 -0.33213340641421174 -0.015946532322292442 item=minecraft:repeater count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e12 26.620704077730892 5.124691546117866 47.93447249505369 0.0577447253964809 -0.33213340641421174 -0.04969643979417112 item=minecraft:redstone count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e13 46.48093718930121 5.0938178375000245 48.444377200102814 0.04588104314423777 -0.33213340641421174 -0.008828650406700994 item=minecraft:comparator count=1 age=14 pickup-delay=0 on-ground=false
+
+entity-order 19 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 19 e1 5.776260637584338 1.672144789927371 7.879651285694373 0.006871869212179659 -0.48853753164183233 0.013290210029812894 item=minecraft:redstone count=1 age=19 pickup-delay=0 on-ground=false
+entity 19 e2 6.62531955880191 1.7444711744619879 11.148979429926365 0.05166231944754485 -0.48853753164183233 0.060118689527871055 item=minecraft:repeater count=1 age=19 pickup-delay=0 on-ground=false
+entity 19 e3 23.867715409109614 1.6163251575285162 7.472291950626247 -0.06495717301221118 -0.48853753164183233 0.00636813184541349 item=minecraft:redstone count=1 age=19 pickup-delay=0 on-ground=false
+entity 19 e4 45.447890757164565 1.6041219252171137 9.443366765452074 -0.01215371286190718 -0.48853753164183233 0.0376466033804051 item=minecraft:redstone count=1 age=19 pickup-delay=0 on-ground=false
+entity 19 e5 6.354893020744135 3.603153337811449 30.452633390659482 0.03443979310715707 -0.36469073828592746 0.046869176343597455 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e6 4.712450692045322 3.622886631598811 26.609663651563242 -0.054072160476279 -0.36469073828592746 -0.06158746406034054 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e7 24.806554901547827 3.720715473890803 27.510675786743587 -0.0527012953598149 -0.36469073828592746 -0.005471643758953392 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e8 24.830736805185406 3.395286071736325 30.363679292912447 -0.023815957414317333 -0.36469073828592746 0.05308194462954968 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e9 44.89654879357843 3.7924098544033975 27.817932251417535 -0.047417925084228665 -0.36469073828592746 -0.04171876562238186 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e10 46.38653959705637 3.364373662946865 27.152177227116464 0.04007668649217916 -0.36469073828592746 0.031416881761782256 item=minecraft:comparator count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e11 4.085681267881671 4.751083159179967 48.4460819824816 -0.07175402480971586 -0.36469073828592746 -0.01562760198000256 item=minecraft:repeater count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e12 26.678448803127374 4.7525581397036545 47.88477605525952 0.056589831989944515 -0.36469073828592746 -0.04870251194617206 item=minecraft:redstone count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e13 46.52681823244544 4.721684431085813 48.435548549696115 0.04496342315646446 -0.36469073828592746 -0.008652077566960117 item=minecraft:comparator count=1 age=15 pickup-delay=0 on-ground=false
+
+entity-order 20 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 20 e1 5.783132506796518 1.1436072582855386 7.892941495724186 0.006734431959006569 -0.5179667810089957 0.013024406082707276 item=minecraft:redstone count=1 age=20 pickup-delay=0 on-ground=false
+entity 20 e2 6.676981878249455 1.2159336428201555 11.209098119454236 0.050629074043974494 -0.5179667810089957 0.05891631688398664 item=minecraft:repeater count=1 age=20 pickup-delay=0 on-ground=false
+entity 20 e3 23.802758236097404 1.0877876258866839 7.478660082471661 -0.06365803079092672 -0.5179667810089957 0.006240769329967696 item=minecraft:redstone count=1 age=20 pickup-delay=0 on-ground=false
+entity 20 e4 45.435737044302655 1.0755843935752814 9.48101336883248 -0.011910638836482712 -0.5179667810089957 0.03689367203084897 item=minecraft:redstone count=1 age=20 pickup-delay=0 on-ground=false
+entity 20 e5 6.389332813851292 3.1984625995255214 30.49950256700308 0.03375099790190085 -0.39659692352020887 0.0459317937106841 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e6 4.658378531569043 3.2181958933128834 26.5480761875029 -0.05299071829809804 -0.39659692352020887 -0.06035571595382138 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e7 24.753853606188013 3.3160247356048753 27.505204142984635 -0.051647270457816044 -0.39659692352020887 -0.005362210988137647 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e8 24.80692084777109 2.9905953334503974 30.416761237541998 -0.023339638720284325 -0.39659692352020887 0.052020306749416434 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e9 44.84913086849421 3.38771911611747 27.776213485795154 -0.04646956748696924 -0.39659692352020887 -0.04088439110565653 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e10 46.42661628354855 2.9596829246609375 27.183594108878246 0.03927515352673771 -0.39659692352020887 0.030788544725776076 item=minecraft:comparator count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e11 4.013927243071955 4.34639242089404 48.4304543805016 -0.07031894568212095 -0.39659692352020887 -0.015315050238475361 item=minecraft:repeater count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e12 26.73503863511732 4.347867401417727 47.83607354331335 0.05545803642951101 -0.39659692352020887 -0.04772846263617531 item=minecraft:redstone count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e13 46.57178165560191 4.316993692799886 48.42689647212916 0.04406415555094441 -0.39659692352020887 -0.008479036180646198 item=minecraft:comparator count=1 age=16 pickup-delay=0 on-ground=false
