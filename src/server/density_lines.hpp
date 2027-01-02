@@ -10,7 +10,7 @@
 
 // Evaluates a density graph along vertical lines and by demand. A line holds
 // the samples of every step that somebody asked for, at one X and Z and a fixed
-// distance in Y. A step computes missing samples only, and it asks an operand
+// distance in Y, or for the boxes of blocks of the noise cells there. A step computes missing samples only, and it asks an operand
 // only for the samples it reads: one side of a choice, two ordinates of a
 // spline, one side of a minimum. What decides that is first taken from bounds,
 // which cost no noise: a field that grows with the depth under the ground soon
@@ -85,13 +85,15 @@ public:
     // What a step means that refers to other lines: the sheet of a flat cache
     // and the corners of a noise cell read their argument themselves. A sample
     // of a cell line stands for all blocks of one noise cell. It has bounds only.
-    enum class Kind { tile, point, block, cell };
+    // A box line has an entry for all blocks of a noise cell at once, by Y, then
+    // Z, then X, since most work is the same for them.
+    enum class Kind { tile, point, cell, box };
 
-    // A block line takes its bounds from the line of the cells it stands in.
+    // `cells` has the bounds for the entries of a box line.
     Line(Field& field, Kind kind, int count, int stride, Line* cells = nullptr);
     // Forget what depends on a changed coordinate.
     void move(int x, int y, int z);
-    // The values of a step, valid at the wanted samples.
+    // The values of a step, valid at the wanted entries.
     [[nodiscard]] const double* need(int step, const Mask& want);
     // Intervals around the values, without evaluating a noise along Y.
     [[nodiscard]] Bounds bounds(int step, const Mask& want);
@@ -105,9 +107,10 @@ public:
 private:
     Field& field_;
     Kind kind_;
-    int count_, stride_;
-    Line* cells_;
-    int shift_{}; // from a sample to its bounds
+    int count_, stride_; // of the entries
+    Line* judge_;
+    // The samples of an entry: of its box along X or Z, along Y, and in all.
+    int side_{1}, rise_{1}, unit_{1};
     int x_{}, y_{}, z_{};
     bool placed_{};
     std::vector<Row*> rows_;
@@ -115,13 +118,17 @@ private:
     std::vector<int> used_, limited_;
     Seams::Saved adopted_;
 
-    // The samples of the line with the bounds that stand for these, and back.
-    [[nodiscard]] Mask coarse(const Mask& samples) const;
-    [[nodiscard]] Mask fine(const Mask& samples, const Mask& within) const;
     void compute(const Step& step, double* out, const Mask& want);
     void limit(const Step& step, const Limits& out, const Mask& want);
     void extreme(const Step& step, double* out, const Mask& want);
-    template<class Sample> void sample(const Mask& want, double* out, Sample&& sample) const;
+    void choose(const Step& step, double* out, const Mask& want);
+    void bend(const Step& step, double* out, const Mask& want);
+    // Call f(i) for the samples of the entries, or f(i, entry).
+    template<class F> void each(const Mask& want, F&& f) const;
+    // The entries with a sample for which f(i, entry) is true.
+    template<class F> [[nodiscard]] Mask any(const Mask& want, F&& f) const;
+    void copy(const double* from, double* out, const Mask& want) const;
+    template<class F> void leaf(const Step& step, const Mask& want, double* out, F&& f) const;
 };
 
 // The lines of one evaluation. Tiles and corners are found by their position;
@@ -135,8 +142,8 @@ public:
     Field& operator=(const Field&) = delete;
 
     [[nodiscard]] const Graph& graph() const noexcept { return graph_; }
-    [[nodiscard]] Line block_line(Line& cells) {
-        return {*this, Line::Kind::block, graph_.shape.height / stride_, stride_, &cells};
+    [[nodiscard]] Line box_line(Line& cells) {
+        return {*this, Line::Kind::box, graph_.shape.height / graph_.height, graph_.height, &cells};
     }
     [[nodiscard]] Line cell_line() { return {*this, Line::Kind::cell, graph_.shape.height / graph_.height, graph_.height}; }
     // Ask for bounds again after this: what is known by now makes them closer.
@@ -159,16 +166,7 @@ private:
     std::optional<IslandDensity::Window> islands_;
     Precision precision_{};
     const Seams* seams_{};
-    // By interpolated field: samples at the stride of a block line along the
-    // vertical edges of the cells, and along their north and south faces at
-    // each X within a cell.
-    struct Edge {
-        int x{}, z{};
-        bool placed{};
-        Row row;
-    };
-    std::vector<Edge> edges_, faces_;
-    std::vector<double> rise_;
+    std::vector<double> rise_, across_; // the weights of the blocks in a noise cell
     std::vector<Bounds> ranges_;
 
     [[nodiscard]] Row* row(int count);
@@ -176,9 +174,7 @@ private:
     [[nodiscard]] Bounds range(int step);
     [[nodiscard]] double tile(int step, int x, int z);
     [[nodiscard]] double island(int x, int z);
-    [[nodiscard]] const double* edge(int grid, int x, int z, const Mask& cells);
-    [[nodiscard]] const double* face(int grid, int x, int z, const Mask& cells);
-    void interpolate(int grid, int x, int z, const Mask& want, double* out);
+    void interpolate(int grid, int x, int z, const Mask& cells, double* out);
     // The bounds of an interpolated field in the cells at a corner.
     void enclose(int grid, int x, int z, const Mask& cells, double* low, double* high);
     [[nodiscard]] Line& corner(int x, int z);

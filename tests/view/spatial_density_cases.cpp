@@ -481,9 +481,9 @@ CIRCUIT_TEST("a sparse column holds the density at each wanted level outside the
         for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
             const auto at = static_cast<std::size_t>(i);
             const bool asked = wanted[at % 256].test(i / 256);
-            require(all[at] == (asked ? whole[at] : 0.), "the whole demand");
+            require(all[at] == whole[at] || (!asked && all[at] == 0.), "the whole demand");
             require(part[at] == all[at] || (part[at] == 0. && whole[at] >= -.25 && whole[at] <= .5), "only idle cells are left out");
-            skipped += part[at] != all[at];
+            skipped += asked && part[at] != all[at];
         }
         require(skipped > 100 || root == under, "idle cells cost nothing");
     }

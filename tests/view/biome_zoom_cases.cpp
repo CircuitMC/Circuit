@@ -146,7 +146,7 @@ CIRCUIT_TEST("single biome queries agree with the whole column on and off region
     for (std::size_t i = 0; i < window.size(); ++i) window[i] = static_cast<std::uint8_t>(i % 6 > 2 && i / 36 != 2 ? 1 + i / 6 % 3 : 0);
     const auto seed = hashed_world_seed(5);
     const auto whole = block_biomes({-3, 7}, shape, seed, window);
-    const server::ZoomedBiomes single({-3, 7}, shape, seed, window);
+    server::ZoomedBiomes single({-3, 7}, shape, seed, window);
     for (int i = 0; i < static_cast<int>(whole.size()); ++i)
         require(single.at(i % 16, shape.min_y + i / 256, i / 16 % 16) == whole[static_cast<std::size_t>(i)], "the same nearest site");
 }
