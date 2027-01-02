@@ -290,4 +290,28 @@ CIRCUIT_TEST("a saved world with sequences in two dimensions continues those of 
     Pair again(portal_rules, &saved);
     require(again.step() == p.step(), "the world runs on after another start");
 }
+
+// Found by tools/older_rules.py: each of these had reached the older rule sets, too.
+CIRCUIT_TEST("the older rule sets go without what campfires, rims and shelves do now") {
+    constexpr BlockPos rim{3, 64, 3}, shelf{5, 64, 3}, embers{8, 64, 2};
+    const auto hopper = [](std::string_view way) { return registry_block("minecraft:hopper", {{"facing", way}}); };
+    for (const auto rules : {first_rules, identity_rules, player_rules, portal_rules}) {
+        const bool now = rules == portal_rules;
+        Pair p(rules);
+        p.step({SetGameRule{"randomTickSpeed", 0}});
+        if (has_player_rules(p.bundle.rules->id)) p.step({SetGameRule{"doMobSpawning", 0}});
+        arrive(p, overworld);
+        p.step({place(rim, hopper("north")), place(rim.relative(Direction::up), registry_block("minecraft:stone_pressure_plate")),
+                place(shelf, registry_block("minecraft:chiseled_bookshelf", {{"facing", "north"}})), InsertItem{shelf, 0, {item("minecraft:book"), 1}}});
+        auto state = p.step({place(rim, hopper("south"))});
+        require(state_at(state, rim.relative(Direction::up)).is_air() == !now, "a plate stands on a rim");
+        state = p.step({PlayerUse{.player = user, .slot = 36, .pos = shelf, .face = Direction::north, .reach = 3, .cursor_x = .9f, .cursor_y = .9f, .cursor_z = 0}});
+        require(state.players.at(0).slots[36] == ItemStack{item("minecraft:book"), 1}, "the book comes out");
+        if (!has_player_rules(p.bundle.rules->id)) continue;
+        p.step({place(embers, registry_block("minecraft:campfire", {{"lit", "true"}}))});
+        state = p.step({PlayerMove{user, {8.5, 64.4, 2.5}, 0, 0, true, false}});
+        for (int i = 0; i < 3; ++i) state = p.step();
+        require((state.players.at(0).avatar->living.health < 20) == now, "a campfire burns who stands in it");
+    }
+}
 } // namespace

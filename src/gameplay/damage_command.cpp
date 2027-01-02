@@ -117,7 +117,7 @@ Plan guarded(RuleContext& ctx, const DamageAction& op, PlayerKey key, Harm cause
         auto& live = ctx.player(key);
         player::wear_guard(ctx, live, slot, amount);
         auto& body = live.avatar->living;
-        const bool noticed = living::block(body);
+        const bool noticed = living::block(body) || ctx.bundle().rules->id != contracts::portal_rules;
         ctx.record(TraceKind::player_hurt, block_of(live.avatar->position), key.hi, key.lo,
                    static_cast<std::uint64_t>(cause) | hurt_event::blocked | (noticed ? 0 : hurt_event::unnoticed));
     };

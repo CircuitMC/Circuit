@@ -251,7 +251,7 @@ struct Attack {
                     if (info && std::string_view(info->name).ends_with("_axe")) flags |= strike::disabled;
                     if (amount >= 3) player::damage_slot(ctx, to, shield,
                         static_cast<int>(std::min(1.0f + amount, static_cast<float>(max_held_wear))));
-                    if (!living::block(victim.living)) flags |= strike::unnoticed;
+                    if (!living::block(victim.living) && ctx.bundle().rules->id == contracts::portal_rules) flags |= strike::unnoticed;
                     motion.knock(victim, 0.4 * scale, dx, dz);
                     statistics::award(ctx, to, "minecraft:damage_blocked_by_shield", living::damage_units(amount));
                     report(from, to, flags | strike::blocked, {}, motion);
@@ -335,7 +335,8 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
     auto weapon = weapon_strike(ctx, from, "minecraft:player");
-    weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
+    if (ctx.bundle().rules->id == contracts::portal_rules)
+        weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
     const auto& bonus = weapon.bonus;
     if (!(base > 0 || bonus.extra * charge > 0)) return std::vector<PlayerKey>{};
     const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
@@ -550,7 +551,8 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     }
     const detail::mace::Target impact{target->position, target->on_ground, target->id};
     auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind));
-    weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
+    if (ctx.bundle().rules->id == contracts::portal_rules)
+        weapon.bonus.knockback += static_cast<float>(value(attrs, Attribute::attack_knockback));
     const auto& bonus = weapon.bonus;
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);

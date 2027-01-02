@@ -2,7 +2,7 @@
 // Random worlds under the rule sets before v15, whose results never change.
 // tools/older_rules.py builds this file in a copy of a released source and in
 // this one, lets both programs play the same worlds and compares them. So it
-// uses only what both sources declare. See docs/VERIFICATION.md.
+// uses only what both sources declare. See README.md.
 //
 //   older_play play <folder> <first> <count> [options]
 //     --ticks N      commands and ticks of each world (100)
