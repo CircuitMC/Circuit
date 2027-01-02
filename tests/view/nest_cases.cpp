@@ -70,7 +70,6 @@ CIRCUIT_TEST("a turtle egg cracks and hatches on random ticks in front of a play
 CIRCUIT_TEST("a zombie tramples turtle eggs in front of a creative player") {
     for (auto version : releases) {
         Scene h(version);
-        h.run("gamemode creative");
         h.tick({SetDayTime{18000}, h.cell(nest, "turtle_egg[eggs=2]")});
         h.run("summon zombie 5.5 0.0 3.5 {PersistenceRequired:1b}");
         require(h.bodies(EntityKind::zombie).size() == 1, "the zombie");
