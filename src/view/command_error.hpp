@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/protocol/nbt.hpp>
+#include <expected>
+#include <functional>
 #include <optional>
 #include <string_view>
 
@@ -25,3 +27,8 @@ struct Diagnostic {
 [[nodiscard]] Diagnostic diagnostic(std::string_view command, const CommandError& error, bool modern);
 
 } // namespace circuit::view::command_feedback
+
+namespace circuit::view {
+// Gives a component that names selectors, scores or data its final text.
+using ResolveText = std::function<std::expected<protocol::nbt::Tag, command_feedback::CommandError>(const protocol::nbt::Tag&)>;
+} // namespace circuit::view

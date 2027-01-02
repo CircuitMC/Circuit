@@ -45,6 +45,24 @@ CIRCUIT_TEST("command prefixes own the ordered score outcomes including failures
     require(newer != copy, "absent and zero source are distinct");
 }
 
+CIRCUIT_TEST("a name of several parts survives the image of the scoreboard for an objective, a holder and a team") {
+    using Control = circuit::contracts::ScoreControl;
+    const circuit::contracts::BossTitle name{R"({"text":"[","extra":[{"text":"VIP","color":"gold"},{"text":"] "}]})", "component"};
+    Scoreboard board;
+    auto style = name;
+    style.text.clear();
+    require(board.create("A", name.text, "dummy", style) && board.create("B") && board.set({"x", "A"}, 1), "created with the name");
+    require(board.control({Control::Action::title, "B", {}, 0, {}, name}).has_value() &&
+            board.control({Control::Action::name, "A", "x", 0, {}, name}).has_value(), "named later");
+    auto image = board.image();
+    auto& team = image.teams["red"];
+    team.display = team.prefix = name;
+    const auto back = Scoreboard::restore(image);
+    require(back && back->image() == image, "the same board");
+    image.objectives.front().display.clear();
+    require(!Scoreboard::restore(image), "a whole component is never empty");
+}
+
 CIRCUIT_TEST("score snapshots retain empty objectives and an exact probing layout after clearing and rebuilding") {
     Scoreboard board;
     require(board.create("A") && board.display(0, "A"), "empty visible objective");

@@ -9,10 +9,23 @@ time before the new server accepts tick freeze. A delayed drop after reload can
 distinguish a reset timer from preserved separation time.
 """
 from probekit import ProbeError
+from probekit.film import Film
 from probekit.survival import Trial, restart
 
 COWS = {"cow": ("UUID", "Tags", "Pos", "CustomName", "leash", "Leash", "PersistenceRequired"),
         "item": ("UUID", "Item", "Pos", "Age")}
+
+
+def prepare(context):
+    context.film = Film(context.server, "@e[type=cow]", "@e[type=item]", players=dict.fromkeys(("alice", "bob"), "Inventory Dimension"))
+
+
+def read(rows):
+    """Cows and loose items; those at x = 100 are in the End."""
+    found = {"cow": [], "item": []}
+    for row in rows:
+        found[row["id"]].append({key: row[key] for key in COWS[row["id"]] if key in row})
+    return found
 
 
 def run(context):
@@ -22,7 +35,7 @@ def run(context):
                  "setblock 0 -60 3 air", "setblock 3 -60 3 air")
 
     def state():
-        return {"home": trial.snapshot(COWS), "away": trial.snapshot(COWS, "the_end")}
+        return context.film.follow(0, read=read)[0][1]
 
     def one(save):
         server.setup("tick rate 100", "?kill @e[type=!player]", "?fill -1 -60 0 4 -60 0 air", "tp watch 4.5 -57 5.5")
@@ -45,35 +58,21 @@ def run(context):
             for hand in (0, 1):
                 client.send("use_entity", mouse=0, target=targets[-1], hand=hand, sneaking=False)
                 client.request(op="settle")
-            result[name] = trial.data(name, ("Inventory",))
         result["before"] = state()
         trial.events()
         server.setup("setblock 0 -60 0 end_portal", "setblock 3 -60 0 end_portal",
                      "tp alice 0.5 -60 0.5", "tp bob 3.5 -60 0.5")
-        for _ in range(40):
-            server.step()
-            locations = [trial.data(name, ("Dimension",))["Dimension"] for name in ("alice", "bob")]
-            if locations == ["minecraft:the_end"] * 2:
-                break
-        else:
-            raise ProbeError(f"portal did not transfer both players: {locations}")
-        result["exit"] = state()
         first = server.game_time()
-        rows = []
-        for t in range(99):
-            server.step()
-            rows.append(trial.snapshot(COWS, mark=t))
-        result["separated"] = trial.timeline(rows, "watch")
+        result["separated"] = context.film.follow(108, lambda t: trial.events("watch"), read)
+        if [result["separated"][-1][1][name]["Dimension"] for name in ("alice", "bob")] != ["minecraft:the_end"] * 2:
+            raise ProbeError("the portal did not transfer both players")
         result["elapsed"] = server.game_time() - first
         if save:
             restart(server)
             result["elapsed on reload"] = server.game_time() - first
             trial.players = {name: server.join(name) for name in ("watch", "alice", "bob")}
             server.setup("tick rate 100")
-        result["next"] = []
-        for _ in range(10):
-            result["next"].append(state())
-            server.step()
+        result["next"] = context.film.follow(10, read=read)
         server.setup("execute in minecraft:overworld run tp alice 0.5 -60 1.5",
                      "execute in minecraft:overworld run tp bob 3.5 -60 1.5")
         server.step(25)

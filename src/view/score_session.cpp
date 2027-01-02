@@ -328,10 +328,22 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
                 update.result.status == gameplay::PlacementStatus::placed && official_scores() &&
                 !placement_requests_.empty() && placement_requests_.front().admission == update.admission)
                 placement_requests_.front().labels.success = summon_line(engine, update.admission);
+            // The reply names the entity as the edit left it.
+            const auto* edit = update.command.operation ? std::get_if<contracts::EditEntity>(&*update.command.operation) : nullptr;
+            if (edit && update.result.status == gameplay::PlacementStatus::placed && !placement_requests_.empty() &&
+                placement_requests_.front().admission == update.admission && !placement_requests_.front().labels.names.empty()) {
+                const auto body = engine.entity(edit->target.level, edit->target.id);
+                if (auto name = body ? data_entity_name(*body, tables_) : std::nullopt) {
+                    auto& label = placement_requests_.front().labels.names.front();
+                    label = scores_ ? entity_label(&scores_->board(), {edit->target.high, edit->target.low}, std::move(*name)) : std::move(*name);
+                }
+            }
             placement_commit(update, out);
             if (const auto* move = update.command.operation ? std::get_if<contracts::MoveActors>(&*update.command.operation) : nullptr;
                 move && move->to && !move->level && update.result.status == gameplay::PlacementStatus::placed)
-                for (const auto& target : move->targets) carried_.push_back({{target.level, target.id}, !move->looks.empty()});
+                for (std::size_t i = 0; i < move->targets.size(); ++i)
+                    carried_.push_back({{move->targets[i].level, move->targets[i].id},
+                                        move->looks.empty() ? std::nullopt : std::optional(move->looks[i])});
             const auto* biomes = update.command.operation ? std::get_if<contracts::FillBiome>(&*update.command.operation) : nullptr;
             if (biomes && update.result.status == gameplay::PlacementStatus::placed) {
                 const auto level = static_cast<contracts::DimensionId>(update.result.operation->numbers.at(6));

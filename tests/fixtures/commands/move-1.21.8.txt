@@ -250,7 +250,7 @@
 < {translate:"commands.kill.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
 > rotate @e[tag=m,limit=1] 40 15
 < {translate:"commands.rotate.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-- data get entity @e[tag=m,limit=1] Rotation
+> data get entity @e[tag=m,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
 > tp @e[tag=m,limit=1] 8.5 -57.5 8.5
 < {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":"8.500000"},{"":"-57.500000"},{"":"8.500000"}]}
@@ -260,7 +260,7 @@
 < {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":"8.500000"},{"":"-60.000000"},{"":"8.500000"}]}
 > data get entity @e[tag=m,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m,limit=1] Rotation
+> data get entity @e[tag=m,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
 - execute at @e[tag=m,limit=1] run summon armor_stand ^ ^ ^2 {NoGravity:1b,Tags:["k"]}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"}]}
@@ -373,7 +373,7 @@
 < {translate:"commands.teleport.success.entity.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 > tp @e[tag=p] 1
 < {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
-- tp @e[tag=p] 1 2
+> tp @e[tag=p] 1 2
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tp @e[tag=p] 1 2"},color:"gray",extra:[{"":"..."},{"":"[tag=p] 1 "},{color:"red",text:"2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tp @e[tag=p] 1 2 3 4

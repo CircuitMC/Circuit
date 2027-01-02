@@ -84,6 +84,34 @@ CIRCUIT_TEST("quiet answers for commands with feedback off like the official ser
     });
 }
 
+CIRCUIT_TEST("worldborder answers and changes behind execute, in functions and in command blocks") {
+    talk("talk_border", "talk_border/border", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("large fills, clones and biome fills end where the game rule ends them") {
+    talk("talk_limits", "talk_limits/fills", [](Server& server, const server::ServerData&, bool) {
+        (void)server.command("forceload add -16 -16 63 63"); // the probe keeps its area loaded
+    });
+}
+
+CIRCUIT_TEST("names of teams, objectives and boss bars with parts, translations and events") {
+    talk("talk_names", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("every form of every command answers and stores like the official servers") {
+    talk("talk_forms", "syntax", [](Server& server, const server::ServerData&, bool) {
+        (void)server.command("forceload add -16 -16 47 47"); // the probe keeps its area loaded
+    });
+}
+
+CIRCUIT_TEST("stored results of forced chunks, boss bars, attributes, sounds and particles") {
+    talk("talk_results", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("edits of entities answer and leave what the official servers leave") {
+    talk("talk_edits", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
 CIRCUIT_TEST("scoreboard players set assigns negative scores to the walkers of the ways probe") {
     for (const bool modern : {false, true}) {
         const auto data = content(modern);

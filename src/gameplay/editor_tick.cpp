@@ -4,6 +4,7 @@
 #include "internal.hpp"
 #include "raid.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -185,7 +186,7 @@ bool rewrite(RuleContext& ctx, BlockPos pos, BlockEntity contents) {
     const auto state = ctx.block(pos);
     auto* live = ctx.block_entity(pos);
     const bool text = live && live->sign && contents.sign;
-    if (!live || live->kind != contents.kind || (!text && !is_container(live->kind))) return false;
+    if (!live || live->kind != contents.kind || (!text && !is_container(live->kind) && live->kind != BlockType::beacon && !is_decorated_pot(state))) return false;
     contents.order = live->order;
     *live = std::move(contents);
     if (text) ctx.record(TraceKind::sign_text, pos, contracts::sign_event::payload(state.raw(), true));

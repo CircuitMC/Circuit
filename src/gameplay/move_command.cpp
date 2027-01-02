@@ -9,64 +9,28 @@
 namespace circuit::gameplay::operation {
 using namespace contracts;
 namespace {
-// Kinds that keep a direction. Others are moved but not turned.
-bool turn(Entity& e, float yaw, float pitch) {
-    const auto body = [&](auto& m) {
-        m.yaw = m.head_yaw = yaw;
-        m.pitch = pitch;
-    };
-    if (e.has_ground_body()) body(e.hostile_mob());
-    else if (e.fish_family()) body(e.fish());
-    else if (e.undead_family()) body(e.undead());
-    else if (e.kind == EntityKind::endermite) body(e.endermite());
-    else if (e.kind == EntityKind::item) e.item().rotation = {yaw, pitch};
-    else if (e.kind == EntityKind::minecart) {
-        e.minecart().yaw = yaw;
-        e.minecart().pitch = pitch;
-    } else if (e.kind == EntityKind::boat) {
-        e.boat().yaw = yaw;
-        e.boat().fittings.pitch = pitch;
-    }
-    else if (animal_species(e.kind)) {
-        auto traits = e.animal_traits();
-        traits.yaw = yaw;
-        traits.pitch = pitch;
-        // A walking animal keeps the same direction in its movement state.
-        if (e.animal().activity.walking()) e.animal().activity.yaw = traits.steering_yaw();
-        return e.set_animal_traits(traits);
-    }
-    return true;
-}
-
-// Where a vehicle that carries players looks.
-std::optional<MoveActors::Look> heading(const Entity& e) {
-    if (e.kind == EntityKind::minecart) return MoveActors::Look{e.minecart().yaw, e.minecart().pitch};
-    if (e.kind == EntityKind::boat) return MoveActors::Look{e.boat().yaw, e.boat().fittings.pitch};
-    if (!detail::mounts::rideable(e.kind)) return {};
-    if (animal_species(e.kind)) {
-        const auto pose = e.animal_traits();
-        return MoveActors::Look{pose.yaw, pose.pitch};
-    }
-    return MoveActors::Look{e.mob().yaw, e.mob().pitch};
-}
-
-// The players on a vehicle turn with it, by the same angles.
-void turn_with_riders(RuleContext& ctx, EntityId id, MoveActors::Look to) {
+// Everybody above a body that `tp` turns is turned by the same angles, the
+// riders of riders too (vehicles/told). `rotate` turns the body alone.
+void turn_with_riders(RuleContext& ctx, EntityId id, MoveActors::Look to, bool alone) {
     auto& body = *ctx.entity(id);
-    const auto from = heading(body);
-    (void)turn(body, to.yaw, to.pitch);
-    if (!from) return;
-    const auto carry = [&](PlayerKey key) {
-        const auto* rider = key == PlayerKey{} ? nullptr : ctx.peek_player(key);
-        if (!rider || !rider->avatar || rider->avatar->vehicle != id) return;
-        auto& avatar = *ctx.player(key).avatar;
-        avatar.yaw += to.yaw - from->yaw;
-        avatar.pitch = std::clamp(avatar.pitch + to.pitch - from->pitch, -90.f, 90.f);
+    const MoveActors::Look from{detail::travel::yaw(body), detail::travel::pitch(body)};
+    (void)detail::travel::look(body, to.yaw, to.pitch);
+    if (alone) return;
+    const auto turned = [&](float yaw, float pitch) {
+        return MoveActors::Look{yaw + (to.yaw - from.yaw), std::clamp(pitch + (to.pitch - from.pitch), -90.f, 90.f)};
     };
-    if (body.is_vehicle())
-        for (const auto& seat : body.vehicle_ride().read().seats) carry(seat.player);
-    else
-        for (const auto key : detail::mounts::passengers(body)) carry(key);
+    const auto riders = detail::travel::riders(body);
+    for (const auto key : detail::travel::seated_players(body)) {
+        const auto* rider = ctx.peek_player(key);
+        if (!rider || !rider->avatar || rider->avatar->vehicle != id) continue;
+        auto& avatar = *ctx.player(key).avatar;
+        const auto now = turned(avatar.yaw, avatar.pitch);
+        avatar.yaw = now.yaw;
+        avatar.pitch = now.pitch;
+    }
+    for (const auto rider : riders)
+        if (const auto* e = ctx.peek_entity(rider))
+            turn_with_riders(ctx, rider, turned(detail::travel::yaw(*e), detail::travel::pitch(*e)), false);
 }
 
 void place(Entity& body, Vec3 to) {
@@ -93,7 +57,7 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
         if (!body) return refused(OperationFault::missing);
         // Some stored states allow no such place or direction.
         auto moved = *body;
-        const bool turned = op.looks.empty() || turn(moved, op.looks[i].yaw, op.looks[i].pitch);
+        const bool turned = op.looks.empty() || detail::travel::look(moved, op.looks[i].yaw, op.looks[i].pitch);
         if (op.to) {
             const auto at = rest_point(*body, *op.to);
             // A frame or painting would have to leave the map it shows as well.
@@ -120,10 +84,10 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
                 // Its vehicle has taken it along. It stays seated and turns.
                 const CommandActorLevel arrival(ctx, *op.level);
                 const auto now = renamed.find(id);
-                if (auto* rider = ctx.entity(now == renamed.end() ? id : now->second); rider && !op.looks.empty()) (void)turn(*rider, op.looks[i].yaw, op.looks[i].pitch);
+                if (auto* rider = ctx.entity(now == renamed.end() ? id : now->second); rider && !op.looks.empty()) (void)detail::travel::look(*rider, op.looks[i].yaw, op.looks[i].pitch);
                 continue;
             }
-            if (!op.looks.empty()) turn_with_riders(ctx, id, op.looks[i]);
+            if (!op.looks.empty()) turn_with_riders(ctx, id, op.looks[i], !op.to);
             if (!op.to) continue;
             if (op.level) {
                 if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);

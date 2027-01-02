@@ -34,6 +34,7 @@ std::shared_ptr<test::MemoryPeer> joined(MemoryNetwork& network, std::int32_t pr
 
 CIRCUIT_TEST("an outbox writes one connection's items in the order sent, at flush") {
     MemoryNetwork network(256);
+    network.ready_clients = false;
     MemoryOutbox out(network);
     const auto peer = joined(network);
     const auto chunk = out.share(packet(0x27, 900));
@@ -50,6 +51,7 @@ CIRCUIT_TEST("an outbox writes one connection's items in the order sent, at flus
 
 CIRCUIT_TEST("a shared frame is the same bytes for every recipient, framed at the server's threshold") {
     MemoryNetwork network(256);
+    network.ready_clients = false;
     MemoryOutbox out(network);
     std::vector<net::ConnId> viewers;
     for (int i = 0; i < 5; ++i) viewers.push_back(joined(network)->id());
@@ -70,6 +72,7 @@ CIRCUIT_TEST("a shared frame is the same bytes for every recipient, framed at th
 
 CIRCUIT_TEST("a kick is the last item of its connection") {
     MemoryNetwork network;
+    network.ready_clients = false;
     MemoryOutbox out(network);
     const auto a = joined(network), b = joined(network);
     out.send(a->id(), packet(0x01, 4));
@@ -90,6 +93,7 @@ CIRCUIT_TEST("a kick is the last item of its connection") {
 
 CIRCUIT_TEST("items of two outboxes for one connection are ordered by their flushes") {
     MemoryNetwork network;
+    network.ready_clients = false;
     MemoryOutbox first(network), second(network);
     const auto peer = joined(network);
     first.send(peer->id(), packet(0x01, 4));
@@ -102,6 +106,7 @@ CIRCUIT_TEST("items of two outboxes for one connection are ordered by their flus
 
 CIRCUIT_TEST("one cutoff applies to all connections while the game reads a batch") {
     MemoryNetwork network;
+    network.ready_clients = false;
     net::Inbox& inbox = network;
     net::PlayHost& host = network;
     require(inbox.take_batch().cutoff == 0, "initial cutoff");
@@ -133,6 +138,7 @@ CIRCUIT_TEST("one cutoff applies to all connections while the game reads a batch
 CIRCUIT_TEST("admission preserves signed properties and initial client settings") {
     for (const auto protocol : {769, 772}) {
         MemoryNetwork network;
+        network.ready_clients = false;
         const auto peer = network.connect(protocol);
         net::Identity identity{"e5c2ef7e-7d4b-4e36-a2ea-ff42fd1bb60c", "Ada", true,
                                {{"textures", "value", "signature"}, {"unsigned", "data", std::nullopt}}};
@@ -150,6 +156,7 @@ CIRCUIT_TEST("admission preserves signed properties and initial client settings"
 
 CIRCUIT_TEST("a leave preserves earlier packets and isolates a reused slot") {
     MemoryNetwork network;
+    network.ready_clients = false;
     MemoryOutbox out(network);
     const auto old = joined(network);
     const auto before = old->id();
@@ -179,6 +186,7 @@ CIRCUIT_TEST("a leave preserves earlier packets and isolates a reused slot") {
 
 CIRCUIT_TEST("disconnecting before admission publishes no play events") {
     MemoryNetwork network;
+    network.ready_clients = false;
     const auto peer = network.connect();
     network.receive(peer->id(), packet(0x12, 2));
     network.leave(peer->id());

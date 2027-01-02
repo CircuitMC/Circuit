@@ -45,9 +45,9 @@ struct Budget {
 // cannot be read now, which is never the same as an absent one.
 struct Source {
     std::function<std::optional<std::vector<Tag>>(std::string_view selector)> names;
-    // The holder's value, or the translation key of a failure. Nothing when
-    // the holder has none.
-    using Score = std::expected<std::optional<std::int32_t>, std::string_view>;
+    // The holder's value in the number format of its row or objective, or the
+    // translation key of a failure. Nothing when the holder has none.
+    using Score = std::expected<std::optional<Tag>, std::string_view>;
     std::function<Score(std::string_view holder, std::string_view objective)> score;
     // Values at a path; kind is "block", "entity" or "storage".
     std::function<std::optional<std::vector<Tag>>(std::string_view kind, std::string_view where, std::string_view path)> values;

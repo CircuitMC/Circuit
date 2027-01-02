@@ -306,7 +306,7 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
     machine, cases = Server(), []
     machine.version = version
 
-    def frames(self):
+    def frames(self, count=None):
         ticks, machine.ticks = machine.ticks, 0
         tree.check("save-all flush")
         tree.check("data get storage watch:log frames")

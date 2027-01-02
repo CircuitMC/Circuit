@@ -21,7 +21,7 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
     const auto volume = (std::int64_t(high.x) - low.x + 1) * (std::int64_t(high.y) - low.y + 1) * (std::int64_t(high.z) - low.z + 1);
     const auto limit = ctx.game_rule("commandModificationBlockLimit");
     if (!op.single && volume > limit) return refused(OperationFault::too_big, {double(limit), double(volume)});
-    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_cells))
+    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_fill))
         return std::unexpected(PlacementStatus::capacity);
     const auto first = chunk_of(low), last = chunk_of(high);
     for (auto x = first.x; x <= last.x; ++x)

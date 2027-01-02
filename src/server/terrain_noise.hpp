@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -67,6 +68,14 @@ public:
         std::int64_t seed, std::string_view key, const auth::Json& definition,
         NoiseRandom mode = NoiseRandom::modern);
     [[nodiscard]] double sample(double x, double y, double z) const;
+    // The same values at several heights, which costs much less for each.
+    void line(double x, std::span<const double> y, double z, double* out) const;
+    // The values at Y=0 above the 16 by 16 blocks from (x, z) on, in Z,X order.
+    void sheet(int x, int z, std::span<double, 256> out) const;
+    // No value has a larger magnitude. The distances along one axis, weighted
+    // over the corners of a cell, add up to a half at most, and no gradient
+    // counts an axis twice: three halves for each bank, and room for rounding.
+    [[nodiscard]] double limit() const noexcept;
 
 private:
     friend class BlendedNoise;
@@ -75,7 +84,10 @@ private:
         std::array<double, 3> offset;
         std::array<std::uint8_t, 256> permutation;
         template<class Generator> void initialize(Generator& random);
-        [[nodiscard]] double evaluate(double x, double y, double z, double step = 0.) const;
+        // Add weight * gradient(x, y * scale, z) for each height.
+        void accumulate(double x, std::span<const double> y, double scale, double z, double step, double weight, double* sum) const;
+        // Add weight * gradient(x[i], 0, z[j]) to sum[j * 16 + i].
+        void accumulate(std::span<const double, 16> x, std::span<const double, 16> z, double weight, double* sum) const;
     };
     struct Octave {
         Lattice left, right;
@@ -93,10 +105,17 @@ public:
         double horizontal, vertical, horizontal_divisor, vertical_divisor, smear;
     };
 
+    // The steps along Y can bring one projection up to one.
+    static constexpr double limit = 2.0001;
+
     explicit BlendedNoise(std::int64_t seed, NoiseRandom mode = NoiseRandom::modern);
-    [[nodiscard]] double sample(int x, int y, int z, const Parameters& scales) const;
+    // One value for each height above a point.
+    void line(int x, std::span<const double> y, int z, const Parameters& scales, double* out) const;
+    // An interval around each of them, from the few octaves with the most weight.
+    void estimate(int x, std::span<const double> y, int z, const Parameters& scales, double* low, double* high) const;
 
 private:
+    void sum(std::size_t start, int first, int last, double x, std::span<const double> y, double z, double spacing, double* value) const;
     std::array<TerrainNoise::Lattice, 40> basis_;
 };
 

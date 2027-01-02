@@ -6,12 +6,17 @@ leap too long and steps without control of the mount. Compare the places in the 
 corrections. Then the actions: a charged jump, the dash of a camel, sprinting, the stick of a pig or strider with its wear,
 a cooldown and a kick when the mount cannot be steered. `bob` watches. Seed 1729.
 """
-from probekit.scene import HEARD, RIDING, body, packets, samples, vehicle
+from probekit.film import Film, tagged
+from probekit.scene import HEARD, RIDING, packets, vehicle
 from probekit.stage import Stage
 
 MOUNTS = {
     "horse": ("saddle", None), "donkey": ("saddle", None), "mule": ("saddle", None), "skeleton_horse": ("saddle", None), "zombie_horse": ("saddle", None),
     "camel": ("saddle", None), "llama": (None, None), "pig": ("saddle", "carrot_on_a_stick"), "strider": ("saddle", "warped_fungus_on_a_stick")}
+
+
+def prepare(context):
+    context.film = Film(context.server, players={"alice": "Pos Motion SelectedItem"})
 
 
 def run(context):
@@ -26,7 +31,9 @@ def run(context):
         s.setup("gamemode spectator bob", "tp bob 4.5 -54 1.5")
         old = not context.version.can('happy_ghast')
         data = f"{'Saddle:1b,' if saddled and old and stick else ''}Tame:1b,Age:{age},Silent:1b,attributes:[{{id:movement_speed,base:0.2}},{{id:jump_strength,base:0.7}}]"
-        mount = stage.summon(kind, .5, -60, .5, data)
+        s.setup(f"summon {kind} .5 -60 .5 {{Tags:[mount],{data}}}")
+        s.step(1)   # Circuit finds a body one tick after it was summoned
+        mount = "@e[tag=mount,limit=1]"
         if gear and saddled and not (old and stick):
             s.setup(f"item replace entity {mount} {'horse.saddle' if old else 'saddle'} with {gear}")
         if stick and lure:
@@ -36,19 +43,19 @@ def run(context):
         s.step(1)
         alice.rows()
         bob.rows()
-        return mount
 
-    def state(mount):
-        return {"mount": body(s, mount, "Pos Motion Rotation OnGround Health equipment LastPoseTick", optional=True),
-                "alice": body(s, "alice", "Pos Motion SelectedItem", optional=True),
-                "rider": packets(context, alice.rows(), RIDING + HEARD + ("set_cooldown",)),
+    def told():
+        return {"rider": packets(context, alice.rows(), RIDING + HEARD + ("set_cooldown",)),
                 "observer": packets(context, bob.rows(), RIDING + HEARD)}
 
-    def walk(kind, **options):
-        mount = ride(kind, **options)
+    def follow(ticks, act):
+        return context.film.follow(ticks, act, lambda rows: tagged(rows, "Pos Motion Rotation OnGround Health equipment LastPoseTick"))
 
-        def read(t):
-            now = state(mount)
+    def walk(kind, **options):
+        ride(kind, **options)
+
+        def step(t):
+            now = told()
             if t < 8:
                 vehicle(alice, .5, -60, .5 + .25 * (t + 1))
             elif t == 9:
@@ -60,7 +67,7 @@ def run(context):
             elif t == 14:
                 vehicle(alice, .5, -58.5, 2.5)
             return now
-        return samples(s, 20, read)
+        return follow(20, step)
     for kind in MOUNTS:
         context.case(f"{kind}, steps", lambda: walk(kind))
         if kind != "llama":
@@ -69,10 +76,10 @@ def run(context):
         context.case(f"{kind} without the lure, steps", lambda: walk(kind, lure=False))
 
     def act(kind, action, power):
-        mount = ride(kind)
+        ride(kind)
 
-        def read(t):
-            now = state(mount)
+        def step(t):
+            now = told()
             if t in (1, 6, 70):
                 alice.send("entity_action", entityId=alice.entity, actionId=action, jumpBoost=power)
                 alice.request(op="settle")
@@ -80,7 +87,7 @@ def run(context):
                 alice.send("entity_action", entityId=alice.entity, actionId="stop_riding_jump", jumpBoost=0)
                 alice.request(op="settle")
             return now
-        return samples(s, 76 if kind == "camel" else 12, read)
+        return follow(76 if kind == "camel" else 12, step)
     for kind in ("horse", "donkey", "skeleton_horse", "camel", "llama", "pig"):
         for power in (0, 45, 90, 100):
             context.case(f"{kind} jumps with {power}", lambda: act(kind, "start_riding_jump", power))
@@ -88,19 +95,19 @@ def run(context):
         context.case(f"{kind} sprints", lambda: act(kind, "start_sprinting", 0))
 
     def lure(kind, wear):
-        mount = ride(kind)
+        ride(kind)
         stick = MOUNTS[kind][1]
         stage.hold("alice", f"{stick}[damage={wear}]")
         s.step(1)
         alice.rows()
 
-        def read(t):
-            now = state(mount)
+        def step(t):
+            now = told()
             if t in (1, 3, 5):
                 alice.send("use_item", hand=0, sequence=t, rotation={"x": 0, "y": 0})
                 alice.request(op="settle")
             return now
-        return samples(s, 10, read)
+        return follow(10, step)
     for kind, wear, last in (("pig", 0, 25), ("strider", 0, 100)):
         for damage in (wear, last - 8, last - 7, last - 1):
             context.case(f"{kind}, stick at {damage}", lambda: lure(kind, damage))

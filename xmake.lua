@@ -309,6 +309,16 @@ target("path_bench")
     add_deps("circuit_entity")
 target_end()
 
+-- The generators without a level (tools/bench/terrain_bench.cpp).
+target("terrain_bench")
+    set_kind("binary")
+    set_default(false)
+    set_strip("none") -- names for the sampled stacks
+    add_files("tools/bench/terrain_bench.cpp", "tools/bench/resources.cpp")
+    add_ldflags("-Wl,--wrap=_Znwm,--wrap=_Znam,--wrap=_ZnwmRKSt9nothrow_t", {force = true})
+    add_deps("circuit_server")
+target_end()
+
 target("anvil_tests")
     set_kind("binary")
     set_default(false)

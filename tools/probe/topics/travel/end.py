@@ -61,7 +61,7 @@ def run(context):
     def repeat():
         # The unmounted traveller has already answered the credits prompt.
         s.setup(f"{END} run fill 117 79 5 124 79 12 obsidian", f"?{END} run fill 117 80 5 124 85 12 air",
-                f"{END} run tp watcher 121.5 81 9.5", f"{END} run setblock 100 80 0 end_portal")
+                f"{END} run tp watcher 121.5 81 9.5", f"?{END} run setblock 100 80 0 end_portal")
         result = []
         for _ in range(2):
             c = s.join("walker", want=("player_info",))

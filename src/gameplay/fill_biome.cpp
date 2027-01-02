@@ -23,7 +23,7 @@ Planned fill_biome(RuleContext& ctx, const FillBiome& op, const PlacementBudget&
     const std::vector<double> box{low.x * 4., low.y * 4., low.z * 4., high.x * 4., high.y * 4., high.z * 4.,
                                   static_cast<double>(ctx.dimension())};
     if (volume > limit) return refused(OperationFault::too_big, {double(limit), double(volume)});
-    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_cells))
+    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_fill))
         return std::unexpected(PlacementStatus::capacity);
     const auto bottom = cell(ctx.world().min_y);
     std::int32_t count{};

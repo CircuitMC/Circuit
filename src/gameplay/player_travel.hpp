@@ -22,7 +22,7 @@ struct PlayerTrip {
 // requests a respawn. It does not create a landing in this tick.
 [[nodiscard]] std::optional<PlayerTrip> player_portal_turn(
     RuleContext&, contracts::PlayerKey, PlayerAvatar&, player::Pose, BlockPos spawn);
-void request_player_landing(TicketSet&, Tick now, const contracts::RuleLimits&, const PlayerTrip&);
+void request_player_landing(TicketSet&, Tick now, const contracts::RuleLimits&, PlayerTrip&);
 // An obstructed personal return needs a second reservation at world spawn.
 [[nodiscard]] bool resolve_player_return(RuleContext&, PlayerTrip&);
 [[nodiscard]] Presence land_player(RuleContext&, const PlayerTrip&, float spawn_angle);

@@ -44,8 +44,11 @@ void renew(Entity& e, EntityId id, const contracts::VersionBundle& bundle);
 [[nodiscard]] std::vector<contracts::PlayerKey> seated_players(const Entity& e);
 
 [[nodiscard]] float yaw(const Entity& e) noexcept;
+[[nodiscard]] float pitch(const Entity& e) noexcept;
 void face(Entity& e, float angle);
 void turn(Entity& e, float degrees);
+// Looks where a command says. False: the kind cannot keep such a direction.
+[[nodiscard]] bool look(Entity& e, float yaw, float pitch);
 // Living entities and vehicles come out in the middle of a Nether portal.
 // The others keep their distance from its plane.
 [[nodiscard]] bool centered(const Entity& e) noexcept;

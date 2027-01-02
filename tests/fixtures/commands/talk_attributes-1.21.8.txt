@@ -758,7 +758,7 @@
 > attribute @e[tag=stand,limit=1] max_health modifier remove ev:x
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.no_modifier",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.armor_stand"},{"":"ev:x"}]}],text:""}
-- data get entity @e[tag=stand,limit=1] attributes
+> data get entity @e[tag=stand,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"modifiers"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:y"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_base"},{"":"\""},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"amount"},{"":": "},{color:"gold",text:"-0.25"},{color:"red",text:"d"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"ev:z"},{"":"\""},{"":", "},{color:"aqua",text:"operation"},{"":": "},{"":"\""},{color:"green",text:"add_multiplied_total"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"7.5"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
 > attribute @e[tag=stand,limit=1] max_health modifier remove y
@@ -828,7 +828,7 @@
 > attribute @e[tag=stand,limit=1] follow_range modifier remove ev:x
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.armor_stand"},{translate:"attribute.name.follow_range"}]}],text:""}
-- data get entity @e[tag=stand,limit=1] attributes
+> data get entity @e[tag=stand,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:{translate:"entity.minecraft.armor_stand"},uuid:U},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"20.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.7"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
 > attribute @e[tag=stand,limit=1] follow_range modifier remove y

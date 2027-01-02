@@ -97,7 +97,8 @@ class Declaration:
             if limits[0] & 2 and float(word) > next(values)[0]:
                 return 0
         if kind == 42:
-            return int(word.isdigit() and int(word) >= int(prop, 16))
+            time = re.fullmatch(r"(\d+(?:\.\d+)?)([dst]?)", word)
+            return int(bool(time) and float(time[1]) * {"d": 24000, "s": 20}.get(time[2], 1) >= int(prop, 16))
         if kind == 6 and word.startswith("@"):
             if word.startswith(("@a", "@e")) and int(prop, 16) & 1 and "limit=1" not in word:
                 return 0
@@ -241,6 +242,12 @@ class Dry(server.Server):
                 player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": kinds[command.split()[1]]}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
+        body = "{Pos:[0d,-60d,0d],Motion:[0d,0d,0d],Rotation:[0f,0f],Health:10f,OnGround:1b,UUID:[I;1,2,3,4],Tags:[probe,other],"
+        body += 'pickup:1b,Dimension:"minecraft:the_end"}'
+        if re.fullmatch(r"data get storage film:t\d+_\d+ e", command):
+            return [f"Storage film has the following contents: [{body}]"]
+        if re.fullmatch(r"data get storage film:t\d+_p", command):
+            return ["Storage film has the following contents: {" + ",".join(f"{player.name}:{body}" for player in self.clients) + "}"]
         if command == "data get storage draw:log turns":
             return ["Found no elements matching turns"]
         if command == "data get storage stage:log e":

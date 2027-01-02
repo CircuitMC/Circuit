@@ -378,7 +378,7 @@
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["t:value","minecraft:predicate"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate t:value"},color:"gray",extra:[{"":"..."},{"":"te t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- loot give @s loot t:value
+> loot give @s loot t:value
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["t:value","minecraft:loot_table"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run loot give @s loot t:value"},color:"gray",extra:[{"":"..."},{"":"ot t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -478,9 +478,9 @@
 = 1 1
 < {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
 # reload with a waiting function
-> schedule function t:value 40t
+* schedule function t:value 40t
 = 1 1667
-< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":[0, 1667]L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":1667L}]}
 > reload
 = 1 0
 < {translate:"commands.reload.success"}
