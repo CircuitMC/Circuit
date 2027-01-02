@@ -154,11 +154,13 @@ CIRCUIT_TEST("player snowball throws remain unavailable to spectators and histor
     }
 }
 
-CIRCUIT_TEST("player snowball tracking advances from the previous completed movement every two publications") {
+// Recorded on both releases (tools/probe/topics/seen/throws): a thrown body begins with a move by nothing,
+// is told again after ten steps and then every ten ticks.
+CIRCUIT_TEST("player snowball tracking tells the same move to all viewers every ten ticks") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Snow h(version);
         h.equip(hotbar_first, {items::snowball, 1});
-        h.use(4);
+        h.use(4, 0, 0, -60);
         h.tick();
         const auto born = h.engine->appearance(level, {1}).value();
         const auto add = h.selected({h.packet("add_entity")});
@@ -175,26 +177,29 @@ CIRCUIT_TEST("player snowball tracking advances from the previous completed move
             });
             return frames;
         };
-        h.tick();
-        require(motion(false).empty() && motion(true).empty(), "no movement between two tracking intervals");
-        const auto completed = h.engine->entity(level, born.id).value();
-        const auto& shot = *completed.snowball().thrown;
-        const auto& initial = *born.snowball().thrown;
-        const auto angle = [](float value) { return protocol::Writer().angle(value).take(); };
-        const bool turned = angle(initial.yaw) != angle(shot.yaw) || angle(initial.pitch) != angle(shot.pitch);
         const auto delta = [](double to, double from) {
             return static_cast<std::int16_t>(std::floor(4096 * to + .5) - std::floor(4096 * from + .5));
         };
-        protocol::Writer w;
-        w.varint(h.packet(turned ? "move_entity_pos_rot" : "move_entity_pos")).varint(id)
-            .i16(delta(completed.position.x, born.position.x)).i16(delta(completed.position.y, born.position.y))
-            .i16(delta(completed.position.z, born.position.z));
-        if (turned) w.angle(shot.yaw).angle(shot.pitch);
-        const std::vector<Bytes> expected{h.wire.entity_motion(id, completed.velocity), w.boolean(false).take()};
-        h.tick();
-        require(completed.position != h.engine->entity(level, born.id)->position &&
-                motion(false) == expected && motion(true) == expected,
-                "velocity and a relative delta use the completed turn before this one");
+        auto known = born.position;
+        for (int tick = 1; tick <= 19; ++tick) {
+            h.tick();
+            if (tick != 9 && tick != 19) {
+                require(motion(false).empty() && motion(true).empty(), "no movement between two turns");
+                continue;
+            }
+            const auto now = h.engine->entity(level, born.id).value();
+            const auto& shot = *now.snowball().thrown;
+            require(tick != 9 || std::abs(now.velocity.z / born.velocity.z - std::pow(.99, 10)) < 1e-3, "ten steps with the drag of the air");
+            const auto own = motion(false);
+            require(own.size() == 2 && own == motion(true) && own[0] == h.wire.entity_motion(id, now.velocity), "one motion and one move");
+            if (protocol::open_packet(own[1])->id != h.packet("entity_position_sync")) {
+                protocol::Writer w;
+                w.varint(h.packet("move_entity_pos_rot")).varint(id).i16(delta(now.position.x, known.x)).i16(delta(now.position.y, known.y))
+                    .i16(delta(now.position.z, known.z)).angle(shot.yaw).angle(shot.pitch);
+                require(own[1] == w.boolean(false).take(), "the way since the last move");
+            } else require(std::abs(now.position.y - known.y) > 7.9, "only a long way is told as a place");
+            known = now.position;
+        }
     }
 }
 
