@@ -7,6 +7,10 @@ namespace {
 bool valid_stack(const contracts::ItemStack& s) {
     return !s.empty() && items::valid(s.item) && s.count <= items::max_stack(s) && items::valid_damage(s);
 }
+// A price is no stack in a slot: librarians ask for two writable books.
+bool valid_price(const contracts::ItemStack& s) {
+    return !s.empty() && items::valid(s.item) && s.count <= contracts::max_stack_size && items::valid_damage(s);
+}
 } // namespace
 
 bool VillageState::valid(bool zombie) const noexcept {
@@ -17,8 +21,8 @@ bool VillageState::valid(bool zombie) const noexcept {
     if (!profile.valid() || inventory.size() > 8 || gossips.size() > 256 ||
         (empty_offers && !profile.offers.empty()) || (empty_gossips && !gossips.empty())) return false;
     for (const auto& offer : profile.offers)
-        if (!valid_stack(offer.buy) || !valid_stack(offer.sell) ||
-            (!offer.second.empty() && !valid_stack(offer.second))) return false;
+        if (!valid_price(offer.buy) || !valid_stack(offer.sell) ||
+            (!offer.second.empty() && !valid_price(offer.second))) return false;
     for (const auto& s : inventory) if (!valid_stack(s)) return false;
     for (std::size_t i = 0; i < gossips.size(); ++i) {
         const auto& g = gossips[i];

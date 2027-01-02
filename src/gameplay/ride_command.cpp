@@ -36,6 +36,10 @@ Planned ride(RuleContext& ctx, const RideAction& op) {
     if (!vehicle) return refused(OperationFault::missing);
     for (auto at = target.id; at.value; at = ctx.vehicle_of(at))
         if (at == op.rider.id) return refused(OperationFault::ride_loop);
+    // Aboard, the official servers keep a frame or painting at the middle of
+    // the block of its seat, and let it drop as an item within 100 ticks
+    // (vehicles/things_aboard). Circuit knows it only on its wall.
+    if (body && body->hanging()) return refused(OperationFault::unsupported);
     // No saved world has a spectator, a dead player or one who watches the
     // credits in a seat.
     if (user && (user->avatar->game_mode == 3 || user->avatar->living.dead || user->avatar->awaiting_credits))

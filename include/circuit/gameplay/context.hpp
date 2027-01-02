@@ -33,6 +33,7 @@ class Scoreboard;
 struct BiomeWeather;
 class WorldGenerator;
 class TemplateHost;
+class TouchedState;
 using contracts::TraceKind;
 
 [[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
@@ -163,6 +164,7 @@ struct SectionView {
 // and restores the source level before writing results.
 class RuleContext {
     friend class CommandActorLevel;
+    friend class StateWard;
 public:
     explicit RuleContext(const contracts::VersionBundle& bundle, const GameData* data = nullptr) noexcept
         : bundle_(&bundle), data_(data), shape_(&bundle.world) {}
@@ -236,6 +238,8 @@ public:
     virtual Scoreboard* active_scores() noexcept { return nullptr; }
     virtual const score_events::Roster* score_players() const noexcept { return nullptr; }
     virtual void report_score(ScoreNotice) {}
+    // A command left a state that no save takes, and was undone (state_ward.hpp).
+    virtual void state_refused(const std::string& /*why*/) {}
     ScoreWatch score_watch{};
     // The light at a position as the tick sees it: the most of its block
     // light and sky light, from the blocks at the end of the previous tick
@@ -674,7 +678,23 @@ protected:
         drop_cursor();
     }
 
+protected:
+    // Engines tell what is about to change while a command is being judged.
+    void touching(const Entity& now) {
+        if (touched_) note_touched(now);
+    }
+    void touching(contracts::PlayerKey key, const PlayerInventory* now) {
+        if (touched_) note_touched(key, now);
+    }
+    void born(EntityId id) {
+        if (touched_) note_born(id);
+    }
+
 private:
+    void note_touched(const Entity& now);
+    void note_touched(contracts::PlayerKey key, const PlayerInventory* now);
+    void note_born(EntityId id);
+
     template <class F>
     std::invoke_result_t<F, LevelRandom&> draw(F&& f) {
         if (borrowed_) return f(*borrowed_);
@@ -700,6 +720,7 @@ private:
     contracts::DimensionId dimension_{};
     NeighborUpdater updater_;
     ReplacedBlocks replaced_;
+    TouchedState* touched_{};
 };
 
 } // namespace circuit::gameplay

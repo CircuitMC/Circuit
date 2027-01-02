@@ -3,6 +3,7 @@
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/living.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -166,6 +167,49 @@ std::optional<std::string_view> kind_fault(const Entity& e, const HostScope& at,
     return {};
 }
 } // namespace
+
+namespace {
+bool valid_inventory(const PlayerInventory& p) {
+    const auto stack = [](const contracts::ItemStack& item) {
+        if (!item.item) return !item.count && !item.damage && item.components.empty();
+        return items::valid(item.item) && item.count && item.count <= items::most_held(item) && items::valid_damage(item);
+    };
+    const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
+    return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
+           slots(p.grind) && slots(p.loom) && slots(p.anvil) && slots(p.enchant) &&
+           slots(p.ender) && slots(p.cartography) && slots(p.beacon) &&
+           p.table_recipe >= -1 && p.cutter_recipe >= -1 && p.loom_pattern >= -1 &&
+           p.xp_level >= 0 && p.xp_total >= 0 && p.xp_progress >= 0 && p.xp_progress <= 1 &&
+           p.anvil_name.size() <= 4 * contracts::max_item_name && p.anvil_cost >= 0 &&
+           std::ranges::all_of(p.enchant_costs, [](auto n) { return n >= 0; }) &&
+           std::ranges::all_of(p.enchant_clues, [](auto n) { return n >= -1; }) &&
+           std::ranges::all_of(p.enchant_clue_levels, [](auto n) { return n >= -1; }) &&
+           p.drag_stage <= 1 && p.drag_type <= 2 && p.drag_slots.size() <= 256 &&
+           std::ranges::all_of(p.drag_slots, [](auto slot) { return slot >= 0 && slot < 256; });
+}
+} // namespace
+
+std::optional<std::string_view> restored_player_fault(const PlayerInventory& p, const contracts::VersionBundle& bundle) {
+    const bool extended = bundle.rules->id == contracts::portal_rules;
+    const bool known = p.player != contracts::PlayerKey{};
+    if (!p.valid_merchant(bundle)) return "invalid merchant session";
+    if (!p.statistics.empty() && (!extended || !known)) return "incompatible player statistics";
+    if (!p.profile.empty() && (!extended || !p.valid_profile())) return "incompatible player profile";
+    if (!p.knowledge.empty() && (!extended || !known)) return "incompatible player knowledge";
+    if (!p.valid_extra_equipment(bundle) || !valid_inventory(p)) return "player inventory";
+    return {};
+}
+
+std::optional<std::string_view> player_fault(const PlayerInventory& p, const contracts::VersionBundle& bundle) {
+    if (const auto fault = restored_player_fault(p, bundle)) return fault;
+    if (!p.avatar) return {};
+    const auto& a = *p.avatar;
+    if (!a.footsteps.valid()) return "player footsteps";
+    if (!a.locator.read().valid(true)) return "player locator";
+    if (!contracts::finite(a.position)) return "player position";
+    if (!living::valid(a)) return "player state";
+    return {};
+}
 
 std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at, bool& needs_column) {
     if (const auto fault = kind_fault(e, at, needs_column)) return fault;

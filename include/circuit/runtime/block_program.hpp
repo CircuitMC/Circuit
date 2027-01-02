@@ -52,8 +52,12 @@ struct BlockEffects {
     std::vector<TransportEffect> transports{};
     std::vector<SavedStructure> structures{};
     std::optional<ForcedChunks> forced{};
+    std::vector<std::string> refusals{}; // states that no save takes, one line for each command undone
     std::size_t bytes{};
     bool operator==(const BlockEffects&) const = default;
+    void refuse(const std::string& why) {
+        if (refusals.size() < 64) refusals.push_back(why);
+    }
     bool append_messages(BlockEffects staged) {
         if (staged.bytes > (8u << 20) - bytes || staged.messages.size() > 4096 - messages.size()) return false;
         messages.reserve(messages.size() + staged.messages.size());

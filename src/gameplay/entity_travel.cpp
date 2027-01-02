@@ -159,6 +159,19 @@ std::vector<EntityId> riders(const Entity& e) {
     return out;
 }
 
+void forget_rider(Entity& e, EntityId id) {
+    if (stacks::aboard(e, id)) {
+        std::erase_if(e.aboard.edit().seats, [&](const BoatSeat& seat) { return seat.creature == id; });
+        return;
+    }
+    if (!e.is_vehicle()) {
+        if (e.jockey() == id) e.mob().edit_equipped().jockey = {};
+        return;
+    }
+    for (std::size_t i = 0; i < e.vehicle_ride().read().seats.size(); ++i)
+        if (e.vehicle_ride().read().seats[i].creature == id) return e.vehicle_ride().edit().vacate(i);
+}
+
 void rename_rider(Entity& e, EntityId from, EntityId to) {
     if (stacks::aboard(e, from)) {
         for (auto& seat : e.aboard.edit().seats)

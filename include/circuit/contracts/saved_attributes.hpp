@@ -37,6 +37,10 @@ inline constexpr std::size_t attribute_keys = static_cast<std::size_t>(Attribute
 [[nodiscard]] bool attribute_exists(AttributeKey key, std::int32_t protocol) noexcept;
 struct AttributeRange {
     double minimum{}, maximum{};
+    // What is no number is the minimum (commands/overflow).
+    [[nodiscard]] constexpr double hold(double value) const noexcept {
+        return value != value ? minimum : std::clamp(value, minimum, maximum);
+    }
 };
 [[nodiscard]] AttributeRange attribute_range(AttributeKey key) noexcept;
 
@@ -86,6 +90,16 @@ template<class... Lists>
     each(AttributeOperation::add_multiplied_base, [&](double amount) { times += amount; });
     value *= times;
     each(AttributeOperation::add_multiplied_total, [&](double amount) { value *= 1.0 + amount; });
+    if (value != value) {
+        // Finite amounts can overflow and then cancel to no number. The
+        // official servers add every multiple of the sum by itself, which
+        // may stay finite (commands/overflow). A number never comes here.
+        value = base;
+        each(AttributeOperation::add_value, [&](double amount) { value += amount; });
+        const double sum = value;
+        each(AttributeOperation::add_multiplied_base, [&](double amount) { value += sum * amount; });
+        each(AttributeOperation::add_multiplied_total, [&](double amount) { value *= 1.0 + amount; });
+    }
     return value;
 }
 
@@ -114,7 +128,7 @@ public:
         const auto* entry = find(key);
         const auto result = entry ? combine_attribute(entry->base.value_or(own), entry->modifiers, more...)
                                   : combine_attribute(own, more...);
-        return std::clamp(result, range.minimum, range.maximum);
+        return range.hold(result);
     }
 
     // Changed copies. A modifier replaces the one with its id in place and is

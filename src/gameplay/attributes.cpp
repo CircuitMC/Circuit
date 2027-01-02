@@ -94,7 +94,7 @@ double base(const Instance& instance) noexcept { return instance.base.value_or(b
 
 double value(const Instance& instance) noexcept {
     const auto& e = entries[static_cast<std::size_t>(instance.attribute)];
-    return std::clamp(contracts::combine_attribute(base(instance), instance.modifiers), e.min, e.max);
+    return contracts::AttributeRange{e.min, e.max}.hold(contracts::combine_attribute(base(instance), instance.modifiers));
 }
 
 std::optional<EffectModifier> effect_modifier(std::uint8_t effect, std::int32_t amplifier) noexcept {

@@ -680,7 +680,9 @@ void vertical_step(RuleContext& ctx, PlayerAvatar& p, Pose pose, const Contact& 
     static const auto slow = effects::id("slow_falling").value();
     const auto own = living::attribute(p.living, Attribute::gravity);
     const double gravity = living::amplifier(p.living, slow) ? std::min(own, .01) : own;
-    p.vertical_motion = c.water ? v * .8f - gravity / 16 : (v - gravity) * .98f;
+    // The gravity of a player can be changed up to a fall of 49 blocks a tick,
+    // or upwards. A saved one falls at most 4, which the usual never reaches.
+    p.vertical_motion = std::clamp(c.water ? v * .8f - gravity / 16 : (v - gravity) * .98f, -4., 0.);
 }
 
 // The first frame in water is audible even for a crouching player.

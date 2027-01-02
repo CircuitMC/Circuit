@@ -139,6 +139,9 @@ public:
         if (!shape) shape = shape_of(state_);
         ends_ = ends_of(pos_, *shape);
         const auto next = state_.with_level(static_cast<std::uint8_t>(*shape));
+        // Older rule sets go on with what stands in the place of a rail that
+        // its neighbors' updates have destroyed, where that gives a block.
+        if (!is_rail(state_) && !BlockState::decode(next.raw())) return;
         if (!always && ctx_.block(pos_) == next) return;
         state_ = next;
         set_block(ctx_, pos_, next);
@@ -334,6 +337,8 @@ void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item) {
+    // The removal of the block before it can have destroyed it already.
+    if (!is_rail(ctx.block(pos)) && ctx.bundle().rules->id == contracts::portal_rules) return;
     Track(ctx, pos).place(has_neighbor_signal(ctx, pos), true);
     const auto s = ctx.block(pos);
     // Only an item with a block_state override starts powered in hand.

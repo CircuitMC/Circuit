@@ -83,6 +83,7 @@
 #include "food.hpp"
 #include <circuit/gameplay/player.hpp>
 #include "player_spawn.hpp"
+#include "state_ward.hpp"
 #include <circuit/gameplay/survival.hpp>
 #include <array>
 #include <bit>
@@ -3351,8 +3352,10 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     }
     ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
     const auto worn = dressing(ctx, command);
+    StateWard ward(ctx);
     (*planned)();
     ctx.replaced().open = false;
+    if (!ward.settle()) return;
     if (worn) dressed(ctx, *worn);
     if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {

@@ -546,7 +546,8 @@ void follow(RuleContext& ctx, EntityId passenger) {
         body->velocity.y = -.08 * .98f;
     if ((body->kind == EntityKind::squid || body->kind == EntityKind::glow_squid) && body->mob().no_ai && !body->mob().no_gravity)
         body->velocity.y = -.08 * .98f; // own_kinds_in_carts
-    body->on_ground = false;
+    // What never moves by itself keeps the flag (vehicles/things_aboard).
+    if (!body->exhibition() && body->kind != EntityKind::end_crystal) body->on_ground = false;
     body->fall_distance = 0;
     // A creature looks at most 105 degrees away from the bow (vehicles/told).
     if (hull->kind == EntityKind::boat && ctx.bundle().rules->id == portal_rules)

@@ -38,6 +38,8 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start);
 [[nodiscard]] std::vector<EntityId> riders(const Entity& e);
 // The seat of rider `from` holds the same body under its new id.
 void rename_rider(Entity& e, EntityId from, EntityId to);
+// Nobody sits where rider `id` sat. Its own link is not touched.
+void forget_rider(Entity& e, EntityId id);
 // The body that arrives is a new one with the saved state of the old: it
 // has its own id and starts counting its ticks again.
 void renew(Entity& e, EntityId id, const contracts::VersionBundle& bundle);

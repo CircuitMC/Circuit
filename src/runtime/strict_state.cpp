@@ -24,26 +24,6 @@ namespace {
     throw std::invalid_argument(std::format("strict: invalid state: {}", field));
 }
 
-bool valid_inventory(const PlayerInventory& p) {
-    using namespace gameplay;
-    const auto stack = [](const contracts::ItemStack& item) {
-        if (!item.item) return !item.count && !item.damage && item.components.empty();
-        return items::valid(item.item) && item.count && item.count <= items::most_held(item) && items::valid_damage(item);
-    };
-    const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
-    return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
-           slots(p.grind) && slots(p.loom) && slots(p.anvil) && slots(p.enchant) &&
-           slots(p.ender) && slots(p.cartography) && slots(p.beacon) &&
-           p.table_recipe >= -1 && p.cutter_recipe >= -1 && p.loom_pattern >= -1 &&
-           p.xp_level >= 0 && p.xp_total >= 0 && p.xp_progress >= 0 && p.xp_progress <= 1 &&
-           p.anvil_name.size() <= 4 * contracts::max_item_name && p.anvil_cost >= 0 &&
-           std::ranges::all_of(p.enchant_costs, [](auto n) { return n >= 0; }) &&
-           std::ranges::all_of(p.enchant_clues, [](auto n) { return n >= -1; }) &&
-           std::ranges::all_of(p.enchant_clue_levels, [](auto n) { return n >= -1; }) &&
-           p.drag_stage <= 1 && p.drag_type <= 2 && p.drag_slots.size() <= 256 &&
-           std::ranges::all_of(p.drag_slots, [](auto slot) { return slot >= 0 && slot < 256; });
-}
-
 // The stores append their blocks in canonical order. Do not sort millions
 // of cells again; the ordinary full sort takes the other fields.
 void canonicalize_snapshot(WorldDump& state) {
@@ -375,16 +355,10 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
     std::set<contracts::EntityId> customers;
     for (const auto& p : state.players) {
         poll(interrupt);
-        if (!p.valid_merchant(bundle()) || (p.merchant.read().open() &&
-            !customers.insert(p.merchant.read().target).second)) invalid("invalid merchant session");
-        if (!p.statistics.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{} ||
-                                      !p.statistics.valid(bundle().protocol)))
-            invalid("incompatible player statistics");
-        if (!p.profile.empty() && (bundle().rules->id != contracts::portal_rules || !p.valid_profile()))
-            invalid("incompatible player profile");
-        if (!p.knowledge.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{}))
-            invalid("incompatible player knowledge");
-        if (!p.valid_extra_equipment(bundle()) || !valid_inventory(p) || !inventories.restore(p.player, p)) invalid("player inventory");
+        if (const auto fault = gameplay::restored_player_fault(p, bundle())) invalid(*fault);
+        if (p.merchant.read().open() && !customers.insert(p.merchant.read().target).second) invalid("invalid merchant session");
+        if (!p.statistics.empty() && !p.statistics.valid(bundle().protocol)) invalid("incompatible player statistics");
+        if (!inventories.restore(p.player, p)) invalid("player inventory");
     }
     if (state.last_map_id < -1) invalid("last map id");
     for (const auto& m : state.maps)

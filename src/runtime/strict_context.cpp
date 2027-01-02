@@ -318,7 +318,10 @@ BlockEntity* StrictWorld::block_entity(BlockPos pos) {
 
 Entity* StrictWorld::entity(EntityId id) {
     auto* result = active().find(id);
-    if (result) active().store.touch(owner(*result));
+    if (result) {
+        touching(*result);
+        active().store.touch(owner(*result));
+    }
     return result;
 }
 
@@ -480,7 +483,9 @@ const char* StrictLevel::enlist(const Entity& e) {
 }
 
 EntityId StrictWorld::spawn_entity(const Entity& prototype) {
-    return enter_entity(prototype, false);
+    const auto id = enter_entity(prototype, false);
+    born(id);
+    return id;
 }
 
 EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
@@ -504,6 +509,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
 void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
     auto& lv = active();
     auto* e = lv.by_id.at(id);
+    touching(*e);
     const auto from = owner(*e);
     const auto to = chunk_of(block_of(position));
     if (!lv.store.generation(to)) throw std::logic_error("strict: relocation into unloaded column");
@@ -565,6 +571,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
 const PlayerInventory* StrictWorld::peek_player(PlayerKey key) { return inventories.find(key); }
 
 PlayerInventory& StrictWorld::player(PlayerKey key) {
+    touching(key, inventories.find(key));
     PlayerInventory fresh;
     fresh.player = key;
     return inventories.obtain(key, std::move(fresh));
