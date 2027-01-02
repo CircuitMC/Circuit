@@ -93,7 +93,7 @@ struct SpatialDensity::Plan : density::Graph {
             cells.move(origin.x + x, origin.y, origin.z + z);
             field.sharpen(density::Precision::corners);
             const contracts::ChunkPos corner{x, z};
-            const LevelMask wanted = survey(field, cells, corner);
+            const auto wanted = survey(field, cells, corner);
             if (!wanted.any()) continue;
             boxes.move(origin.x + x, origin.y, origin.z + z);
             emit(corner, wanted, boxes.need(root, wanted));
@@ -105,8 +105,8 @@ struct SpatialDensity::Plan : density::Graph {
     std::vector<double> whole(contracts::ChunkPos pos) const {
         constexpr int side = (16 + 2 * margin) / stride;
         std::vector<double> out(static_cast<std::size_t>(side * side * (shape.height / stride)));
-        evaluate<stride, margin>(pos, [&](auto&&...) { return LevelMask::range(0, shape.height / height); },
-            [&](contracts::ChunkPos corner, const LevelMask&, const double* values) {
+        evaluate<stride, margin>(pos, [&](auto&&...) { return density::Mask::range(0, shape.height / height); },
+            [&](contracts::ChunkPos corner, const density::Mask&, const double* values) {
                 const int box = width / stride, left = (corner.x + margin) / stride, back = (corner.z + margin) / stride;
                 for (int y = 0; y < shape.height / stride; ++y) for (int z = 0; z < box; ++z) for (int x = 0; x < box; ++x) {
                     const double value = *values++;
@@ -118,7 +118,7 @@ struct SpatialDensity::Plan : density::Graph {
     }
 
     // Write the boxes of a column at the stride of a block.
-    void spread(contracts::ChunkPos corner, const LevelMask& cells, const double* values, std::span<double> out) const {
+    void spread(contracts::ChunkPos corner, const density::Mask& cells, const double* values, std::span<double> out) const {
         cells.each([&](int cell) {
             const auto* from = values + cell * height * width * width;
             for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z, from += width)
@@ -127,7 +127,7 @@ struct SpatialDensity::Plan : density::Graph {
     }
 
     // The same for the sign of the values, with the values of the marked cells.
-    void spread(contracts::ChunkPos corner, const LevelMask& cells, const LevelMask& marked, const double* values, Solids& out) const {
+    void spread(contracts::ChunkPos corner, const density::Mask& cells, const density::Mask& marked, const double* values, Solids& out) const {
         double bad{};
         cells.each([&](int cell) {
             const auto* from = values + cell * height * width * width;
@@ -150,14 +150,14 @@ struct SpatialDensity::Plan : density::Graph {
     // open, and write that for all their blocks. Spend more noise only on the
     // cells that are still uncertain. Return the cells that need a value for
     // each block, and in `marked` those where `exact` asks for it.
-    LevelMask settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
-                     LevelMask& marked, Solids& out) const {
-        auto rest = LevelMask::range(0, shape.height / height);
-        LevelMask open;
+    density::Mask settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
+                     density::Mask& marked, Solids& out) const {
+        auto rest = density::Mask::range(0, shape.height / height);
+        density::Mask open;
         marked = {};
         for (int z = corner.z; z < corner.z + width; z += 4) for (int x = corner.x; x < corner.x + width; x += 4)
             exact[static_cast<std::size_t>(z + x / 4)].runs([&](int first, int last) {
-                marked |= LevelMask::range(first / height, (last - 1) / height + 1);
+                marked |= density::Mask::range(first / height, (last - 1) / height + 1);
             });
         using enum density::Precision;
         for (const auto precision : {estimates, corners}) {
@@ -613,10 +613,10 @@ Solids SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) 
     Solids out(static_cast<std::size_t>(plan_->shape.height) * 256);
     if (std::ranges::any_of(exact, [](const LevelMask& levels) { return levels.any(); }))
         out.density = std::make_unique_for_overwrite<double[]>(out.solid.size());
-    LevelMask marked;
+    density::Mask marked;
     plan_->evaluate<1>(pos,
         [&](auto& field, auto& cells, contracts::ChunkPos corner) { return plan_->settle(field, cells, corner, exact, marked, out); },
-        [&](contracts::ChunkPos corner, const LevelMask& cells, const double* values) { plan_->spread(corner, cells, marked, values, out); });
+        [&](contracts::ChunkPos corner, const density::Mask& cells, const double* values) { plan_->spread(corner, cells, marked, values, out); });
     return out;
 }
 
@@ -628,26 +628,31 @@ std::vector<double> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockL
     if (plan.grids.empty()) {
         // Every block stands for itself.
         density::Field field(plan, 0, 1);
-        density::Line line(field, density::Line::Kind::point, plan.shape.height, 1);
+        density::Line line(field, density::Line::Kind::point, density::Mask::capacity, 1);
         const auto origin = contracts::chunk_origin(pos, plan.shape.min_y);
         for (std::size_t i = 0; i < wanted.size(); ++i) {
             if (!wanted[i].any()) continue;
-            line.move(origin.x + static_cast<int>(i % 16), origin.y, origin.z + static_cast<int>(i / 16));
-            const auto* values = line.need(plan.root, wanted[i]);
-            wanted[i].each([&](int y) { out[static_cast<std::size_t>(y) * 256 + i] = plan.resolved(values[y]); });
+            for (int base = 0; base < plan.shape.height; base += density::Mask::capacity) {
+                density::Mask part;
+                wanted[i].runs([&](int first, int last) { part |= density::Mask::range(first - base, last - base); });
+                if (!part.any()) continue;
+                line.move(origin.x + static_cast<int>(i % 16), origin.y + base, origin.z + static_cast<int>(i / 16));
+                const auto* values = line.need(plan.root, part);
+                part.each([&](int y) { out[static_cast<std::size_t>(base + y) * 256 + i] = plan.resolved(values[y]); });
+            }
         }
         return out;
     }
     plan.evaluate<1>(pos, [&](auto&, auto& cells, contracts::ChunkPos corner) {
-        LevelMask any;
+        density::Mask any;
         for (int z = corner.z; z < corner.z + plan.width; ++z) for (int x = corner.x; x < corner.x + plan.width; ++x)
             wanted[static_cast<std::size_t>(z * 16 + x)].runs([&](int first, int last) {
-                any |= LevelMask::range(first / plan.height, (last - 1) / plan.height + 1);
+                any |= density::Mask::range(first / plan.height, (last - 1) / plan.height + 1);
             });
         if (!any.any()) return any;
         const auto at = cells.bounds(plan.root, any);
         return any.where([&](int cell) { return !(at.low[cell] >= low && at.high[cell] <= high); });
-    }, [&](contracts::ChunkPos corner, const LevelMask& cells, const double* values) { plan.spread(corner, cells, values, out); });
+    }, [&](contracts::ChunkPos corner, const density::Mask& cells, const double* values) { plan.spread(corner, cells, values, out); });
     return out;
 }
 

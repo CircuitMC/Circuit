@@ -18,7 +18,8 @@
 // leaves the range in which a noise of known strength can matter.
 namespace circuit::server::density {
 
-using Mask = LevelMask;
+// A column has at most 97 corners of noise cells. Longer lines go in parts.
+using Mask = BasicLevelMask<128>;
 
 struct Row {
     Mask done;
@@ -117,9 +118,12 @@ private:
     int side_{1}, rise_{1}, unit_{1};
     int x_{}, y_{}, z_{};
     bool placed_{};
-    std::vector<Row*> rows_;
-    std::vector<Limits*> limits_;
-    std::vector<int> used_, limited_;
+    // What exists by step, and the steps of these. The field owns the tables,
+    // and a line that nobody moves to a place has none.
+    Row** rows_{};
+    Limits** limits_{};
+    int *used_{}, *limited_{};
+    int uses_{}, limitations_{};
     Seams::Saved adopted_;
 
     void compute(const Step& step, double* out, const Mask& want);
@@ -164,6 +168,9 @@ private:
     const int stride_;
     const int tiles_, corners_;
     Arena<double, 16 * 1024> samples_;
+    Arena<Row*, 4096> row_tables_;
+    Arena<Limits*, 4096> limit_tables_;
+    Arena<int, 4096> lists_;
     Arena<Row, 128> rows_;
     Arena<Limits, 128> limits_;
     std::vector<Line> tile_lines_, corner_lines_;

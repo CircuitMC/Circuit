@@ -49,8 +49,7 @@ int modulo(int a, int b) noexcept {
 } // namespace
 
 Line::Line(Field& field, Kind kind, int count, int stride, Line* cells)
-    : field_(field), kind_(kind), count_(count), stride_(stride), judge_(cells ? cells : this),
-      rows_(field.graph().steps.size()), limits_(rows_.size()) {
+    : field_(field), kind_(kind), count_(count), stride_(stride), judge_(cells ? cells : this) {
     if (kind == Kind::box) {
         side_ = static_cast<int>(field.across_.size());
         rise_ = static_cast<int>(field.rise_.size());
@@ -84,10 +83,11 @@ void Line::copy(const double* from, double* out, const Mask& want) const {
 
 // Call f(x, z, heights, samples, values) for each X and Z of a box. What does
 // not depend on the height has one sample there, which answers for the entry.
+// A box line has a sample for each block of the highest world.
 template<class F>
 void Line::leaf(const Step& e, const Mask& want, double* out, F&& f) const {
-    std::array<double, Mask::capacity> y, value;
-    std::array<int, Mask::capacity> at;
+    std::array<double, LevelMask::capacity> y, value;
+    std::array<int, LevelMask::capacity> at;
     const int layer = side_ * side_, rises = e.constant_y ? 1 : rise_;
     const int apart = side_ > 1 ? field_.graph().width / side_ : 1;
     std::size_t count{};
@@ -112,9 +112,16 @@ void Line::move(int x, int y, int z) {
     const bool turned = placed_ && x == x_ && z == z_;
     if (turned && y == y_) return;
     const auto& steps = field_.graph().steps;
-    for (const int i : used_)
+    if (!rows_) {
+        const int size = static_cast<int>(steps.size());
+        std::fill_n(rows_ = field_.row_tables_.take(size), size, nullptr);
+        std::fill_n(limits_ = field_.limit_tables_.take(size), size, nullptr);
+        used_ = field_.lists_.take(size);
+        limited_ = field_.lists_.take(size);
+    }
+    for (const int i : std::span(used_, static_cast<std::size_t>(uses_)))
         if (steps[i].op != Op::value && !(turned && steps[i].constant_y)) rows_[i]->done = {};
-    for (const int i : limited_) limits_[i]->done = {};
+    for (const int i : std::span(limited_, static_cast<std::size_t>(limitations_))) limits_[i]->done = {};
     adopted_ = {};
     x_ = x;
     y_ = y;
@@ -129,7 +136,7 @@ void Line::adopt(Seams::Saved corner) {
         auto*& row = rows_[grids[n]];
         if (!row) {
             row = field_.row(count_);
-            used_.push_back(grids[n]);
+            used_[uses_++] = grids[n];
         }
         row->done = corner->done[n];
         std::copy_n(corner->values.data() + n * static_cast<std::size_t>(count_), count_, row->values);
@@ -159,7 +166,7 @@ const double* Line::need(int i, const Mask& want) {
     auto*& row = rows_[i];
     if (!row) {
         row = field_.row(count_ * unit_);
-        used_.push_back(i);
+        used_[uses_++] = i;
     }
     auto& [done, values] = *row;
     auto missing = want.without(done);
@@ -316,8 +323,8 @@ void Line::compute(const Step& e, double* out, const Mask& want) {
         const auto* selector = need(e.a, want);
         return leaf(e, want, out, [&](double x, double z, Heights y, Samples at, double* value) {
             // Few scales exist. Take all samples that share one.
-            std::array<double, Mask::capacity> part, result;
-            std::array<bool, Mask::capacity> taken{};
+            std::array<double, LevelMask::capacity> part, result;
+            std::array<bool, LevelMask::capacity> taken{};
             for (std::size_t first = 0; first < y.size(); ++first) {
                 if (taken[first]) continue;
                 const double scale = rarity(e.op, selector[at[first]]);
@@ -417,12 +424,13 @@ Bounds Line::bounds(int i, const Mask& want) {
     }
     const auto* exact = rows_[i];
     const bool estimated = step.op == Op::blended && kind_ == Kind::point;
+    if (exact && !want.without(exact->done).any()) return {exact->values, exact->values};
     if (!composed(step) && !estimated && !(exact && exact->done.any())) return field_.range(i);
     auto*& row = limits_[i];
     if (!row) {
         row = field_.limits_.take(1);
         *row = {{}, {}, field_.samples_.take(count_), field_.samples_.take(count_)};
-        limited_.push_back(i);
+        limited_[limitations_++] = i;
     }
     if (kind_ == Kind::cell && row->precision != field_.precision_) {
         row->done = {};
@@ -553,7 +561,7 @@ Field::Field(const Graph& graph, int extent, int stride)
 Bounds Field::range(int step) {
     auto& [low, high] = ranges_[static_cast<std::size_t>(step)];
     if (!low) {
-        const int count = graph_.shape.height + 1;
+        constexpr int count = Mask::capacity;
         auto *least = samples_.take(count), *most = samples_.take(count);
         std::fill_n(least, count, graph_.steps[static_cast<std::size_t>(step)].least);
         std::fill_n(most, count, graph_.steps[static_cast<std::size_t>(step)].most);

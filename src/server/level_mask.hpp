@@ -8,11 +8,12 @@
 namespace circuit::server {
 
 // A set of levels of one vertical line, by their index from the bottom.
-class LevelMask {
+template<int levels>
+class BasicLevelMask {
 public:
-    static constexpr int capacity = 384;
-    [[nodiscard]] static LevelMask range(int from, int to) noexcept {
-        LevelMask result;
+    static constexpr int capacity = levels; // a multiple of 64
+    [[nodiscard]] static BasicLevelMask range(int from, int to) noexcept {
+        BasicLevelMask result;
         for (int word = 0; word < capacity / 64; ++word) {
             const int low = std::clamp(from - word * 64, 0, 64), high = std::clamp(to - word * 64, 0, 64);
             if (low < high)
@@ -28,16 +29,16 @@ public:
         for (const auto word : words_) all |= word;
         return all;
     }
-    [[nodiscard]] LevelMask without(const LevelMask& other) const noexcept {
-        LevelMask result;
+    [[nodiscard]] BasicLevelMask without(const BasicLevelMask& other) const noexcept {
+        BasicLevelMask result;
         for (std::size_t i = 0; i < words_.size(); ++i) result.words_[i] = words_[i] & ~other.words_[i];
         return result;
     }
-    LevelMask& operator|=(const LevelMask& other) noexcept {
+    BasicLevelMask& operator|=(const BasicLevelMask& other) noexcept {
         for (std::size_t i = 0; i < words_.size(); ++i) words_[i] |= other.words_[i];
         return *this;
     }
-    LevelMask& operator&=(const LevelMask& other) noexcept {
+    BasicLevelMask& operator&=(const BasicLevelMask& other) noexcept {
         for (std::size_t i = 0; i < words_.size(); ++i) words_[i] &= other.words_[i];
         return *this;
     }
@@ -51,8 +52,8 @@ public:
         }
     }
     // The levels of this set for which f(level) is true.
-    template<class F> [[nodiscard]] LevelMask where(F&& f) const {
-        LevelMask result;
+    template<class F> [[nodiscard]] BasicLevelMask where(F&& f) const {
+        BasicLevelMask result;
         for (std::size_t word = 0; word < words_.size(); ++word) {
             const auto wanted = words_[word];
             if (!wanted) continue;
@@ -83,6 +84,8 @@ private:
         return static_cast<int>(word) * 64 + std::countr_zero(bits);
     }
 };
+
+using LevelMask = BasicLevelMask<384>; // one for each block of the highest world
 
 // Levels of a chunk column, by its 4x4 tiles in Z,X order.
 using TileLevels = std::array<LevelMask, 16>;
