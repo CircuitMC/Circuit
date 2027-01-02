@@ -40,7 +40,7 @@ bool crammed(RuleContext& ctx, const physics::Aabb& box, EntityId self, PlayerKe
         if (met >= needed) break;
         if (p.player == player || p.spectator) continue;
         const auto* inv = ctx.peek_player(p.player);
-        if (inv && inv->avatar && !inv->avatar->living.dead && physics::box_at(p.position, 0.6, 1.8).intersects(box) &&
+        if (inv && inv->avatar && !inv->avatar->living.dead && player::body(p.position, player::stance(*inv->avatar)).intersects(box) &&
             !player::on_ladder(ctx, p.position) && collides(p.player)) ++met;
     }
     return met >= needed && ctx.random_int(4) == 0;

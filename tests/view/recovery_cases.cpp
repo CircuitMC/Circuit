@@ -141,7 +141,8 @@ CIRCUIT_TEST("a birth without a valid effect is dropped and shown from the curre
         h.tick(std::move(field));
         int broken{};
         std::string error;
-        for (int i = 0; i < 900 && broken < 2 && error.empty(); ++i)
+        for (int i = 0; i < 900 && broken < 2 && error.empty(); ++i) {
+            h.answer();
             error = thrown([&] {
                 turn(h, [&](Tampered& world) {
                     bool changed = false;
@@ -149,6 +150,7 @@ CIRCUIT_TEST("a birth without a valid effect is dropped and shown from the curre
                     broken += changed;
                 });
             });
+        }
         if (strict) {
             require(error == "invalid spawner effect", "a test fails hard: " + error);
             continue;

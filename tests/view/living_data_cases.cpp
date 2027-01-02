@@ -354,6 +354,9 @@ CIRCUIT_TEST("player data exposes signed UUID words and only recoverable frozen 
                 Tag::int_(30), "hidden levels are nested in order");
         living.effects.push_back({11, {{0, -1}}});
         require(!source("active_effects") && source("UUID"), "unrecoverable iteration order is field local");
+        const auto named = [&](const char* id) { return query(std::string("active_effects[{id:\"minecraft:") + id + "\"}].duration"); };
+        require(named("speed") != named("resistance") && named("resistance") != query("active_effects"),
+                "one of several effects can be read by its name");
     }
 }
 } // namespace

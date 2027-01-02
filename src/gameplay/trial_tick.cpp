@@ -49,7 +49,7 @@ bool convert(RuleContext& ctx, BlockPos p, const Presence& actor) {
     } else if (!living::amplifier(a->living, 33)) return false;
     auto eye = actor.position;
     const auto pose = ctx.player_pose(actor.player);
-    eye.y += pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f;
+    eye.y += player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose);
     signal(ctx, contracts::block_of(eye), 3020, 0);
     signal(ctx, p, 3020, 1);
     return true;

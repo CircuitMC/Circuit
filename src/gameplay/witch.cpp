@@ -70,7 +70,7 @@ std::optional<Target> current(RuleContext& ctx, const Entity& actor, std::option
     if (!inv || !inv->avatar) return {};
     const auto& a = *inv->avatar;
     const auto pose = ctx.player_pose(player);
-    return Target{a.position, pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f,
+    return Target{a.position, player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose),
                   under(a.living.effects, "slowness"), under(a.living.effects, "poison"),
                   under(a.living.effects, "weakness")};
 }

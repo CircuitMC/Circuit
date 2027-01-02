@@ -299,6 +299,11 @@ inline constexpr auto ground_mob_index = []() consteval {
 
 // Descriptors describe size one. Multiply in single precision before
 // using the dimensions in double-precision collision calculations.
+// The `scale` attribute: 1 without a change (survival/creature_attributes).
+[[nodiscard]] inline float creature_size(const Entity& body) {
+    return body.saved_attributes().empty() ? 1.f : static_cast<float>(body.attribute(contracts::AttributeKey::scale, 1.));
+}
+
 [[nodiscard]] inline GroundMobProfile ground_body(const Entity& body) {
     auto profile = *ground_mob_profile(body.kind);
     if (equipped_kind(body.kind)) {
@@ -371,6 +376,11 @@ inline constexpr auto ground_mob_index = []() consteval {
         profile.health = slime.maximum();
         profile.speed = .2f + .1f * slime.size;
         profile.attack = static_cast<float>(slime.size);
+    }
+    if (const auto size = creature_size(body); size != 1.f) {
+        profile.width *= size;
+        profile.height *= size;
+        profile.eyes *= size;
     }
     return profile;
 }

@@ -508,7 +508,7 @@ private:
             header.end_fight = gameplay::EndFight::initial(std::bit_cast<std::int64_t>(seed));
         return header.end_fight ? &*header.end_fight : nullptr;
     }
-    std::int32_t player_pose(PlayerKey) const override;
+    gameplay::player::Stance player_pose(PlayerKey) const override;
     std::optional<std::uint8_t> raised_shield(PlayerKey) const override;
     void disable_guard(PlayerKey) override;
     bool land_pearl(PlayerKey, contracts::Vec3, EntityId) override;

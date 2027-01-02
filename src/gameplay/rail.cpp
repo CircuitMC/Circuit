@@ -62,6 +62,8 @@ std::vector<BlockPos> ends_of(BlockPos p, RailShape r) {
     return {};
 }
 
+bool unsupported(RuleContext& ctx, BlockPos pos, RailShape r);
+
 class Track {
 public:
     Track(RuleContext& ctx, BlockPos pos) : ctx_(ctx), pos_(pos), state_(ctx.block(pos)), ends_(ends_of(pos, shape_of(state_))) {}
@@ -243,7 +245,8 @@ bool line_power(RuleContext& ctx, BlockPos pos, BlockState s, bool forward, int 
 
 // A block at the end of its move bears a rail already (carried_machines).
 bool rigid_top(RuleContext& ctx, BlockPos p) {
-    return supports_dust(ctx, ctx.bundle().rules->id == contracts::portal_rules ? as_settled(ctx, p) : ctx.block(p));
+    if (ctx.bundle().rules->id == contracts::portal_rules) return supports_diode(ctx, bearing(ctx, p));
+    return supports_dust(ctx, ctx.block(p));
 }
 
 bool unsupported(RuleContext& ctx, BlockPos pos, RailShape r) {
@@ -325,6 +328,10 @@ void rail_neighbor_changed(RuleContext& ctx, BlockPos pos, std::optional<BlockSt
     update_rail(ctx, pos, s, cause);
 }
 } // namespace
+
+void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (!curves(s) && unsupported(ctx, pos, shape_of(s))) destroy_block(ctx, pos);
+}
 
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item) {
     Track(ctx, pos).place(has_neighbor_signal(ctx, pos), true);

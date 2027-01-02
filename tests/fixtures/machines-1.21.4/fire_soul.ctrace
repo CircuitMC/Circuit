@@ -1,0 +1,537 @@
+circuit-trace 2
+title Fire that spreads and burns over soul ground
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms redstone_torch
+area 0 -4 0 110 31 40
+ticks 160
+changes ordered
+entities observed
+rng observed
+
+at 1 set 2 3 4 minecraft:soul_soil
+change 1 commands 2 3 4 minecraft:air minecraft:soul_soil
+at 1 set 2 3 5 minecraft:soul_soil
+change 1 commands 2 3 5 minecraft:air minecraft:soul_soil
+at 1 set 2 3 6 minecraft:soul_soil
+change 1 commands 2 3 6 minecraft:air minecraft:soul_soil
+at 1 set 3 3 4 minecraft:soul_soil
+change 1 commands 3 3 4 minecraft:air minecraft:soul_soil
+at 1 set 3 3 5 minecraft:soul_soil
+change 1 commands 3 3 5 minecraft:air minecraft:soul_soil
+at 1 set 3 3 6 minecraft:soul_soil
+change 1 commands 3 3 6 minecraft:air minecraft:soul_soil
+at 1 set 4 3 4 minecraft:soul_soil
+change 1 commands 4 3 4 minecraft:air minecraft:soul_soil
+at 1 set 4 3 5 minecraft:soul_soil
+change 1 commands 4 3 5 minecraft:air minecraft:soul_soil
+at 1 set 4 3 6 minecraft:soul_soil
+change 1 commands 4 3 6 minecraft:air minecraft:soul_soil
+at 1 set 5 3 4 minecraft:soul_soil
+change 1 commands 5 3 4 minecraft:air minecraft:soul_soil
+at 1 set 5 3 5 minecraft:soul_soil
+change 1 commands 5 3 5 minecraft:air minecraft:soul_soil
+at 1 set 5 3 6 minecraft:soul_soil
+change 1 commands 5 3 6 minecraft:air minecraft:soul_soil
+at 1 set 6 3 4 minecraft:soul_soil
+change 1 commands 6 3 4 minecraft:air minecraft:soul_soil
+at 1 set 6 3 5 minecraft:soul_soil
+change 1 commands 6 3 5 minecraft:air minecraft:soul_soil
+at 1 set 6 3 6 minecraft:soul_soil
+change 1 commands 6 3 6 minecraft:air minecraft:soul_soil
+at 1 set 3 3 5 minecraft:netherrack
+change 1 commands 3 3 5 minecraft:soul_soil minecraft:netherrack
+at 1 set 4 4 5 minecraft:white_wool
+change 1 commands 4 4 5 minecraft:air minecraft:white_wool
+at 1 set 5 4 5 minecraft:white_wool
+change 1 commands 5 4 5 minecraft:air minecraft:white_wool
+at 1 set 6 5 5 minecraft:white_wool
+change 1 commands 6 5 5 minecraft:air minecraft:white_wool
+at 1 set 3 3 15 minecraft:soul_soil
+change 1 commands 3 3 15 minecraft:air minecraft:soul_soil
+at 1 set 3 3 20 minecraft:soul_soil
+change 1 commands 3 3 20 minecraft:air minecraft:soul_soil
+at 1 set 11 3 4 minecraft:soul_sand
+change 1 commands 11 3 4 minecraft:air minecraft:soul_sand
+at 1 set 11 3 5 minecraft:soul_sand
+change 1 commands 11 3 5 minecraft:air minecraft:soul_sand
+at 1 set 11 3 6 minecraft:soul_sand
+change 1 commands 11 3 6 minecraft:air minecraft:soul_sand
+at 1 set 12 3 4 minecraft:soul_sand
+change 1 commands 12 3 4 minecraft:air minecraft:soul_sand
+at 1 set 12 3 5 minecraft:soul_sand
+change 1 commands 12 3 5 minecraft:air minecraft:soul_sand
+at 1 set 12 3 6 minecraft:soul_sand
+change 1 commands 12 3 6 minecraft:air minecraft:soul_sand
+at 1 set 13 3 4 minecraft:soul_sand
+change 1 commands 13 3 4 minecraft:air minecraft:soul_sand
+at 1 set 13 3 5 minecraft:soul_sand
+change 1 commands 13 3 5 minecraft:air minecraft:soul_sand
+at 1 set 13 3 6 minecraft:soul_sand
+change 1 commands 13 3 6 minecraft:air minecraft:soul_sand
+at 1 set 14 3 4 minecraft:soul_sand
+change 1 commands 14 3 4 minecraft:air minecraft:soul_sand
+at 1 set 14 3 5 minecraft:soul_sand
+change 1 commands 14 3 5 minecraft:air minecraft:soul_sand
+at 1 set 14 3 6 minecraft:soul_sand
+change 1 commands 14 3 6 minecraft:air minecraft:soul_sand
+at 1 set 15 3 4 minecraft:soul_sand
+change 1 commands 15 3 4 minecraft:air minecraft:soul_sand
+at 1 set 15 3 5 minecraft:soul_sand
+change 1 commands 15 3 5 minecraft:air minecraft:soul_sand
+at 1 set 15 3 6 minecraft:soul_sand
+change 1 commands 15 3 6 minecraft:air minecraft:soul_sand
+at 1 set 12 3 5 minecraft:netherrack
+change 1 commands 12 3 5 minecraft:soul_sand minecraft:netherrack
+at 1 set 13 4 5 minecraft:white_wool
+change 1 commands 13 4 5 minecraft:air minecraft:white_wool
+at 1 set 14 4 5 minecraft:white_wool
+change 1 commands 14 4 5 minecraft:air minecraft:white_wool
+at 1 set 15 5 5 minecraft:white_wool
+change 1 commands 15 5 5 minecraft:air minecraft:white_wool
+at 1 set 12 3 15 minecraft:soul_sand
+change 1 commands 12 3 15 minecraft:air minecraft:soul_sand
+at 1 set 12 3 20 minecraft:soul_sand
+change 1 commands 12 3 20 minecraft:air minecraft:soul_sand
+at 1 set 20 3 4 minecraft:soul_soil
+change 1 commands 20 3 4 minecraft:air minecraft:soul_soil
+at 1 set 20 3 5 minecraft:soul_soil
+change 1 commands 20 3 5 minecraft:air minecraft:soul_soil
+at 1 set 20 3 6 minecraft:soul_soil
+change 1 commands 20 3 6 minecraft:air minecraft:soul_soil
+at 1 set 21 3 4 minecraft:soul_soil
+change 1 commands 21 3 4 minecraft:air minecraft:soul_soil
+at 1 set 21 3 5 minecraft:soul_soil
+change 1 commands 21 3 5 minecraft:air minecraft:soul_soil
+at 1 set 21 3 6 minecraft:soul_soil
+change 1 commands 21 3 6 minecraft:air minecraft:soul_soil
+at 1 set 22 3 4 minecraft:soul_soil
+change 1 commands 22 3 4 minecraft:air minecraft:soul_soil
+at 1 set 22 3 5 minecraft:soul_soil
+change 1 commands 22 3 5 minecraft:air minecraft:soul_soil
+at 1 set 22 3 6 minecraft:soul_soil
+change 1 commands 22 3 6 minecraft:air minecraft:soul_soil
+at 1 set 23 3 4 minecraft:soul_soil
+change 1 commands 23 3 4 minecraft:air minecraft:soul_soil
+at 1 set 23 3 5 minecraft:soul_soil
+change 1 commands 23 3 5 minecraft:air minecraft:soul_soil
+at 1 set 23 3 6 minecraft:soul_soil
+change 1 commands 23 3 6 minecraft:air minecraft:soul_soil
+at 1 set 24 3 4 minecraft:soul_soil
+change 1 commands 24 3 4 minecraft:air minecraft:soul_soil
+at 1 set 24 3 5 minecraft:soul_soil
+change 1 commands 24 3 5 minecraft:air minecraft:soul_soil
+at 1 set 24 3 6 minecraft:soul_soil
+change 1 commands 24 3 6 minecraft:air minecraft:soul_soil
+at 1 set 21 3 5 minecraft:netherrack
+change 1 commands 21 3 5 minecraft:soul_soil minecraft:netherrack
+at 1 set 22 4 5 minecraft:white_wool
+change 1 commands 22 4 5 minecraft:air minecraft:white_wool
+at 1 set 23 4 5 minecraft:white_wool
+change 1 commands 23 4 5 minecraft:air minecraft:white_wool
+at 1 set 24 5 5 minecraft:white_wool
+change 1 commands 24 5 5 minecraft:air minecraft:white_wool
+at 1 set 21 3 15 minecraft:soul_soil
+change 1 commands 21 3 15 minecraft:air minecraft:soul_soil
+at 1 set 21 3 20 minecraft:soul_soil
+change 1 commands 21 3 20 minecraft:air minecraft:soul_soil
+at 1 set 29 3 4 minecraft:soul_sand
+change 1 commands 29 3 4 minecraft:air minecraft:soul_sand
+at 1 set 29 3 5 minecraft:soul_sand
+change 1 commands 29 3 5 minecraft:air minecraft:soul_sand
+at 1 set 29 3 6 minecraft:soul_sand
+change 1 commands 29 3 6 minecraft:air minecraft:soul_sand
+at 1 set 30 3 4 minecraft:soul_sand
+change 1 commands 30 3 4 minecraft:air minecraft:soul_sand
+at 1 set 30 3 5 minecraft:soul_sand
+change 1 commands 30 3 5 minecraft:air minecraft:soul_sand
+at 1 set 30 3 6 minecraft:soul_sand
+change 1 commands 30 3 6 minecraft:air minecraft:soul_sand
+at 1 set 31 3 4 minecraft:soul_sand
+change 1 commands 31 3 4 minecraft:air minecraft:soul_sand
+at 1 set 31 3 5 minecraft:soul_sand
+change 1 commands 31 3 5 minecraft:air minecraft:soul_sand
+at 1 set 31 3 6 minecraft:soul_sand
+change 1 commands 31 3 6 minecraft:air minecraft:soul_sand
+at 1 set 32 3 4 minecraft:soul_sand
+change 1 commands 32 3 4 minecraft:air minecraft:soul_sand
+at 1 set 32 3 5 minecraft:soul_sand
+change 1 commands 32 3 5 minecraft:air minecraft:soul_sand
+at 1 set 32 3 6 minecraft:soul_sand
+change 1 commands 32 3 6 minecraft:air minecraft:soul_sand
+at 1 set 33 3 4 minecraft:soul_sand
+change 1 commands 33 3 4 minecraft:air minecraft:soul_sand
+at 1 set 33 3 5 minecraft:soul_sand
+change 1 commands 33 3 5 minecraft:air minecraft:soul_sand
+at 1 set 33 3 6 minecraft:soul_sand
+change 1 commands 33 3 6 minecraft:air minecraft:soul_sand
+at 1 set 30 3 5 minecraft:netherrack
+change 1 commands 30 3 5 minecraft:soul_sand minecraft:netherrack
+at 1 set 31 4 5 minecraft:white_wool
+change 1 commands 31 4 5 minecraft:air minecraft:white_wool
+at 1 set 32 4 5 minecraft:white_wool
+change 1 commands 32 4 5 minecraft:air minecraft:white_wool
+at 1 set 33 5 5 minecraft:white_wool
+change 1 commands 33 5 5 minecraft:air minecraft:white_wool
+at 1 set 30 3 15 minecraft:soul_sand
+change 1 commands 30 3 15 minecraft:air minecraft:soul_sand
+at 1 set 30 3 20 minecraft:soul_sand
+change 1 commands 30 3 20 minecraft:air minecraft:soul_sand
+at 1 set 38 3 4 minecraft:soul_soil
+change 1 commands 38 3 4 minecraft:air minecraft:soul_soil
+at 1 set 38 3 5 minecraft:soul_soil
+change 1 commands 38 3 5 minecraft:air minecraft:soul_soil
+at 1 set 38 3 6 minecraft:soul_soil
+change 1 commands 38 3 6 minecraft:air minecraft:soul_soil
+at 1 set 39 3 4 minecraft:soul_soil
+change 1 commands 39 3 4 minecraft:air minecraft:soul_soil
+at 1 set 39 3 5 minecraft:soul_soil
+change 1 commands 39 3 5 minecraft:air minecraft:soul_soil
+at 1 set 39 3 6 minecraft:soul_soil
+change 1 commands 39 3 6 minecraft:air minecraft:soul_soil
+at 1 set 40 3 4 minecraft:soul_soil
+change 1 commands 40 3 4 minecraft:air minecraft:soul_soil
+at 1 set 40 3 5 minecraft:soul_soil
+change 1 commands 40 3 5 minecraft:air minecraft:soul_soil
+at 1 set 40 3 6 minecraft:soul_soil
+change 1 commands 40 3 6 minecraft:air minecraft:soul_soil
+at 1 set 41 3 4 minecraft:soul_soil
+change 1 commands 41 3 4 minecraft:air minecraft:soul_soil
+at 1 set 41 3 5 minecraft:soul_soil
+change 1 commands 41 3 5 minecraft:air minecraft:soul_soil
+at 1 set 41 3 6 minecraft:soul_soil
+change 1 commands 41 3 6 minecraft:air minecraft:soul_soil
+at 1 set 42 3 4 minecraft:soul_soil
+change 1 commands 42 3 4 minecraft:air minecraft:soul_soil
+at 1 set 42 3 5 minecraft:soul_soil
+change 1 commands 42 3 5 minecraft:air minecraft:soul_soil
+at 1 set 42 3 6 minecraft:soul_soil
+change 1 commands 42 3 6 minecraft:air minecraft:soul_soil
+at 1 set 39 3 5 minecraft:netherrack
+change 1 commands 39 3 5 minecraft:soul_soil minecraft:netherrack
+at 1 set 40 4 5 minecraft:oak_planks
+change 1 commands 40 4 5 minecraft:air minecraft:oak_planks
+at 1 set 41 4 5 minecraft:oak_planks
+change 1 commands 41 4 5 minecraft:air minecraft:oak_planks
+at 1 set 42 5 5 minecraft:oak_planks
+change 1 commands 42 5 5 minecraft:air minecraft:oak_planks
+at 1 set 39 3 15 minecraft:soul_soil
+change 1 commands 39 3 15 minecraft:air minecraft:soul_soil
+at 1 set 39 3 20 minecraft:soul_soil
+change 1 commands 39 3 20 minecraft:air minecraft:soul_soil
+at 1 set 47 3 4 minecraft:soul_sand
+change 1 commands 47 3 4 minecraft:air minecraft:soul_sand
+at 1 set 47 3 5 minecraft:soul_sand
+change 1 commands 47 3 5 minecraft:air minecraft:soul_sand
+at 1 set 47 3 6 minecraft:soul_sand
+change 1 commands 47 3 6 minecraft:air minecraft:soul_sand
+at 1 set 48 3 4 minecraft:soul_sand
+change 1 commands 48 3 4 minecraft:air minecraft:soul_sand
+at 1 set 48 3 5 minecraft:soul_sand
+change 1 commands 48 3 5 minecraft:air minecraft:soul_sand
+at 1 set 48 3 6 minecraft:soul_sand
+change 1 commands 48 3 6 minecraft:air minecraft:soul_sand
+at 1 set 49 3 4 minecraft:soul_sand
+change 1 commands 49 3 4 minecraft:air minecraft:soul_sand
+at 1 set 49 3 5 minecraft:soul_sand
+change 1 commands 49 3 5 minecraft:air minecraft:soul_sand
+at 1 set 49 3 6 minecraft:soul_sand
+change 1 commands 49 3 6 minecraft:air minecraft:soul_sand
+at 1 set 50 3 4 minecraft:soul_sand
+change 1 commands 50 3 4 minecraft:air minecraft:soul_sand
+at 1 set 50 3 5 minecraft:soul_sand
+change 1 commands 50 3 5 minecraft:air minecraft:soul_sand
+at 1 set 50 3 6 minecraft:soul_sand
+change 1 commands 50 3 6 minecraft:air minecraft:soul_sand
+at 1 set 51 3 4 minecraft:soul_sand
+change 1 commands 51 3 4 minecraft:air minecraft:soul_sand
+at 1 set 51 3 5 minecraft:soul_sand
+change 1 commands 51 3 5 minecraft:air minecraft:soul_sand
+at 1 set 51 3 6 minecraft:soul_sand
+change 1 commands 51 3 6 minecraft:air minecraft:soul_sand
+at 1 set 48 3 5 minecraft:netherrack
+change 1 commands 48 3 5 minecraft:soul_sand minecraft:netherrack
+at 1 set 49 4 5 minecraft:oak_planks
+change 1 commands 49 4 5 minecraft:air minecraft:oak_planks
+at 1 set 50 4 5 minecraft:oak_planks
+change 1 commands 50 4 5 minecraft:air minecraft:oak_planks
+at 1 set 51 5 5 minecraft:oak_planks
+change 1 commands 51 5 5 minecraft:air minecraft:oak_planks
+at 1 set 48 3 15 minecraft:soul_sand
+change 1 commands 48 3 15 minecraft:air minecraft:soul_sand
+at 1 set 48 3 20 minecraft:soul_sand
+change 1 commands 48 3 20 minecraft:air minecraft:soul_sand
+at 1 set 56 3 4 minecraft:soul_soil
+change 1 commands 56 3 4 minecraft:air minecraft:soul_soil
+at 1 set 56 3 5 minecraft:soul_soil
+change 1 commands 56 3 5 minecraft:air minecraft:soul_soil
+at 1 set 56 3 6 minecraft:soul_soil
+change 1 commands 56 3 6 minecraft:air minecraft:soul_soil
+at 1 set 57 3 4 minecraft:soul_soil
+change 1 commands 57 3 4 minecraft:air minecraft:soul_soil
+at 1 set 57 3 5 minecraft:soul_soil
+change 1 commands 57 3 5 minecraft:air minecraft:soul_soil
+at 1 set 57 3 6 minecraft:soul_soil
+change 1 commands 57 3 6 minecraft:air minecraft:soul_soil
+at 1 set 58 3 4 minecraft:soul_soil
+change 1 commands 58 3 4 minecraft:air minecraft:soul_soil
+at 1 set 58 3 5 minecraft:soul_soil
+change 1 commands 58 3 5 minecraft:air minecraft:soul_soil
+at 1 set 58 3 6 minecraft:soul_soil
+change 1 commands 58 3 6 minecraft:air minecraft:soul_soil
+at 1 set 59 3 4 minecraft:soul_soil
+change 1 commands 59 3 4 minecraft:air minecraft:soul_soil
+at 1 set 59 3 5 minecraft:soul_soil
+change 1 commands 59 3 5 minecraft:air minecraft:soul_soil
+at 1 set 59 3 6 minecraft:soul_soil
+change 1 commands 59 3 6 minecraft:air minecraft:soul_soil
+at 1 set 60 3 4 minecraft:soul_soil
+change 1 commands 60 3 4 minecraft:air minecraft:soul_soil
+at 1 set 60 3 5 minecraft:soul_soil
+change 1 commands 60 3 5 minecraft:air minecraft:soul_soil
+at 1 set 60 3 6 minecraft:soul_soil
+change 1 commands 60 3 6 minecraft:air minecraft:soul_soil
+at 1 set 57 3 5 minecraft:netherrack
+change 1 commands 57 3 5 minecraft:soul_soil minecraft:netherrack
+at 1 set 58 4 5 minecraft:oak_planks
+change 1 commands 58 4 5 minecraft:air minecraft:oak_planks
+at 1 set 59 4 5 minecraft:oak_planks
+change 1 commands 59 4 5 minecraft:air minecraft:oak_planks
+at 1 set 60 5 5 minecraft:oak_planks
+change 1 commands 60 5 5 minecraft:air minecraft:oak_planks
+at 1 set 57 3 15 minecraft:soul_soil
+change 1 commands 57 3 15 minecraft:air minecraft:soul_soil
+at 1 set 57 3 20 minecraft:soul_soil
+change 1 commands 57 3 20 minecraft:air minecraft:soul_soil
+at 1 set 65 3 4 minecraft:soul_sand
+change 1 commands 65 3 4 minecraft:air minecraft:soul_sand
+at 1 set 65 3 5 minecraft:soul_sand
+change 1 commands 65 3 5 minecraft:air minecraft:soul_sand
+at 1 set 65 3 6 minecraft:soul_sand
+change 1 commands 65 3 6 minecraft:air minecraft:soul_sand
+at 1 set 66 3 4 minecraft:soul_sand
+change 1 commands 66 3 4 minecraft:air minecraft:soul_sand
+at 1 set 66 3 5 minecraft:soul_sand
+change 1 commands 66 3 5 minecraft:air minecraft:soul_sand
+at 1 set 66 3 6 minecraft:soul_sand
+change 1 commands 66 3 6 minecraft:air minecraft:soul_sand
+at 1 set 67 3 4 minecraft:soul_sand
+change 1 commands 67 3 4 minecraft:air minecraft:soul_sand
+at 1 set 67 3 5 minecraft:soul_sand
+change 1 commands 67 3 5 minecraft:air minecraft:soul_sand
+at 1 set 67 3 6 minecraft:soul_sand
+change 1 commands 67 3 6 minecraft:air minecraft:soul_sand
+at 1 set 68 3 4 minecraft:soul_sand
+change 1 commands 68 3 4 minecraft:air minecraft:soul_sand
+at 1 set 68 3 5 minecraft:soul_sand
+change 1 commands 68 3 5 minecraft:air minecraft:soul_sand
+at 1 set 68 3 6 minecraft:soul_sand
+change 1 commands 68 3 6 minecraft:air minecraft:soul_sand
+at 1 set 69 3 4 minecraft:soul_sand
+change 1 commands 69 3 4 minecraft:air minecraft:soul_sand
+at 1 set 69 3 5 minecraft:soul_sand
+change 1 commands 69 3 5 minecraft:air minecraft:soul_sand
+at 1 set 69 3 6 minecraft:soul_sand
+change 1 commands 69 3 6 minecraft:air minecraft:soul_sand
+at 1 set 66 3 5 minecraft:netherrack
+change 1 commands 66 3 5 minecraft:soul_sand minecraft:netherrack
+at 1 set 67 4 5 minecraft:oak_planks
+change 1 commands 67 4 5 minecraft:air minecraft:oak_planks
+at 1 set 68 4 5 minecraft:oak_planks
+change 1 commands 68 4 5 minecraft:air minecraft:oak_planks
+at 1 set 69 5 5 minecraft:oak_planks
+change 1 commands 69 5 5 minecraft:air minecraft:oak_planks
+at 1 set 66 3 15 minecraft:soul_sand
+change 1 commands 66 3 15 minecraft:air minecraft:soul_sand
+at 1 set 66 3 20 minecraft:soul_sand
+change 1 commands 66 3 20 minecraft:air minecraft:soul_sand
+
+at 2 set 3 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 3 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 3 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 3 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 3 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 3 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 12 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 12 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 12 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 12 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 12 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 12 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 21 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 21 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 21 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 21 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 21 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 21 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 30 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 30 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 30 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 30 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 30 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 30 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 39 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 39 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 39 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 39 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 39 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 39 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 48 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 48 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 48 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 48 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 48 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 48 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 57 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 57 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 57 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 57 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 57 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 57 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 66 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 66 4 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 66 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 66 4 15 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 2 set 66 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+change 2 commands 66 4 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+draws 2 commands level 24
+
+at 8 set 4 4 15 minecraft:stone
+change 8 commands 4 4 15 minecraft:air minecraft:stone
+change 8 commands 3 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 9 set 13 4 15 minecraft:stone
+change 9 commands 13 4 15 minecraft:air minecraft:stone
+change 9 commands 12 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 10 set 22 4 15 minecraft:stone
+change 10 commands 22 4 15 minecraft:air minecraft:stone
+change 10 commands 21 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 11 set 31 4 15 minecraft:stone
+change 11 commands 31 4 15 minecraft:air minecraft:stone
+change 11 commands 30 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 12 set 40 4 15 minecraft:stone
+change 12 commands 40 4 15 minecraft:air minecraft:stone
+change 12 commands 39 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 13 set 49 4 15 minecraft:stone
+change 13 commands 49 4 15 minecraft:air minecraft:stone
+change 13 commands 48 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 14 set 58 4 15 minecraft:stone
+change 14 commands 58 4 15 minecraft:air minecraft:stone
+change 14 commands 57 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+at 15 set 67 4 15 minecraft:stone
+change 15 commands 67 4 15 minecraft:air minecraft:stone
+change 15 commands 66 4 15 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:soul_fire
+
+change 31 block_ticks 4 4 5 minecraft:white_wool minecraft:soul_fire
+draws 31 block_ticks level 10
+
+change 32 block_ticks 21 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+change 32 block_ticks 22 4 5 minecraft:white_wool minecraft:air
+draws 32 block_ticks level 22
+
+change 34 block_ticks 12 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+change 34 block_ticks 39 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+change 34 block_ticks 57 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 34 block_ticks level 18
+
+draws 35 block_ticks level 22
+
+draws 36 block_ticks level 4
+
+draws 38 block_ticks level 15
+
+draws 39 block_ticks level 11
+
+change 40 block_ticks 3 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 40 block_ticks level 5
+
+change 63 block_ticks 58 4 5 minecraft:oak_planks minecraft:soul_fire
+draws 63 block_ticks level 18
+
+draws 64 block_ticks level 9
+
+draws 66 block_ticks level 2
+
+draws 67 block_ticks level 11
+
+change 69 block_ticks 66 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 69 block_ticks level 3
+
+draws 70 block_ticks level 2
+
+change 71 block_ticks 30 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 71 block_ticks level 25
+
+draws 72 block_ticks level 2
+
+change 73 block_ticks 30 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 73 block_ticks level 5
+
+change 74 block_ticks 13 4 5 minecraft:white_wool minecraft:soul_fire
+change 74 block_ticks 3 4 20 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 74 block_ticks level 13
+
+change 76 block_ticks 67 5 5 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+draws 76 block_ticks level 13
+
+change 95 block_ticks 21 4 5 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 95 block_ticks level 10
+
+change 96 block_ticks 57 4 20 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 96 block_ticks level 11
+
+draws 101 block_ticks level 2
+
+draws 102 block_ticks level 19
+
+change 103 block_ticks 30 4 5 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+change 103 block_ticks 31 4 5 minecraft:white_wool minecraft:air
+change 103 block_ticks 30 4 20 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 103 block_ticks level 14
+
+change 104 block_ticks 12 4 20 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 104 block_ticks level 3
+
+draws 106 block_ticks level 10
+
+change 107 block_ticks 21 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 107 block_ticks level 11
+
+draws 108 block_ticks level 13
+
+draws 109 block_ticks level 4
+
+draws 110 block_ticks level 11
+
+change 111 block_ticks 39 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 111 block_ticks level 3
+
+draws 130 block_ticks level 11
+
+draws 133 block_ticks level 2
+
+draws 135 block_ticks level 19
+
+change 137 block_ticks 57 4 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 137 block_ticks level 18
+
+change 138 block_ticks 21 4 20 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 138 block_ticks level 13
+
+change 139 block_ticks 67 5 5 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+draws 139 block_ticks level 24
+
+draws 140 block_ticks level 2
+
+draws 143 block_ticks level 2
+
+change 144 block_ticks 48 4 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false]
+change 144 block_ticks 39 4 20 minecraft:fire[age=1,east=false,north=false,south=false,up=false,west=false] minecraft:fire[age=2,east=false,north=false,south=false,up=false,west=false]
+draws 144 block_ticks level 17

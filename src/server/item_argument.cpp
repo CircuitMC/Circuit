@@ -320,6 +320,10 @@ std::optional<Bytes> encode(const ComponentCodec& codec, const ComponentContext&
         if (auto bytes = codec.canonical_value(type, *raw, context)) return std::move(*bytes);
         return {};
     }
+    if (key == "attribute_modifiers") {
+        if (auto bytes = codec.from_save(type, value, context)) return std::move(*bytes);
+        return {};
+    }
     if (key == "intangible_projectile" && value.type() == TagType::compound) {
         // Commands accept extra fields but save the unit as an empty compound.
         if (auto bytes = codec.from_save(type, Tag::compound(), context)) return std::move(*bytes);
@@ -648,6 +652,10 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
                 *saved = storage_order(*saved, false);
             result.set(qualified(key), codec.protocol() == 772 && item_metadata::text(key)
                 ? item_metadata::text_fields(*saved) : storage_order(*saved, compact));
+        } else if (key == "attribute_modifiers") {
+            const auto saved = codec.to_save(part.type, part.value, context);
+            if (!saved || encode(codec, context, part.type, *saved) != part.value) return {};
+            result.set(qualified(key), storage_order(*saved, codec.protocol() == 769));
         } else if (key == "suspicious_stew_effects") {
             auto saved = stew_to_tag(codec, patch, part);
             if (!saved) return {};
@@ -722,7 +730,7 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 input.modern = codec.protocol() == 772;
                 input.nested_items = form.has_value() || block_predicate_key(key);
                 input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
-                                   key == "equippable" || key == "potion_contents" || key == "dyed_color";
+                                   key == "equippable" || key == "potion_contents" || key == "dyed_color" || key == "attribute_modifiers";
                 const bool entity = item_metadata::entity_data(key) || key == "bees";
                 const bool custom = key == "custom_data" || key == "block_state" || key == "food" ||
                                     key == "intangible_projectile" || item_metadata::firework(key) || item_metadata::has_actions(key);

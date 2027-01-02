@@ -143,6 +143,9 @@ struct GameData {
     // 1.21.4: a book a grindstone makes of an enchanted book keeps an empty
     // stored_enchantments component (1.21.8 leaves it out).
     bool keeps_empty_book_enchantments{};
+    // The modifiers of a stack's attribute_modifiers component that a player
+    // can have: nullopt when it keeps the item's own. Set by the server.
+    std::function<std::optional<std::vector<attributes::ItemModifier>>(const contracts::ComponentPatch&)> attributes_of;
     // A stack's enchantments, or stored enchantments (`stored`), as (id,
     // level) pairs; and its components with them replaced (left out when
     // none, unless `keep_empty`) and its repair cost set. Set by the server,

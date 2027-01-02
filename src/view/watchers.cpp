@@ -29,6 +29,16 @@ bool in_view(ChunkPos delta, int radius, ChunkProjection projection, bool sent =
     const int dx = std::max(0, x - 2), dz = std::max(0, z - 2);
     return dx * dx + dz * dz < radius * radius;
 }
+
+// Clients work out the light of a change themselves, except where they lack
+// a column next to it. Official servers tell them of those columns only
+// (tools/probe/topics/seen/margin).
+bool at_margin(ChunkPos delta, int radius, ChunkProjection projection) {
+    for (int x = -1; x <= 1; ++x)
+        for (int z = -1; z <= 1; ++z)
+            if (!in_view({delta.x + x, delta.z + z}, radius, projection)) return true;
+    return false;
+}
 } // namespace
 
 const std::vector<ChunkPos>& ChunkWatchers::offsets_for(const Observer& observer) {
@@ -171,7 +181,13 @@ std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key, std::uint32_t generati
 
 void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out, Changes& changes) {
     for (const auto& update : chunks_.light_updates(engine)) {
-        const auto ids = watchers(update.key, update.generation);
+        auto ids = watchers(update.key, update.generation);
+        if (projection_ == ChunkProjection::current && !update.repairs_light)
+            std::erase_if(ids, [&](ConnId id) {
+                const auto& observer = observers_.at(id);
+                const auto center = observer.center.pos, pos = update.key.pos;
+                return !at_margin({pos.x - center.x, pos.z - center.z}, observer.radius, projection_);
+            });
         if (!ids.empty()) out.send(ids, out.share(update.bytes));
     }
     for (const auto& [dimension, pos] : engine.changes().chunks) {

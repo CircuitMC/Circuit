@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Recorded with tools/probe creatures/team_table on 1.21.4. Team red has the rule, team blue has "always".
+# push: whether two creatures of these teams push each other. hurt: which of six in one place are hurt with a
+# limit of four, the second team of the pair first and then in turn.
+push always red red 1
+push always red blue 1
+push always blue red 1
+push always red none 1
+hurt always red red 111111
+hurt always red blue 111111
+hurt always blue red 111111
+hurt always red none 111111
+push never red red 0
+push never red blue 0
+push never blue red 0
+push never red none 0
+hurt never red red 000000
+hurt never red blue 000000
+hurt never blue red 000000
+hurt never red none 000000
+push pushOtherTeams red red 1
+push pushOtherTeams red blue 0
+push pushOtherTeams blue red 0
+push pushOtherTeams red none 0
+hurt pushOtherTeams red red 111111
+hurt pushOtherTeams red blue 000000
+hurt pushOtherTeams blue red 000000
+hurt pushOtherTeams red none 000000
+push pushOwnTeam red red 0
+push pushOwnTeam red blue 1
+push pushOwnTeam blue red 1
+push pushOwnTeam red none 1
+hurt pushOwnTeam red red 000000
+hurt pushOwnTeam red blue 101010
+hurt pushOwnTeam blue red 010101
+hurt pushOwnTeam red none 101010

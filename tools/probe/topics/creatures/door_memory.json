@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Whether a villager that could not close a door tries again when its way leads back past it",
+  "families": ["V26", "V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data"],
+  "minutes": 3,
+  "seed": 557,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_griefing": false, "spawn_chunk_radius": 0}
+}

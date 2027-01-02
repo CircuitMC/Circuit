@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include "item_wear.hpp"
 #include "player_internal.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/contracts/game_mode.hpp>
@@ -121,6 +122,7 @@ void glide_turn(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
             player::damage_slot(ctx, inv, gear.slots[index], 1);
         }
     }
+    if (flight.wear_ticks % 10 == 0) vibration::player_event(ctx, vibration::Event::elytra_glide, p.position, inv.player);
     static const auto slow = effects::id("slow_falling").value();
     // The server tests this turn's predicted sweep for an impact, while
     // the next accepted position packet still determines the actual feet.
