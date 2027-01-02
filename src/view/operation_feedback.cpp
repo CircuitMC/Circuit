@@ -68,6 +68,9 @@ struct Replies {
     Tag operator()(const RunCommand&) const { return common(); }
     Tag operator()(const ClientLoading&) const { return common(); }
     Tag operator()(const DifficultyLock&) const { return common(); } // only a packet asks for it
+    Tag operator()(const EditEntity&) const {
+        return done() ? say("commands.data.entity.modified", {name()}) : common();
+    }
     // The label of the stack follows the name of a lone target.
     Tag operator()(const SetActorItem& op) const {
         if (done())
@@ -266,6 +269,7 @@ CommandError command_failure(const server::CommandFailure& failure, bool modern)
             if constexpr (std::same_as<T, std::int32_t>) return Tag::int_(v);
             else if constexpr (std::same_as<T, std::int64_t>) return Tag::long_(v);
             else if constexpr (std::same_as<T, float>) return Tag::float_(v);
+            else if constexpr (std::same_as<T, double>) return Tag::double_(v);
             else return Tag::string(v);
         }, a));
     return {typed_arguments(failure.key, std::move(arguments), modern), failure.cursor};
@@ -280,6 +284,7 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
     else if (const auto* damage = std::get_if<DamageAction>(&op)) add(damage->target);
     else if (const auto* attribute = std::get_if<SetAttribute>(&op)) add(attribute->target);
     else if (const auto* item = std::get_if<SetActorItem>(&op)) add(item->targets.front());
+    else if (const auto* edit = std::get_if<EditEntity>(&op)) add(edit->target);
     else if (const auto* ride = std::get_if<RideAction>(&op)) {
         add(ride->rider);
         if (ride->vehicle) add(*ride->vehicle);

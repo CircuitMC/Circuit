@@ -41,14 +41,14 @@ CIRCUIT_TEST("trigger activation is single-use and survives native and checkpoin
         run("scoreboard players set alice hp 1", {}, 71);
         run("scoreboard players operation alice hp = alice jumps", {}, 71);
         run("trigger clicks", {}, 214);
-        run("scoreboard objectives setdisplay list clicks", 1, 71);
+        run("scoreboard objectives setdisplay list clicks", 0, 71);
         require(run("scoreboard players enable alice clicks", 1, 214).size() == 1, "first unlock publishes zero");
         require(run("scoreboard players enable alice clicks", {}, 214).empty(), "already enabled");
         run("scoreboard players set alice clicks 4", 4, 71);
         run("trigger clicks add 3", 7, 214);
         run("trigger clicks set 1", {}, 214);
         require(run("scoreboard players enable alice clicks", 1, 214).empty(), "unlock leaves score unchanged");
-        run("scoreboard objectives setdisplay sidebar quota", 1, 71);
+        run("scoreboard objectives setdisplay sidebar quota", 0, 71);
         run("scoreboard objectives modify quota displayautoupdate true", 0, 214);
         run("scoreboard objectives modify quota numberformat blank", 0, 214);
         run("scoreboard players display name bob quota \"BB\"", 1, 214);

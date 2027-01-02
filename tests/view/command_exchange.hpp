@@ -526,7 +526,8 @@ inline void replay(Server& server, const std::string& name) {
             continue;
         }
         if (kind == '*') {
-            const auto mask = [](std::string& text) { std::erase_if(text, [](char c) { return c >= '0' && c <= '9'; }); };
+            static const std::regex number("-?[0-9]");
+            const auto mask = [](std::string& text) { text = std::regex_replace(text, number, ""); };
             stored = stored.substr(0, 1);
             found = found.substr(0, 1);
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, mask);

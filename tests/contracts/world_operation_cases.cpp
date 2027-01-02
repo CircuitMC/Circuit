@@ -30,7 +30,8 @@ std::vector<WorldOperation> samples() {
             SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
             SetAttribute{user(), AttributeKey::scale, SetAttribute::Write::modifier_add, -0.5, "ev:x",
                          AttributeOperation::add_multiplied_total},
-            ClientLoading{{7, 8}, 60}, DifficultyLock{true}, // up to the eighteenth
+            ClientLoading{{7, 8}, 60}, DifficultyLock{true},
+            EditEntity{pig(4), std::string("\x0a\x01\x00\x06Silent\x01\x00", 12), {"CustomName", "Tags"}, 2},
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
@@ -45,11 +46,11 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 19, "one sample per published id, and a second MoveActors");
+    require(all.size() == 20, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 18 ? i + 1 : std::size_t{11};
+        const auto id = i < 19 ? i + 1 : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
@@ -59,7 +60,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
         for (std::size_t n = 0; n < size; ++n)
             require(!read_operation(std::span(bytes).first(n), used), "truncated payload");
     }
-    for (const auto id : {0, 11, 16, 19, 200, 255}) {
+    for (const auto id : {0, 11, 16, 20, 200, 255}) {
         const std::vector<std::byte> bytes(64, static_cast<std::byte>(id));
         std::size_t used{};
         require(!read_operation(bytes, used), "unknown operation id");
@@ -157,6 +158,12 @@ CIRCUIT_TEST("an operation at each limit is admitted and readable, one past it i
     check(SetActorItem{{pig(1)}, 98, {5, 100}}, false);
     check(SetActorItem{{pig(1)}, 601, {}}, false);
     check(SetActorItem{{user()}, 98, {}}, false);
+    check(EditEntity{pig(1), "x"}, true);
+    check(EditEntity{user(), "x"}, false);
+    check(EditEntity{pig(1), ""}, false);
+    check(EditEntity{pig(1), std::string(max_summon_data + 1, 'x')}, false);
+    check(EditEntity{pig(1), "x", std::vector<std::string>(max_removed_fields + 1, "a")}, false);
+    check(EditEntity{pig(1), "x", {}, 0}, false);
     check(MoveActors{Vec3{}, {pig(1)}, {{0, 90}, {0, 90}}}, false);
     check(ClientLoading{{1, 2}, 0}, true);
     check(ClientLoading{{1, 2}, 61}, false);

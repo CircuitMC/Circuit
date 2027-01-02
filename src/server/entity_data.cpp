@@ -3,17 +3,22 @@
 #include "anvil_effects.hpp"
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
+#include "anvil_attributes.hpp"
 #include "enderman_data.hpp"
 #include "item_text.hpp"
 #include "snbt.hpp"
 #include "../gameplay/entity_travel.hpp"
+#include "../gameplay/mount.hpp"
+#include <circuit/protocol/nbt_list.hpp>
 #include <circuit/storage/entity_components.hpp>
 #include <circuit/contracts/hanging.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/server/anvil.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -110,7 +115,8 @@ constexpr Extra extras[]{
     {"wither_target", any}, {"WanderTarget", any}, {"wander_target", any}, {"DespawnDelay", TagType::int_}, {"AttachFace", TagType::byte_},
     {"Peek", TagType::byte_}, {"EggLayTime", TagType::int_}, {"IsChickenJockey", TagType::byte_}, {"stew_effects", any},
     {"Type", any}, {"variant", any}, {"sound_variant", any}, {"beam_target", any}, {"DragonPhase", TagType::int_},
-    {"DragonDeathTime", TagType::int_}, {"ShowBottom", TagType::byte_}, {"ignited", TagType::byte_}, {"NoPhysics", TagType::byte_},
+    {"DragonDeathTime", TagType::int_}, {"ShowBottom", TagType::byte_}, {"ignited", TagType::byte_}, {"NoPhysics", TagType::byte_}, {"Marker", TagType::byte_},
+    {"ItemRotation", TagType::byte_}, {"ItemDropChance", TagType::float_},
 };
 
 // Stacks without a count are single items.
@@ -325,38 +331,112 @@ bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
     return true;
 }
 
-// Whether a field of the summon that this kind knows is missing in the body
-// that was read. The official servers would use it.
-bool loses(const Tag& data, const Tag& saved, const Tag& normal, const Tag& written) {
-    constexpr std::string_view common[]{"CustomName", "CustomNameVisible", "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire"};
-    return std::ranges::any_of(data.keys(), [&](const std::string& key) {
-        const auto* given = saved.find(key);
-        const auto* base = normal.find(key);
-        if (!given || written.find(key) || key == "Pos" || (!base && std::ranges::find(common, key) == std::end(common))) return false;
-        return base ? protocol::nbt::canonical(*given) != protocol::nbt::canonical(*base) : !numeric(*given) || as(TagType::double_, *given).real() != 0;
-    });
-}
-
 struct Loader {
-    // The same question for a body that has no saved form of its own: whether
-    // it would be the same without one of the given fields.
-    bool ignores(const Tag& data, const Tag& saved, const Tag& normal, const gameplay::Entity& body) const {
-        for (const auto& key : data.keys()) {
-            const auto* base = normal.find(key);
-            if (key == "Pos" || key == "UUID" || !loses(data, saved, normal, without(saved, key))) continue;
-            auto other = without(saved, key);
-            if (base) other.set(key, *base);
-            const auto plain = anvil::read_entity(bundle, components, origin.level, other, origin.now, origin.player);
-            if (plain && *plain == body) return true;
-        }
-        return false;
-    }
-
     const contracts::VersionBundle& bundle;
     const protocol::ComponentContext& components;
     const gameplay::EntityOrigin& origin;
     contracts::Vec3 at;
     std::vector<gameplay::LoadedEntity> party{};
+
+    [[nodiscard]] std::optional<gameplay::Entity> body_of(const Tag& saved) const {
+        auto body = anvil::read_entity(bundle, components, origin.level, saved, origin.now, origin.player);
+        if (!body || !storage::valid_components(*body)) return {};
+        return std::move(*body);
+    }
+
+    // The official servers never refuse a summon for a tag. What a body here cannot hold is left out, and the rest stays:
+    // the whole data, or all but one field, or field by field as much as can be read.
+    [[nodiscard]] std::optional<gameplay::Entity> keep(const Tag& data, const Tag& saved, const Tag& normal) const {
+        if (auto body = body_of(saved)) return body;
+        constexpr std::size_t max_fields = 64; // each costs a reading
+        std::vector<std::string> given;
+        for (const auto& key : data.keys())
+            if (key != "Pos" && key != "UUID" && saved.find(key) && given.size() < max_fields) given.push_back(key);
+        const auto reset = [&](Tag from, const std::string& key) {
+            const auto* usual = normal.find(key);
+            if (!usual) return without(from, key);
+            from.set(key, *usual);
+            return from;
+        };
+        for (const auto& key : given)
+            if (auto body = body_of(reset(saved, key))) return body;
+        auto least = saved;
+        for (const auto& key : given) least = reset(std::move(least), key);
+        auto best = body_of(least);
+        for (const auto& key : given) {
+            if (!best) break;
+            auto more = least;
+            more.set(key, *saved.find(key));
+            if (auto body = body_of(more)) {
+                best = std::move(body);
+                least = std::move(more);
+            }
+        }
+        return best;
+    }
+
+    // What the official servers make of some fields of `data`, which `saved` holds already.
+    void tidy(std::string_view kind, const Tag& data, Tag& saved, const Tag* before = nullptr) const {
+        const auto id = saved.find("id")->text();
+        if (const auto* stack = saved.find("Item"); id == "minecraft:item" && stack && stack->type() == TagType::compound) {
+            // The item command grammar also accepts an unqualified id
+            // and a single item without an explicit count.
+            auto item = *stack;
+            if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
+                item.set("id", Tag::string("minecraft:" + std::string(name->text())));
+            // Recorded: a count that no stack can have becomes one.
+            if (const auto* count = item.find("count"); !count || (numeric(*count) && (count->integer() < 1 || count->integer() > 99)))
+                item.set("count", Tag::int_(1));
+            saved.set("Item", std::move(item));
+        }
+        if (bundle.protocol == 769 && id.ends_with("item_frame")) { // the two fields exist only beside an item
+            const bool filled = saved.find("Item");
+            if (!filled) saved = without(without(saved, "ItemRotation"), "ItemDropChance");
+            else {
+                if (!saved.find("ItemRotation")) saved.set("ItemRotation", Tag::byte(0));
+                if (!saved.find("ItemDropChance")) saved.set("ItemDropChance", Tag::float_(1));
+            }
+        }
+        if (const auto* marker = saved.find("Marker"); marker && !marker->integer()) saved = without(saved, "Marker");
+        if (const auto* offers = saved.find("Offers"); before && offers && offers->type() == TagType::compound)
+            if (const auto* recipes = offers->find("Recipes"); !recipes || recipes->items().empty()) saved = without(saved, "Offers");
+        if (id == "minecraft:chest_minecart") {
+            const auto* items = saved.find("Items");
+            if (items && items->type() == TagType::list && items->element() == TagType::compound) {
+                auto named = Tag::list(TagType::compound);
+                for (auto item : items->items()) {
+                    if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
+                        item.set("id", Tag::string("minecraft:" + std::string(name->text())));
+                    named.push(std::move(item));
+                }
+                saved.set("Items", std::move(named));
+            }
+        }
+        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
+        const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
+        for (const auto field : {"CustomName", "text"}) {
+            // On 1.21.4 a text that cannot be read leaves the field as it was. Everything else that is no text clears it.
+            const auto* text = data.find(field);
+            if (!text || !name || ((bundle.protocol == 772 || text->type() == TagType::string) && item_metadata::text_value(*codec, *name, *text, components))) continue;
+            const auto base = before && bundle.protocol == 769 && text->type() == TagType::string
+                                  ? std::optional(*before) : saved_entity(kind, Tag::compound(), bundle.protocol);
+            if (const auto* normal = base->find(field)) saved.set(field, *normal);
+            else saved = without(saved, field);
+        }
+        if (const auto* tags = saved.find("Tags"); tags && tags->type() == TagType::list) {
+            auto names = Tag::list(TagType::string); // each name once, and nothing but names
+            for (const auto& entry : tags->items())
+                if (const auto& name = protocol::nbt::list_element(entry); name.type() == TagType::string && std::ranges::find(names.items(), name) == names.items().end() &&
+                    names.items().size() < 1024) names.push(name);
+            saved.set("Tags", std::move(names));
+        }
+        if (id == "minecraft:falling_block")
+            if (const auto* block = saved.find("BlockState"); block && !enderman_data::carried(bundle.schema.content_release, *block)) {
+                auto sand = Tag::compound(); // recorded for a block without a name
+                sand.set("Name", Tag::string("minecraft:sand"));
+                saved.set("BlockState", std::move(sand));
+            }
+    }
 
     // The body and its passengers, or why the summon as a whole is refused.
     std::expected<void, gameplay::OperationFault> add(std::string_view kind, const Tag& data, std::size_t vehicle) {
@@ -365,33 +445,9 @@ struct Loader {
         auto saved = saved_entity(kind, data, bundle.protocol);
         if (!saved) return std::unexpected(unsupported);
         const auto id = saved->find("id")->text();
-        if (id == "minecraft:item") {
-            const auto* stack = saved->find("Item");
-            if (!stack || stack->type() != TagType::compound) return {};
-            // The item command grammar also accepts an unqualified id
-            // and a single item without an explicit count.
-            auto item = *stack;
-            if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
-                item.set("id", Tag::string("minecraft:" + std::string(name->text())));
-            if (!item.find("count")) item.set("count", Tag::int_(1));
-            saved->set("Item", std::move(item));
-        }
-        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
-        const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
-        for (const auto field : {"CustomName", "text"}) {
-            // A text that cannot be read leaves the field as it was.
-            const auto* text = data.find(field);
-            if (!text || !name || ((bundle.protocol == 772 || text->type() == TagType::string) && item_metadata::text_value(*codec, *name, *text, components))) continue;
-            const auto base = saved_entity(kind, Tag::compound(), bundle.protocol);
-            if (const auto* normal = base->find(field)) saved->set(field, *normal);
-            else saved = without(*saved, field);
-        }
-        if (id == "minecraft:falling_block")
-            if (const auto* block = saved->find("BlockState"); block && !enderman_data::carried(bundle.schema.content_release, *block)) {
-                auto sand = Tag::compound(); // recorded for a block without a name
-                sand.set("Name", Tag::string("minecraft:sand"));
-                saved->set("BlockState", std::move(sand));
-            }
+        if (id == "minecraft:item")
+            if (const auto* stack = saved->find("Item"); !stack || stack->type() != TagType::compound) return {};
+        tidy(kind, data, *saved);
         if (id == "minecraft:chicken" && !data.find("EggLayTime"))
             saved->set("EggLayTime", Tag::int_(6000 + origin.draw(6000)));
         if (id == "minecraft:armadillo" && !data.find("scute_time"))
@@ -409,19 +465,9 @@ struct Loader {
         const auto* chosen = data.find("UUID");
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
-        auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
-        if (!body || !storage::valid_components(*body)) return std::unexpected(unsupported);
-        // Optional fields have no default to compare in loses(). Do
-        // not accept a body that dropped a requested identity or AI flag.
-        if (id == "minecraft:item" && data.find("Thrower") && !body->item_thrower()) return std::unexpected(unsupported);
-        if (id == "minecraft:arrow" && data.find("Owner") && (!body->arrow().shot || body->arrow().shot->ownerless))
-            return std::unexpected(unsupported);
-        if (id == "minecraft:cow")
-            if (const auto* ai = saved->find("NoAI"); ai && body->animal().timers.no_ai != (ai->integer() != 0))
-                return std::unexpected(unsupported);
         const auto normal = *saved_entity(kind, Tag::compound(), bundle.protocol);
-        if (const auto written = anvil::write_entity(bundle, components, origin.level, {&*body});
-            written ? loses(data, *saved, normal, *written) : ignores(data, *saved, normal, *body)) return std::unexpected(unsupported);
+        auto body = keep(data, *saved, normal);
+        if (!body) return std::unexpected(unsupported);
         if (!named) body->uuid = {};
         body->id = {};
         const auto own = party.size();
@@ -440,24 +486,223 @@ struct Loader {
 };
 } // namespace
 
-gameplay::EntityLoader entity_loader(const ServerData& data) {
-    return [&data](const contracts::VersionBundle& bundle, const contracts::SummonData& op, const gameplay::EntityOrigin& origin)
-        -> std::expected<std::vector<gameplay::LoadedEntity>, gameplay::OperationFault> {
-        protocol::Reader in(std::as_bytes(std::span(op.data)));
-        const auto tag = protocol::nbt::read_network(in);
-        if (!tag || in.remaining() || tag->type() != TagType::compound) return std::unexpected(gameplay::OperationFault::unsupported);
-        Loader loader{bundle, data.components, origin, op.at};
-        if (auto ok = loader.add(op.kind, *tag, 0); !ok) return std::unexpected(ok.error());
-        return std::move(loader.party);
-    };
+namespace {
+using Changed = std::set<std::string_view>;
+
+// Without what the saved form of a lone entity leaves out.
+gameplay::Entity alone(gameplay::Entity body) {
+    namespace mounts = gameplay::detail::mounts;
+    if (body.is_vehicle()) body.vehicle_ride().edit() = {};
+    if (body.jockey().value) body.mob().edit_equipped().jockey = {};
+    if (!body.aboard.read().seats.empty()) body.aboard.edit().seats.clear();
+    if (body.kind == gameplay::EntityKind::pig && body.animal().pig.read().rider != contracts::PlayerKey{}) mounts::set_driver(body, {});
+    if (gameplay::equipped_kind(body.kind) && mounts::rideable(body.kind)) body.mob().edit_equipped().riders = {};
+    return body;
 }
 
-std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view field, const contracts::VersionBundle& bundle,
+void sit_again(gameplay::Entity& body, const gameplay::Entity& live) {
+    if (body.is_vehicle()) body.vehicle_ride() = live.vehicle_ride();
+    if (live.jockey().value) body.mob().edit_equipped().jockey = live.jockey();
+    if (body.kind == gameplay::EntityKind::pig && live.animal().pig.read().rider != contracts::PlayerKey{})
+        gameplay::detail::mounts::set_driver(body, live.animal().pig.read().rider);
+    if (gameplay::equipped_kind(body.kind) && gameplay::detail::mounts::rideable(body.kind))
+        body.mob().edit_equipped().riders = live.mob().equipped().riders;
+}
+
+// Takes one field of a creature over. False for a field with more behind it.
+template <class Body>
+bool take(Body& to, const Body& from, std::string_view key) {
+    if (key == "Rotation") to.yaw = from.yaw, to.pitch = from.pitch, to.head_yaw = from.head_yaw;
+    else if (key == "Health") to.health = from.health;
+    else if constexpr (requires { to.persistent; }) {
+        if (key == "NoAI") to.no_ai = from.no_ai;
+        else if (key == "NoGravity") to.no_gravity = from.no_gravity;
+        else if (key == "PersistenceRequired") to.persistent = from.persistent;
+        else if (key == "Silent") to.silent = from.silent;
+        else if (key == "Invulnerable") to.invulnerable = from.invulnerable;
+        else if (key == "Glowing") to.glowing = from.glowing;
+        else return false;
+    } else return false;
+    return true;
+}
+
+// The live entity with the changed fields of `loaded`. What a saved form does not hold, such as the goals of a creature, goes
+// on when every changed field can be taken over by itself.
+gameplay::Entity changed_entity(const gameplay::Entity& live, gameplay::Entity loaded, const Changed& changed) {
+    auto head = static_cast<const gameplay::EntityHeader&>(live);
+    auto kept = live;
+    bool whole{};
+    for (const auto key : changed) {
+        if (key == "Pos") head.position = loaded.position;
+        else if (key == "Motion") head.velocity = loaded.velocity;
+        else if (key == "Air") head.air = loaded.air;
+        else if (key == "OnGround") head.on_ground = loaded.on_ground;
+        else if (key == "TicksFrozen") head.frozen_ticks = loaded.frozen_ticks;
+        else if (key == "FallDistance" || key == "fall_distance") head.fall_distance = loaded.fall_distance;
+        else if (key == "Tags") {
+            head.labels = loaded.labels;
+            whole |= !kept.set_tags(loaded.tags());
+        } else if (kept.has_ground_body()) whole |= !take(kept.hostile_mob(), loaded.hostile_mob(), key);
+        else if (kept.undead_family()) whole |= !take(kept.undead(), loaded.undead(), key);
+        else if (kept.fish_family()) whole |= !take(kept.fish(), loaded.fish(), key);
+        else whole = true;
+    }
+    if (whole) {
+        head.contact = loaded.contact;
+        head.gateway_wait = loaded.gateway_wait;
+        head.locator = loaded.locator;
+        kept = std::move(loaded);
+        sit_again(kept, live);
+    }
+    static_cast<gameplay::EntityHeader&>(kept) = head;
+    return kept;
+}
+
+// A place, a speed or a turn as the official servers read it after an edit: what is no list of numbers becomes zero. 1.21.4
+// asks for the exact kind of number and fills a short list up, 1.21.8 takes every number but no short list.
+Tag vector_field(std::string_view key, const Tag* value, int protocol) {
+    const bool turn = key == "Rotation";
+    const std::size_t size = turn ? 2 : 3;
+    const auto kind = turn ? TagType::float_ : TagType::double_;
+    std::array<double, 3> parts{};
+    if (value && value->type() == TagType::list) {
+        const auto& items = value->items();
+        const auto real = [](const Tag& item) { return item.type() == TagType::float_ || item.type() == TagType::double_; };
+        const auto usable = [&](const Tag& item) {
+            return item.type() == kind || (protocol != 769 && (real(item) || (item.type() >= TagType::byte_ && item.type() <= TagType::long_)));
+        };
+        if ((protocol == 769 || items.size() >= size) && std::ranges::all_of(items, usable))
+            for (std::size_t i = 0; i < std::min(size, items.size()); ++i) parts[i] = real(items[i]) ? items[i].real() : static_cast<double>(items[i].integer());
+    }
+    if (key == "Motion")
+        for (auto& part : parts)
+            if (!(std::abs(part) <= 10)) part = 0;
+    for (auto& part : parts)
+        if (!std::isfinite(part)) part = 0;
+    if (turn) parts[0] = std::fmod(parts[0], 360.), parts[1] = std::clamp(parts[1], -90., 90.);
+    auto list = Tag::list(kind);
+    for (std::size_t i = 0; i < size; ++i) list.push(turn ? Tag::float_(static_cast<float>(parts[i])) : Tag::double_(parts[i]));
+    return list;
+}
+
+std::optional<Tag> network(const std::string& bytes) {
+    protocol::Reader in(std::as_bytes(std::span(bytes)));
+    auto tag = protocol::nbt::read_network(in);
+    if (!tag || in.remaining() || tag->type() != TagType::compound) return {};
+    return std::move(*tag);
+}
+
+std::expected<gameplay::EditedEntity, gameplay::OperationFault> edited(
+    const contracts::VersionBundle& bundle, const protocol::ComponentContext& components, const contracts::EditEntity& op,
+    const gameplay::Entity& live, const gameplay::EntityOrigin& origin) {
+    using enum gameplay::OperationFault;
+    const auto fields = network(op.fields);
+    if (!fields) return std::unexpected(unsupported);
+    const auto lone = alone(live);
+    const auto before = anvil::write_entity(bundle, components, origin.level, {&lone});
+    if (!before) return std::unexpected(unsupported);
+    const auto kind = before->find("id")->text();
+    const auto normal = saved_entity(kind, Tag::compound(), bundle.protocol);
+    const auto given = saved_entity(kind, *fields, bundle.protocol);
+    if (!normal || !given) return std::unexpected(unsupported);
+    auto saved = *before;
+    Changed changed;
+    // The identity stays, and nobody takes a seat or leaves one.
+    const auto fixed = [](std::string_view key) { return key == "UUID" || key == "id" || key == "Passengers"; };
+    const auto put = [&](const std::string& key, const Tag* value) {
+        changed.insert(key);
+        if (value) saved.set(key, *value);
+        else saved = without(saved, key);
+    };
+    const auto vector = [](std::string_view key) { return key == "Pos" || key == "Motion" || key == "Rotation"; };
+    auto known = Tag::compound(); // the edit as far as this kind knows it
+    for (std::size_t i = 0; i < fields->keys().size(); ++i) {
+        const auto& key = fields->keys()[i];
+        const auto& value = fields->items()[i];
+        if (fixed(key)) continue;
+        if (vector(key)) {
+            const auto read = vector_field(key, &value, bundle.protocol);
+            put(key, &read);
+            if (key != "Pos") known.set(key, read);
+            continue;
+        }
+        if (const auto* typed = given->find(key)) put(key, typed);
+        else if (saved.find(key)) put(key, &value);
+        else continue;
+        known.set(key, value);
+    }
+    // Recorded: attributes outlive their removal, on 1.21.4 tags and effects do as well, on 1.21.8 the pose of a stand.
+    const auto lasting = [&](std::string_view key) {
+        return fixed(key) || key == "attributes" || (bundle.protocol == 772 ? key == "Pose" : key == "Tags" || key == "active_effects");
+    };
+    for (const auto& key : op.removed) {
+        if (lasting(key) || !saved.find(key)) continue;
+        if (vector(key)) {
+            const auto zero = vector_field(key, nullptr, bundle.protocol);
+            put(key, &zero);
+        } else put(key, normal->find(key));
+    }
+    if (changed.empty()) return gameplay::EditedEntity{live};
+    if (const auto* health = saved.find("Health"); changed.contains("Health") && normal->find("Health") && numeric(*health) &&
+        as(TagType::float_, *health).real() <= 0) return gameplay::EditedEntity{live, kind != "minecraft:item"};
+    const Loader loader{bundle, components, origin, live.position};
+    loader.tidy(kind, known, saved, &*before);
+    // Recorded: a dropped stack of an item that does not exist is gone.
+    if (live.kind == gameplay::EntityKind::item && changed.contains("Item")) {
+        const auto* stack = saved.find("Item");
+        const auto* name = stack ? stack->find("id") : nullptr;
+        if (!name || name->type() != TagType::string || name->text() == "minecraft:air" ||
+            !protocol::ContentTables::for_protocol(bundle.protocol)->item_id(name->text()))
+            return gameplay::EditedEntity{live, true};
+    }
+    auto body = loader.keep(known, saved, *before);
+    if (!body || body->kind != live.kind) return std::unexpected(unsupported);
+    return gameplay::EditedEntity{changed_entity(live, std::move(*body), changed)};
+}
+} // namespace
+
+gameplay::EntityLoader entity_loader(const ServerData& data) {
+    return {[&data](const contracts::VersionBundle& bundle, const contracts::SummonData& op, const gameplay::EntityOrigin& origin)
+                -> std::expected<std::vector<gameplay::LoadedEntity>, gameplay::OperationFault> {
+                const auto tag = network(op.data);
+                if (!tag) return std::unexpected(gameplay::OperationFault::unsupported);
+                Loader loader{bundle, data.components, origin, op.at};
+                if (auto ok = loader.add(op.kind, *tag, 0); !ok) return std::unexpected(ok.error());
+                return std::move(loader.party);
+            },
+            [&data](const contracts::VersionBundle& bundle, const contracts::EditEntity& op, const gameplay::Entity& live,
+                    const gameplay::EntityOrigin& origin) { return edited(bundle, data.components, op, live, origin); }};
+}
+
+namespace {
+// The official servers keep tags in a hash set of strings and write them in its order, which a list index can show.
+void order_tags(Tag& data) {
+    const auto* tags = data.find("Tags");
+    if (!tags || tags->type() != TagType::list || tags->items().size() < 2) return;
+    std::size_t buckets = 16;
+    while (tags->items().size() > buckets / 4 * 3) buckets *= 2;
+    const auto bucket = [&](const Tag& tag) {
+        std::uint32_t hash{};
+        for (const unsigned char c : tag.text()) hash = hash * 31 + c; // command tags are ASCII words
+        return (hash ^ (hash >> 16)) & (buckets - 1);
+    };
+    auto names = tags->items();
+    std::ranges::stable_sort(names, {}, bucket);
+    auto sorted = Tag::list(TagType::string);
+    for (auto& name : names) sorted.push(std::move(name));
+    data.set("Tags", std::move(sorted));
+}
+
+std::optional<Tag> projected(const gameplay::Entity& body, std::string_view field, const contracts::VersionBundle& bundle,
                                const protocol::ComponentContext& components, const EntityReader& known,
                                const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
     const auto read = [&](const gameplay::Entity& e) -> std::optional<Tag> {
         const auto own = known(e, field);
-        if (own && (field.empty() || own->find(field))) return own;
+        if (own && (field.empty() || own->find(field))) {
+            auto full = own; // the bases and modifiers of commands beside the list of the kind
+            if (full->find("attributes") && !e.saved_attributes().entries().empty()) (void)anvil::own_attributes::write(*full, e);
+            return full;
+        }
         if (e.kind == gameplay::EntityKind::creeper || e.slime_family()) {
             // The save format of these is not written here yet.
             auto rest = Tag::compound();
@@ -473,11 +718,9 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
             }
             if (rest.find(field)) return rest;
         }
-        auto alone = e;
         // Riders are written below, for every kind alike.
-        if (e.is_vehicle()) alone.vehicle_ride().edit() = {};
-        if (!e.aboard.read().seats.empty()) alone.aboard.edit() = {};
-        auto saved = anvil::write_entity(bundle, components, contracts::DimensionId::overworld, {&alone});
+        const auto lone = alone(e);
+        auto saved = anvil::write_entity(bundle, components, contracts::DimensionId::overworld, {&lone});
         if (!saved) return own;
         // Everything is there, so a field that is not does not exist.
         if (!field.empty() && !saved->find(field)) return Tag::compound();
@@ -499,6 +742,15 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
     };
     for (const auto rider : gameplay::detail::travel::riders(body)) add(rider);
     if (!riders.items().empty()) root->set("Passengers", std::move(riders));
+    return root;
+}
+} // namespace
+
+std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view field, const contracts::VersionBundle& bundle,
+                               const protocol::ComponentContext& components, const EntityReader& known,
+                               const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
+    auto root = projected(body, field, bundle, components, known, find);
+    if (root) order_tags(*root);
     return root;
 }
 } // namespace circuit::server

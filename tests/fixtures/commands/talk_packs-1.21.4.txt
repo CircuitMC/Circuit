@@ -378,7 +378,7 @@
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:predicate / t:value]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if predicate t:value"},color:"gray",extra:[{"":"..."},{"":"te t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- loot give @s loot t:value
+> loot give @s loot t:value
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:loot_table / t:value]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run loot give @s loot t:value"},color:"gray",extra:[{"":"..."},{"":"ot t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -478,9 +478,9 @@
 = 1 1
 < {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 # reload with a waiting function
-> schedule function t:value 40t
+* schedule function t:value 40t
 = 1 1735
-< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":[0, 1735]L}]}
+< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":1735L}]}
 > reload
 = 1 0
 < {translate:"commands.reload.success"}

@@ -210,7 +210,7 @@
 > summon chicken 8 -50 8 {Tags:["a42"],EggLayTime:77}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:chicken",name:{translate:"entity.minecraft.chicken"},uuid:U},insertion:U,translate:"entity.minecraft.chicken"}]}
 ~ data get entity @e[tag=a42,limit=1] EggLayTime
-- summon cow 8 -50 8 {Tags:["a43"],CustomName:{text:"y",color:"red"},Silent:1b}
+> summon cow 8 -50 8 {Tags:["a43"],CustomName:{text:"y",color:"red"},Silent:1b}
 < {translate:"commands.summon.success",with:[{color:"red",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"red",text:"y"},uuid:U},insertion:U,text:"y"}]}
 - data get entity @e[tag=a43,limit=1] Silent
 < {translate:"commands.data.entity.query",with:[{color:"red",hover_event:{action:"show_entity",id:"minecraft:cow",name:{color:"red",text:"y"},uuid:U},insertion:U,text:"y"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}

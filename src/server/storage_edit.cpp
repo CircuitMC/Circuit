@@ -125,12 +125,14 @@ struct Mutation {
             return storage_order(last, !modern);
         }
         if (edit.action == merge) {
+            // Recorded: the values are looked at before the place for them.
+            for (const auto& value : edit.values)
+                if (value.type() != TagType::compound)
+                    return std::unexpected(Fault{Fault::expected_object, 0, value});
             if (original.type() != TagType::compound)
                 return std::unexpected(Fault{Fault::expected_object, 0, original});
             auto result = original;
             for (const auto& value : edit.values) {
-                if (value.type() != TagType::compound)
-                    return std::unexpected(Fault{Fault::expected_object, 0, value});
                 if (!reserve(value)) return unsupported();
                 result = combine(std::move(result), value, !modern);
             }

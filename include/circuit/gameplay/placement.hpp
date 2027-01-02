@@ -63,7 +63,7 @@ struct PlacementResult {
         if (command.loot) {
             if ((status != PlacementStatus::placed && changed) || ((changed == 1) != !single.empty())) return false;
         } else if (single != contracts::ItemStack{}) return false;
-        if (cells > contracts::StoredPlacement::max_cells &&
+        if (cells > contracts::StoredPlacement::max_fill &&
             (changed || status == PlacementStatus::placed || status == PlacementStatus::unchanged)) return false;
         if (!assigned()) return storage.empty();
         if (!command.loot && (status == PlacementStatus::placed) != (changed != 0)) return false;
@@ -95,7 +95,8 @@ private:
 
 // Shared by all admissions and frozen prefixes of the same tick.
 struct PlacementBudget {
-    std::size_t cells{contracts::StoredPlacement::max_cells};
+    // Several large fills can follow each other in one tick.
+    std::size_t cells{4 * contracts::StoredPlacement::max_fill};
     std::size_t targets{contracts::StoredPlacement::max_targets};
     std::size_t storage{64}, bytes{CommandStore::max_bytes};
     // Pair tests and block reads of the searches of spreadplayers.

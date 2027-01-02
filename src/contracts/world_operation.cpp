@@ -340,6 +340,19 @@ void write(Writer& w, const ClientLoading& op) {
 bool read(Reader& r, ClientLoading& op) { return r.get(op.player.hi) && r.get(op.player.lo) && r.get(op.turns); }
 void write(Writer& w, const DifficultyLock& op) { w.flag(op.locked); }
 bool read(Reader& r, DifficultyLock& op) { return r.flag(op.locked); }
+void write(Writer& w, const EditEntity& op) {
+    w.actor(op.target);
+    w.text(op.fields);
+    w.put(static_cast<std::uint16_t>(op.removed.size()));
+    for (const auto& name : op.removed) w.text(name);
+    w.put(op.value);
+}
+bool read(Reader& r, EditEntity& op) {
+    std::uint16_t count{};
+    if (!r.actor(op.target) || !r.text(op.fields, max_summon_data) || !r.get(count) || count > max_removed_fields) return false;
+    op.removed.resize(count);
+    return std::ranges::all_of(op.removed, [&](auto& name) { return r.text(name, max_operation_name); }) && r.get(op.value);
+}
 
 void write(Writer& w, const MoveActors& op) {
     // 0: turn only, 1: within the level, 2: into the level that follows.
@@ -449,6 +462,11 @@ bool valid_operation(const WorldOperation& op) noexcept {
         },
         [](const ClientLoading& o) { return o.player != PlayerKey{} && o.turns <= ClientLoading::longest; },
         [](const DifficultyLock&) { return true; },
+        [](const EditEntity& o) {
+            return o.target.valid() && o.target.id.value && !o.fields.empty() && o.fields.size() <= max_summon_data &&
+                o.removed.size() <= max_removed_fields && o.value > 0 &&
+                std::ranges::all_of(o.removed, [](const auto& name) { return name.size() <= max_operation_name; });
+        },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
                 (!o.to || (finite(*o.to) && within_border(*o.to) && std::abs(o.to->y) <= 4096)) &&

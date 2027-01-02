@@ -1,0 +1,126 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Stored results of commands whose answer is a number of its own",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {},
+  "cases": [
+    {
+      "name": "forced chunks",
+      "lines": [
+        "~ gamerule sendCommandFeedback true",
+        "~ forceload remove all",
+        "> forceload query",
+        "> forceload add 800 800",
+        "> forceload add 800 800 847 831",
+        "> forceload add 800 800 847 831",
+        "> forceload query",
+        "> forceload query 800 800",
+        "> forceload query 900 900",
+        "> forceload remove 800 800",
+        "> forceload remove 800 800 847 831",
+        "> forceload remove 800 800",
+        "> forceload add 800 800",
+        "> forceload query",
+        "> forceload remove all",
+        "> forceload remove all",
+        "> execute positioned 1600 0 1600 run forceload add ~ ~",
+        "> forceload add 0 0 100000 100000",
+        "~ forceload remove all"
+      ]
+    },
+    {
+      "name": "boss bars",
+      "lines": [
+        "~ bossbar add t:a \"x\"",
+        "> bossbar set t:a visible false",
+        "> bossbar set t:a visible false",
+        "> bossbar set t:a visible true",
+        "> bossbar set t:a value 7",
+        "> bossbar set t:a value 7",
+        "> bossbar set t:a max 5",
+        "> bossbar get t:a value",
+        "> bossbar get t:a max",
+        "> bossbar get t:a visible",
+        "> bossbar get t:a players",
+        "> bossbar set t:a players @a",
+        "> bossbar set t:a players @a",
+        "> bossbar get t:a players",
+        "> bossbar set t:a players",
+        "> bossbar set t:a name \"x\"",
+        "> bossbar set t:a color white",
+        "> bossbar set t:a style progress",
+        "> bossbar add t:a \"x\"",
+        "> bossbar remove t:nope",
+        "> bossbar remove t:a"
+      ]
+    },
+    {
+      "name": "attributes",
+      "lines": [
+        "> attribute @s movement_speed get",
+        "> attribute @s movement_speed get 100",
+        "> attribute @s movement_speed base get 1000",
+        "> attribute @s movement_speed base get -15.5",
+        "> attribute @s max_health get 0.33",
+        "> attribute @s max_health base get 1e9",
+        "> attribute @s max_health base set 7.9",
+        "> attribute @s max_health get",
+        "> attribute @s max_health modifier add t:m 1.5 add_value",
+        "> attribute @s max_health modifier value get t:m",
+        "> attribute @s max_health modifier value get t:m 3",
+        "> attribute @s max_health get",
+        "> attribute @s max_health modifier remove t:m",
+        "> attribute @s max_health base set 20",
+        "> attribute @s flying_speed get",
+        "~ summon cow 8 -60 8 {Tags:[\"c\"],NoAI:1b}",
+        "> attribute @e[tag=c,limit=1] max_health get",
+        "> attribute @e[tag=c,limit=1] movement_speed get 100",
+        "> attribute @e[tag=c,limit=1] max_health base set 31",
+        "> attribute @e[tag=c,limit=1] max_health base get",
+        "> attribute @e[tag=c,limit=1] attack_damage get",
+        "> attribute @e[tag=c,limit=1] max_health modifier add t:m 2 add_value",
+        "> attribute @e[tag=c,limit=1] max_health get",
+        "> attribute @e[tag=c,limit=1] max_health modifier value get t:m",
+        "> attribute @e[tag=c,limit=1] max_health modifier remove t:m"
+      ]
+    },
+    {
+      "name": "sounds and particles",
+      "lines": [
+        "~ tp @s 0.5 -60 0.5",
+        "> playsound ui.button.click master @s 500 -60 500",
+        "> playsound ui.button.click master @s 500 -60 500 1 1 0.5",
+        "> playsound ui.button.click master @a",
+        "> stopsound @a",
+        "> particle flame 500 -60 500 0 0 0 0 1",
+        "> particle flame 40 -60 0 0 0 0 0 1 normal",
+        "> particle flame 40 -60 0 0 0 0 0 1 force",
+        "> particle flame 0 -60 0 0 0 0 0 5 normal @a"
+      ]
+    }
+  ]
+}

@@ -281,10 +281,14 @@ class Encounters(Work):
         known = probes.load()
         for version in versions.load().values():
             tree = Commands(version)
-            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0}], "area_effect_cloud": [{}],
+            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0, "Pos": [0, 70, 0]}], "area_effect_cloud": [{}],
                      "end_crystal": [{"beam_target": [40, 70, 0]}] * 4}
+
+            def dying(t, ticks):
+                # Selectors pass over the dragon at the end of the interval of 32 ticks in which its death begins.
+                return {k: v for k, v in frame.items() if k != "ender_dragon"} if ticks == t == 32 else frame
             for topic, cases in (("fight", 4), ("ritual", 6)):
-                self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
+                self.assertEqual(len(dry(known["end/" + topic], version, tree, dying, spawns=["ender_dragon"])), cases)
 
     def test_garden(self):
         known = probes.load()

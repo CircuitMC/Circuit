@@ -26,6 +26,13 @@ protocol::Writer begin(const server::Wire& wire, std::string_view name, std::int
 }
 } // namespace
 
+bool tellable(contracts::Vec3 from, contracts::Vec3 to) noexcept {
+    const auto x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
+    // Both releases keep 0.002762 blocks for themselves and tell 0.002764 (seen/tiny).
+    constexpr double shortest = 0.002763;
+    return x * x + y * y + z * z >= shortest * shortest;
+}
+
 void Trail::restart(const Pose& pose) noexcept {
     base_ = pose.at;
     yaw_ = packed(pose.yaw);
@@ -60,7 +67,7 @@ Trail::Update Trail::advance(const server::Wire& wire, std::int32_t number, cons
         pitch_ = pitch;
         grounded_ = pose.grounded;
     } else {
-        const bool moved = dx != 0 || dy != 0 || dz != 0 || age % repeat_after == 0;
+        const bool moved = tellable(base_, pose.at) || age % repeat_after == 0;
         const bool turned = yaw != yaw_ || pitch != pitch_;
         if (moved || turned) {
             auto w = begin(wire, !moved ? "move_entity_rot" : turned ? "move_entity_pos_rot" : "move_entity_pos", number);

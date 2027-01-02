@@ -10,6 +10,7 @@
 #include "fish_summon.hpp"
 #include "summon_arguments.hpp"
 #include "inventory_line.hpp"
+#include "../server/entity_selector.hpp"
 #include "../server/scheduled_summon.hpp"
 #include "../server/entity_data.hpp"
 #include "projectile_summon.hpp"
@@ -27,6 +28,7 @@
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
 #include "command_error.hpp"
+#include "command_syntax.hpp"
 #include "command_feedback.hpp"
 #include "../server/server_data.hpp"
 #include "../server/command_target.hpp"
@@ -379,6 +381,22 @@ bool splits_call(const server::Functions& functions, std::span<const std::string
 }
 } // namespace
 
+// Explains a text that is no command of the sender's tree.
+bool Sessions::misread(const Player& sender, std::string_view text, net::Outbox& out) {
+    if (!avatars() || !config_.command_help || !operation_commands(*config_.command_help) || command_feedback::illegal_chat_text(text))
+        return false;
+    const auto& scoped = config_.permission_help.at(permission(sender));
+    const auto fault = command_fault(scoped ? *scoped : *config_.command_help, text,
+                                     {bundle_, tables_, &wire_.components(), config_.data && config_.data->packs ? &*config_.data->packs : nullptr,
+                                      config_.data ? &config_.data->components : nullptr});
+    if (!fault) return false;
+    const bool modern = bundle_.protocol == 772;
+    const auto reply = command_feedback::diagnostic(text, command_feedback::command_failure(*fault, modern), modern);
+    out.send(sender.id, wire_.system_chat(reply.message));
+    if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+    return true;
+}
+
 void Sessions::local_command(Player& sender, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
                              std::optional<std::size_t> reward) {
     std::string function;
@@ -391,16 +409,17 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
-    // Without modifiers "execute run" is the command that follows it. One text
-    // can repeat it thousands of times.
-    constexpr std::string_view bare_execute = "execute run ";
-    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
-        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     if (!reward && !resuming_ && waiting_commands_.size() < max_waiting_commands &&
         std::ranges::contains(waiting_commands_, sender.id, &WaitingCommand::sender)) {
         waiting_commands_.push_back({sender.id, std::string(text)});
         return;
     }
+    if (!reward && !resuming_ && misread(sender, text, out)) return;
+    // Without modifiers "execute run" is the command that follows it. One text
+    // can repeat it thousands of times.
+    constexpr std::string_view bare_execute = "execute run ";
+    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
+        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     const Selecting selecting(selecting_, engine);
     // Only a wound meets a shield. Any other command finds the queue as it is.
     if (text.contains("damage") || text.contains("function")) raise_guards(engine);
@@ -484,11 +503,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const auto choose_entity = [&] {
         if (root != "data" || args.size() < 4 || !scores_ || !config_.command_help ||
             !operation_commands(*config_.command_help) || bundle_.rules->id != portal_rules) return false;
-        const auto selector = [](std::string_view token) {
+        const auto selector = [&](std::string_view token) {
+            if (const auto id = server::selector::loose_uuid(token)) return !online_.contains({id->high, id->low});
             return (token.starts_with("@e") || token.starts_with("@n")) && !token.contains("type=player") &&
                    !token.contains("type=minecraft:player");
         };
         if (args[1] == "get" && args[2] == "entity") return selector(args[3]);
+        if (args[2] == "entity") return entity_data_commands(*config_.command_help);
         if (args[1] != "modify" || args[2] != "storage" || !storage_commands(*config_.command_help) ||
             !entity_data_commands(*config_.command_help)) return false;
         for (std::size_t i = 6; i + 2 < args.size(); ++i)
@@ -687,6 +708,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_attributes = reward || attribute_commands(*config_.command_help);
             source.sound_seed = sound_seed_.count();
             source.difficulty = difficulty_;
+            if (source.settings) source.border = present_border();
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = spawn_column(sender.id);
             source.allow_experience = reward || experience_settled();
@@ -1198,6 +1220,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             }
         }
         apply_settings(UINT64_MAX);
+        for (const auto& wall : result->borders) {
+            actions_.emplace(wall.admission, Action{sender.id});
+            accept_border(wall.state);
+            if (wall.packet) broadcast(*wall.packet, out);
+        }
         for (const auto& mode : result->modes) {
             auto& target = players_.at(online_.at({mode.player.hi, mode.player.lo}));
             if (target.profile.game_mode != mode.mode) publish_mode(target, mode.mode, out);
@@ -1297,7 +1324,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return;
         case Reply::group:
             if (component) {
-                if (root == "tellraw") return;
+                if (root == "tellraw" || !result->feedback.empty()) return;
                 std::vector<PlayerKey> audience;
                 if (args[1].starts_with('@'))
                     audience = this->audience(sender, args[1]);

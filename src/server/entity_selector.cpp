@@ -529,7 +529,8 @@ std::optional<entity::Uuid> loose_uuid(std::string_view text) {
 
 std::optional<Fault> check(std::string_view token, const protocol::ContentTables& tables, bool multiple, bool players) {
     if (!token.starts_with('@')) {
-        if (loose_uuid(token)) return {};
+        // A UUID may name any entity, which no argument for players takes.
+        if (loose_uuid(token)) return players ? std::optional<Fault>({"argument.player.entities", 0, {}, {}, true}) : std::nullopt;
         const bool name = !token.empty() && token.size() <= 16 && std::ranges::all_of(token, word_character);
         return name ? std::nullopt : std::optional<Fault>({"argument.entity.invalid"});
     }

@@ -15,7 +15,7 @@ namespace circuit::view {
 [[nodiscard]] std::expected<contracts::BossMutation, command_feedback::CommandError>
 boss_write(bool permitted, int protocol, std::string_view text, contracts::PlayerKey sender,
            std::span<const server::CommandPlayer> players, const gameplay::Scoreboard* scores = nullptr,
-           std::vector<contracts::PlayerKey>* recipient_order = nullptr);
+           std::vector<contracts::PlayerKey>* recipient_order = nullptr, const ResolveText* resolve = nullptr);
 
 struct BossRead {
     enum class Field { list, value, maximum, visible, players };

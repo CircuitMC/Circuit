@@ -78,8 +78,8 @@ def run(context):
             return {"gone": True}   # what flies or falls has hit the floor by then
 
     for kind in KINDS:
-        kind = kind.format(potion="potion" if str(s.version) == "1.21.4" else "splash_potion")
-        if kind == "happy_ghast" and str(s.version) == "1.21.4":
+        kind = kind.format(potion=s.version.name("entity", "thrown_splash_potion").removeprefix("minecraft:"))
+        if kind == "happy_ghast" and not s.version.can("happy_ghast"):
             continue
         context.case(kind, lambda: lasting(kind))
 

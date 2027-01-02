@@ -123,6 +123,7 @@ struct ForcedCall {
     std::optional<bool>& save;
     std::uint64_t& next_ticket_;
     std::function<void(const Tag&)> send;
+    std::int32_t result{}; // of a success
 
     void run(DimensionId, Vec3, std::string_view);
 };
@@ -147,6 +148,7 @@ void ForcedCall::run(DimensionId level, Vec3 origin, std::string_view input) {
             if (list.size() > UINT16_MAX)
                 return send(unavailable("Circuit cannot fit this list in a message. Query a single column."));
         }
+        result = static_cast<std::int32_t>(forced.size());
         if (forced.size() == 1) return send(translated("commands.forceload.list.single", strings({world, list})));
         return send(translated("commands.forceload.list.multiple", mixed({Tag::int_(static_cast<std::int32_t>(forced.size())),
             Tag::string(std::string(world)), Tag::string(std::move(list))})));
@@ -154,6 +156,7 @@ void ForcedCall::run(DimensionId level, Vec3 origin, std::string_view input) {
     const auto a = chunk_of(request->from), b = chunk_of(request->to);
     if (request->kind == Request::query) {
         auto args = strings({name(a), world});
+        result = 1;
         if (forced.contains(a)) return send(translated("commands.forceload.query.success", std::move(args)));
         return fail(translated("commands.forceload.query.failure", std::move(args)));
     }
@@ -222,6 +225,7 @@ void ForcedCall::run(DimensionId level, Vec3 origin, std::string_view input) {
     }
 
     if (clear) return send(translated("commands.forceload.removed.all", strings({world})));
+    result = static_cast<std::int32_t>(changed.size());
     if (changed.size() == 1)
         return send(translated(add ? "commands.forceload.added.single" : "commands.forceload.removed.single",
                                strings({name(changed.front()), world})));
@@ -245,10 +249,16 @@ bool valid_forceload(std::string_view input) {
 }
 
 bool plan_forceload(runtime::ForcedChunks& draft, CommandQueue& writes, const VersionBundle& bundle,
-                    DimensionId level, Vec3 origin, std::string_view input, Tag& reply) {
+                    DimensionId level, Vec3 origin, std::string_view input, Tag& reply, std::int32_t& result) {
     const auto index = std::to_underlying(level);
-    ForcedCall{bundle, writes, draft.columns.at(index), draft.save.at(index), draft.next,
-               [&](const Tag& message) { reply = message; }}.run(level, origin, input);
-    return reply.find("translate") && !reply.find("color");
+    ForcedCall call{bundle, writes, draft.columns.at(index), draft.save.at(index), draft.next,
+                    [&](const Tag& message) { reply = message; }};
+    call.run(level, origin, input);
+    // An empty list is told in red, but the command succeeds with zero.
+    auto cursor = std::string_view("forceload").size();
+    const auto request = parse_request(input, cursor, origin);
+    const bool ok = (request && request->kind == Request::list) || (reply.find("translate") && !reply.find("color"));
+    result = ok ? call.result : 0;
+    return ok;
 }
 } // namespace circuit::view

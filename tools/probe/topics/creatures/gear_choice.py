@@ -37,7 +37,7 @@ def spot(i):
 
 
 def prepare(context):
-    old = str(context.version) == "1.21.4"
+    old = context.version.form("enchantments") == "levels"
 
     def item(name):
         for short in ("unbreaking", "mending", "vanishing_curse"):

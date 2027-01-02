@@ -59,6 +59,11 @@ std::optional<Path> parse(std::string_view token) {
             if (!path.empty()) {
                 if (!token.starts_with('.')) return {};
                 token.remove_prefix(1);
+                // A dot behind the last step changes nothing.
+                if (token.empty() || token.starts_with(' ')) {
+                    ++path.back().prefix;
+                    break;
+                }
             }
             if (token.starts_with('"') || token.starts_with('\'')) {
                 const auto end = quote_end(token);
