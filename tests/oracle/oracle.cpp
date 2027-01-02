@@ -491,8 +491,8 @@ public:
             if (!m.holders.empty()) ids.push_back(id);
         return ids;
     }
-    std::int32_t player_pose(contracts::PlayerKey key) const override {
-        return o_.batch_ ? o_.batch_->poses.get(key).pose.id() : 0;
+    gameplay::player::Stance player_pose(contracts::PlayerKey key) const override {
+        return o_.batch_ ? o_.batch_->poses.get(key).pose.id() : gameplay::player::Stance{};
     }
     std::optional<std::uint8_t> raised_shield(contracts::PlayerKey key) const override {
         return o_.batch_ ? o_.batch_->poses.get(key).guard : std::nullopt;
@@ -639,9 +639,13 @@ public:
         return seq;
     }
 
+    // One set for the whole server; before v15 one for each dimension.
+    DimensionId sequence_dimension() const {
+        return bundle().rules->id == contracts::portal_rules ? DimensionId::overworld : dimension();
+    }
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
-        const auto& streams = o_.at(DimensionId::overworld).sequences; // shared by all dimensions
+        const auto& streams = o_.at(sequence_dimension()).sequences;
         if (const auto it = streams.find(id); it != streams.end()) return it->second;
         return gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_);
     }
@@ -674,7 +678,7 @@ public:
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return o_.interpreter_ ? &o_.running_ : nullptr; }
     std::vector<EffectCommand>* effect_commands() noexcept override { return o_.interpreter_ ? &o_.enchanting_ : nullptr; }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
-        auto& streams = o_.at(DimensionId::overworld).sequences;
+        auto& streams = o_.at(sequence_dimension()).sequences;
         auto it = streams.find(id);
         if (it == streams.end())
             it = streams.emplace(id, gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_)).first;

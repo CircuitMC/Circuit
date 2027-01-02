@@ -368,7 +368,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return edit->cart.value ? 194 : 170;
     if (const auto* place = contracts::get_if<StoredPlacement>(&body); place && place->loot && place->loot->extended()) return 325;
     if (const auto* place = contracts::get_if<StoredPlacement>(&body))
-        return place->read ? 317 : place->operation ? 303 : place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
+        return place->read ? 317 : place->operation ? (std::holds_alternative<SetAttribute>(*place->operation) ? 326 : 303) : place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
     if (contracts::holds_alternative<PlayerFishing>(body)) return 123;
     if (contracts::holds_alternative<PlayerMove>(body)) return 49;
     if (const auto* mode = contracts::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
@@ -2984,7 +2984,11 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
     case 171: return decode_placement(r, c, false, true);
     case 197: return decode_placement(r, c, false, false, true);
     case 199: case 325: return decode_placement(r, c, false, false, false, tag);
-    case 303: case 317: return decode_placement(r, c, false, false, false, false, false, false, false, true, tag == 317);
+    case 303: case 317: case 326: {
+        if (!decode_placement(r, c, false, false, false, false, false, false, false, true, tag == 317)) return false;
+        const auto* place = contracts::get_if<StoredPlacement>(&c.body);
+        return place && std::holds_alternative<SetAttribute>(*place->operation) == (tag == 326);
+    }
     case 211: return decode_placement(r, c, false, false, false, false, false, true, true);
     case 210: return decode_placement(r, c, false, false, false, false, false, true);
     case 209: return decode_placement(r, c, false, false, false, false, true);

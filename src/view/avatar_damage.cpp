@@ -592,6 +592,7 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
     const bool killed = flags & hurt_event::killed;
     if (flags & hurt_event::blocked) {
         // A shield stopped the wound of a command.
+        if (flags & hurt_event::unnoticed) return;
         if (bundle_.protocol < 772) {
             const auto packet = wire_.entity_event(p.number, 29);
             out.send(p.id, packet);

@@ -114,6 +114,16 @@ public:
     // The (enchantment id, level) pairs of the enchantments component, or of
     // stored_enchantments (`stored`), in their order; none when absent.
     [[nodiscard]] std::vector<std::pair<std::uint32_t, std::int32_t>> enchantments_of(const contracts::ComponentPatch& patch, bool stored) const;
+    // The records of the attribute_modifiers component: nullopt when the
+    // patch leaves the item's own, none when it takes them away. The ids
+    // have no "minecraft:" and the slot groups are their network indexes.
+    struct AttributeRecord {
+        std::string_view attribute;
+        std::string id;
+        double amount{};
+        std::uint8_t operation{}, group{};
+    };
+    [[nodiscard]] std::optional<std::vector<AttributeRecord>> attributes_of(const contracts::ComponentPatch& patch) const;
     // `base` with its enchantments (or stored_enchantments) holding these
     // pairs, the component left out when there are none unless `keep_empty`
     // (1.21.4's tooltip flag kept as it was), and its repair cost set (left

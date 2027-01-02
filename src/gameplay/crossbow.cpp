@@ -4,6 +4,7 @@
 #include "firework.hpp"
 #include "entity_bearing.hpp"
 #include "item_wear.hpp"
+#include "sensor.hpp"
 #include "statistics.hpp"
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/game_mode.hpp>
@@ -121,6 +122,7 @@ Plan load(RuleContext& ctx, const PlayerCrossbow& action, const PlayerInventory&
         const auto audio = std::uint64_t{std::bit_cast<std::uint32_t>(pitch)} << 32;
         ctx.record(TraceKind::crossbow_loaded, contracts::block_of(player.avatar->position),
                    action.player.hi, action.player.lo, audio | action.slot);
+        vibration::player_event(ctx, vibration::Event::item_interact_finish, player.avatar->position, action.player);
     };
 }
 
@@ -255,7 +257,7 @@ Plan plan_crossbow(RuleContext& ctx, const PlayerCrossbow& action, const AvatarP
 
     const auto pose = poses->get(action.player).pose.id();
     auto at = a.position;
-    at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    at.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
     if (!contracts::within_border(at)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     return fire(ctx, action, *inv, *state, creative, at);

@@ -68,7 +68,7 @@ std::uint8_t sensed_signal(RuleContext& ctx, BlockPos pos, BlockState s) {
         // The live level roster excludes offline and dead avatars. A scheduled
         // block root may read it without touching any inventory column.
         for (const auto& p : ctx.presences())
-            if (!p.spectator && player::body(p.position).intersects(area)) ++count;
+            if (!p.spectator && player::body(p.position, {0, ctx.player_pose(p.player).scale}).intersects(area)) ++count;
     }
     if (!s.is(BlockType::weighted_plate)) return count > 0 ? 15 : 0;
     if (s.variant() == 0) return static_cast<std::uint8_t>(std::min<std::size_t>(count, 15));
@@ -141,7 +141,7 @@ void check_animal_plates(RuleContext& ctx, const Entity& e) {
 }
 
 void check_player_plates(RuleContext& ctx, const Presence& p) {
-    if (!p.spectator) press_plates(ctx, player::body(p.position));
+    if (!p.spectator) press_plates(ctx, player::body(p.position, {0, ctx.player_pose(p.player).scale}));
 }
 
 void entity_inside(RuleContext& ctx, const Entity& entity) {

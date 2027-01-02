@@ -170,6 +170,10 @@ CIRCUIT_TEST("item components in every place answer like the official servers (1
     pack_talk("talk_places-1.21.8", true, {"talk_places", {}});
 }
 
+CIRCUIT_TEST("attribute answers for players, creatures and things like the official servers") {
+    talk("talk_attributes", "talk_quiet/quiet", [](Server&, const server::ServerData&, bool) {});
+}
+
 CIRCUIT_TEST("debug answers for tracing functions like the official servers") {
     talk("talk_debug", "talk_debug/trace", [](Server&, const server::ServerData&, bool) {});
 }

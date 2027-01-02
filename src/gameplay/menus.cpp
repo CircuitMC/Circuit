@@ -1766,7 +1766,8 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
         held = grid[0].count;
     }
     // A grid that cannot hold it once more stays as it is, whichever items it chose (menus/handwork).
-    if (biggest > 0 && held >= biggest && std::ranges::all_of(grid, [](const ItemStack& s) { return s.empty() || plain(s); })) return;
+    // Older rule sets take it back and choose again.
+    if (ctx.bundle().rules->id == contracts::portal_rules && biggest > 0 && held >= biggest && std::ranges::all_of(grid, [](const ItemStack& s) { return s.empty() || plain(s); })) return;
     // The grid goes back.
     for (std::size_t k = 0; k < grid.size(); ++k) {
         if (grid[k].empty()) continue;

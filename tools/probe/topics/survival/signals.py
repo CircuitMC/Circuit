@@ -33,7 +33,7 @@ def run(context):
                 f"setblock {lamp} redstone_lamp", f"setblock {wire} redstone_wire",
                 f"setblock 8 -60 8 {device}" + ("" if plate else "[face=wall,facing=south]"))
         if plate:
-            s.setup("summon armor_stand 8.5 -60 8.5 {NoGravity:1b}")
+            s.setup("summon armor_stand 8.5 -60 8.5")
         else:
             s.alice.use_on(8, -60, 8, face=3, cursor=(.5, .5, .1))
             s.alice.request(op="settle")

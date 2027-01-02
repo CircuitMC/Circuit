@@ -949,7 +949,7 @@ Versions 1–52 remain readable under the historical rules.
 - versions before 26 have no difficulty: the world is peaceful until the server sets the configured one at its start;
 - versions before 25 have no fall distances: every entity starts its count again;
 - versions before 24 have no random sequences: each loot table's starts when it is first used, with the default settings;
-- all dimensions draw from the sequences stored with the overworld. Earlier builds also stored loot sequences with the Nether and the End. Those are kept but no longer read, so such a table continues from the overworld's state or starts anew;
+- under the current rules all dimensions draw from the sequences stored with the overworld, and older rule sets keep a set for each dimension. Earlier builds also stored loot sequences with the Nether and the End. Those are kept but no longer read, so such a table continues from the overworld's state or starts anew;
 - versions before 23 have no minecart yaw (0, not flipped);
 - versions before 22 have no redstone torch turn-offs;
 - versions before 21 have no piston pushes: no entity was pushed in the tick;
@@ -1058,21 +1058,27 @@ There is one record for each seat. Only the seats of a kind itself are in its ow
 
 Marker 323 selects the saved attributes of living creatures. Every entity stores how many it has (one byte, usually zero). Each entry holds the place of the attribute in the registry of 1.21.8, a flag and the exact base as a 64-bit float when it has a base of its own, and its modifiers in order: the resource id, the amount as a 64-bit float, and a byte with the operation (0 adds a value, 1 a multiple of the base, 2 a multiple of the total). Bit 2 of that byte marks a modifier that the creature already holds elsewhere, in an active effect or in the field for its `minecraft:random_spawn_bonus`; the entry keeps its place in the list and is not counted twice. An entry without a base or modifiers is kept. After the entries of a creature comes a 32-bit float: the health of a cow, sheep, pig or chicken above the ordinary limit of its kind, otherwise zero. An attribute appears at most once, a modifier id at most once per attribute, an attribute has at most 64 modifiers, and an id at most 256 bytes. A record beyond these limits is refused as a whole. The record follows the leash of the entity. Max health, movement speed, follow range, attack damage, armor, armor toughness and knockback resistance act in the simulation; armor and its toughness so far only on undead. The other attributes are kept unchanged and have no effect yet.
 
+Marker 324 selects the attributes that a player keeps. They come before the health of every stored avatar, because it can exceed 20 with them. First stands the list of marker 323: the bases and modifiers that commands or an imported world gave. A variable-length count follows, and the modifiers of the `attribute_modifiers` of the items in hand and worn, in the order they were added: the slot, the attribute, the id, the amount and the operation byte, in which bit 2 marks a modifier that a later one with the same id ended. Up to 1024 are stored.
+
 Marker 306 selects the creature that an undead, a spider, a creeper or an endermite is after in place of a player: a flag for each of them, followed by the UUID of the target when there is one. Such a creature never has a player and a creature as targets together. The other hostile creatures always had their target in their own record.
 
 Marker 307 selects the clock of the sounds creatures make by themselves: for every entity the tick from which the chance of a sound grows, as a variable-length integer, or zero while the clock has not started. A world saved before the marker opens with clocks that start on the next turn. Per entity the clock comes before the target of marker 306.
 
 Marker 316 selects the darkness of the sky as the last tick computed it: one byte from 0 to 11, before the zombie siege. A tick computes it before its functions and command blocks run. It is stored only when one of those changed the time, the weather or `doDaylightCycle` afterwards, so that the saved time no longer gives the same value. A world saved before the marker opens with the darkness of its saved time.
 
+Marker 328 selects the doors that villagers, piglins, piglin brutes and vindicators mean to close. Each of them stores a byte after its target of marker 306: zero for none, otherwise one more than the number of doors, at most two. Then follow the turns until it looks again, from 1 to 20, the cell it was on its way to and the lower halves of the doors. For a vindicator that cell is the door it is about to open. A column that is unloaded forgets them, as an official server does. A world saved before the marker opens with no door in mind.
+
 Marker 326 selects one boolean before the server rules, which must be true: an operator locked the difficulty. World operation 18 under replay tag 303 sets or clears it with one byte.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 321, 323, 307, 306, 301, 316, 299, 298, 297, 295, 294.
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 321, 323, 324, 328, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 
 Replay tag 312 records the first blow of a player against a note block: the 16-byte player key, then the position. The breaking of the block keeps its own tag. Readers refuse a null key and any rule set before v15.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
+
+Replay tag 326 has the same form for operation 16, a write of `/attribute`, and holds no other. Its arguments are the target, the attribute by its place in the registry of 1.21.8, the kind of write (0 sets a base, 1 resets it, 2 adds a modifier, 3 removes one), a 64-bit float, the id of the modifier and its operation. What a kind does not use is zero or empty. A reader refuses a number that is not finite and an id above 256 bytes.
 
 Anvil keeps the schedule in `Data.ScheduledEvents` of `level.dat`, sorted by time. The list is present even when it is empty. Tags use the `Tags` list of each entity and player.
 

@@ -16,6 +16,7 @@ namespace circuit::server {
 struct RecipeCompilation {
     // Each list in the official order of ids (gameplay::recipes::id_before).
     std::vector<gameplay::recipes::Recipe> crafting; // the crafting recipes the rules match
+    std::size_t late_crafting{}; // those at its end with components in their result
     std::vector<gameplay::recipes::Cooking> cooking; // the cooking recipes
     std::vector<gameplay::recipes::Stonecutting> stonecutting;
     std::vector<gameplay::recipes::Smithing> smithing;

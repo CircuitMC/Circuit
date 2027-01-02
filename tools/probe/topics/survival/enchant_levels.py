@@ -41,10 +41,11 @@ def run(context):
         server.setup("?kill @e[type=!player]", "tp bob 20.5 -60 20.5")
         alice.rows()
         server.setup(f'summon {kind} 0.5 -60 2.3 {{NoAI:1b,Silent:1b,PersistenceRequired:1b,attributes:[{{id:"max_health",base:1000d}}],Health:1000f}}')
-        server.step(2)
-        for key, packet in trial.packets(alice.rows()):
-            if key == "spawn_entity" and packet["type"] == kind:
-                return packet["entityId"]
+        for _ in range(10):
+            server.step(2)
+            for key, packet in trial.packets(alice.rows()):
+                if key == "spawn_entity" and packet["type"] == kind:
+                    return packet["entityId"]
         raise RuntimeError(f"{kind} did not appear")
 
     def blow(item, kind, level, victim, height=None):

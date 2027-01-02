@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <circuit/gameplay/stance.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -34,7 +35,7 @@ struct CommandPlayer {
     std::int32_t game_mode;
     bool positioned{true}; // no outstanding movement or position correction
     float yaw{}, pitch{};
-    std::optional<std::int32_t> pose{0}; // absent when the body is not yet available
+    std::optional<gameplay::player::Stance> pose{0}; // absent when the body is not yet available
     std::optional<std::int32_t> xp_level{}; // last published level, absent while unresolved
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
     bool adventure{}; // the command source's rules allow adventure selectors

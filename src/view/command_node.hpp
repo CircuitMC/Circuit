@@ -16,7 +16,7 @@ namespace menu_detail {
 enum class Parser : std::int32_t {
     tick_rate = -4, phrase = -3, word = -2, literal = -1, boolean = 0, decimal = 1, scale = 2, integer = 3, greedy = 5, entity = 6, profile = 7, position = 8, column = 9, vector = 10, block = 12,
     stack = 14, predicate = 15, color = 16, component = 17, style = 18, message = 19, nbt = 20, nbt_tag = 21, nbt_path = 22, objective = 23, criteria = 24, operation = 25, particle = 26, angle = 27, rotation = 28, scoreboard_slot = 29, score_holder = 30, team = 32, item_slot = 33, resource = 35,
-    anchor = 37, mode = 41, time = 42, structure = 44, attribute = 45, recipe = 46, advancement = 47, loot_table = 50, dialog = 54, hex_color = 55
+    anchor = 37, mode = 41, time = 42, place = 43, structure = 44, attribute = 45, recipe = 46, advancement = 47, loot_table = 50, dialog = 54, hex_color = 55
 };
 
 struct Node {
@@ -57,6 +57,7 @@ struct Node {
         if (parser == Parser::greedy) out.varint(2); // brigadier:string, greedy phrase
         if (parser == Parser::entity || parser == Parser::score_holder) out.u8(entity_flags);
         if (parser == Parser::scale) out.u8(0); // unbounded Brigadier double
+        if (parser == Parser::place) out.string("minecraft:point_of_interest_type");
         if (parser == Parser::structure) out.string("minecraft:worldgen/structure");
         if (parser == Parser::attribute) out.string("minecraft:attribute");
         if (parser == Parser::recipe) out.string("minecraft:recipe");

@@ -198,7 +198,7 @@ public:
     std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
                                                             const gameplay::SequenceIdHash& hash) const override {
         require_complete();
-        return world_.sequence_of(id, hash);
+        return world_.sequence_of(world_.level(contracts::DimensionId::overworld), id, hash);
     }
     std::vector<std::string> scheduled_functions() const override {
         require_complete();
@@ -418,6 +418,11 @@ public:
         require_complete();
         if (dimension > DimensionId::the_end) throw std::out_of_range("structure directory dimension");
         return world_.level(dimension).store.structure_origins();
+    }
+
+    void find_place(DimensionId dimension, gameplay::places::Search& search) const override {
+        require_complete();
+        if (dimension <= DimensionId::the_end) world_.level(dimension).store.find_place(search);
     }
 
     std::optional<gameplay::ColumnStructures> structure_index(ChunkKey key) const override {

@@ -194,7 +194,8 @@ Tag spawn_data(const gameplay::PlayerAvatar& avatar, bool modern) {
 
 // Project only the requested root from the last published avatar. A whole
 // player save contains additional state that is not available to this view.
-std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::string_view key, bool modern) {
+std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::string_view key, bool modern,
+                                bool one_effect = false) {
     if (!player.avatar) return {};
     const auto& avatar = *player.avatar;
     const auto& living = avatar.living;
@@ -231,12 +232,15 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
     } else if (key == "active_effects") {
         if (living.effects.empty()) return Tag::compound();
         // The live state retains effect id order. It cannot recover the
-        // release's iteration order when multiple effects are present.
-        if (living.effects.size() != 1) return {};
-        auto effect = server::anvil::livestock::effect_record(living.effects.front());
-        if (!effect) return {};
+        // release's iteration order when multiple effects are present. A
+        // path that names one of them does not depend on the order.
+        if (living.effects.size() != 1 && !one_effect) return {};
         value = Tag::list(TagType::compound);
-        value.push(server::storage_order(*effect, false));
+        for (const auto& one : living.effects) {
+            auto effect = server::anvil::livestock::effect_record(one);
+            if (!effect) return {};
+            value.push(server::storage_order(*effect, false));
+        }
     } else if (key == "Health") value = Tag::float_(living.health);
     else if (key == "AbsorptionAmount") value = Tag::float_(living.absorption);
     else if (key == "Air" || key == "Fire") {
@@ -964,7 +968,7 @@ protocol::nbt::Tag player_data_query(std::span<const std::string_view> args, con
     const auto key = path.substr(0, path.find_first_of(".["));
     auto root = SavedItems{wire, tables}.player(player, held, key);
     const auto record = root ? Record::inventory : Record::avatar;
-    if (!root && settled) root = player_field(player, key, wire.protocol() == 772);
+    if (!root && settled) root = player_field(player, key, wire.protocol() == 772, path.starts_with("active_effects[{id:"));
     if (!root) return unsupported(true);
     return query(*root, path, args.size() == 2 ? std::optional{args[1]} : std::nullopt, std::move(name), record, wire.protocol() == 772);
 }

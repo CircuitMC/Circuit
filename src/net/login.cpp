@@ -426,12 +426,17 @@ pace::task<std::optional<JoinRequest>> Login::configure(PacketStream& stream, Jo
                 if (error.code() != std::errc::timed_out) co_return std::nullopt;
             }
             if (packet || (!ended && Clock::now() < asking)) continue;
-            if (ended || question) co_return std::nullopt;
+            if (ended) co_return std::nullopt;
+            if (question) {
+                reason = "translate:disconnect.timeout";
+                break;
+            }
             asking += question_interval_;
             question = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
             co_await timely(stream.write(protocol::encode_frame(protocol::Writer().varint(
                 wire_.ids().id(State::configuration, protocol::Bound::clientbound, "keep_alive")).i64(*question).take(), threshold_)));
         }
+        if (!reason.empty()) break;
         auto message = protocol::open_packet(*packet);
         if (!message) co_return std::nullopt;
         const auto id = message->id;

@@ -518,4 +518,29 @@ std::optional<Bytes> load_record(std::int32_t protocol, std::string_view key, co
     return out.take();
 }
 
+std::optional<std::vector<AttributeRecord>> attribute_records(std::int32_t protocol, std::span<const std::byte> value) {
+    Reader in(value);
+    const auto count = in.length(max_records, 2);
+    if (!count) return {};
+    std::vector<AttributeRecord> out;
+    out.reserve(*count);
+    for (std::size_t i = 0; i < *count; ++i) {
+        const auto type = in.varint();
+        auto id = in.string();
+        const auto amount = in.f64();
+        const auto operation = in.varint();
+        const auto slot = in.varint();
+        if (!type || !id || !amount || !operation || !slot) return {};
+        const auto name = attribute_name(protocol, *type);
+        if (!name || *operation < 0 || std::cmp_greater_equal(*operation, std::size(operations)) || *slot < 0 ||
+            std::cmp_greater_equal(*slot, slot_names(protocol).size())) return {};
+        if (protocol != 769) {
+            const auto display = in.varint();
+            if (!display || (*display == 2 && !nbt::read_network(in))) return {};
+        }
+        out.push_back({*name, std::string(*id), *amount, static_cast<std::uint8_t>(*operation), static_cast<std::uint8_t>(*slot)});
+    }
+    return out;
+}
+
 } // namespace circuit::protocol::detail

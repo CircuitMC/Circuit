@@ -32,7 +32,7 @@ std::optional<Focus> player_focus(RuleContext& ctx, const Presence& presence) {
     if (presence.spectator || !player_target(ctx, key)) return {};
     const auto pose = ctx.player_pose(key);
     const auto p = presence.position;
-    const Vec3 eyes{p.x, p.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f), p.z};
+    const Vec3 eyes{p.x, p.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), p.z};
     return Focus{{key.hi, key.lo}, {}, p, eyes, player::body(p, pose)};
 }
 

@@ -1652,6 +1652,20 @@ std::vector<std::pair<std::uint32_t, std::int32_t>> ComponentCodec::enchantments
     return out;
 }
 
+std::optional<std::vector<ComponentCodec::AttributeRecord>> ComponentCodec::attributes_of(const contracts::ComponentPatch& patch) const {
+    if (patch.empty() || patch.protocol() != protocol()) return {};
+    const auto type = type_id("attribute_modifiers");
+    if (!type) return {};
+    if (std::ranges::binary_search(patch.removed(), *type)) return std::vector<AttributeRecord>{};
+    const auto found = std::ranges::find(patch.added(), *type, &contracts::ComponentPatch::Added::type);
+    if (found == patch.added().end()) return {};
+    auto records = detail::attribute_records(protocol(), found->value);
+    if (!records) return std::vector<AttributeRecord>{};
+    for (auto& record : *records)
+        if (record.id.starts_with("minecraft:")) record.id.erase(0, 10);
+    return records;
+}
+
 std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_enchantments(
     const contracts::ComponentPatch& base, bool stored, std::span<const std::pair<std::uint32_t, std::int32_t>> levels, bool keep_empty,
     std::int32_t repair_cost, const ComponentContext& ctx) const {

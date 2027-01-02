@@ -249,6 +249,7 @@ std::optional<BlockState> with_water(BlockState s, bool wet) {
 }
 
 bool accepts_bucket(BlockState state, bool lava) { return pour_of(state, lava) != Pour::refused; }
+bool floods(BlockState state) { return pour_of(state, false) == Pour::wet; }
 bool breaks_for_water(BlockState state) {
     return !state.is_air() && !state.is(BlockType::water) && !is_lava(state) &&
            pour_of(state, false) == Pour::replace;

@@ -947,6 +947,9 @@ enum class TraceKind : std::uint16_t {
     mob_voice = 722,
     // Shears took the armor off a horse; the fields of saddle_shear.
     armor_shear = 725,
+    // The cracks of a door that a creature beats at. pos = the cell of its
+    // upper half, a = creature, b = 1 + stage 0 to 10, or 0 when they go.
+    door_crack = 728,
 };
 
 // How the attacker of a mob_melee_source reached its victim. The root of
@@ -1233,6 +1236,7 @@ inline constexpr std::uint64_t resisted = 1ULL << 14; // animal strikes only, wi
 // response and player strikes do not encode the resisted flag.
 inline constexpr std::uint64_t mob_smash = blocked;
 inline constexpr std::uint64_t player_smash = resisted;
+inline constexpr std::uint64_t unnoticed = 1ULL << 15; // player strikes only: blocked soon after another hit
 inline constexpr std::uint64_t drowned = 1ULL << 15; // hostile_hurt only
 inline constexpr std::uint64_t submerged = 1ULL << 25; // water contact at the hit, drowned only
 inline constexpr std::uint64_t skeleton_mask = 3ULL << 26;
@@ -1471,6 +1475,7 @@ inline constexpr std::uint64_t fresh = 1 << 8, killed = 1 << 9, long_fall = 1 <<
 inline constexpr std::uint64_t sound_only = 1 << 12; // a landing with fallDamage disabled
 inline constexpr std::uint64_t impulse = 1 << 13; // an arrow hit followed by player_impulse
 inline constexpr std::uint64_t blocked = 1 << 14; // shield reflected the incoming arrow
+inline constexpr std::uint64_t unnoticed = 1 << 15; // blocked so soon after another hit that nobody hears of it
 } // namespace hurt_event
 
 // The visible effect at projectile impact, before any later updates.

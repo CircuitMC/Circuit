@@ -73,11 +73,11 @@ bool can_draw_bow(const PlayerInventory& inv, std::uint8_t slot, bool creative, 
     return resolve_ammo(inv, slot, creative, data).has_value();
 }
 
-bool in_arrow_pickup_range(contracts::Vec3 feet, std::int32_t pose, contracts::Vec3 arrow) noexcept {
+bool in_arrow_pickup_range(contracts::Vec3 feet, player::Stance pose, contracts::Vec3 arrow) noexcept {
     // The dimensions are rounded to single precision before expanding.
     // This is observable even for a standing player at a distance of 1.55.
-    const auto width = pose == 2 ? 0.2f : 0.6f;
-    const auto height = pose == 2 ? 0.2f : pose == 3 ? 0.6f : pose == 5 ? 1.5f : 1.8f;
+    const auto width = pose == 2 ? 0.2f : player::tall(0.6f, pose);
+    const auto height = pose == 2 ? 0.2f : player::tall(pose == 3 ? 0.6f : pose == 5 ? 1.5f : 1.8f, pose);
     const auto reach = physics::box_at(feet, width, height).inflate(1.0, 0.5, 1.0);
     return reach.intersects(physics::box_at(arrow, 0.5, 0.5));
 }
@@ -208,7 +208,7 @@ static contracts::Result<std::function<void()>> plan_throw(RuleContext& ctx, con
     }
     const auto pose = poses->get(use.player).pose.id();
     auto at = a.position;
-    at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    at.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
     constexpr bool wind = Kind == contracts::ThrownItem::wind_charge;
     if constexpr (!wind) at.y -= 0.1f;
     if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
@@ -311,7 +311,7 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
 
     const auto pose = poses->get(bow.player).pose.id();
     auto at = a.position;
-    at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    at.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
     at.y -= 0.1f;
     if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
@@ -402,7 +402,7 @@ contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext& ctx, con
     const auto presence = ctx.presence_of(c.player);
     if (!presence || presence->spectator || a.awaiting_credits || a.living.health <= 0 ||
         a.position != presence->position || a.held != presence->held || a.dimension != ctx.dimension() ||
-        !in_arrow_pickup_range(a.position, a.sleeping_at ? 2 : ctx.player_pose(c.player), p))
+        !in_arrow_pickup_range(a.position, a.sleeping_at ? player::Stance{2} : ctx.player_pose(c.player), p))
         return std::unexpected(ErrorCode::not_usable);
     if (give && !c.creative && !player_has_room(*player, ammo, c.selected)) return std::unexpected(ErrorCode::occupied);
     return [&ctx, c, give, ammo, p] {

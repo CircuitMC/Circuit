@@ -566,6 +566,12 @@ Bytes Wire::player_info_game_mode(Uuid player, std::int32_t game_mode) const {
     w.u8(0x04).varint(1).uuid(player).varint(game_mode); // update game mode
     return packet(id_->player_info_update, w);
 }
+Bytes Wire::player_info_latency(std::span<const std::pair<Uuid, std::int32_t>> players) const {
+    Writer w;
+    w.u8(0x10).varint(static_cast<std::int32_t>(players.size())); // update latency
+    for (const auto& [player, latency] : players) w.uuid(player).varint(latency);
+    return packet(id_->player_info_update, w);
+}
 Bytes Wire::set_camera(std::int32_t entity) const { return packet(id_->set_camera, Writer().varint(entity)); }
 Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const {
     // An item may name a group without a namespace, and the full name of the

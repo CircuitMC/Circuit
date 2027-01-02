@@ -374,11 +374,12 @@ namespace {
 // collect and sort the IDs before applying any effects.
 template<class Visit>
 void visit_cells(StrictLevel& lv, BlockPos low, BlockPos high, Visit visit) {
+    // The cell of a body is within the bounds exactly when its position is
+    // between the outer faces of the cells. A crowd asks this for every pair.
+    const double west = low.x, east = high.x + 1., north = low.z, south = high.z + 1., floor = low.y, roof = high.y + 1.;
     const auto collect = [&](const Entity& e) {
-        if (e.returns) return false;
-        const auto p = block_of(e.position);
-        return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y &&
-               p.z >= low.z && p.z <= high.z && visit(e);
+        const auto& p = e.position;
+        return p.x >= west && p.x < east && p.z >= north && p.z < south && p.y >= floor && p.y < roof && !e.returns && visit(e);
     };
     // A column holds the entities above and below it. Look into those the
     // box covers, unless it covers more columns than there are entities.
@@ -598,8 +599,8 @@ std::int32_t StrictWorld::add_map(MapData data) {
     return header.last_map_id;
 }
 
-std::int32_t StrictWorld::player_pose(PlayerKey key) const {
-    return pending ? pending->poses.get(key).pose.id() : 0;
+gameplay::player::Stance StrictWorld::player_pose(PlayerKey key) const {
+    return pending ? pending->poses.get(key).pose.id() : gameplay::player::Stance{};
 }
 
 std::optional<std::uint8_t> StrictWorld::raised_shield(PlayerKey key) const {
@@ -723,7 +724,7 @@ std::optional<std::int32_t> StrictWorld::column_top(std::int32_t x, std::int32_t
 }
 
 gameplay::RandomSequence& StrictWorld::random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) {
-    auto& streams = level(DimensionId::overworld).sequences;
+    auto& streams = sequence_level().sequences;
     auto it = streams.find(id);
     if (it == streams.end())
         it = streams.emplace(id, gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings)).first;

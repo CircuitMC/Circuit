@@ -112,7 +112,7 @@ std::optional<Target> select(RuleContext& ctx, const Entity& source, AimTarget p
             if (dx*dx + dy*dy + dz*dz > reach*reach) return;
         }
         const auto bounds = player::body(p.position, pose);
-        consider({{p.player, true}, {}, p.position, pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f,
+        consider({{p.player, true}, {}, p.position, player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose),
                   bounds.max_y - bounds.min_y});
     };
     const auto creature = [&](const Entity* other) {

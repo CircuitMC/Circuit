@@ -29,7 +29,7 @@ std::optional<Vec3> receiver(RuleContext& ctx, const Entity& e, AllayData& a) {
         if (player && !player->spectator && range(e.position, player->position) <= 64.) {
             auto target = player->position;
             const auto pose = ctx.player_pose(player->player);
-            target.y += pose == 3 || pose == 1 || pose == 4 ? .4f : pose == 5 ? 1.27f : 1.62f;
+            target.y += player::tall(pose == 3 || pose == 1 || pose == 4 ? .4f : pose == 5 ? 1.27f : 1.62f, pose);
             return target;
         }
     }

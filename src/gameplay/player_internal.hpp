@@ -6,6 +6,9 @@
 namespace circuit::gameplay::player {
 [[nodiscard]] Attributes attributes(const PlayerInventory&, const GameData*, const contracts::ItemStack* hand);
 
+// Takes over the attribute modifiers of the items in the equipment slots.
+void wear(const PlayerInventory&, PlayerAvatar&, const GameData*);
+
 template <class F>
 void enchanted(const GameData* data, const PlayerInventory& inv, const PlayerAvatar& p, F f, const contracts::ItemStack* hand = nullptr) {
     if (!data || !data->enchantments_of) return;

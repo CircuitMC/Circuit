@@ -222,11 +222,17 @@ Bytes Wire::update_attributes(std::int32_t entity, std::span<const gameplay::att
         case attr::Attribute::armor: return 0;
         case attr::Attribute::armor_toughness: return 1;
         case attr::Attribute::attack_damage: return 2;
+        case attr::Attribute::attack_knockback: return 3;
         case attr::Attribute::attack_speed: return 4;
+        case attr::Attribute::block_break_speed: return 5;
         case attr::Attribute::block_interaction_range: return 6;
         case attr::Attribute::burning_time: return 7;
+        case attr::Attribute::camera_distance: return 8; // 772 only
         case attr::Attribute::explosion_knockback_resistance: return later ? 9 : 8;
         case attr::Attribute::entity_interaction_range: return later ? 10 : 9;
+        case attr::Attribute::fall_damage_multiplier: return later ? 11 : 10;
+        case attr::Attribute::gravity: return later ? 14 : 13;
+        case attr::Attribute::jump_strength: return later ? 15 : 14;
         case attr::Attribute::knockback_resistance: return later ? 16 : 15;
         case attr::Attribute::luck: return later ? 17 : 16;
         case attr::Attribute::max_absorption: return later ? 18 : 17;
@@ -236,7 +242,9 @@ Bytes Wire::update_attributes(std::int32_t entity, std::span<const gameplay::att
         case attr::Attribute::movement_speed: return later ? 22 : 21;
         case attr::Attribute::oxygen_bonus: return later ? 23 : 22;
         case attr::Attribute::safe_fall_distance: return later ? 24 : 23;
+        case attr::Attribute::scale: return later ? 25 : 24;
         case attr::Attribute::sneaking_speed: return later ? 26 : 25;
+        case attr::Attribute::step_height: return later ? 28 : 27;
         case attr::Attribute::submerged_mining_speed: return later ? 29 : 28;
         case attr::Attribute::sweeping_damage_ratio: return later ? 30 : 29;
         case attr::Attribute::water_movement_efficiency: return later ? 32 : 31;
@@ -249,8 +257,8 @@ Bytes Wire::update_attributes(std::int32_t entity, std::span<const gameplay::att
     w.varint(static_cast<std::int32_t>(sent));
     for (const auto& i : attributes) {
         if (!attr::synced(i.attribute)) continue;
-        w.varint(id(i.attribute)).f64(attr::base(i.attribute)).varint(static_cast<std::int32_t>(i.modifiers.size()));
-        for (const auto& m : i.modifiers) w.string(m.id.contains(':') ? std::string(m.id) : std::format("minecraft:{}", m.id)).f64(m.amount).u8(static_cast<std::uint8_t>(m.operation));
+        w.varint(id(i.attribute)).f64(attr::base(i)).varint(static_cast<std::int32_t>(i.modifiers.size()));
+        for (const auto& m : i.modifiers) w.string(m.id.contains(':') ? m.id : "minecraft:" + m.id).f64(m.amount).u8(static_cast<std::uint8_t>(m.operation));
     }
     return packet(id_->update_attributes, w);
 }

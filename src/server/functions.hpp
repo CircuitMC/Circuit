@@ -46,6 +46,7 @@ struct StructureAnswer {
     std::string label;
     contracts::BlockPos coordinates;
     std::int32_t distance{};
+    bool place{}; // a point of interest, no structure
 };
 
 // A direct data get resolves its target and value before assigning the

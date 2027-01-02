@@ -970,6 +970,7 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory,
     const bool merged = v2 && f.changes == ChangeMode::ordered;
     using ChunkKey2 = std::pair<std::int32_t, std::int32_t>;
     std::map<ChunkKey2, std::string> expected_chunk_status, observed_chunk_status;
+    std::map<ChunkKey2, Tick> late; // columns the recording still loads, by the tick of the rules' change
     if (f.observe_chunks) {
         // Setup itself is outside the recording. Seed both sides from
         // its tickets so the first unload cannot look like a no-op.
@@ -1046,8 +1047,52 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory,
                     lines[{c.x, c.z}] = c.line;
                 }
             for (const auto& c : observed_chunks) observed_events.push_back({{c.x, c.z}, c.status});
-            const auto expected_chunks = changed(expected_chunk_status, expected_events);
-            const auto observed_chunk_changes = changed(observed_chunk_status, observed_events);
+            auto before = expected_chunk_status;
+            auto expected_chunks = changed(expected_chunk_status, expected_events);
+            auto observed_chunk_changes = changed(observed_chunk_status, observed_events);
+            if (options.late_loading) {
+                const auto status_in = [](const std::map<ChunkKey2, std::string>& map, ChunkKey2 chunk) -> std::string_view {
+                    const auto it = map.find(chunk);
+                    return it == map.end() ? std::string_view("unloaded") : std::string_view(it->second);
+                };
+                const auto rank = [](std::string_view status) {
+                    return status == "entity_ticking" ? 3 : status == "block_ticking" ? 2 : status == "border" ? 1 : 0;
+                };
+                // A column ticks once the two rings around it are ready.
+                const auto waits = [&](ChunkKey2 chunk) {
+                    for (std::int32_t dx = -2; dx <= 2; ++dx)
+                        for (std::int32_t dz = -2; dz <= 2; ++dz) {
+                            const ChunkKey2 near{chunk.first + dx, chunk.second + dz};
+                            if (status_in(before, near) == "unloaded" && status_in(observed_chunk_status, near) != "unloaded") return true;
+                        }
+                    return false;
+                };
+                std::set<ChunkKey2> touched;
+                for (const auto& [chunk, status] : expected_chunks) touched.insert(chunk);
+                for (const auto& [chunk, status] : observed_chunk_changes) touched.insert(chunk);
+                for (const auto& [chunk, since] : late) touched.insert(chunk);
+                for (const auto& chunk : touched) {
+                    const auto recorded = status_in(expected_chunk_status, chunk), ours = status_in(observed_chunk_status, chunk);
+                    const bool was_late = late.contains(chunk);
+                    if (recorded == ours) {
+                        if (was_late && expected_chunks.contains(chunk) != observed_chunk_changes.contains(chunk)) {
+                            // It has caught up, or its ticket left before it was ready.
+                            events += expected_chunks.erase(chunk);
+                            observed_chunk_changes.erase(chunk);
+                        }
+                        late.erase(chunk);
+                    } else if (rank(recorded) < rank(ours) && (was_late || waits(chunk))) {
+                        const auto since = late.try_emplace(chunk, t).first->second;
+                        if (t - since >= options.late_loading)
+                            return report(Outcome::failed, std::format("tick {} chunk ({}, {}): expected {} since tick {}, observed {}", t,
+                                                                       chunk.first, chunk.second, recorded, since, ours));
+                        expected_chunks.erase(chunk);
+                        observed_chunk_changes.erase(chunk);
+                    }
+                }
+                if (t == f.ticks && !late.empty())
+                    return report(Outcome::failed, std::format("tick {}: {} columns never loaded in the recording", t, late.size()));
+            }
             for (const auto& [chunk, status] : expected_chunks) {
                 const auto it = observed_chunk_changes.find(chunk);
                 if (it == observed_chunk_changes.end() || it->second != status)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "boat.hpp"
+#include "growth.hpp"
 #include "piston_motion.hpp"
 #include "projectile_contact.hpp"
 #include "sensor.hpp"
@@ -14,6 +15,8 @@
 
 namespace circuit::gameplay::detail {
 namespace {
+bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
+
 constexpr std::size_t push_limit = 12;
 constexpr std::uint8_t move_ticks = 2;
 
@@ -88,6 +91,10 @@ private:
         return is_movable(s) && !(pulling_ && push_only(s)) && border_.contains(p);
     }
 
+    // Slime and honey do not drag a block that pistons only push (glazed
+    // terracotta; random machines).
+    bool slides(BlockState s) const { return live(ctx_) && push_only(s); }
+
     bool line(BlockPos origin) {
         auto state = ctx_.block(origin);
         if (state.is_air() || !movable(state, origin) || origin == piston_ || contains(origin)) return true;
@@ -97,7 +104,7 @@ private:
         while (sticky(state)) {
             const auto behind = origin.relative(contracts::opposite(movement_), static_cast<std::int32_t>(count));
             const auto bs = ctx_.block(behind);
-            if (bs.is_air() || !stick(state, bs) || !movable(bs, behind) || behind == piston_) break;
+            if (bs.is_air() || !stick(state, bs) || !movable(bs, behind) || slides(bs) || behind == piston_) break;
             if (++count + moved.size() > push_limit) return false;
             state = bs;
         }
@@ -111,7 +118,8 @@ private:
                 destroyed.push_back(ahead);
                 return true;
             }
-            if (!movable(as, ahead) || ahead == piston_) return false;
+            // What a pull moves pushes such a block too, if it does not hold it (left_cells).
+            if (!(live(ctx_) ? is_movable(as) && border_.contains(ahead) : movable(as, ahead)) || ahead == piston_) return false;
             if (contains(ahead)) return true;
             if (moved.size() + 1 > push_limit) return false;
             moved.push_back(ahead);
@@ -123,7 +131,7 @@ private:
             if (d == movement_ || d == contracts::opposite(movement_)) continue;
             const auto n = p.relative(d);
             const auto ns = ctx_.block(n);
-            if (ns.is_air() || !stick(ctx_.block(p), ns) || !movable(ns, n) || n == piston_) continue;
+            if (ns.is_air() || !stick(ctx_.block(p), ns) || !movable(ns, n) || slides(ns) || n == piston_) continue;
             if (!line(n)) return false;
         }
         return true;
@@ -136,6 +144,31 @@ private:
     contracts::BorderEdges border_ = ctx_.border();
 };
 
+// Whether a block a piston set down can stay where it arrived: a head needs
+// its base, a coral fan and a rail their support (both official servers;
+// moved_arrivals).
+bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
+    switch (s.type()) {
+    case BlockType::piston_head: return head_has_base(ctx, pos, s);
+    case BlockType::coral_fan: case BlockType::coral_wall_fan: {
+        const auto side = s.is(BlockType::coral_fan) ? Direction::down : contracts::opposite(s.facing());
+        return face_sturdy(ctx, as_settled(ctx, pos.relative(side)), contracts::opposite(side));
+    }
+    case BlockType::rail: {
+        const auto below = as_settled(ctx, pos.relative(Direction::down));
+        return live(ctx) ? supports_diode(ctx, below) : supports_dust(ctx, below);
+    }
+    case BlockType::other:
+        if (live(ctx) && (growth::dead_coral_plant(s) || (growth::living_coral(s) && growth::name_of(s).ends_with("_coral"))))
+            return face_sturdy(ctx, as_settled(ctx, pos.relative(Direction::down)), Direction::up);
+        // Sugar cane and cacti stay until their tick (updates.cpp).
+        return !needs_support(s) || checks_later(s)
+            || supported(s, [&](BlockPos o) { return as_settled(ctx, {pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
+                         [&] { return ctx.light(pos); });
+    default: return true;
+    }
+}
+
 // Writes of one piston action, in the target version's order. Every write
 // but a destruction sends shape updates at once (observed in target-version
 // traces); neighbor updates for the changed positions follow when a part of
@@ -144,16 +177,18 @@ class Edit {
 public:
     explicit Edit(RuleContext& ctx) : ctx_(ctx) {}
     // Every write is recorded as it happens, including intermediate states.
-    void write(BlockPos p, BlockState s, bool shapes = true) {
+    // A cell that is not `told` sends no neighbor updates of its own.
+    void write(BlockPos p, BlockState s, bool shapes = true, bool told = true) {
         const auto before = ctx_.block(p);
         if (before == s) return;
         ctx_.write_block(p, s);
         ctx_.record(TraceKind::block_changed, p, before.raw(), s.raw());
-        if (touched_.insert(p).second) {
+        if (told && touched_.insert(p).second) {
             changed_.push_back(p);
             // Updates come from the block that was there (the moved block
             // at its old position, the destroyed block, the base).
             causes_[p] = before;
+            if (live(ctx_) && before.is(BlockType::observer) && before.flag()) observers_[p] = before;
         }
         if (shapes) notify_shapes(ctx_, p);
     }
@@ -184,22 +219,38 @@ public:
         // A registry block's saved block entity goes with it.
         if (has_block_entity(s.type()) || (s.is(BlockType::other) && ctx_.peek_block_entity(p))) ctx_.remove_block_entity(p);
         write(p, blocks::air(), false);
+        // On 1.21.4 it takes its signal along before anything moves, on 1.21.8
+        // once the moving blocks stand (random_cells_b).
+        if (live(ctx_)) {
+            if (signal_first()) on_removed(ctx_, p, s);
+            destroyed_.emplace_back(p, s);
+        }
         if (!vibration::dampens(s)) vibration::block(ctx_, vibration::Event::block_destroy, p); // sensor_machines
     }
     // Places a moving piston that turns into `carried` after the move.
-    void moving(BlockPos p, BlockState carried, Motion motion, bool sticky_type) {
+    void moving(BlockPos p, BlockState carried, Motion motion, bool sticky_type, bool told = true) {
         if (has_block_entity(ctx_.block(p).type())) ctx_.remove_block_entity(p);
-        write(p, blocks::moving_piston(motion.facing, sticky_type));
+        // What stands on a base that retracts asks for its motion at once (bearing).
+        const auto state = blocks::moving_piston(motion.facing, sticky_type);
+        const bool shapes = live(ctx_) && ctx_.block(p) != state;
+        write(p, state, !live(ctx_), told);
         ctx_.create_block_entity(p, BlockType::moving_piston);
         auto* be = ctx_.block_entity(p);
         be->moving = carried.raw();
         be->motion = motion.pack();
         be->progress = 0;
+        if (shapes) notify_shapes(ctx_, p);
     }
     // Ends a move at once: the carried block appears in place.
     void finish_moving(BlockPos p, BlockState carried) {
         ctx_.remove_block_entity(p);
-        write(p, settled(ctx_, p, dried(carried)));
+        const auto arrived = settled(ctx_, p, dried(carried));
+        // One that cannot stay there is gone without a drop; a rail is set down (unfit_arrivals).
+        if (live(ctx_) && !arrived.is_air() && !arrived.is(BlockType::rail) && !stays(ctx_, p, arrived)) {
+            write(p, blocks::air());
+            return;
+        }
+        write(p, arrived);
         placed_.push_back(p);
     }
     // Moves a resolved structure one block along `dir`: destroyed blocks first,
@@ -213,7 +264,10 @@ public:
         std::set<BlockPos> occupied;
         for (std::size_t i = structure.moved.size(); i-- > 0;) {
             const auto destination = structure.moved[i].relative(dir);
-            moving(destination, states[i], motion, false);
+            // The free cell a structure moves into is told of it only when the
+            // structure arrives (random machines).
+            moving(destination, states[i], motion, false,
+                   !live(ctx_) || std::ranges::contains(structure.moved, destination));
             occupied.insert(destination);
         }
         if (head) {
@@ -224,21 +278,49 @@ public:
         std::vector<BlockPos> vacated;
         for (auto p : structure.moved)
             if (!occupied.contains(p)) vacated.push_back(p);
-        for (auto p : hash_order(vacated, structure.moved.size())) write(p, blocks::air());
+        const auto left = hash_order(vacated, structure.moved.size());
+        for (auto p : left) {
+            write(p, blocks::air(), !live(ctx_));
+            // A shining observer tells the block behind it as it leaves (random_cells_b).
+            if (const auto shone = observers_.find(p); shone != observers_.end()) {
+                update_front(ctx_, p, contracts::opposite(shone->second.facing()), shone->second);
+                observers_.erase(shone);
+            }
+        }
+        // The cells left behind are all empty when the first is heard (left_cells).
+        if (live(ctx_))
+            for (auto p : left) notify_shapes(ctx_, p);
     }
     void finish() {
         for (auto p : placed_) on_placed(ctx_, p, ctx_.block(p), blocks::moving_piston(Direction::down, false));
-        for (auto p : changed_) notify_neighbors(ctx_, p, std::nullopt, causes_.at(p));
+        // Dust that climbed to a destroyed wire lets go before any neighbor
+        // update (random_cells_b).
+        for (const auto& [p, s] : destroyed_) {
+            if (!signal_first()) on_removed(ctx_, p, s);
+            indirect_shapes(ctx_, p, s);
+        }
+        destroyed_.clear();
+        for (auto p : changed_) {
+            // A shining observer that leaves tells the block behind it (random machines).
+            if (const auto shone = observers_.find(p); shone != observers_.end())
+                update_front(ctx_, p, contracts::opposite(shone->second.facing()), shone->second);
+            notify_neighbors(ctx_, p, std::nullopt, causes_.at(p));
+        }
         placed_.clear();
         changed_.clear();
+        observers_.clear();
     }
 
 private:
+    [[nodiscard]] bool signal_first() const { return ctx_.bundle().protocol == 769; }
+
     RuleContext& ctx_;
     std::set<BlockPos> touched_;
     std::vector<BlockPos> changed_;
     std::map<BlockPos, BlockState> causes_;
+    std::map<BlockPos, BlockState> observers_;
     std::vector<BlockPos> placed_;
+    std::vector<std::pair<BlockPos, BlockState>> destroyed_;
 };
 
 bool extend(RuleContext& ctx, BlockPos pos, BlockState s) {
@@ -254,6 +336,14 @@ bool extend(RuleContext& ctx, BlockPos pos, BlockState s) {
     // The structure's neighbor updates come before the base extends (a note
     // block beside the head plays first: block_event_order).
     edit.finish();
+    if (live(ctx)) {
+        // The base tells its neighbors before their shapes: dust on it breaks
+        // before the dust beside it lets go (random machines).
+        edit.write(pos, s.with_flag(true), false);
+        edit.finish();
+        notify_shapes(ctx, pos);
+        return true;
+    }
     edit.write(pos, s.with_flag(true));
     edit.finish();
     return true;
@@ -287,8 +377,12 @@ void retract(RuleContext& ctx, BlockPos pos, BlockState s, BlockState base, bool
         }
     edit.moving(pos, base, {facing, false, true}, sticky_piston);
     const auto head = ctx.block(head_pos);
-    if (head.is(BlockType::piston_head) && (any_front || head.facing() == facing)) edit.write(head_pos, blocks::air());
-    else if (any_front && !sticky_piston) edit.vacate(head_pos);
+    // Beside a block that is pulled the head goes unheard: its cell fills again (left_cells).
+    bool unheard = false;
+    if (head.is(BlockType::piston_head) && (any_front || head.facing() == facing)) {
+        unheard = live(ctx) && sticky_piston && !pushed_block(ctx, target, facing);
+        edit.write(head_pos, blocks::air(), !unheard);
+    } else if (any_front && !sticky_piston) edit.vacate(head_pos);
     if (!sticky_piston) {
         edit.finish();
         return;
@@ -298,12 +392,15 @@ void retract(RuleContext& ctx, BlockPos pos, BlockState s, BlockState base, bool
         edit.finish_moving(target, *carried);
     } else if (any_front || ctx.block(head_pos).is_air()) {
         const auto ts = ctx.block(target);
+        bool pulled = false;
         // A block the piston can pull stays behind a front that blocks it,
         // and the front stays too. Otherwise the front goes.
         if (!ts.is_air() && is_movable(ts) && !push_only(ts)) {
             Resolver structure(ctx, pos, contracts::opposite(facing), true);
-            if (structure.resolve(target)) edit.move(structure, contracts::opposite(facing), {facing, false, false}, std::nullopt, false);
+            pulled = structure.resolve(target);
+            if (pulled) edit.move(structure, contracts::opposite(facing), {facing, false, false}, std::nullopt, false);
         } else if (any_front) edit.vacate(head_pos);
+        if (unheard && !pulled) notify_shapes(ctx, head_pos);
     }
     edit.finish();
 }
@@ -385,8 +482,6 @@ std::optional<Move> move_of(RuleContext& ctx, BlockPos pos) {
     return Move{carried, m.extending ? m.facing : contracts::opposite(m.facing), m.extending || !m.source,
                 std::min(1.0, static_cast<double>(be->progress) * step)};
 }
-
-bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
 
 // The arm of a retracting base: its head comes back into the base's cell
 // from the next one (arms_draw_back, push_head, carry_honey).
@@ -626,27 +721,16 @@ BlockState as_settled(RuleContext& ctx, BlockPos p) {
     return BlockState::decode(be->moving).value_or(s);
 }
 
-namespace {
-// Whether a block a piston set down can stay where it arrived: a head needs
-// its base, a coral fan and a rail their support (both official servers;
-// moved_arrivals).
-bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
-    switch (s.type()) {
-    case BlockType::piston_head: return head_has_base(ctx, pos, s);
-    case BlockType::coral_fan: case BlockType::coral_wall_fan: {
-        const auto side = s.is(BlockType::coral_fan) ? Direction::down : contracts::opposite(s.facing());
-        return face_sturdy(ctx, as_settled(ctx, pos.relative(side)), contracts::opposite(side));
-    }
-    case BlockType::rail: return supports_dust(ctx, as_settled(ctx, pos.relative(Direction::down)));
-    case BlockType::other:
-        // Sugar cane and cacti stay until their tick (updates.cpp).
-        return !needs_support(s) || checks_later(s)
-            || supported(s, [&](BlockPos o) { return as_settled(ctx, {pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
-                         [&] { return ctx.light(pos); });
-    default: return true;
-    }
+BlockState bearing(RuleContext& ctx, BlockPos p) {
+    if (!live(ctx)) return ctx.block(p);
+    const auto s = as_settled(ctx, p);
+    if (!s.is(BlockType::moving_piston)) return s;
+    const auto* be = ctx.peek_block_entity(p);
+    if (!be) return s;
+    const auto motion = Motion::unpack(be->motion);
+    const auto base = BlockState::decode(be->moving).value_or(s);
+    return motion.source && !motion.extending && is_piston(base.type()) ? base.with_flag(true) : s;
 }
-} // namespace
 
 void tick_moving_piston(RuleContext& ctx, BlockPos pos) {
     auto* be = ctx.block_entity(pos);
@@ -670,6 +754,9 @@ void tick_moving_piston(RuleContext& ctx, BlockPos pos) {
         return;
     }
     set_block(ctx, pos, arrived); // Removes the moving piston's block entity.
+    // The block itself is updated last: a gate that arrives beside power
+    // opens at once (piston_arrivals).
+    if (live(ctx)) notify_single(ctx, pos, pos);
 }
 
 } // namespace circuit::gameplay::detail

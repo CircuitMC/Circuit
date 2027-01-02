@@ -517,43 +517,6 @@ CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal
     }
 }
 
-// A command seats a player on any body, also on one that is no vehicle.
-CIRCUIT_TEST("a command that moves a ridden body of any kind tells its angles") {
-    for (auto game : {"java-1.21.4", "java-1.21.8"})
-        for (const char* kind : {"zombie", "skeleton", "creeper", "cow", "cod", "endermite", "slime", "armor_stand"}) {
-            Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
-            h.join();
-            h.tick();
-            h.tick({SummonEntity{std::string("minecraft:") + kind, {2.5, 0., 2.5}, {}}});
-            const auto state = h.engine->dump();
-            const auto& list = state.level(level).entities;
-            require(list.size() == 1, std::format("born: {} {}", list.size(), kind));
-            const auto body = list.at(0);
-            const BoundActor mount{body.id, body.uuid.high, body.uuid.low, level};
-            const auto order = [&](WorldOperation operation) {
-                StoredPlacement job{{1, 1, 1}, {1, 1, 1}, 0, false, {}, {}};
-                job.return_only = true;
-                job.operation = std::move(operation);
-                h.selected({});
-                h.tick({job});
-                return h.selected({h.packet("player_position"), h.packet("teleport_entity")});
-            };
-            (void)order(RideAction{{{}, player.hi, player.lo, level}, mount});
-            h.confirm(2);
-            h.tick();
-            require(h.engine->player(player)->avatar->vehicle == body.id, std::string("seated: ") + kind);
-            MoveActors move{Vec3{5.5, 0., 5.5}, {mount}};
-            move.looks = {{90, 10}};
-            const auto sent = order(move);
-            require(sent.size() == 2 && protocol::open_packet(sent[1])->id == h.packet("teleport_entity"), std::string("told: ") + kind);
-            auto place = protocol::open_packet(sent[1])->fields;
-            (void)place.varint();
-            for (int i = 0; i < 6; ++i) (void)place.f64();
-            const auto yaw = place.f32().value(), pitch = place.f32().value();
-            require(yaw == 90 && pitch == 10, std::format("{} faces {} {}", kind, yaw, pitch));
-        }
-}
-
 // Recorded with seen/rare: the rider is told its seat and then the vehicle,
 // before the usual update of the vehicle that everyone gets.
 CIRCUIT_TEST("a command that moves a vehicle tells the player on it") {

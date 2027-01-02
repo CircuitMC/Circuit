@@ -7,6 +7,7 @@
 #include "animal_resistance.hpp"
 #include "creature_targets.hpp"
 #include "player_internal.hpp"
+#include "sensor.hpp"
 #include "statistics.hpp"
 #include "wither_rose.hpp"
 #include "zombie_combat.hpp"
@@ -134,12 +135,9 @@ Plan guarded(RuleContext& ctx, const DamageAction& op, PlayerKey key, Harm cause
         auto& live = ctx.player(key);
         player::wear_guard(ctx, live, slot, amount);
         auto& body = live.avatar->living;
-        if (body.hurt_cooldown <= 10) {
-            body.hurt_cooldown = 20;
-            body.last_hurt = 0;
-        }
+        const bool noticed = living::block(body);
         ctx.record(TraceKind::player_hurt, block_of(live.avatar->position), key.hi, key.lo,
-                   static_cast<std::uint64_t>(cause) | hurt_event::blocked);
+                   static_cast<std::uint64_t>(cause) | hurt_event::blocked | (noticed ? 0 : hurt_event::unnoticed));
     };
     return plan;
 }
@@ -266,6 +264,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         else if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)
             detail::roses::wounded(ctx, id, *culprit); // the wound is certain, and can be the last
         animal::wound(ctx, id, wound, amount);
+        vibration::harmed(ctx, id, feet, {source.actor.id.high, source.actor.id.low});
         auto* live = ctx.entity(id);
         if (!live) return;
         if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)

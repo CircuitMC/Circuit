@@ -71,6 +71,7 @@ public:
         else if (root == "ride") ride();
         else if (root == "enchant") enchant();
         else if (root == "damage") damage();
+        else if (root == "attribute") attribute();
         else if (root == "clone") clone();
         else if (root == "fillbiome") fill_biome();
         else if (root == "spreadplayers") spread();
@@ -267,6 +268,39 @@ private:
         EnchantAction op;
         op.enchantment = resource("minecraft:enchantment");
         if (in.more()) op.level = in.integer(0).value_or(1);
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+
+    void attribute() {
+        using enum SetAttribute::Write;
+        actor(false);
+        in.need();
+        SetAttribute op;
+        if (auto id = in.identifier()) {
+            const auto key = attribute_key(*id);
+            if (!key || !attribute_exists(*key, bundle.protocol))
+                return in.fail("argument.resource.not_found", {std::move(*id), std::string("minecraft:attribute")});
+            op.attribute = *key;
+        }
+        in.need();
+        const bool base = in.literal({"base", "modifier"}) == 0;
+        in.need();
+        const auto verb = base ? in.literal({"set", "reset"}) : in.literal({"add", "remove"});
+        op.write = static_cast<SetAttribute::Write>(verb + (base ? 0 : 2));
+        if (op.write != base_reset) in.need();
+        if (!base && in.ok()) {
+            const auto at = in.cursor();
+            if (auto id = in.identifier()) op.modifier = std::move(*id);
+            if (op.modifier.size() > SavedAttributes::max_id) return in.fail("argument.id.invalid", {}, at);
+            if (op.write == modifier_add) in.need();
+        }
+        if (op.write == base_set || op.write == modifier_add) op.amount = in.real().value_or(0);
+        if (op.write == modifier_add) {
+            in.need();
+            op.operation = static_cast<AttributeOperation>(
+                in.literal({"add_value", "add_multiplied_base", "add_multiplied_total"}));
+        }
         in.finish();
         if (in.ok()) line.operation = std::move(op);
     }
@@ -576,6 +610,12 @@ private:
 } // namespace
 
 bool operation_command(std::string_view root) noexcept { return std::ranges::contains(roots, root, &Root::name); }
+
+bool attribute_write(std::span<const std::string_view> args) noexcept {
+    return args.size() > 4 && args[0] == "attribute" &&
+        ((args[3] == "base" && (args[4] == "set" || args[4] == "reset")) ||
+         (args[3] == "modifier" && (args[4] == "add" || args[4] == "remove")));
+}
 
 std::uint8_t operation_permission(std::string_view root) noexcept {
     const auto* found = std::ranges::find(roots, root, &Root::name);

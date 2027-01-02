@@ -29,14 +29,15 @@ std::vector<Entry> roster(RuleContext& ctx, const Raid& r) {
     };
     std::vector<Entry> result;
     const auto add = [&](EntityKind kind, int n) { result.insert(result.end(), n, {kind}); };
-    add(vindicator, axes[wave] + (mode == 1 && wave == 1 ? 0 : extra()));
+    add(vindicator, axes[wave] + extra());
     add(evoker, magic[wave]);
     add(pillager, bows[wave] + extra());
     add(witch, potions[wave] + (wave > 2 && wave != 4 && mode != 1 ? ctx.random_int(2) : 0));
     if (wave == 3) add(ravager, 1);
     if (wave == 5) {
         add(ravager, 1);
-        result.push_back({pillager, true});
+        // On Normal the ravagers of the bonus wave come without riders.
+        if (r.groups < r.waves) result.push_back({pillager, true});
     }
     if (wave == 7) {
         add(ravager, 1);
@@ -81,7 +82,6 @@ void weapons(RuleContext& ctx, const Raid& r, Entity& actor) {
     if (actor.kind == EntityKind::vindicator) list.emplace_back("minecraft:sharpness", r.groups > 5 ? 2 : 1);
     else {
         if (r.groups >= 4) list.emplace_back("minecraft:quick_charge", r.groups > 5 ? 2 : 1);
-        if (r.groups > 5) list.emplace_back("minecraft:multishot", 1);
     }
     if (!list.empty())
         if (auto components = data->enchanted(list))

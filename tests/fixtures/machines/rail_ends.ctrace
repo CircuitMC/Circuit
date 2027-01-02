@@ -1,0 +1,1463 @@
+circuit-trace 2
+title Rails beside moved and broken rails
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms redstone_torch
+area 0 0 0 47 15 63
+ticks 14
+changes ordered
+entities observed
+rng observed
+
+at 1 set 2 3 2 minecraft:stone
+change 1 commands 2 3 2 minecraft:air minecraft:stone
+at 1 set 2 4 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 2 minecraft:stone
+change 1 commands 3 3 2 minecraft:air minecraft:stone
+at 1 set 5 5 2 minecraft:glass
+change 1 commands 5 5 2 minecraft:air minecraft:glass
+at 1 set 2 3 20 minecraft:stone
+change 1 commands 2 3 20 minecraft:air minecraft:stone
+at 1 set 2 4 20 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 20 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 20 minecraft:stone
+change 1 commands 3 3 20 minecraft:air minecraft:stone
+at 1 set 3 4 20 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 3 4 20 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 5 5 20 minecraft:glass
+change 1 commands 5 5 20 minecraft:air minecraft:glass
+at 1 set 2 3 38 minecraft:stone
+change 1 commands 2 3 38 minecraft:air minecraft:stone
+at 1 set 2 4 38 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 38 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 38 minecraft:stone
+change 1 commands 3 3 38 minecraft:air minecraft:stone
+at 1 set 3 4 38 minecraft:stone
+change 1 commands 3 4 38 minecraft:air minecraft:stone
+at 1 set 5 5 38 minecraft:glass
+change 1 commands 5 5 38 minecraft:air minecraft:glass
+at 1 set 10 3 2 minecraft:stone
+change 1 commands 10 3 2 minecraft:air minecraft:stone
+at 1 set 10 4 2 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 2 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 2 minecraft:stone
+change 1 commands 11 3 2 minecraft:air minecraft:stone
+at 1 set 13 5 2 minecraft:glass
+change 1 commands 13 5 2 minecraft:air minecraft:glass
+at 1 set 45 5 2 minecraft:piston[extended=false,facing=east]
+change 1 commands 45 5 2 minecraft:air minecraft:piston[extended=false,facing=east]
+at 1 set 10 3 20 minecraft:stone
+change 1 commands 10 3 20 minecraft:air minecraft:stone
+at 1 set 10 4 20 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 20 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 20 minecraft:stone
+change 1 commands 11 3 20 minecraft:air minecraft:stone
+at 1 set 11 4 20 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 11 4 20 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 13 5 20 minecraft:glass
+change 1 commands 13 5 20 minecraft:air minecraft:glass
+at 1 set 10 3 38 minecraft:stone
+change 1 commands 10 3 38 minecraft:air minecraft:stone
+at 1 set 10 4 38 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 38 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 38 minecraft:stone
+change 1 commands 11 3 38 minecraft:air minecraft:stone
+at 1 set 11 4 38 minecraft:stone
+change 1 commands 11 4 38 minecraft:air minecraft:stone
+at 1 set 13 5 38 minecraft:glass
+change 1 commands 13 5 38 minecraft:air minecraft:glass
+at 1 set 18 3 2 minecraft:stone
+change 1 commands 18 3 2 minecraft:air minecraft:stone
+at 1 set 18 4 2 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 2 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 2 minecraft:stone
+change 1 commands 19 3 2 minecraft:air minecraft:stone
+at 1 set 21 5 2 minecraft:glass
+change 1 commands 21 5 2 minecraft:air minecraft:glass
+at 1 set 18 3 20 minecraft:stone
+change 1 commands 18 3 20 minecraft:air minecraft:stone
+at 1 set 18 4 20 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 20 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 20 minecraft:stone
+change 1 commands 19 3 20 minecraft:air minecraft:stone
+at 1 set 19 4 20 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 19 4 20 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 21 5 20 minecraft:glass
+change 1 commands 21 5 20 minecraft:air minecraft:glass
+at 1 set 18 3 38 minecraft:stone
+change 1 commands 18 3 38 minecraft:air minecraft:stone
+at 1 set 18 4 38 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 38 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 38 minecraft:stone
+change 1 commands 19 3 38 minecraft:air minecraft:stone
+at 1 set 19 4 38 minecraft:stone
+change 1 commands 19 4 38 minecraft:air minecraft:stone
+at 1 set 21 5 38 minecraft:glass
+change 1 commands 21 5 38 minecraft:air minecraft:glass
+at 1 set 26 3 2 minecraft:stone
+change 1 commands 26 3 2 minecraft:air minecraft:stone
+at 1 set 26 4 2 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 2 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 2 minecraft:stone
+change 1 commands 27 3 2 minecraft:air minecraft:stone
+at 1 set 29 5 2 minecraft:glass
+change 1 commands 29 5 2 minecraft:air minecraft:glass
+at 1 set 26 3 20 minecraft:stone
+change 1 commands 26 3 20 minecraft:air minecraft:stone
+at 1 set 26 4 20 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 20 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 20 minecraft:stone
+change 1 commands 27 3 20 minecraft:air minecraft:stone
+at 1 set 27 4 20 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 27 4 20 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 29 5 20 minecraft:glass
+change 1 commands 29 5 20 minecraft:air minecraft:glass
+at 1 set 26 3 38 minecraft:stone
+change 1 commands 26 3 38 minecraft:air minecraft:stone
+at 1 set 26 4 38 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 38 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 38 minecraft:stone
+change 1 commands 27 3 38 minecraft:air minecraft:stone
+at 1 set 27 4 38 minecraft:stone
+change 1 commands 27 4 38 minecraft:air minecraft:stone
+at 1 set 29 5 38 minecraft:glass
+change 1 commands 29 5 38 minecraft:air minecraft:glass
+at 1 set 2 3 6 minecraft:stone
+change 1 commands 2 3 6 minecraft:air minecraft:stone
+at 1 set 2 4 6 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 6 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 6 minecraft:stone
+change 1 commands 3 3 6 minecraft:air minecraft:stone
+at 1 set 5 5 6 minecraft:glass
+change 1 commands 5 5 6 minecraft:air minecraft:glass
+at 1 set 2 3 24 minecraft:stone
+change 1 commands 2 3 24 minecraft:air minecraft:stone
+at 1 set 2 4 24 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 24 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 24 minecraft:stone
+change 1 commands 3 3 24 minecraft:air minecraft:stone
+at 1 set 3 4 24 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 3 4 24 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 5 5 24 minecraft:glass
+change 1 commands 5 5 24 minecraft:air minecraft:glass
+at 1 set 2 3 42 minecraft:stone
+change 1 commands 2 3 42 minecraft:air minecraft:stone
+at 1 set 2 4 42 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 42 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 42 minecraft:stone
+change 1 commands 3 3 42 minecraft:air minecraft:stone
+at 1 set 3 4 42 minecraft:stone
+change 1 commands 3 4 42 minecraft:air minecraft:stone
+at 1 set 5 5 42 minecraft:glass
+change 1 commands 5 5 42 minecraft:air minecraft:glass
+at 1 set 10 3 6 minecraft:stone
+change 1 commands 10 3 6 minecraft:air minecraft:stone
+at 1 set 10 4 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 6 minecraft:stone
+change 1 commands 11 3 6 minecraft:air minecraft:stone
+at 1 set 13 5 6 minecraft:glass
+change 1 commands 13 5 6 minecraft:air minecraft:glass
+at 1 set 45 5 6 minecraft:piston[extended=false,facing=east]
+change 1 commands 45 5 6 minecraft:air minecraft:piston[extended=false,facing=east]
+at 1 set 10 3 24 minecraft:stone
+change 1 commands 10 3 24 minecraft:air minecraft:stone
+at 1 set 10 4 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 24 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 24 minecraft:stone
+change 1 commands 11 3 24 minecraft:air minecraft:stone
+at 1 set 11 4 24 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 11 4 24 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 13 5 24 minecraft:glass
+change 1 commands 13 5 24 minecraft:air minecraft:glass
+at 1 set 10 3 42 minecraft:stone
+change 1 commands 10 3 42 minecraft:air minecraft:stone
+at 1 set 10 4 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 42 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 42 minecraft:stone
+change 1 commands 11 3 42 minecraft:air minecraft:stone
+at 1 set 11 4 42 minecraft:stone
+change 1 commands 11 4 42 minecraft:air minecraft:stone
+at 1 set 13 5 42 minecraft:glass
+change 1 commands 13 5 42 minecraft:air minecraft:glass
+at 1 set 18 3 6 minecraft:stone
+change 1 commands 18 3 6 minecraft:air minecraft:stone
+at 1 set 18 4 6 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 6 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 6 minecraft:stone
+change 1 commands 19 3 6 minecraft:air minecraft:stone
+at 1 set 21 5 6 minecraft:glass
+change 1 commands 21 5 6 minecraft:air minecraft:glass
+at 1 set 18 3 24 minecraft:stone
+change 1 commands 18 3 24 minecraft:air minecraft:stone
+at 1 set 18 4 24 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 24 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 24 minecraft:stone
+change 1 commands 19 3 24 minecraft:air minecraft:stone
+at 1 set 19 4 24 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 19 4 24 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 21 5 24 minecraft:glass
+change 1 commands 21 5 24 minecraft:air minecraft:glass
+at 1 set 18 3 42 minecraft:stone
+change 1 commands 18 3 42 minecraft:air minecraft:stone
+at 1 set 18 4 42 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 42 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 42 minecraft:stone
+change 1 commands 19 3 42 minecraft:air minecraft:stone
+at 1 set 19 4 42 minecraft:stone
+change 1 commands 19 4 42 minecraft:air minecraft:stone
+at 1 set 21 5 42 minecraft:glass
+change 1 commands 21 5 42 minecraft:air minecraft:glass
+at 1 set 26 3 6 minecraft:stone
+change 1 commands 26 3 6 minecraft:air minecraft:stone
+at 1 set 26 4 6 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 6 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 6 minecraft:stone
+change 1 commands 27 3 6 minecraft:air minecraft:stone
+at 1 set 29 5 6 minecraft:glass
+change 1 commands 29 5 6 minecraft:air minecraft:glass
+at 1 set 26 3 24 minecraft:stone
+change 1 commands 26 3 24 minecraft:air minecraft:stone
+at 1 set 26 4 24 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 24 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 24 minecraft:stone
+change 1 commands 27 3 24 minecraft:air minecraft:stone
+at 1 set 27 4 24 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 27 4 24 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 29 5 24 minecraft:glass
+change 1 commands 29 5 24 minecraft:air minecraft:glass
+at 1 set 26 3 42 minecraft:stone
+change 1 commands 26 3 42 minecraft:air minecraft:stone
+at 1 set 26 4 42 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 42 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 42 minecraft:stone
+change 1 commands 27 3 42 minecraft:air minecraft:stone
+at 1 set 27 4 42 minecraft:stone
+change 1 commands 27 4 42 minecraft:air minecraft:stone
+at 1 set 29 5 42 minecraft:glass
+change 1 commands 29 5 42 minecraft:air minecraft:glass
+at 1 set 2 3 10 minecraft:stone
+change 1 commands 2 3 10 minecraft:air minecraft:stone
+at 1 set 2 4 10 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 10 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 10 minecraft:stone
+change 1 commands 3 3 10 minecraft:air minecraft:stone
+at 1 set 5 5 10 minecraft:glass
+change 1 commands 5 5 10 minecraft:air minecraft:glass
+at 1 set 2 3 28 minecraft:stone
+change 1 commands 2 3 28 minecraft:air minecraft:stone
+at 1 set 2 4 28 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 28 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 28 minecraft:stone
+change 1 commands 3 3 28 minecraft:air minecraft:stone
+at 1 set 3 4 28 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 3 4 28 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 5 5 28 minecraft:glass
+change 1 commands 5 5 28 minecraft:air minecraft:glass
+at 1 set 2 3 46 minecraft:stone
+change 1 commands 2 3 46 minecraft:air minecraft:stone
+at 1 set 2 4 46 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 46 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 46 minecraft:stone
+change 1 commands 3 3 46 minecraft:air minecraft:stone
+at 1 set 3 4 46 minecraft:stone
+change 1 commands 3 4 46 minecraft:air minecraft:stone
+at 1 set 5 5 46 minecraft:glass
+change 1 commands 5 5 46 minecraft:air minecraft:glass
+at 1 set 10 3 10 minecraft:stone
+change 1 commands 10 3 10 minecraft:air minecraft:stone
+at 1 set 10 4 10 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 10 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 10 minecraft:stone
+change 1 commands 11 3 10 minecraft:air minecraft:stone
+at 1 set 13 5 10 minecraft:glass
+change 1 commands 13 5 10 minecraft:air minecraft:glass
+at 1 set 45 5 10 minecraft:piston[extended=false,facing=east]
+change 1 commands 45 5 10 minecraft:air minecraft:piston[extended=false,facing=east]
+at 1 set 10 3 28 minecraft:stone
+change 1 commands 10 3 28 minecraft:air minecraft:stone
+at 1 set 10 4 28 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 28 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 28 minecraft:stone
+change 1 commands 11 3 28 minecraft:air minecraft:stone
+at 1 set 11 4 28 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 11 4 28 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 13 5 28 minecraft:glass
+change 1 commands 13 5 28 minecraft:air minecraft:glass
+at 1 set 10 3 46 minecraft:stone
+change 1 commands 10 3 46 minecraft:air minecraft:stone
+at 1 set 10 4 46 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 46 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 46 minecraft:stone
+change 1 commands 11 3 46 minecraft:air minecraft:stone
+at 1 set 11 4 46 minecraft:stone
+change 1 commands 11 4 46 minecraft:air minecraft:stone
+at 1 set 13 5 46 minecraft:glass
+change 1 commands 13 5 46 minecraft:air minecraft:glass
+at 1 set 18 3 10 minecraft:stone
+change 1 commands 18 3 10 minecraft:air minecraft:stone
+at 1 set 18 4 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 10 minecraft:stone
+change 1 commands 19 3 10 minecraft:air minecraft:stone
+at 1 set 21 5 10 minecraft:glass
+change 1 commands 21 5 10 minecraft:air minecraft:glass
+at 1 set 18 3 28 minecraft:stone
+change 1 commands 18 3 28 minecraft:air minecraft:stone
+at 1 set 18 4 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 28 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 28 minecraft:stone
+change 1 commands 19 3 28 minecraft:air minecraft:stone
+at 1 set 19 4 28 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 19 4 28 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 21 5 28 minecraft:glass
+change 1 commands 21 5 28 minecraft:air minecraft:glass
+at 1 set 18 3 46 minecraft:stone
+change 1 commands 18 3 46 minecraft:air minecraft:stone
+at 1 set 18 4 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 46 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 46 minecraft:stone
+change 1 commands 19 3 46 minecraft:air minecraft:stone
+at 1 set 19 4 46 minecraft:stone
+change 1 commands 19 4 46 minecraft:air minecraft:stone
+at 1 set 21 5 46 minecraft:glass
+change 1 commands 21 5 46 minecraft:air minecraft:glass
+at 1 set 26 3 10 minecraft:stone
+change 1 commands 26 3 10 minecraft:air minecraft:stone
+at 1 set 26 4 10 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 10 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 10 minecraft:stone
+change 1 commands 27 3 10 minecraft:air minecraft:stone
+at 1 set 29 5 10 minecraft:glass
+change 1 commands 29 5 10 minecraft:air minecraft:glass
+at 1 set 26 3 28 minecraft:stone
+change 1 commands 26 3 28 minecraft:air minecraft:stone
+at 1 set 26 4 28 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 28 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 28 minecraft:stone
+change 1 commands 27 3 28 minecraft:air minecraft:stone
+at 1 set 27 4 28 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 27 4 28 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 29 5 28 minecraft:glass
+change 1 commands 29 5 28 minecraft:air minecraft:glass
+at 1 set 26 3 46 minecraft:stone
+change 1 commands 26 3 46 minecraft:air minecraft:stone
+at 1 set 26 4 46 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 46 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 46 minecraft:stone
+change 1 commands 27 3 46 minecraft:air minecraft:stone
+at 1 set 27 4 46 minecraft:stone
+change 1 commands 27 4 46 minecraft:air minecraft:stone
+at 1 set 29 5 46 minecraft:glass
+change 1 commands 29 5 46 minecraft:air minecraft:glass
+at 1 set 2 3 14 minecraft:stone
+change 1 commands 2 3 14 minecraft:air minecraft:stone
+at 1 set 2 4 14 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 14 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 14 minecraft:stone
+change 1 commands 3 3 14 minecraft:air minecraft:stone
+at 1 set 5 5 14 minecraft:glass
+change 1 commands 5 5 14 minecraft:air minecraft:glass
+at 1 set 2 3 32 minecraft:stone
+change 1 commands 2 3 32 minecraft:air minecraft:stone
+at 1 set 2 4 32 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 32 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 32 minecraft:stone
+change 1 commands 3 3 32 minecraft:air minecraft:stone
+at 1 set 3 4 32 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 3 4 32 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 5 5 32 minecraft:glass
+change 1 commands 5 5 32 minecraft:air minecraft:glass
+at 1 set 2 3 50 minecraft:stone
+change 1 commands 2 3 50 minecraft:air minecraft:stone
+at 1 set 2 4 50 minecraft:rail[shape=north_south,waterlogged=false]
+change 1 commands 2 4 50 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 1 set 3 3 50 minecraft:stone
+change 1 commands 3 3 50 minecraft:air minecraft:stone
+at 1 set 3 4 50 minecraft:stone
+change 1 commands 3 4 50 minecraft:air minecraft:stone
+at 1 set 5 5 50 minecraft:glass
+change 1 commands 5 5 50 minecraft:air minecraft:glass
+at 1 set 10 3 14 minecraft:stone
+change 1 commands 10 3 14 minecraft:air minecraft:stone
+at 1 set 10 4 14 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 14 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 14 minecraft:stone
+change 1 commands 11 3 14 minecraft:air minecraft:stone
+at 1 set 13 5 14 minecraft:glass
+change 1 commands 13 5 14 minecraft:air minecraft:glass
+at 1 set 45 5 14 minecraft:piston[extended=false,facing=east]
+change 1 commands 45 5 14 minecraft:air minecraft:piston[extended=false,facing=east]
+at 1 set 10 3 32 minecraft:stone
+change 1 commands 10 3 32 minecraft:air minecraft:stone
+at 1 set 10 4 32 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 32 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 32 minecraft:stone
+change 1 commands 11 3 32 minecraft:air minecraft:stone
+at 1 set 11 4 32 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 11 4 32 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 13 5 32 minecraft:glass
+change 1 commands 13 5 32 minecraft:air minecraft:glass
+at 1 set 10 3 50 minecraft:stone
+change 1 commands 10 3 50 minecraft:air minecraft:stone
+at 1 set 10 4 50 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 10 4 50 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 11 3 50 minecraft:stone
+change 1 commands 11 3 50 minecraft:air minecraft:stone
+at 1 set 11 4 50 minecraft:stone
+change 1 commands 11 4 50 minecraft:air minecraft:stone
+at 1 set 13 5 50 minecraft:glass
+change 1 commands 13 5 50 minecraft:air minecraft:glass
+at 1 set 18 3 14 minecraft:stone
+change 1 commands 18 3 14 minecraft:air minecraft:stone
+at 1 set 18 4 14 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 14 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 14 minecraft:stone
+change 1 commands 19 3 14 minecraft:air minecraft:stone
+at 1 set 21 5 14 minecraft:glass
+change 1 commands 21 5 14 minecraft:air minecraft:glass
+at 1 set 18 3 32 minecraft:stone
+change 1 commands 18 3 32 minecraft:air minecraft:stone
+at 1 set 18 4 32 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 32 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 32 minecraft:stone
+change 1 commands 19 3 32 minecraft:air minecraft:stone
+at 1 set 19 4 32 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 19 4 32 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 21 5 32 minecraft:glass
+change 1 commands 21 5 32 minecraft:air minecraft:glass
+at 1 set 18 3 50 minecraft:stone
+change 1 commands 18 3 50 minecraft:air minecraft:stone
+at 1 set 18 4 50 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 18 4 50 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 19 3 50 minecraft:stone
+change 1 commands 19 3 50 minecraft:air minecraft:stone
+at 1 set 19 4 50 minecraft:stone
+change 1 commands 19 4 50 minecraft:air minecraft:stone
+at 1 set 21 5 50 minecraft:glass
+change 1 commands 21 5 50 minecraft:air minecraft:glass
+at 1 set 26 3 14 minecraft:stone
+change 1 commands 26 3 14 minecraft:air minecraft:stone
+at 1 set 26 4 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 14 minecraft:stone
+change 1 commands 27 3 14 minecraft:air minecraft:stone
+at 1 set 29 5 14 minecraft:glass
+change 1 commands 29 5 14 minecraft:air minecraft:glass
+at 1 set 26 3 32 minecraft:stone
+change 1 commands 26 3 32 minecraft:air minecraft:stone
+at 1 set 26 4 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 32 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 32 minecraft:stone
+change 1 commands 27 3 32 minecraft:air minecraft:stone
+at 1 set 27 4 32 minecraft:ladder[facing=south,waterlogged=false]
+change 1 commands 27 4 32 minecraft:air minecraft:ladder[facing=south,waterlogged=false]
+at 1 set 29 5 32 minecraft:glass
+change 1 commands 29 5 32 minecraft:air minecraft:glass
+at 1 set 26 3 50 minecraft:stone
+change 1 commands 26 3 50 minecraft:air minecraft:stone
+at 1 set 26 4 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 1 commands 26 4 50 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+at 1 set 27 3 50 minecraft:stone
+change 1 commands 27 3 50 minecraft:air minecraft:stone
+at 1 set 27 4 50 minecraft:stone
+change 1 commands 27 4 50 minecraft:air minecraft:stone
+at 1 set 29 5 50 minecraft:glass
+change 1 commands 29 5 50 minecraft:air minecraft:glass
+
+at 3 set 3 5 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 3 5 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 3 5 2 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 2 4 2 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=ascending_east,waterlogged=false]
+at 3 set 3 5 20 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 3 5 20 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 3 5 20 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 2 4 20 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=ascending_east,waterlogged=false]
+at 3 set 3 5 38 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 3 5 38 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 3 5 38 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 2 4 38 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=ascending_east,waterlogged=false]
+at 3 set 11 5 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 11 5 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 11 5 2 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 10 4 2 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]
+entity-added 3 commands e1 minecraft:item 10.615483893688328 4.245268207835743 2.568708712675054 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:powered_rail count=1
+change 3 commands 10 4 2 minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false] minecraft:air
+entity-added 3 commands e2 minecraft:item 11.416609199738325 5.31759459237036 2.7424207700999044 0.07583650357449603 0.2 0.08824983589642288 item=minecraft:rail count=1
+change 3 commands 11 5 2 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 3 set 11 5 20 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 11 5 20 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 11 5 20 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 10 4 20 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]
+entity-added 3 commands e3 minecraft:item 10.387476983017743 4.189448575436888 20.32330082882326 -0.09535237550322212 0.2 0.009347951439693108 item=minecraft:powered_rail count=1
+change 3 commands 10 4 20 minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false] minecraft:air
+entity-added 3 commands e4 minecraft:item 11.732243430338425 5.1772453431254855 20.56257318173278 -0.017840760901787656 0.2 0.05526245825498652 item=minecraft:rail count=1
+change 3 commands 11 5 20 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 3 set 11 5 38 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 11 5 38 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 11 5 38 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 10 4 38 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 19 5 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 19 5 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 19 5 2 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 18 4 2 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false]
+entity-added 3 commands e5 minecraft:item 18.74536139285739 4.368616423515071 2.6231207026611654 0.04663041403899876 0.2 0.06345941428186488 item=minecraft:activator_rail count=1
+change 3 commands 18 4 2 minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false] minecraft:air
+entity-added 3 commands e6 minecraft:item 19.669445175023508 5.388349717302433 2.699667505805747 -0.07321203188262156 0.2 -0.08338752035501702 item=minecraft:rail count=1
+change 3 commands 19 5 2 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 3 set 19 5 20 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 19 5 20 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 19 5 20 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 18 4 20 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false]
+entity-added 3 commands e7 minecraft:item 18.73928717007392 4.486178559594425 20.60751550692524 -0.07135592293988065 0.2 -0.007408436315515424 item=minecraft:activator_rail count=1
+change 3 commands 18 4 20 minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false] minecraft:air
+entity-added 3 commands e8 minecraft:item 19.25224280109144 5.160749157439947 20.424210114895832 -0.032246069292849275 0.2 0.0718713102709296 item=minecraft:rail count=1
+change 3 commands 19 5 20 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 3 set 19 5 38 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 19 5 38 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 19 5 38 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 18 4 38 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 27 5 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 27 5 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 27 5 2 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 26 4 2 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false]
+entity-added 3 commands e9 minecraft:item 26.735773494425857 4.5578729401070195 2.556290552354934 -0.06420240309423655 0.2 -0.05648591755806281 item=minecraft:detector_rail count=1
+change 3 commands 26 4 2 minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false] minecraft:air
+entity-added 3 commands e10 minecraft:item 27.677243583521147 5.129836748650487 2.596146503476467 0.05426259323413593 0.2 0.04253748562913787 item=minecraft:rail count=1
+change 3 commands 27 5 2 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 3 set 27 5 20 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 27 5 20 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 27 5 20 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 26 4 20 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false]
+entity-added 3 commands e11 minecraft:item 26.35561768746495 4.51654624488359 20.722666619479813 -0.09715272897926641 0.2 -0.021159289444533783 item=minecraft:detector_rail count=1
+change 3 commands 26 4 20 minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false] minecraft:air
+entity-added 3 commands e12 minecraft:item 27.676895387654035 5.518021225407276 20.746735977502908 0.07662088119629581 0.2 -0.06594169395045921 item=minecraft:rail count=1
+change 3 commands 27 5 20 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 3 set 27 5 38 minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 27 5 38 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+change 3 commands 27 5 38 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+change 3 commands 26 4 38 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 3 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e13 minecraft:item 3.7310344591037694 5.487147516789435 6.5886770806249375 0.06087908344492715 0.2 -0.011714645264841644 item=minecraft:powered_rail count=1
+change 3 commands 3 5 6 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 2 4 6 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+at 3 set 3 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 24 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e14 minecraft:item 3.481043995142997 5.55141373329973 24.500917425102866 0.0983885960820434 0.2 0.09385398198808323 item=minecraft:powered_rail count=1
+change 3 commands 3 5 24 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 2 4 24 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+at 3 set 3 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 42 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 2 4 42 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=ascending_east,waterlogged=false]
+at 3 set 11 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e15 minecraft:item 11.426553036089558 5.148632934598065 6.2858118117089 -0.09417849745567285 0.2 -0.0032659619789799643 item=minecraft:powered_rail count=1
+change 3 commands 11 5 6 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 10 4 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 11 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 24 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e16 minecraft:item 11.735975060476873 5.619558575375703 24.633721051507745 2.7947020244598053E-4 0.2 -0.048894937820711304 item=minecraft:powered_rail count=1
+change 3 commands 11 5 24 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 10 4 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 11 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 42 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 10 4 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 19 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e17 minecraft:item 19.404579093624093 5.549140250136171 6.276042269086991 -0.09796490909275415 0.2 -0.02922940605825762 item=minecraft:powered_rail count=1
+change 3 commands 19 5 6 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 18 4 6 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 19 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 24 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e18 minecraft:item 19.293368927582865 5.550155757632153 24.25183845117785 -0.038421366473105456 0.2 0.006321711249759526 item=minecraft:powered_rail count=1
+change 3 commands 19 5 24 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 18 4 24 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 19 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 42 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 18 4 42 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 27 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e19 minecraft:item 27.709407100919286 5.263605013034356 6.687131105141598 0.021976302702552714 0.2 0.08172784193934718 item=minecraft:powered_rail count=1
+change 3 commands 27 5 6 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 26 4 6 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 27 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 24 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 24 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e20 minecraft:item 27.272245310078397 5.448361950519445 24.49840188181133 0.001340319190570538 0.2 0.004137763978589892 item=minecraft:powered_rail count=1
+change 3 commands 27 5 24 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 26 4 24 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 27 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 42 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 42 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 26 4 42 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 3 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e21 minecraft:item 3.433180372256998 5.3638184558784605 10.601984852671317 -0.03544644035135573 0.2 -0.09766903234469045 item=minecraft:activator_rail count=1
+change 3 commands 3 5 10 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 2 4 10 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+at 3 set 3 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 28 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e22 minecraft:item 3.600519469091202 5.497676430195775 28.55364412428131 -0.052983654827166785 0.2 -0.02219136328927429 item=minecraft:activator_rail count=1
+change 3 commands 3 5 28 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 2 4 28 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+at 3 set 3 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 46 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 2 4 46 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=ascending_east,waterlogged=false]
+at 3 set 11 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e23 minecraft:item 11.705734180921493 5.208694544292204 10.251956765308611 -0.04702083450950567 0.2 0.07856339143123703 item=minecraft:activator_rail count=1
+change 3 commands 11 5 10 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 10 4 10 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 11 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 28 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e24 minecraft:item 11.398784132455392 5.339452239664869 28.59377581909193 -0.018300713059794818 0.2 -0.029389500111356062 item=minecraft:activator_rail count=1
+change 3 commands 11 5 28 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 10 4 28 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 11 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 46 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 10 4 46 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 19 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e25 minecraft:item 19.58587928374977 5.495208590084691 10.697217612253171 0.015991556653733446 0.2 0.0021510959896519494 item=minecraft:activator_rail count=1
+change 3 commands 19 5 10 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 18 4 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 19 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 28 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e26 minecraft:item 19.405984868466895 5.39511470208571 28.736553825587478 0.02272752050545175 0.2 -0.0945661876262227 item=minecraft:activator_rail count=1
+change 3 commands 19 5 28 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 18 4 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 19 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 46 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 18 4 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 27 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e27 minecraft:item 27.59450875727067 5.440144637978102 10.658918753042526 0.048223669286894866 0.2 0.026286016146375796 item=minecraft:activator_rail count=1
+change 3 commands 27 5 10 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 26 4 10 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 27 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 28 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 28 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e28 minecraft:item 27.407446174254478 5.500175818972473 28.34510986812931 -0.0754997344990497 0.2 0.04265779920707863 item=minecraft:activator_rail count=1
+change 3 commands 27 5 28 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 26 4 28 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 27 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 46 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 46 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 26 4 46 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 3 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e29 minecraft:item 3.7165215660532693 5.280554388381698 14.514766387806244 -0.06420441109635838 0.2 -0.07722359507246734 item=minecraft:detector_rail count=1
+change 3 commands 3 5 14 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 2 4 14 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+at 3 set 3 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 32 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e30 minecraft:item 3.5919706657340305 5.314625015992009 32.54621452131213 0.08812185304342399 0.2 0.006829106937905366 item=minecraft:detector_rail count=1
+change 3 commands 3 5 32 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 2 4 32 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=east_west,waterlogged=false]
+at 3 set 3 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 50 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 3 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 2 4 50 minecraft:rail[shape=north_south,waterlogged=false] minecraft:rail[shape=ascending_east,waterlogged=false]
+at 3 set 11 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e31 minecraft:item 11.35709734723642 5.291864838592292 14.37526808824432 0.04710807299622574 0.2 -0.0817706876148146 item=minecraft:detector_rail count=1
+change 3 commands 11 5 14 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 10 4 14 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 11 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 32 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e32 minecraft:item 11.382273692243162 5.219334128884796 32.398880690910026 0.051694175991031543 0.2 -0.09068239418361826 item=minecraft:detector_rail count=1
+change 3 commands 11 5 32 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 10 4 32 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 11 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 50 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 11 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 10 4 50 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:powered_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 19 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e33 minecraft:item 19.29303428394915 5.571111848260267 14.517319380798272 -0.08287153620726383 0.2 0.0062705091389453765 item=minecraft:detector_rail count=1
+change 3 commands 19 5 14 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 18 4 14 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 19 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 32 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e34 minecraft:item 19.28669528048763 5.213384523733995 32.6917388876861 -0.029913434593190777 0.2 0.09718116524540299 item=minecraft:detector_rail count=1
+change 3 commands 19 5 32 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 18 4 32 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 19 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 50 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 19 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 18 4 50 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:activator_rail[powered=false,shape=ascending_east,waterlogged=false]
+at 3 set 27 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e35 minecraft:item 27.537946269219173 5.427123729808424 14.386554317466334 0.0026373695209940956 0.2 0.08894805198981798 item=minecraft:detector_rail count=1
+change 3 commands 27 5 14 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 26 4 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 27 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 32 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 3 commands e36 minecraft:item 27.35887522513121 5.579910869741647 32.25968205742656 -0.045158125013434594 0.2 0.03375869675406734 item=minecraft:detector_rail count=1
+change 3 commands 27 5 32 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+change 3 commands 26 4 32 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+at 3 set 27 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 50 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 3 commands 27 5 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+change 3 commands 26 4 50 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:detector_rail[powered=false,shape=ascending_east,waterlogged=false]
+draws 3 commands level 360
+entity-order 3 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36
+entity 3 e1 10.625571294711854 4.405268207835743 2.5882177682344945 0.009885653195458158 0.1568 0.01911887482035725 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e2 11.492445703312821 5.47759459237036 2.8306706059963274 0.07431977494947263 0.1568 0.08648484086172646 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e3 10.292124607514522 4.349448575436888 20.332648780262954 -0.0934453298118599 0.1568 0.00916099258919727 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e4 11.714402669436637 5.337245343125486 20.617835639987767 -0.01748394602403741 0.1568 0.05415721014393453 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e5 18.791991806896387 4.528616423515071 2.68658011694303 0.045697806647623344 0.1568 0.062190227206619854 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e6 19.596233143140886 5.548349717302433 2.61627998545073 -0.07174779264137782 0.1568 -0.08171977153840741 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e7 18.66793124713404 4.646178559594425 20.600107070609724 -0.06992880584208926 0.1568 -0.007260267730509824 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e8 19.21999673179859 5.3207491574399475 20.49608142516676 -0.03160114852203725 0.1568 0.07043388543634747 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e9 26.67157109133162 4.71787294010702 2.499804634796871 -0.06291835625691548 0.1568 -0.05535620028428493 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e10 27.731506176755282 5.289836748650488 2.638683989105605 0.05317734240443004 0.1568 0.04168673672789326 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e11 26.258464958485682 4.67654624488359 20.70150733003528 -0.09520967625272234 0.1568 -0.020736104059224526 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e12 27.75351626885033 5.678021225407276 20.680794283552448 0.07508846503379722 0.1568 -0.06462286132918803 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e13 3.7919135425486967 5.647147516789435 6.5769624353600955 0.05966150293720497 0.1568 -0.011480352582983938 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e14 3.57943259122504 5.711413733299731 24.59477140709095 0.09642082603701607 0.1568 0.09197690413844421 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e15 11.332374538633886 5.308632934598065 6.28254584972992 -0.09229492930287167 0.1568 -0.003200642801693646 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e16 11.73625453067932 5.779558575375703 24.584826113687033 2.73880803727532E-4 0.1568 -0.047917039996894006 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e17 19.306614184531337 5.709140250136171 6.246812863028734 -0.09600561277943143 0.1568 -0.028644818494599145 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e18 19.25494756110976 5.710155757632153 24.25816016242761 -0.03765293987647275 0.1568 0.006195277145341409 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e19 27.731383403621837 5.423605013034356 6.768858947080945 0.02153677706766637 0.1568 0.08009328665939511 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e20 27.27358562926897 5.608361950519445 24.50253964578992 0.0013135128323236872 0.1568 0.004055008777939679 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e21 3.397733931905642 5.523818455878461 10.504315820326626 -0.034737512220415816 0.1568 -0.09571565356068559 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e22 3.547535814264035 5.657676430195775 28.531452760992035 -0.051923982741206465 0.1568 -0.02174753644675547 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e23 11.658713346411988 5.368694544292204 10.330520156739848 -0.046080418716166804 0.1568 0.07699212510109006 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e24 11.380483419395597 5.499452239664869 28.564386318980574 -0.017934699147657322 0.1568 -0.02880171066968917 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e25 19.601870840403503 5.655208590084691 10.699368708242822 0.015671725825673513 0.1568 0.0021080741108878104 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e26 19.428712388972347 5.55511470208571 28.641987637961254 0.022272970528835766 0.1568 -0.09267486567740513 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e27 27.642732426557565 5.600144637978103 10.685204769188902 0.047259196820950464 0.1568 0.02576029632481425 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e28 27.331946439755427 5.660175818972474 28.387767667336387 -0.07398974124911187 0.1568 0.041804644036570006 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e29 3.652317154956911 5.440554388381698 14.437542792733776 -0.06292032409903317 0.1568 -0.07567912464394118 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e30 3.6800925187774545 5.474625015992009 32.55304362825004 0.08635941766334647 0.1568 0.006692524929402136 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e31 11.404205420232646 5.451864838592292 14.293497400629505 0.046165912434816415 0.1568 -0.0801352754221704 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e32 11.433967868234193 5.379334128884796 32.30819829672641 0.05066029345719907 0.1568 -0.0888687480295753 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e33 19.210162747741887 5.731111848260267 14.523589889937217 -0.08121410706376767 0.1568 0.006145099075766939 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e34 19.25678184589444 5.373384523733995 32.7889200529315 -0.029315166471880448 0.1568 0.09523754379407856 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e35 27.540583638740166 5.587123729808424 14.475502369456152 0.002584622180878045 0.1568 0.08716909264657108 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e36 27.313717100117778 5.739910869741647 32.29344075418063 -0.04425496337448878 0.1568 0.033083523462882035 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+
+at 4 set 38 5 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 4 commands 38 5 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 4 set 42 5 2 minecraft:rail[shape=east_west,waterlogged=false]
+change 4 commands 42 5 2 minecraft:air minecraft:rail[shape=east_west,waterlogged=false]
+at 4 set 46 5 2 minecraft:rail[shape=north_south,waterlogged=false]
+change 4 commands 46 5 2 minecraft:air minecraft:rail[shape=north_south,waterlogged=false]
+at 4 set 38 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 4 commands 38 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+entity-added 4 commands e37 minecraft:item 38.39393839895795 5.156996193215234 6.363131053168502 -0.07198660120508338 0.2 0.02073015474271986 item=minecraft:powered_rail count=1
+change 4 commands 38 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:air
+at 4 set 42 5 6 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+change 4 commands 42 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 4 commands e38 minecraft:item 42.6138739030309 5.276932012072567 6.562681519400461 -0.09284144572540654 0.2 -0.004527273030140777 item=minecraft:powered_rail count=1
+change 4 commands 42 5 6 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+at 4 set 46 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+change 4 commands 46 5 6 minecraft:air minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]
+entity-added 4 commands e39 minecraft:item 46.29633511632121 5.480313233419332 6.467070967780861 0.06386950190116919 0.2 0.020903813343779068 item=minecraft:powered_rail count=1
+change 4 commands 46 5 6 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false] minecraft:air
+at 4 set 38 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 4 commands 38 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+entity-added 4 commands e40 minecraft:item 38.586122440952664 5.350033890124962 10.422280391534382 -0.046121044281975436 0.2 0.04902943357564021 item=minecraft:activator_rail count=1
+change 4 commands 38 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:air
+at 4 set 42 5 10 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+change 4 commands 42 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 4 commands e41 minecraft:item 42.35308195666636 5.199765516114533 10.710186103075943 0.03753873490722773 0.2 0.08334054788685802 item=minecraft:activator_rail count=1
+change 4 commands 42 5 10 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+at 4 set 46 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+change 4 commands 46 5 10 minecraft:air minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]
+entity-added 4 commands e42 minecraft:item 46.26770331861467 5.222578877493562 10.538003294195187 0.09299694940724545 0.2 -0.033649584899185 item=minecraft:activator_rail count=1
+change 4 commands 46 5 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false] minecraft:air
+at 4 set 38 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 4 commands 38 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+entity-added 4 commands e43 minecraft:item 38.31909644908213 5.173650719593624 14.659846780787786 0.03398432223107811 0.2 -0.014222439394189573 item=minecraft:detector_rail count=1
+change 4 commands 38 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:air
+at 4 set 42 5 14 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+change 4 commands 42 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]
+entity-added 4 commands e44 minecraft:item 42.489973093856534 5.539796711462717 14.519768905653795 0.01688084564858902 0.2 0.019477463156942695 item=minecraft:detector_rail count=1
+change 4 commands 42 5 14 minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false] minecraft:air
+at 4 set 46 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+change 4 commands 46 5 14 minecraft:air minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]
+entity-added 4 commands e45 minecraft:item 46.43719156605729 5.125820313364871 14.594754211427242 0.042749473905348306 0.2 -0.08615069101815112 item=minecraft:detector_rail count=1
+change 4 commands 46 5 14 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false] minecraft:air
+draws 4 commands level 90
+entity-order 4 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45
+entity 4 e1 10.635456947907311 4.522068207835742 2.6073366430548517 0.009687940320102865 0.11446399999999998 0.018736497688613702 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e2 11.566765478262294 5.594394592370359 2.917155446858054 0.0728333808680204 0.11446399999999998 0.08475514569405936 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e3 10.198679277702661 4.466248575436888 20.34180977285215 -0.09157642499795093 0.11446399999999998 0.008977772912145392 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e4 11.6969187234126 5.454045343125485 20.6719928501317 -0.017134267437036468 0.11446399999999998 0.05307406697402264 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e5 18.83768961354401 4.645416423515071 2.74877034414965 0.04478385138628737 0.11446399999999998 0.0609464238486719 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e6 19.524485350499507 5.665149717302433 2.5345602139123224 -0.07031283815703081 0.11446399999999998 -0.0800853776663202 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e7 18.59800244129195 4.7629785595944245 20.592846802879215 -0.0685302310590336 0.11446399999999998 -0.007115062514378244 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e8 19.188395583276556 5.437549157439947 20.56651531060311 -0.030969126154340578 0.11446399999999998 0.06902520907104027 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e9 26.608652735074706 4.834672940107019 2.4444484345125863 -0.06165999033184958 0.11446399999999998 -0.05424907733443496 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e10 27.784683519159714 5.406636748650487 2.680370725833498 0.05211379657061875 0.11446399999999998 0.0408530027884468 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e11 26.16325528223296 4.7933462448835895 20.680771225976056 -0.09330548454364834 0.11446399999999998 -0.020321382373549832 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e12 27.828604733884127 5.794821225407276 20.61617142222326 0.07358669716532008 0.11446399999999998 -0.06333040533518752 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e13 3.8515750454859017 5.763947516789434 6.565482082777112 0.05846827401641373 0.11446399999999998 -0.011250745750294607 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e14 3.675853417262056 5.82821373329973 24.686748311229394 0.09449241135535706 0.11446399999999998 0.09013736780999555 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e15 11.240079609331014 5.4254329345980645 6.279345206928227 -0.0904490324772003 0.11446399999999998 -0.00313663000670719 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e16 11.736528411483047 5.896358575375703 24.53690907369014 2.6840319287684314E-4 0.11446399999999998 -0.046958700110901135 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e17 19.210608571751905 5.825940250136171 6.218168044534135 -0.09408550235500454 0.11446399999999998 -0.028071922671063718 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e18 19.217294621233286 5.8269557576321525 24.264355439572952 -0.03689988179711613 0.11446399999999998 0.006071371720600115 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e19 27.752920180689504 5.540405013034356 6.848952233740341 0.021106041937094464 0.11446399999999998 0.07849142245386541 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e20 27.27489914210129 5.725161950519444 24.50659465456786 0.0012872426007304824 0.11446399999999998 0.00397390867972404 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e21 3.3629964196852264 5.64061845587846 10.408600166765941 -0.03404276263857296 0.11446399999999998 -0.09380134231510309 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e22 3.4956118315228286 5.774476430195775 28.50970522454528 -0.05088550407675371 0.11446399999999998 -0.0213125861326217 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e23 11.61263292769582 5.485494544292203 10.407512281840937 -0.045158811220757704 0.11446399999999998 0.07545228406757651 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e24 11.36254872024794 5.616252239664869 28.535584608310884 -0.017576005506781414 0.11446399999999998 -0.02822567700564442 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e25 19.617542566229176 5.772008590084691 10.70147678235371 0.015358291608074491 0.11446399999999998 0.0020659126688783768 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e26 19.450985359501182 5.67191470208571 28.549312772283848 0.02182751154308225 0.11446399999999998 -0.0908213701314898 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e27 27.689991623378514 5.716944637978102 10.710965065513715 0.0463140137859291 0.11446399999999998 0.025245090889656624 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e28 27.257956698506316 5.776975818972473 28.429572311372958 -0.07250994783537194 0.11446399999999998 0.040968551953198915 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e29 3.589396830857878 5.557354388381698 14.361863668089835 -0.061661918817162445 0.11446399999999998 -0.07416554359452711 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e30 3.766451936440801 5.591425015992009 32.559736153179436 0.08463223095725471 0.11446399999999998 0.006558674558463876 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e31 11.450371332667462 5.568664838592292 14.213362125207334 0.04524259506666499 0.11446399999999998 -0.07853257144218607 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e32 11.484628161691392 5.496134128884796 32.219329548696834 0.0496470885543235 0.11446399999999998 -0.08709137476402064 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e33 19.128948640678118 5.847911848260266 14.529734989012983 -0.07958982647152847 0.11446399999999998 0.006022197211460063 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e34 19.22746667942256 5.490184523733995 32.88415759672558 -0.028728863701585266 0.11446399999999998 0.09333279473470898 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e35 27.543168260921043 5.703923729808424 14.562671462102722 0.00253292978655824 0.11446399999999998 0.08542571245625816 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e36 27.26946213674329 5.856710869741646 32.326524277643514 -0.043369864951095446 0.11446399999999998 0.032421853624642526 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e37 38.32195179775287 5.3169961932152345 6.383861207911221 -0.07054687055401716 0.1568 0.020315552043261784 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e38 42.521032457305495 5.4369320120725675 6.55815424637032 -0.09098461858170845 0.1568 -0.004436727655888842 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e39 46.360204618222376 5.640313233419332 6.48797478112464 0.06259211308135988 0.1568 0.020485737475612085 item=minecraft:powered_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e40 38.54000139667069 5.510033890124962 10.471309825110023 -0.045198624276025036 0.1568 0.04804884583928964 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e41 42.39062069157359 5.359765516114533 10.7935266509628 0.03678796092507772 0.1568 0.08167373851871566 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e42 46.360700268021915 5.382578877493562 10.504353709296002 0.09113701219287659 0.1568 -0.0329765938430162 item=minecraft:activator_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e43 38.35308077131321 5.333650719593624 14.645624341393598 0.03330463643465605 0.1568 -0.013937990877577286 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e44 42.50685393950512 5.699796711462717 14.539246368810737 0.016543229057593818 0.1568 0.01908791426530697 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e45 46.47994103996263 5.285820313364871 14.50860352040909 0.04189448524262285 0.1568 -0.08442767884098212 item=minecraft:detector_rail count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45
+entity 5 e1 10.645144888227414 4.596532207835742 2.626073140743465 0.009494181698483605 0.07297471999999998 0.01836176809221176 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e2 11.639598859130315 5.668858592370359 3.0019105925521132 0.07137671463984648 0.07297471999999998 0.08306004439675428 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e3 10.10710285270471 4.5407125754368876 20.350787545764298 -0.0897448982446736 0.07297471999999998 0.008798217625139913 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e4 11.679784455975563 5.528509343125485 20.725066917105725 -0.016791582415105952 0.07297471999999998 0.052012586646849684 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e5 18.8824734649303 4.719880423515071 2.809716767998322 0.0438881752127458 0.07297471999999998 0.05972749653415925 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e6 19.454172512342478 5.739613717302433 2.454474836246002 -0.06890658273500115 0.07297471999999998 -0.07848367164050116 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e7 18.529472210232917 4.837442559594424 20.58573174036484 -0.06715962774496335 0.07297471999999998 -0.006972761399799727 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e8 19.157426457122217 5.512013157439947 20.635540519674148 -0.030349744221942972 0.07297471999999998 0.06764470620617086 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e9 26.546992744742855 4.909136940107019 2.3901993571781515 -0.06042679170128357 0.07297471999999998 -0.05316409682246529 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e10 27.836797315730333 5.481100748650487 2.7212237286219447 0.05107152163319816 0.07297471999999998 0.04003594351188705 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e11 26.06994979768931 4.867810244883589 20.660449843602507 -0.09143937663243626 0.07297471999999998 -0.019914955113678443 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e12 27.90219143104945 5.869285225407276 20.552841016888074 0.07211496462556855 0.07297471999999998 -0.06206379843641539 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e13 3.910043319502315 5.838411516789434 6.554231337026817 0.05729890965127928 0.07297471999999998 -0.01102573104987966 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e14 3.770345828617413 5.90267773329973 24.77688567903939 0.09260256493054964 0.07297471999999998 0.0883346221730295 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e15 11.149630576853813 5.499896934598064 6.27620857692152 -0.08864005355283468 0.07297471999999998 -0.0030738974663995157 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e16 11.736796814675923 5.970822575375703 24.489950373579237 2.6303513413869094E-4 0.07297471999999998 -0.046019527004349234 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e17 19.1165230693969 5.90040425013617 6.190096121863071 -0.09220379410244299 0.07297471999999998 -0.027510484753071877 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e18 19.18039473943617 5.901419757632152 24.270426811293554 -0.0361618848649832 0.07297471999999998 0.005949944401990338 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e19 27.7740262226266 5.6148690130343555 6.927443656194206 0.020683921500918377 0.07297471999999998 0.07692159550189318 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e20 27.276186384702022 5.799625950519444 24.510568563247585 0.0012614977732680768 0.07297471999999998 0.003894430581925852 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e21 3.3289536570466534 5.71508245587846 10.314798824450838 -0.03336190803511567 0.07297471999999998 -0.09192531725791965 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e22 3.444726327446075 5.848940430195775 28.488392638412655 -0.04986779496578261 0.07297471999999998 -0.020886334816474585 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e23 11.567474116475063 5.559958544292203 10.482964565908514 -0.04425563585767852 0.07297471999999998 0.07394323982536309 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e24 11.344972714741159 5.6907162396648685 28.50735893130524 -0.017224485731881487 0.07297471999999998 -0.027661164003893596 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e25 19.63290085783725 5.846472590084691 10.70354269502259 0.015051126068849167 0.07297471999999998 0.0020245944549049663 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e26 19.472812871044265 5.7463787020857096 28.458491402152358 0.021390961728547347 0.07297471999999998 -0.08900494446114017 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e27 27.736305637164442 5.791408637978102 10.736210156403372 0.04538773439358023 0.07297471999999998 0.024740189553375386 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e28 27.185446750670945 5.851439818972473 28.470540863326157 -0.071059750261682 0.07297471999999998 0.04014918169554805 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e29 3.5277349120407155 5.6318183883816975 14.287698124495309 -0.06042868161692696 0.07297471999999998 -0.07268223413723204 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e30 3.8510841673980556 5.665889015992009 32.5662948277379 0.08293958795234131 0.07297471999999998 0.006427501192391388 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e31 11.495613927734126 5.6431288385922915 14.134829553765147 0.04433774402826571 0.07297471999999998 -0.07696192151123228 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e32 11.534275250245715 5.570598128884796 32.13223817393281 0.0486541477301801 0.07297471999999998 -0.08534954892987637 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e33 19.049358814206588 5.922375848260266 14.535757186224442 -0.07799803146015337 0.07297471999999998 0.005901753382095158 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e34 19.198737815720975 5.564648523733995 32.977490391460286 -0.02815428697551315 0.07297471999999998 0.09146614062019659 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e35 27.5457011907076 5.778387729808424 14.64809717455898 0.002482271239138877 0.07297471999999998 0.08371719983649915 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e36 27.226092271792194 5.931174869741646 32.358946131268155 -0.04250246847928806 0.07297471999999998 0.031773417170547456 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e37 38.25140492719885 5.433796193215234 6.404176759954483 -0.06913593448851159 0.11446399999999998 0.019909241389884952 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e38 42.43004783872379 5.553732012072567 6.553717518714431 -0.08916492794546815 0.11446399999999998 -0.004347993187394929 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e39 46.422796731303734 5.757113233419331 6.508460518600252 0.0613402720135825 0.11446399999999998 0.020076023116834277 item=minecraft:powered_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e40 38.494802772394664 5.626833890124962 10.519358670949313 -0.04429465265259988 0.11446399999999998 0.04708786983896285 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e41 42.42740865249866 5.476565516114532 10.875200389481515 0.036052202408250834 0.11446399999999998 0.08004026530614429 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e42 46.45183728021479 5.4993788774935615 10.471377115452986 0.08931427368731962 0.11446399999999998 -0.032317062595134484 item=minecraft:activator_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e43 38.386385407747866 5.450450719593624 14.63168635051602 0.03263854434119846 0.11446399999999998 -0.013659231325871818 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e44 42.52339716856272 5.816596711462717 14.558334283076045 0.016212364791978996 0.11446399999999998 0.0187061563440739 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e45 46.521835525205255 5.402620313364871 14.42417584156811 0.04105659633684428 0.11446399999999998 -0.08273912687449266 item=minecraft:detector_rail count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45
+entity 6 e1 10.654639069925897 4.629506927835743 2.644434908835677 0.009304298245601078 0.032315225599999976 0.017994533080590458 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e2 11.710975573770162 5.7018333123703595 3.0849706369488676 0.06994918170845234 0.032315225599999976 0.08139884509306382 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e3 10.017357954460037 4.573687295436888 20.35958576338944 -0.08795000199152822 0.032315225599999976 0.008622253440449798 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e4 11.662992873560457 5.561484063125485 20.777079503752574 -0.01645575108707785 0.032315225599999976 0.05097233590597405 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e5 18.926361640143046 4.752855143515071 2.8694442645324814 0.043010412545591396 0.032315225599999976 0.058532947742687656 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e6 19.385265929607478 5.772588437302433 2.3759911646055007 -0.06752845239458989 0.032315225599999976 -0.07691399970464838 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e7 18.462312582487954 4.870417279594425 20.578758978965038 -0.06581643647103233 0.032315225599999976 -0.006833306304798602 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e8 19.127076712900273 5.544987877439947 20.70318522588032 -0.029742749916379544 0.032315225599999976 0.06629181337226782 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e9 26.486565953041573 4.942111660107019 2.337035260355686 -0.059218257019807485 0.032315225599999976 -0.05210081590004066 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e10 27.88786883736353 5.514075468650487 2.7612596721338316 0.05005009217464617 0.032315225599999976 0.039235225405274333 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e11 25.978510421056875 4.90078496488359 20.64053488848883 -0.08961059084385524 0.032315225599999976 -0.0195166563912525 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e12 27.97430639567502 5.902259945407276 20.490777218451658 0.07067266670854097 0.032315225599999976 -0.0608225236514601 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e13 3.9673422291535947 5.8713862367894345 6.5432056059769375 0.05615293255114367 0.032315225599999976 -0.010805216639181197 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e14 3.862948393547963 5.93565245329973 24.865220301212418 0.0907505153981924 0.032315225599999976 0.08656793141441811 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e15 11.060990523300978 5.532871654598065 6.27313467945512 -0.08686725417245283 0.032315225599999976 -0.0030124195757014667 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e16 11.737059849810063 6.003797295375703 24.443930846574887 2.5777443647291413E-4 0.032315225599999976 -0.045099137342015067 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e17 19.02431927529446 5.933378970136171 6.162585637109999 -0.09035971997904194 0.032315225599999976 -0.026960275582731296 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e18 19.144232854571186 5.934394477632153 24.276376755695544 -0.03543864785741675 0.032315225599999976 0.005830945627436714 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e19 27.794710144127517 5.647843733034356 7.0043652516960995 0.020270243465414502 0.032315225599999976 0.0753831650590183 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e20 27.27744788247529 5.832600670519445 24.51446299382951 0.0012362678418638758 0.032315225599999976 0.0038165420445677033 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e21 3.2955917490115376 5.74805717587846 10.222873507192919 -0.03269467051074125 0.032315225599999976 -0.09008681266609754 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e22 3.3948585324802925 5.881915150195775 28.46750630359618 -0.04887044001761966 0.032315225599999976 -0.020468608518520316 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e23 11.523218480617384 5.592933264292204 10.556907805733877 -0.043370523984634216 0.032315225599999976 0.0724643764392112 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e24 11.327748229009277 5.723690959664869 28.479697767301346 -0.01687999634577485 0.032315225599999976 -0.02710794125141056 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e25 19.647951983906097 5.879447310084691 10.705567289477495 0.014750103834549631 0.032315225599999976 0.0019841026044229416 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e26 19.49420383277281 5.77935342208571 28.369486457691217 0.020963142901976616 0.032315225599999976 -0.08722484726955196 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e27 27.78169337155802 5.824383357978102 10.760950345956747 0.044479980571410956 0.032315225599999976 0.024245386234189547 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e28 27.114387000409263 5.884414538972473 28.510690045021704 -0.06963855661180554 0.032315225599999976 0.039346198827421956 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e29 3.4673062304237887 5.664793108381698 14.215015890358076 -0.05922010913717405 0.032315225599999976 -0.071228590840791 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e30 3.9340237553503967 5.698863735992009 32.57272232893029 0.08128079777524158 0.032315225599999976 0.006298951291138416 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e31 11.539951671762392 5.676103558592292 14.057867632253915 0.043450989993375745 0.032315225599999976 -0.0754226845489398 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e32 11.582929397975896 5.603572848884796 32.046888625002936 0.047681065703580716 0.032315225599999976 -0.0836425595791923 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e33 18.971360782746434 5.9553505682602665 14.541658939606538 -0.07643807231864469 0.032315225599999976 0.0057837184270202666 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e34 19.17058352874546 5.597623243733995 33.068956532080485 -0.027591201773003296 0.032315225599999976 0.08963681955237084 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e35 27.54818346194674 5.811362449808424 14.73181437439548 0.002432625861701666 0.032315225599999976 0.08204285743654803 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e36 27.183589803312906 5.9641495897416466 32.3907195484387 -0.04165241992037255 0.032315225599999976 0.031137949433166345 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e37 38.182268992710334 5.508260193215234 6.424086001344368 -0.06775321711740466 0.07297471999999998 0.019511056941825897 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e38 42.34088291077832 5.628196012072567 6.5493695255270366 -0.08738163108724482 0.07297471999999998 -0.004261033406578419 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e39 46.484137003317315 5.831577233419331 6.528536541717086 0.06011346774328369 0.07297471999999998 0.019674503037417343 item=minecraft:powered_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e40 38.45050811974206 5.701297890124962 10.566446540788275 -0.04340876044440133 0.07297471999999998 0.04614611334031343 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e41 42.46346085490691 5.551029516114532 10.955240654787659 0.03533115904772701 0.07297471999999998 0.07843946152666831 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e42 46.54115155390211 5.573842877493561 10.439060052857851 0.0875279899171078 0.07297471999999998 -0.031670721959630846 item=minecraft:activator_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e43 38.41902395208906 5.524914719593624 14.618027119190149 0.03198577407690532 0.07297471999999998 -0.013386046959883545 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e44 42.53960953335469 5.891060711462717 14.577040439420118 0.015888117805365736 0.07297471999999998 0.01833203357398404 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e45 46.5628921215421 5.477084313364871 14.341436714693616 0.04023546519319982 0.07297471999999998 -0.08108434591512641 item=minecraft:detector_rail count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45
+entity 7 e1 10.663943368171498 4.621822153435742 2.6624294419162675 0.009118212458154463 -0.007531078912000024 0.01763464276219713 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e2 11.780924755478614 5.694148537970359 3.1663694820419312 0.06855019940845805 -0.007531078912000024 0.0797708697437623 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e3 9.929407952468509 4.5660025210368875 20.36820801682989 -0.08619100362921081 -0.007531078912000024 0.008449808536097236 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e4 11.64653712247338 5.553799288725485 20.82805183965855 -0.016126636379204837 -0.007531078912000024 0.049952890160074724 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e5 18.969372052688637 4.745170369115071 2.927977212275169 0.042150205115038086 -0.007531078912000024 0.05736228990426128 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e6 19.317737477212887 5.764903662902433 2.2990771649008526 -0.0661778846347011 -0.007531078912000024 -0.07537572117757353 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e7 18.396496146016922 4.862732505194424 20.57192567266024 -0.06450010899696058 -0.007531078912000024 -0.006696640309037605 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e8 19.097333962983893 5.537303103039947 20.769477039252585 -0.029147895485349885 -0.007531078912000024 0.06496597836923845 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e9 26.427347696021766 4.934426885707019 2.2849344444556454 -0.05803389300890995 -0.007531078912000024 -0.05105880057578405 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e10 27.937918929538178 5.506390694250487 2.8004948975391057 0.049049091285783 -0.007531078912000024 0.03845052164552138 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e11 25.88889983021302 4.893100190483589 20.621018232097576 -0.08781838073616452 -0.007531078912000024 -0.01912632363567813 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e12 28.04497906238356 5.894575171007276 20.429954694800198 0.0692592147223443 -0.007531078912000024 -0.05960607433852847 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e13 4.023495161704738 5.863701462389434 6.532400389337757 0.055029874971152984 -0.007531078912000024 -0.010589112512490725 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e14 3.9536989089461554 5.92796767889973 24.951788232626836 0.08893550682115726 -0.007531078912000024 0.084836574437282 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e15 10.974123269128524 5.525186880198064 6.270122259879419 -0.08512991074586516 -0.007531078912000024 -0.002952171241644781 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e16 11.737317624246536 5.996112520975703 24.398831709232873 2.5261895266011304E-4 -0.007531078912000024 -0.04419715545537255 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e17 18.93395955531542 5.92569419573617 6.135625361527268 -0.08855252730293597 -0.007531078912000024 -0.026421070585303116 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e18 19.108794206713767 5.926709703232152 24.28220770132298 -0.034729875576206985 -0.007531078912000024 0.005714326826104441 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e19 27.814980387592932 5.6401589586343555 7.079748416755118 0.019864838982730424 -0.007531078912000024 0.07387550319565771 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e20 27.278684150317154 5.824915896119444 24.51827953587408 0.0012115425086065361 -0.007531078912000024 0.003740211276471112 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e21 3.2628970785007962 5.74037240147846 10.132786694526821 -0.03204077772412778 -0.007531078912000024 -0.08828507813104518 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e22 3.345988092462673 5.874230375795775 28.44703769507766 -0.047893032149396934 -0.007531078912000024 -0.020059236738557636 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e23 11.47984795663275 5.585248489892203 10.629372182173087 -0.04250311433216863 -0.007531078912000024 0.07101509029257527 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e24 11.310868232663502 5.7160061852648685 28.452589826049934 -0.016542396740819733 -0.007531078912000024 -0.026565782943425296 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e25 19.662702087740648 5.871762535684691 10.707551392081918 0.014455102039194543 -0.007531078912000024 0.0019444205901782367 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e26 19.515166975674788 5.7716686476857095 28.282261610421664 0.020543880443777304 -0.007531078912000024 -0.08548035198784285 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e27 27.82617335212943 5.816698583578102 10.785195732190937 0.04359038180837104 -0.007531078912000024 0.0237604789719498 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e28 27.044748443797456 5.876729764572473 28.550036243849124 -0.0682457868078195 -0.007531078912000024 0.0385592756013427 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e29 3.4080861212866145 5.657108333981697 14.143787299517285 -0.058035708083964514 -0.007531078912000024 -0.06980402038255273 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e30 4.015304553125638 5.6911789615920085 32.579021280221426 0.07965518337004493 -0.007531078912000024 0.006172972385458609 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e31 11.583402661755768 5.6684187841922915 13.982444947704975 0.04258197102227009 -0.007531078912000024 -0.07391423229653454 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e32 11.630610463679476 5.595888074484796 31.963246065423743 0.04672744529895326 -0.007531078912000024 -0.08196970998296367 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e33 18.89492271042779 5.947665793860266 14.547442658033559 -0.07490931233021232 -0.007531078912000024 0.005668044168795535 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e34 19.142992326972458 5.589938469333995 33.15859335163285 -0.02703937826380364 -0.007531078912000024 0.08784408487101007 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e35 27.55061608780844 5.803677675408424 14.813857231832028 0.0023839733908662887 -0.007531078912000024 0.08040200185266039 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e36 27.141937383392534 5.956464815341646 32.42185749787187 -0.040819372316421965 -0.007531078912000024 0.03051519103841227 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e37 38.11451577559293 5.541234913215234 6.443597058286194 -0.06639815406734663 0.032315225599999976 0.019120836175133257 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e38 42.25350127969107 5.661170732072567 6.545108492120458 -0.08563400013217227 0.032315225599999976 -0.0041758128197196135 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e39 46.5442504710606 5.8645519534193316 6.548211044754503 0.05891119953499142 0.032315225599999976 0.01928101335193036 item=minecraft:powered_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e40 38.40709935929766 5.734272610124962 10.612592654128589 -0.04254058606346971 0.032315225599999976 0.04522319195367443 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e41 42.49879201395464 5.584004236114533 11.033680116314327 0.03462453654066085 0.032315225599999976 0.07687067379224893 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e42 46.62867954381922 5.606817597493562 10.40738933089822 0.08577743178822957 0.032315225599999976 -0.031037308124509312 item=minecraft:activator_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e43 38.45100972616597 5.557889439593624 14.604641072230265 0.03134605920544743 0.032315225599999976 -0.013118326276004457 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e44 42.55549765116006 5.924035431462717 14.595372472994102 0.01557035575230022 0.032315225599999976 0.01796539325216015 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e45 46.6031275867353 5.510059033364871 14.26035236877849 0.03943075665676642 0.032315225599999976 -0.07946266054338504 item=minecraft:detector_rail count=1 age=4 pickup-delay=6 on-ground=false
+
+at 8 set 4 5 2 minecraft:stone
+change 8 commands 4 5 2 minecraft:air minecraft:stone
+entity-added 8 commands e46 minecraft:item 3.50168092404875 5.470683253257001 2.6504057120992797 0.044323323809017295 0.2 -0.03169629076439805 item=minecraft:rail count=1
+change 8 commands 3 5 2 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 8 set 4 5 20 minecraft:stone
+change 8 commands 4 5 20 minecraft:air minecraft:stone
+entity-added 8 commands e47 minecraft:item 3.2818779780485623 5.299642490579892 20.510448163770537 0.09126171852839532 0.2 0.03860376884078193 item=minecraft:rail count=1
+change 8 commands 3 5 20 minecraft:rail[shape=east_west,waterlogged=false] minecraft:air
+at 8 set 4 5 38 minecraft:stone
+change 8 commands 4 5 38 minecraft:air minecraft:stone
+at 8 set 12 5 2 minecraft:stone
+change 8 commands 12 5 2 minecraft:air minecraft:stone
+at 8 set 12 5 20 minecraft:stone
+change 8 commands 12 5 20 minecraft:air minecraft:stone
+at 8 set 12 5 38 minecraft:stone
+change 8 commands 12 5 38 minecraft:air minecraft:stone
+at 8 set 20 5 2 minecraft:stone
+change 8 commands 20 5 2 minecraft:air minecraft:stone
+at 8 set 20 5 20 minecraft:stone
+change 8 commands 20 5 20 minecraft:air minecraft:stone
+at 8 set 20 5 38 minecraft:stone
+change 8 commands 20 5 38 minecraft:air minecraft:stone
+at 8 set 28 5 2 minecraft:stone
+change 8 commands 28 5 2 minecraft:air minecraft:stone
+at 8 set 28 5 20 minecraft:stone
+change 8 commands 28 5 20 minecraft:air minecraft:stone
+at 8 set 28 5 38 minecraft:stone
+change 8 commands 28 5 38 minecraft:air minecraft:stone
+at 8 set 4 5 6 minecraft:stone
+change 8 commands 4 5 6 minecraft:air minecraft:stone
+at 8 set 4 5 24 minecraft:stone
+change 8 commands 4 5 24 minecraft:air minecraft:stone
+at 8 set 4 5 42 minecraft:stone
+change 8 commands 4 5 42 minecraft:air minecraft:stone
+at 8 set 12 5 6 minecraft:stone
+change 8 commands 12 5 6 minecraft:air minecraft:stone
+at 8 set 12 5 24 minecraft:stone
+change 8 commands 12 5 24 minecraft:air minecraft:stone
+at 8 set 12 5 42 minecraft:stone
+change 8 commands 12 5 42 minecraft:air minecraft:stone
+at 8 set 20 5 6 minecraft:stone
+change 8 commands 20 5 6 minecraft:air minecraft:stone
+at 8 set 20 5 24 minecraft:stone
+change 8 commands 20 5 24 minecraft:air minecraft:stone
+at 8 set 20 5 42 minecraft:stone
+change 8 commands 20 5 42 minecraft:air minecraft:stone
+at 8 set 28 5 6 minecraft:stone
+change 8 commands 28 5 6 minecraft:air minecraft:stone
+at 8 set 28 5 24 minecraft:stone
+change 8 commands 28 5 24 minecraft:air minecraft:stone
+at 8 set 28 5 42 minecraft:stone
+change 8 commands 28 5 42 minecraft:air minecraft:stone
+at 8 set 4 5 10 minecraft:stone
+change 8 commands 4 5 10 minecraft:air minecraft:stone
+at 8 set 4 5 28 minecraft:stone
+change 8 commands 4 5 28 minecraft:air minecraft:stone
+at 8 set 4 5 46 minecraft:stone
+change 8 commands 4 5 46 minecraft:air minecraft:stone
+at 8 set 12 5 10 minecraft:stone
+change 8 commands 12 5 10 minecraft:air minecraft:stone
+at 8 set 12 5 28 minecraft:stone
+change 8 commands 12 5 28 minecraft:air minecraft:stone
+at 8 set 12 5 46 minecraft:stone
+change 8 commands 12 5 46 minecraft:air minecraft:stone
+at 8 set 20 5 10 minecraft:stone
+change 8 commands 20 5 10 minecraft:air minecraft:stone
+at 8 set 20 5 28 minecraft:stone
+change 8 commands 20 5 28 minecraft:air minecraft:stone
+at 8 set 20 5 46 minecraft:stone
+change 8 commands 20 5 46 minecraft:air minecraft:stone
+at 8 set 28 5 10 minecraft:stone
+change 8 commands 28 5 10 minecraft:air minecraft:stone
+at 8 set 28 5 28 minecraft:stone
+change 8 commands 28 5 28 minecraft:air minecraft:stone
+at 8 set 28 5 46 minecraft:stone
+change 8 commands 28 5 46 minecraft:air minecraft:stone
+at 8 set 4 5 14 minecraft:stone
+change 8 commands 4 5 14 minecraft:air minecraft:stone
+at 8 set 4 5 32 minecraft:stone
+change 8 commands 4 5 32 minecraft:air minecraft:stone
+at 8 set 4 5 50 minecraft:stone
+change 8 commands 4 5 50 minecraft:air minecraft:stone
+at 8 set 12 5 14 minecraft:stone
+change 8 commands 12 5 14 minecraft:air minecraft:stone
+at 8 set 12 5 32 minecraft:stone
+change 8 commands 12 5 32 minecraft:air minecraft:stone
+at 8 set 12 5 50 minecraft:stone
+change 8 commands 12 5 50 minecraft:air minecraft:stone
+at 8 set 20 5 14 minecraft:stone
+change 8 commands 20 5 14 minecraft:air minecraft:stone
+at 8 set 20 5 32 minecraft:stone
+change 8 commands 20 5 32 minecraft:air minecraft:stone
+at 8 set 20 5 50 minecraft:stone
+change 8 commands 20 5 50 minecraft:air minecraft:stone
+at 8 set 28 5 14 minecraft:stone
+change 8 commands 28 5 14 minecraft:air minecraft:stone
+at 8 set 28 5 32 minecraft:stone
+change 8 commands 28 5 32 minecraft:air minecraft:stone
+at 8 set 28 5 50 minecraft:stone
+change 8 commands 28 5 50 minecraft:air minecraft:stone
+draws 8 commands level 20
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47
+entity 8 e1 10.673061580629653 4.574291074523742 2.6800640846784645 0.008935848382907475 -0.04658045733376002 0.017281950243307306 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e2 11.849474954887071 5.646617459058359 3.2461403517856935 0.06717919672778018 -0.04658045733376002 0.07817545387039565 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e3 9.843216948839299 4.518471442124888 20.376657825365985 -0.08446718520058952 -0.04658045733376002 0.008280812526542598 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e4 11.630410486094174 5.506268209813485 20.878004729818624 -0.015804103959211918 -0.04658045733376002 0.048953833309648996 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e5 19.011522257803676 4.697639290203071 2.9853395021794302 0.041307201816688684 -0.04658045733376002 0.056215045200274906 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e6 19.251559592578186 5.717372583990433 2.223701443723279 -0.06485432820425006 -0.04658045733376002 -0.07386820819169986 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e7 18.331996037019962 4.8152014262824245 20.5652290323512 -0.06321010804726332 -0.04658045733376002 -0.00656270763058513 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e8 19.068186067498544 5.489772024127947 20.834443017621822 -0.028564938131594872 -0.04658045733376002 0.06366666004098138 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e9 26.369313803012854 4.886895806795019 2.2338756438798613 -0.056873216255640416 -0.04658045733376002 -0.0500376255381377 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e10 27.974705748002513 5.470742385066487 2.9520554574079183 0.03605108279670338 -0.03493534300032001 0.14852935156222458 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e11 25.801081449476857 4.8455691115715895 20.601891908461898 -0.08606201479644392 -0.04658045733376002 -0.01874379752777024 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e12 27.88996523291388 5.858926861823275 20.385250139046303 -0.15191355583694133 -0.03493534300032001 -0.04381046549149016 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e13 4.064767567933103 6.052624165655578 6.524458554953388 0.04044695889100612 0.18514424920082093 -0.007782997848159151 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e14 4.240894978901981 5.89231936971573 25.015415663454796 0.2814521540345396 -0.03493534300032001 0.0623548834249992 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e15 10.88899335838266 5.4776558012860646 6.267170088637775 -0.08342731415467206 -0.04658045733376002 -0.0028931278731200833 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e16 11.737570243199196 5.948581442063703 24.3546345537775 2.475665784252349E-4 -0.04658045733376002 -0.04331321318925894 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e17 18.84540702801248 5.878163116824171 6.109204290941965 -0.08678147844588267 -0.04658045733376002 -0.025892649677538983 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e18 19.07406433113756 5.8791786243201525 24.287922028149087 -0.03403527872710265 -0.04658045733376002 0.005600040398574487 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e19 27.834845226575663 5.592627879722356 7.153623919950776 0.01946754258196755 -0.04658045733376002 0.07239799454080795 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e20 27.27989569282576 5.7773848172074445 24.52201974715055 0.001187311681542745 -0.04658045733376002 0.0036654071222805584 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e21 3.2308563007766686 5.69284132256646 10.044501616395776 -0.03139996278077456 -0.04658045733376002 -0.0865193782523285 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e22 3.2980950603132757 5.826699296883775 28.426978458339104 -0.04693517241989609 -0.04658045733376002 -0.01965805238638606 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e23 11.43734484230058 5.537717410980203 10.700387272465663 -0.04165305285620782 -0.04658045733376002 0.06959478984122912 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e24 11.294325835922683 5.668475106352869 28.42602404310651 -0.016211549121524515 -0.04658045733376002 -0.026034467791258887 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e25 19.67715718977984 5.824231456772691 10.709495812672095 0.014166000274119843 -0.04658045733376002 0.0019055322154615515 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e26 19.535710856118566 5.72413756877371 28.19678125843382 0.02013300322674518 -0.04658045733376002 -0.08377074657849432 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e27 27.869763733937802 5.769167504666102 10.808956211162887 0.04271857500362417 -0.04658045733376002 0.023285269845705975 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e28 26.976502656989638 5.829198685660473 28.588595519450468 -0.06688087237334818 -0.04658045733376002 0.03778809082477566 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e29 3.35005041320265 5.609577255069698 14.073983279134733 -0.056874995029228506 -0.04658045733376002 -0.0684079413063077 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e30 3.8706505473597232 5.655530652408008 32.58365100951052 -0.14176092840965282 -0.03493534300032001 0.004537134791617156 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e31 11.625984632778039 5.620887705280292 13.90853071540844 0.041730332414011334 -0.04658045733376002 -0.07243594906040596 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e32 11.67733790897843 5.548356995572796 31.88127635544078 0.04579289728422948 -0.04658045733376002 -0.08033031734675254 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e33 18.820013398097576 5.900134714948266 14.553110702202353 -0.07341112751238982 -0.04658045733376002 0.0055546833935289875 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e34 19.115952948708653 5.542407390421995 33.24643743650386 -0.02649859121426278 -0.04658045733376002 0.08608720484908282 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e35 27.553000061199306 5.756146596496424 14.894259233684688 0.002336293968519647 -0.04658045733376002 0.07879396334915366 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e36 27.101118011076114 5.908933736429646 32.45237268891028 -0.04000298564866127 -0.04658045733376002 0.029904887799675105 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e37 38.048117621525584 5.533550138815234 6.462717894461328 -0.06507019225244398 -0.007531078912000024 0.0187384198163316 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e38 42.1678672795589 5.653485957672567 6.540932679300738 -0.08392132176286776 -0.007531078912000024 -0.00409229664297253 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e39 46.60316167059559 5.856867179019331 6.567492058106434 0.05773297666793355 -0.007531078912000024 0.018895393452647898 item=minecraft:powered_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e40 38.364558773234194 5.7265878357249616 10.657815846082263 -0.0416897751535976 -0.007531078912000024 0.04431872897716487 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e41 42.5334165504953 5.576319461714532 11.110550790106576 0.033932046470258256 -0.007531078912000024 0.0753332617825957 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e42 46.71445697560745 5.599132823093561 10.37635202277371 0.08406188478853965 -0.007531078912000024 -0.0304165625540088 item=minecraft:activator_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e43 38.48235578537142 5.550204665193624 14.591522745954261 0.030719138619217115 -0.007531078912000024 -0.012855960000696585 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e44 42.57106800691236 5.916350657062717 14.613337866246262 0.015258948934235184 -0.007531078912000024 0.01760608572977963 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e45 46.64255834339206 5.5023742589648705 14.180889708235105 0.038642142275713096 -0.007531078912000024 -0.07787340884814731 item=minecraft:detector_rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e46 3.546004247857767 5.6306832532570015 2.6187094213348816 0.04343685817823726 0.1568 -0.031062365553668855 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+entity 8 e47 3.3731396965769576 5.459642490579892 20.54905193261132 0.08943648589850656 0.1568 0.03783169420027475 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+
+at 9 set 38 6 2 minecraft:stone
+change 9 commands 38 6 2 minecraft:air minecraft:stone
+entity-added 9 commands e48 minecraft:item 38.3108096717357 5.377678170810976 2.7006650389100293 -0.0665632509956838 0.2 -0.030127121225990372 item=minecraft:rail count=1
+change 9 commands 38 5 2 minecraft:rail[shape=north_south,waterlogged=false] minecraft:air
+at 9 set 38 6 6 minecraft:stone
+change 9 commands 38 6 6 minecraft:air minecraft:stone
+at 9 set 38 6 10 minecraft:stone
+change 9 commands 38 6 10 minecraft:air minecraft:stone
+at 9 set 38 6 14 minecraft:stone
+change 9 commands 38 6 14 minecraft:air minecraft:stone
+draws 9 commands level 10
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48
+entity 9 e1 10.681997429012561 4.4877106171899825 2.6973460349217717 0.008757131585687108 -0.08484884818708481 0.016936311568068203 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e2 11.916654151614852 5.5600370017245995 3.3243158056560893 0.06583561407456606 -0.08484884818708481 0.07661194628406619 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e3 9.75874976363871 4.431890984791128 20.384938637892528 -0.08277784310766143 -0.08484884818708481 0.00811519643395571 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e4 11.614606382134962 5.419687752479725 20.926958563128274 -0.01548802218146704 -0.08484884818708481 0.047974757577176286 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e5 19.052829459620366 4.611058832869311 3.041554547379705 0.04048105856822726 -0.08484884818708481 0.0550907453684863 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e6 19.186705264373934 5.630792126656673 2.1498332355315792 -0.0635572428771632 -0.08484884818708481 -0.07239084543679011 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e7 18.2687859289727 4.728620968948665 20.558666324720615 -0.06194590709195518 -0.08484884818708481 -0.006431453603147142 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e8 19.03962112936695 5.403191566794187 20.898109677662802 -0.027993639913795932 -0.08484884818708481 0.062393328054506925 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e9 26.312440586757216 4.800315349461259 2.1838380183417234 -0.05573575301529812 -0.08484884818708481 -0.04903687398176691 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e10 28.00174406010004 5.414540877816247 3.1346379848069814 0.026497546371291862 -0.05507747710523521 0.1789308803335672 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e11 25.715019434680414 4.75898865423783 20.58314811093413 -0.0843407761420177 -0.08484884818708481 -0.018368921934724402 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e12 27.776030066036174 6.002822890222743 20.352392289927685 -0.11165646571329273 0.1410181078314781 -0.032200692762959005 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e13 4.105214526824109 6.197768414856399 6.516675557105229 0.03963802048465052 0.1422413642168045 -0.007627338039644872 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e14 4.4519840944278855 5.83611786246549 24.791957462761665 0.20686733724159198 -0.05507747710523521 -0.21898904094139482 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e15 10.805566044227987 5.391075343952305 6.264276960764654 -0.08175876946282835 -0.08484884818708481 -0.0028352653708397166 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e16 11.73781780977762 5.862000984729943 24.311321340588243 2.4261525157868796E-4 -0.08484884818708481 -0.04244694975160774 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e17 18.7586255495666 5.791582659490411 6.083311641264426 -0.08504585053219037 -0.08484884818708481 -0.025374797177851304 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e18 19.040029052410457 5.792598166986393 24.29352206854766 -0.03335457380173202 -0.08484884818708481 0.005488039697415291 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e19 27.85431276915763 5.506047422388596 7.226021914491583 0.01907819210164211 -0.08484884818708481 0.07095003603087395 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e20 27.281083004507305 5.690804359873685 24.525685154272832 0.001163565470558063 -0.08484884818708481 0.00359209904974704 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e21 3.199456337995894 5.6062608652327 9.957982238143448 -0.03077196412406583 -0.08484884818708481 -0.08478899233750811 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e22 3.2511598878933796 5.740118839550015 28.407320405952717 -0.04599646986671554 -0.08484884818708481 -0.019264891713605934 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e23 11.395691789444372 5.451136953646444 10.769982062306893 -0.0408199925935526 -0.08484884818708481 0.06820289537181981 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e24 11.278114286801157 5.581894649019109 28.39998957531525 -0.015887318448304787 -0.08484884818708481 -0.025513778932001775 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e25 19.69132319005396 5.737650999438931 10.711401344887557 0.01388268053883246 -0.08484884818708481 0.0018674216074974631 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e26 19.555843859345313 5.63755711143995 28.113010511855325 0.01973034354621684 -0.08484884818708481 -0.08209533324472462 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e27 27.875 5.682587047332342 10.832241481008593 0 -0.08484884818708481 0.022819564892923132 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e28 26.909621784616288 5.742618228326713 28.626383610275244 -0.06554325620153262 -0.08484884818708481 0.03703232972903078 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e29 3.2931754181734214 5.522996797735938 14.005575337828425 -0.055737496213448375 -0.08484884818708481 -0.06703978378495948 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e30 3.7288896189500704 5.5805953094076886 32.58818814430214 -0.1389257125453349 -0.07343663614031361 0.004446392182323792 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e31 11.66771496519205 5.534307247946532 13.836094766348035 0.040895726561674034 -0.08484884818708481 -0.07098723146080392 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e32 11.72313080626266 5.461776538239036 31.800946038094025 0.04487704021197509 -0.08484884818708481 -0.0787237125319967 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e33 18.746602270585186 5.8135542576145065 14.558665385595882 -0.07194290636234815 -0.08484884818708481 0.005443589831605585 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e34 19.08945435749439 5.455826933088235 33.33252464135295 -0.025968619895398042 -0.08484884818708481 0.08436546239408428 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e35 27.555336355167825 5.669566139162664 14.973053197033842 0.002289568133710525 -0.08484884818708481 0.07721808558504617 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e36 27.06111502542745 5.8223532790958865 32.482277576709954 -0.03920292669868444 -0.08484884818708481 0.02930679061407207 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e37 37.98304742927314 5.486019059903234 6.48145631427766 -0.06376878964851053 -0.04658045733376002 0.01836365177741196 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e38 42.08394595779603 5.605954878760567 6.536840382657766 -0.08224289692828259 -0.04658045733376002 -0.004010450788167443 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e39 46.660894647263525 5.809336100107331 6.586387451559082 0.05657831823574402 -0.04658045733376002 0.01851748594399597 item=minecraft:powered_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e40 38.322868998080594 5.679056756812962 10.702134575059429 -0.040855980445695 -0.04658045733376002 0.04343235524293425 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e41 42.56734859696556 5.528788382802532 11.185884051889172 0.033253406188055515 -0.04658045733376002 0.07382659798381172 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e42 46.79851886039599 5.5516017441815615 10.345935460219701 0.08238064869612208 -0.04658045733376002 -0.029808231883078514 item=minecraft:activator_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e43 38.51307492399064 5.502673586281624 14.578666785953565 0.030104756432753843 -0.04658045733376002 -0.012598841045890631 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e44 42.586326955846594 5.868819578150717 14.630943951976041 0.014953770246591834 -0.04658045733376002 0.017253964350993474 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e45 46.68120048566777 5.454843180052871 14.103016299386958 0.0378693001672392 -0.04658045733376002 -0.07631594215650175 item=minecraft:detector_rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e46 3.5894411060360043 5.747483253257001 2.5876470557812126 0.04256812184316484 0.11446399999999998 -0.030441118835063084 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 9 e47 3.462576182475464 5.5764424905798915 20.586883626811595 0.08764775788640201 0.11446399999999998 0.037075061037851555 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+entity 9 e48 38.24424642074001 5.537678170810977 2.670537917684039 -0.06523198724536339 0.1568 -0.0295245793760998 item=minecraft:rail count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48
+entity 10 e1 10.690754560598249 4.3628617690028975 2.71428234648984 0.008581989121002396 -0.12235187122334311 0.016597585659741346 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e2 11.982489765689417 5.435188153537514 3.4009277519401553 0.06451890304878942 -0.12235187122334311 0.07507970881964178 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e3 9.675971920531047 4.307042136604043 20.393053834326484 -0.08112228782437025 -0.12235187122334311 0.007952892660061684 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e4 11.599118359953495 5.29483890429264 20.97493332070545 -0.015178262033248279 -0.12235187122334311 0.04701526334067864 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e5 19.09331051818859 4.486209984682226 3.0966452927481916 0.03967143816897763 -0.12235187122334311 0.05398893151188915 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e6 19.12314802149677 5.505943278469588 2.077442390094789 -0.06228609923187814 -0.12235187122334311 -0.07094302990880011 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e7 18.206840021880744 4.60377212076158 20.552234871117466 -0.06070699013164049 -0.12235187122334311 -0.0063028246537544415 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e8 19.011627489453154 5.278342718607102 20.96050300571731 -0.02743376764945632 -0.12235187122334311 0.06114546268347507 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e9 26.256704833741917 4.675466501274174 2.1348011443599564 -0.05462103901806729 -0.12235187122334311 -0.04805613743743572 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e10 28.028241606471333 5.319463400711012 3.3135688651405486 0.025967595949266613 -0.09317592756313049 0.17535226613973154 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e11 25.630678658538397 4.634139806050745 20.564779188999406 -0.08265396222784999 -0.12235187122334311 -0.018001543846389294 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e12 27.664373600322882 6.1038409980542205 20.320191597164726 -0.10942333852870495 0.09899774567484854 -0.0315566795218793 item=minecraft:rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e13 4.144852547308759 6.3000097790732035 6.509048219065584 0.038845260830992746 0.1001965369324684 -0.007474791424331902 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e14 4.60713459735908 6.0041961956049095 24.62771568205562 0.1520474958318311 0.16471676647663117 -0.16095694822458856 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e15 10.723807274765159 5.26622649576522 6.261441695393814 -0.08012359563299656 -0.12235187122334311 -0.0027785601175013175 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e16 11.7380604250292 5.737152136542858 24.268874390836636 2.3776295117463288E-4 -0.12235187122334311 -0.0415980115661869 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e17 18.67357969903441 5.666733811303326 6.057936844086575 -0.08334493514366743 -0.12235187122334311 -0.024867301718280124 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e18 19.006674478608726 5.6677493187993075 24.299010108245074 -0.03268748296188539 -0.12235187122334311 0.005378279008143035 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e19 27.873390961259272 5.381198574201511 7.296971950522457 0.018696628623496903 -0.12235187122334311 0.06953103666352102 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e20 27.282246569977865 5.5659555116865995 24.52927725332258 0.001140294183340152 -0.12235187122334311 0.0035202571372659514 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e21 3.168684373871828 5.481412017045615 9.87319324580594 -0.03015652542851315 -0.12235187122334311 -0.08309321410797964 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e22 3.205163418026664 5.61526999136293 28.38805551423911 -0.04507654134669427 -0.12235187122334311 -0.018879594246782466 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e23 11.35487179685082 5.3262881054593585 10.838184957678713 -0.04000359352026112 -0.12235187122334311 0.0668388387652504 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e24 11.262226968352852 5.457045800832024 28.374475796383248 -0.015569572382365242 -0.12235187122334311 -0.025003503839998453 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e25 19.705205870592792 5.612802151251846 10.713268766495055 0.013605027192846928 -0.12235187122334311 0.0018300732109657544 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e26 19.57557420289153 5.512708263252865 28.030915178610602 0.01933573705161894 -0.12235187122334311 -0.08045342814567434 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e27 27.875 5.557738199145257 10.855061045901516 0 -0.12235187122334311 0.022363174030313328 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e28 26.844078528414755 5.617769380139628 28.663415940004274 -0.06423239232764037 -0.12235187122334311 0.0362916838407858 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e29 3.237437921959973 5.398147949548853 13.938535554043465 -0.05462274735228778 -0.12235187122334311 -0.06569898938794269 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e30 3.5899639064047357 5.467158673267375 32.59263453648446 -0.1361472009442259 -0.11116790341750733 0.004357464423485517 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e31 11.708610691753725 5.409458399759447 13.765107534887232 0.04007781281046464 -0.12235187122334311 -0.06956748818556183 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e32 11.768007846474635 5.336927690051951 31.72222232556203 0.0439795002636972 -0.12235187122334311 -0.07714923978289241 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e33 18.674659364222837 5.688705409427421 14.564108975427487 -0.07050404960730323 -0.12235187122334311 0.005334718138801709 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e34 19.06348573759899 5.33097808490115 33.41689010374703 -0.0254492479928022 -0.12235187122334311 0.0826781547553461 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e35 27.557625923301536 5.544717290975579 15.050271282618889 0.002243776814706361 -0.12235187122334311 0.07567372534616335 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e36 27.021912098728766 5.697504430908801 32.511584367324026 -0.03841886891244724 -0.12235187122334311 0.028720655360773298 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e37 37.91927863962463 5.399438602569474 6.499819966055072 -0.06249341507183346 -0.08484884818708481 0.01799637909212258 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e38 42.00170306086775 5.519374421426807 6.532829931869598 -0.0805980405583757 -0.08484884818708481 -0.003930241848897373 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e39 46.71747296549927 5.7227556427735715 6.604904937503078 0.05544675295017491 -0.08484884818708481 0.018147136578309065 item=minecraft:powered_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e40 38.282013017634895 5.592476299479202 10.745566930302363 -0.04003886161604708 -0.08484884818708481 0.042563708966482 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e41 42.60060200315361 5.4422079254687725 11.259710649872984 0.03258833869855279 -0.08484884818708481 0.07235006743226609 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e42 46.88089950909211 5.465021286847802 10.316127228336622 0.08073303729348581 -0.08484884818708481 -0.029212067813963846 item=minecraft:activator_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e43 38.54317968042339 5.416093128947864 14.566067944907674 0.029502661878301428 -0.08484884818708481 -0.012346864465276641 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e44 42.60128072609319 5.782239120816957 14.648197916327035 0.01465469512688053 -0.08484884818708481 0.01690888539306686 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e45 46.71906978583501 5.368262722719111 14.026700357230457 0.037111914886193996 -0.08484884818708481 -0.0747896247689828 item=minecraft:detector_rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e46 3.6320092278791694 5.821947253257001 2.5572059369461493 0.04171676021822403 0.07297471999999998 -0.029832297038980087 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 10 e47 3.550223940361866 5.650906490579891 20.623958687849445 0.08589480440042228 0.07297471999999998 0.0363335605242452 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+entity 10 e48 38.17901443349465 5.654478170810976 2.641013338307939 -0.06392734874465754 0.11446399999999998 -0.028934088351714463 item=minecraft:rail count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48
+entity 11 e1 10.699336549719252 4.200509897779554 2.7308799321495814 0.0084103495022708 -0.15910483379887624 0.016265634263120343 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e2 12.047008668738206 5.272836282314171 3.476007460759797 0.06322852621841404 -0.15910483379887624 0.07357811607528074 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e3 9.594849632706676 4.144690265380699 20.401006726986544 -0.0794998436151677 -0.15910483379887624 0.00779383495854984 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e4 11.583940097920246 5.132487033069297 21.02194858404613 -0.014874697082085686 -0.15910483379887624 0.04607495897061005 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e5 19.13298195635757 4.323858113458883 3.150634224260081 0.03887801016227071 -0.15910483379887624 0.05290915391140852 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e6 19.06086192226489 5.343591407246245 2.006499360185989 -0.06104037843525364 -0.15910483379887624 -0.06952417066375502 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e7 18.146133031749102 4.441420249538236 20.54593204646371 -0.05949285148690163 -0.15910483379887624 -0.006176768280896193 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e8 18.9841937218037 5.115990847383759 21.021648468400784 -0.026885092819724787 -0.15910483379887624 0.059922554596062716 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e9 26.20208379472385 4.513114630050831 2.086745006922521 -0.05352861927951958 -0.15910483379887624 -0.04709501560528508 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e10 28.0542092024206 5.186287473147881 3.4889211312802804 0.025448244525573867 -0.13051240901186786 0.17184522416151596 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e11 25.548024696310545 4.471787934827401 20.546777645153018 -0.08100088455979221 -0.15910483379887624 -0.01764151331281371 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e12 27.55495026179418 6.162838743729069 20.288634917642845 -0.1072348738452154 0.057817790761351566 -0.030925546533337612 item=minecraft:rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e13 4.183697808139752 6.360206316005672 6.501573427641253 0.03806835635528744 0.058992606193819026 -0.007325295738415596 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e14 4.759182093190911 6.12891296208154 24.466758733831032 0.1490065488152703 0.12222243114709853 -0.15773781233010695 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e15 10.643683679132163 5.103874624541876 6.258663135276313 -0.07852112524857294 -0.15910483379887624 -0.0027229889681481194 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e16 11.738298187980375 5.574800265319515 24.22727637927045 2.3300769668610862E-4 -0.15910483379887624 -0.040766052128282264 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e17 18.59023476389074 5.504381940079982 6.0330695423682945 -0.08167803803047256 -0.15910483379887624 -0.02436995615822066 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e18 18.97398699564684 5.505397447575964 24.304388387253216 -0.03203373392611194 -0.15910483379887624 0.0052707135305627055 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e19 27.89208758988277 5.218846702978167 7.366502987185978 0.018322696407636854 -0.15910483379887624 0.06814041725644988 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e20 27.283386864161205 5.403603640463256 24.532797510459844 0.0011174883214227344 -0.15910483379887624 0.0034498520616642087 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e21 3.138527848443315 5.319060145822272 9.79010003169796 -0.029553395495132962 -0.15910483379887624 -0.08143135141069732 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e22 3.1600868766799697 5.452918120139587 28.369175919992326 -0.04417501137952718 -0.15910483379887624 -0.0185020027219465 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e23 11.314868203330558 5.163936234236015 10.905023796443963 -0.03920352241286389 -0.15910483379887624 0.06550206326479507 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e24 11.246657395970487 5.29469392960868 28.34947229254325 -0.015258181231683963 -0.15910483379887624 -0.024503434240102474 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e25 19.718810897785637 5.450450280028503 10.715098839706021 0.013332926908485289 -0.15910483379887624 0.0017934717816523156 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e26 19.59490993994315 5.350356392029521 27.950461750464928 0.018949022679386477 -0.15910483379887624 -0.07884436111728822 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e27 27.875 5.395386327921914 10.87742421993183 0 -0.15910483379887624 0.021915910976250754 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e28 26.779846136087116 5.455417508916285 28.69970762384506 -0.06294774570622322 -0.15910483379887624 0.03556585085617902 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e29 3.1828151746076854 5.235796078325509 13.872836564655522 -0.05353029344708825 -0.15910483379887624 -0.06438501085329261 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e30 3.45381670546051 5.315990769849868 32.596992000907946 -0.13342425952214315 -0.14814454534915716 0.004270315218127844 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e31 11.74868850456419 5.247106528536103 13.69554004670167 0.03927625731867896 -0.15910483379887624 -0.06817613974874512 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e32 11.811987346738333 5.1745758188286075 31.64507308577914 0.04309991109726565 -0.15910483379887624 -0.07560625645873953 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e33 18.604155314615532 5.526353538204078 14.569443693566289 -0.0690939699599152 -0.15910483379887624 0.005228023877777348 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e34 19.03803648960619 5.168626213677807 33.49956825850238 -0.02494026351835204 -0.15910483379887624 0.08102459323719982 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e35 27.55986970011624 5.382365419752236 15.125945007965052 0.00219890132120888 -0.15910483379887624 0.07416025228260184 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e36 26.983493229816318 5.535152559685458 32.5403050226848 -0.037650492266980064 -0.15910483379887624 0.028146242801360858 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e37 37.856785224552794 5.274589754382389 6.517816345147194 -0.06124354796236409 -0.12235187122334311 0.01763645185353382 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e38 41.92110502030937 5.394525573239722 6.5288996900207 -0.07898608128449382 -0.12235187122334311 -0.0038516370868828392 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e39 46.772919718449444 5.597906794586486 6.623052074081388 0.054337818948734296 -0.12235187122334311 0.017784194192872044 item=minecraft:powered_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e40 38.24197415601885 5.467627451292117 10.788130639268845 -0.03923808514740682 -0.12235187122334311 0.041712435598990676 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e41 42.63319034185216 5.317359077281687 11.33206071730525 0.03193657254615497 -0.12235187122334311 0.07090306746358879 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e42 46.961632546385594 5.340172438660717 10.286915160522659 0.07911837808747658 -0.12235187122334311 -0.028627827014860545 item=minecraft:activator_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e43 38.5726823423017 5.291244280760779 14.553721080442397 0.028912609203454016 -0.12235187122334311 -0.012099927411468859 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e44 42.615935421220065 5.657390272629872 14.665106801720102 0.014361601503859046 -0.12235187122334311 0.016570708007716917 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e45 46.75618170072121 5.243413874532026 13.951910732461474 0.03636967729632372 -0.12235187122334311 -0.07329383370010202 item=minecraft:detector_rail count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e46 3.6737259880973934 5.854921973257001 2.5273736399071693 0.040882425809543606 0.032315225599999976 -0.029235651667206396 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 11 e47 3.6361187447622885 5.683881210579892 20.66029224837369 0.08417690995072721 0.032315225599999976 0.03560689000676796 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+entity 11 e48 38.115087084749995 5.728942170810976 2.6120792499562246 -0.0626488029890818 0.07297471999999998 -0.02835540713655411 item=minecraft:rail count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48
+entity 12 e1 10.707746899221522 4.001405063980678 2.747145566412702 0.008242142672640071 -0.1951227371228987 0.015940321888100288 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e2 12.11023719495662 5.073731448515295 3.549585576835078 0.061963956900034194 -0.1951227371228987 0.07210655515716631 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e3 9.515349789091509 3.945585431581823 20.408800561945096 -0.07790984825920352 -0.1951227371228987 0.007637958408034448 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e4 11.569065400838161 4.9333821992704205 21.06802354301674 -0.014577203424156304 -0.1951227371228987 0.04515346067000795 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e5 19.17185996651984 4.124753279660006 3.2035433781714895 0.03810045070056449 -0.1951227371228987 0.05185097184234237 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e6 18.999821543829636 5.144486573447368 1.9369751895222338 -0.05981957203080139 -0.1951227371228987 -0.06813368857654824 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e7 18.0866401802622 4.24231541573936 20.539755278182817 -0.058302995591899685 -0.1951227371228987 -0.006053233033090774 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e8 18.957308628983974 4.916886013584882 21.081571022996847 -0.026347391476122743 -0.1951227371228987 0.058724104647073484 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e9 26.148555175444333 4.314009796251955 2.0396499913172357 -0.052458047914906575 -0.1951227371228987 -0.04615311619144552 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e10 28.079657446946175 5.0157750641360135 3.660766355441796 0.024939280120449134 -0.16710216083163051 0.16840832295597316 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e11 25.467023811750753 4.272683101028525 20.529136131840204 -0.07938086841356563 -0.1951227371228987 -0.0172886833830426 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e12 27.447715387948964 6.180656534490421 20.257709371109506 -0.10509017841365399 0.017461434946124534 -0.03030703619252885 item=minecraft:rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e13 4.2217661644950395 6.379198922199491 6.494248131902837 0.03730698995427797 0.018612754069942644 -0.007178789963366212 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e14 4.9081886420061815 6.211135393228639 24.309020921500924 0.14602642068103927 0.08057798252415657 -0.1545830590921148 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e15 10.56516255388359 4.904769790743 6.255940146308165 -0.0769507042412731 -0.1951227371228987 -0.0026685292407220497 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e16 11.73853119567706 5.375695431520638 24.186510327142166 2.2834754719665558E-4 -0.1951227371228987 -0.03995073186326736 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e17 18.50855672586027 5.305277106281106 6.008699586210074 -0.08004447882774805 -0.1951227371228987 -0.023882557499876274 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e18 18.941953261720727 5.306292613777088 24.30965910078378 -0.03139305985858468 -0.1951227371228987 0.005165299360482334 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e19 27.910410286290407 5.019741869179291 7.434643404442427 0.017956242828961817 -0.1951227371228987 0.06677761021099621 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e20 27.284504352482628 5.20449880666438 24.536247362521507 0.001095138576308678 -0.1951227371228987 0.0033808550862316307 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e21 3.108974452948182 5.119955312023396 9.708668680287262 -0.028962328148916586 -0.1951227371228987 -0.07980272593566315 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e22 3.1159118653004425 5.25381328634071 28.35067391727038 -0.04329151199450811 -0.1951227371228987 -0.018131963020405265 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e23 11.275664680917695 4.964831400437139 10.970525859708758 -0.03841945271235447 -0.1951227371228987 0.06419202324885188 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e24 11.231399214738804 5.095589095809804 28.324968858303148 -0.014953017898076995 -0.1951227371228987 -0.024013366022666342 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e25 19.732143824694123 5.251345446229626 10.716892311487674 0.013066268624620982 -0.1951227371228987 0.0017576023802270287 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e26 19.613858962622537 5.151251558230645 27.87161738934764 0.01857004258722267 -0.1951227371228987 -0.0772674753987793 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e27 27.875 5.1962814941230375 10.899340130908081 0 -0.1951227371228987 0.021477593174738567 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e28 26.716898390380894 5.2563126751174085 28.73527347470124 -0.06168879199273172 -0.1951227371228987 0.03485453451742021 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e29 3.129284881160597 5.036691244526633 13.808451553802229 -0.052459688599155806 -0.1951227371228987 -0.06309731186427338 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e30 3.3203924459383667 5.12784622450071 32.601262316126075 -0.1307557768765661 -0.18438165444217403 0.004184908995215086 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e31 11.787964761882868 5.048001694737227 13.627363906952924 0.038490732921440535 -0.1951227371228987 -0.06681261825412689 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e32 11.855087257835597 4.975470985029731 31.569466829320397 0.0422379136973859 -0.1951227371228987 -0.07409413277163963 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e33 18.535061344655617 5.327248704405202 14.574671717444065 -0.06771209187857978 -0.1951227371228987 0.005123463499938443 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e34 19.013096226087836 4.96952137987893 33.58059285173958 -0.024441458723682773 -0.1951227371228987 0.07940410291787729 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e35 27.56206860143745 5.183260585953359 15.200105260247653 0.0021549233367254166 -0.1951227371228987 0.07267704865144436 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e36 26.945842737549338 5.336047725886582 32.56845126548616 -0.03689748313976661 -0.1951227371228987 0.027583318482180617 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e37 37.79554167659043 5.112237883159046 6.535452797000728 -0.06001867817124478 -0.15910483379887624 0.017283723152851767 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e38 41.84211893902488 5.232173702016379 6.525048052933817 -0.07740636116534388 -0.15910483379887624 -0.00377460441860933 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e39 46.827257537398175 5.435554923363143 6.64083626827426 0.05325106360617125 -0.15910483379887624 0.01742851064822119 item=minecraft:powered_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e40 38.20273607087144 5.305275580068773 10.829843074867835 -0.03845332419286577 -0.15910483379887624 0.040878187682612435 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e41 42.66512691439832 5.155007206058344 11.402963784768838 0.03129784170437365 -0.15910483379887624 0.0694850074666857 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e42 47.04075092447307 5.177820567437373 10.258287333507798 0.07753601203479035 -0.15910483379887624 -0.028055271020595803 item=minecraft:activator_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e43 38.60159495150515 5.1288924095374355 14.541621153030928 0.028334357570849192 -0.15910483379887624 -0.011857929094027282 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e44 42.63029702272392 5.4950384014065285 14.681677509727818 0.014074369747707675 -0.15910483379887624 0.01623929416362375 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e45 46.79255137801753 5.081062003308682 13.878616898761372 0.035642284444093786 -0.15910483379887624 -0.07182795842406892 item=minecraft:detector_rail count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e46 3.714608413906937 5.847237198857001 2.498137988239963 0.04006477807312312 -0.007531078912000024 -0.02865093919148807 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 12 e47 3.7202956547130155 5.676196436179891 20.695899138380458 0.08249337335725981 -0.007531078912000024 0.03489475288578013 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+entity 12 e48 38.052438281760914 5.75 2.5837238428196705 -0.06139582812423126 0 -0.0277882995346595 item=minecraft:rail count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48
+entity 13 e1 10.715989041894163 4.0 2.763085888300802 0.004846380378852188 0 0.009372910212719255 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=true
+entity 13 e2 12.172201151856653 4.838608711392396 3.621692131992244 0.0607246789439022 -0.23042028238044074 0.07066442542934638 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e3 9.437439940832306 3.7104626944589243 20.41643852035313 -0.07635165278003188 -0.23042028238044074 0.007485199385556254 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e4 11.554488197414004 4.698259462147522 21.113177003686747 -0.014285659633711268 -0.23042028238044074 0.044250392317841704 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e5 19.209960417220405 3.8896305425371076 3.255394350013832 0.037338442413261626 -0.23042028238044074 0.05081395339447433 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e6 18.940001971798836 4.90936383632447 1.8688415009456856 -0.058623181731153155 -0.23042028238044074 -0.06677101610456425 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e7 18.028337184670303 4.007192678616462 20.533702045149727 -0.057136936792103084 -0.23042028238044074 -0.0059321684878852156 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e8 18.93096123750785 4.681763276461984 21.14029512764392 -0.0258204441491369 -0.23042028238044074 0.05754962367420542 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e9 26.096097127529426 4.078887059129056 1.9934968751257902 -0.051408887957166305 -0.23042028238044074 -0.04523005474791744 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e10 28.104596727066625 4.808672903304383 3.829174678397769 0.02444049499371917 -0.2029601176149979 0.16504015970898755 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e11 25.387642943337188 4.037560363905627 20.51184744845716 -0.07779325255936423 -0.23042028238044074 -0.016942910045137215 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e12 27.34262520953531 6.158117969436545 20.227402334916977 -0.10298837684981699 -0.022087793752797957 -0.029700896046739114 item=minecraft:rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e13 4.259073154449317 6.357811676269433 6.4870693419394705 0.03656085086676677 -0.02095950101145621 -0.00703521430102344 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e14 5.054215062687221 6.251713375752796 24.15443786240881 0.14310589505265142 0.03976642287367344 -0.15149140085871038 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e15 10.488211849642317 4.669647053620102 6.253271617067443 -0.07541169162416583 -0.23042028238044074 -0.0026151587068057648 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e16 11.738759543224257 5.14057269439774 24.146559595278898 2.237806006081063E-4 -0.23042028238044074 -0.039151717988001745 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e17 18.428512247032522 5.070154369158208 5.984817028710198 -0.07844359077792036 -0.23042028238044074 -0.023404906805402383 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e18 18.910560201862143 5.0711698766541895 24.31482440014426 -0.030765199260188086 -0.23042028238044074 0.005061993471792954 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e19 27.92836652911937 4.784619132056393 7.501421014653424 0.017597118314870732 -0.23042028238044074 0.06544205928045813 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e20 27.285599491058935 4.9693760695414815 24.53962821760774 0.001073235825670615 -0.23042028238044074 0.0033132380489916914 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e21 3.0800121247992656 4.884832574900497 9.6288659543516 -0.028383082138350824 -0.23042028238044074 -0.0782066729390661 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e22 3.0726203533059344 5.018690549217812 28.332541954249976 -0.04242568258033801 -0.23042028238044074 -0.017769324105836908 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e23 11.23724522820534 4.7297086633142404 11.03471788295761 -0.03765106439090028 -0.23042028238044074 0.06290818400824053 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e24 11.216446196840728 4.860466358686906 28.3125 -0.014653957825321638 -0.23042028238044074 0 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e25 19.745210093318743 5.016222709106728 10.718649913867901 0.012804943501347858 -0.23042028238044074 0.0017224503661460932 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e26 19.632429005209758 4.916128821107747 27.79434991394886 0.018198642089673672 -0.23042028238044074 -0.07572212736456385 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e27 27.875 4.961158757000139 10.92081772408282 0 -0.23042028238044074 0.021048041720896374 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e28 26.65520959838816 5.02118993799451 28.770128009218663 -0.06045501732949742 -0.23042028238044074 0.03415744449186929 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e29 3.0768251925614414 4.801568507403735 13.745354241937955 -0.051410495827761846 -0.23042028238044074 -0.06183536683047362 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e30 3.1896366690618008 4.903464570058536 32.60544722512129 -0.1281406638330033 -0.21989402135333055 0.004101210895131589 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e31 11.826455494804309 4.812878957614329 13.560551288698797 0.03772091899716419 -0.23042028238044074 -0.06547636716339392 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e32 11.897325171532984 4.740348247906833 31.495372696548756 0.04139315622906245 -0.23042028238044074 -0.07261225152944027 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e33 18.467349252777037 5.092125967282303 14.579795180944004 -0.06635785133251385 -0.23042028238044074 0.005020994327661985 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e34 18.988654767364153 4.734398642756032 33.65999695465746 -0.023952630015392946 -0.23042028238044074 0.07781602237403282 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e35 27.564223524774174 4.948137848830461 15.272782308899098 0.0021118249110928093 -0.23042028238044074 0.07122350906462017 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e36 26.90894525440957 5.100924988763683 32.59603458396834 -0.03615953418073492 -0.23042028238044074 0.02703165263864705 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e37 37.735522998419185 4.9131330493601695 6.55273652015358 -0.05881830575258532 -0.1951227371228987 0.01693804901945559 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e38 41.764712577859534 5.033068868217502 6.521273448515208 -0.07585823541844618 -0.1951227371228987 -0.003699112402232009 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e39 46.880508601004344 5.236450089564267 6.658264778922481 0.05218604334973126 -0.1951227371228987 0.017079940767679224 item=minecraft:powered_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e40 38.16428274667857 5.106170746269897 10.870721262550447 -0.03768425844244741 -0.1951227371228987 0.04006062470864974 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e41 42.696424756102694 4.955902372259468 11.472448792235523 0.03067188546724513 -0.1951227371228987 0.06809530864267332 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e42 47.118286936507864 4.978715733638497 10.230232062487202 0.07598529327297661 -0.1951227371228987 -0.027494166135295716 item=minecraft:activator_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e43 38.629929309076 4.929787575738559 14.5297632239369 0.02776767095986719 -0.1951227371228987 -0.011620770738318785 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e44 42.64437139247163 5.295933567607652 14.697916803891442 0.013792882621200821 -0.1951227371228987 0.01591450859009123 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e45 46.82819366246162 4.881957169509806 13.806788940337302 0.034929439435034536 -0.1951227371228987 -0.07039140062559712 item=minecraft:detector_rail count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e46 3.7546731919800598 5.799706119945001 2.469487049048475 0.039263483275835655 -0.04658045733376002 -0.028077920954131603 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 13 e47 3.802789028070275 5.6286653572678915 20.730793891266238 0.08084350746355085 -0.04658045733376002 0.03419685849362912 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false
+entity 13 e48 37.99104245363668 5.71 2.555935543285011 -0.06016791273277912 -0.0392 -0.02723253407398606 item=minecraft:rail count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30 e31 e32 e33 e34 e35 e36 e37 e38 e39 e40 e41 e42 e43 e44 e45 e46 e47 e48
+entity 14 e1 10.720835422273016 4.0 2.7724587985135214 0.0028496719493209333 0 0.005511271759278554 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=true
+entity 14 e2 12.232925830800555 4.568188429011956 3.6923565574215904 0.05951018652325549 -0.26501187673283194 0.0692511382685764 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e3 9.361088288052274 3.4400424120784834 20.423923719738685 -0.07482462118072344 -0.26501187673283194 0.007335495540613977 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e4 11.540202537780294 4.427839179767082 21.15742739600459 -0.013999946713514377 -0.26501187673283194 0.04336538531549412 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e5 19.247298859633666 3.6192102601566667 3.3062083034083063 0.036591674277170666 -0.26501187673283194 0.04979767529578409 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e6 18.881378790067682 4.63894355394403 1.8020704848411213 -0.05745071921467855 -0.26501187673283194 -0.06543559705602903 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e7 17.9712002478782 4.0 20.527769876661843 -0.03359652221213842 0 -0.0034881154216326237 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=true
+entity 14 e8 18.905140793358715 4.411342994081544 21.197844751318126 -0.02530403575864005 -0.26501187673283194 0.05639863229839327 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e9 26.04468823957226 4.0 1.9482668203778728 -0.030228429158508624 0 -0.02659527486612943 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=true
+entity 14 e10 28.129037222060344 4.565712785689385 3.994214838106757 0.023951685560010233 -0.23810091526269794 0.16173935966269903 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e11 25.309849690777824 3.7671400815251856 20.494904538412023 -0.07623738899196549 -0.26501187673283194 -0.016604052167394835 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e12 27.23963683268549 6.096030175683747 20.197701438870237 -0.10092861127716804 -0.060846037877741996 -0.029106878692303967 item=minecraft:rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e13 4.295634005316084 6.296852175257977 6.480034127638447 0.03582963454677432 -0.059740310991227084 -0.006894510149189036 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e14 5.197320957739873 6.251479798626469 24.0029464615501 0.1402437798811267 -2.2890558380002783E-4 -0.14846157573100532 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e15 10.41280015801815 4.399226771239661 6.250656458360638 -0.07390345923004639 -0.26501187673283194 -0.002562855582549843 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e16 11.738983323824865 5.0 24.107407877290896 1.315830063892228E-4 0 -0.023021212491900277 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=true
+entity 14 e17 18.350068656254603 4.799734086777767 5.961412121904796 -0.07687472045855472 -0.26501187673283194 -0.022936809115707505 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e18 18.879795002601956 4.800749594273749 24.319886393616052 -0.030149895861783932 -0.26501187673283194 0.004960753698906958 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e19 27.94596364743424 4.514198849675952 7.566863073933882 0.017245176284211714 -0.26501187673283194 0.06413321934305719 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e20 27.286672726884607 4.698955787161041 24.54294145565673 0.0010517711296275517 -0.26501187673283194 0.003246973351206858 item=minecraft:powered_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e21 3.051629042660915 4.614412292520057 9.550659281412534 -0.027815421036948135 -0.26501187673283194 -0.07664254097195868 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e22 3.0301946707255962 4.7482702668373715 28.314772630144137 -0.04157716973793693 -0.26501187673283194 -0.01741393796264313 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e23 11.19959416381444 4.4592883809338 11.09762606696585 -0.03689804382121934 -0.26501187673283194 0.0616500215279541 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e24 11.201792239015406 4.590046076306465 28.3125 -0.014360878948317269 -0.26501187673283194 0 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e25 19.75801503682009 4.7458024267262875 10.720372364234047 0.012548844875555815 -0.26501187673283194 0.0016880013916763048 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e26 19.65062764729943 4.645708538727306 27.718627786584296 0.01783466959499175 -0.26501187673283194 -0.07420768626155753 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e27 27.875 4.690738474619699 10.941865765803716 0 -0.26501187673283194 0.02062708128793798 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e28 26.594754581058663 4.75076965561407 28.80428545371053 -0.05924591813599542 -0.26501187673283194 0.03347429625353345 item=minecraft:activator_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e29 3.0254146967336797 4.531148225023294 13.683518875107481 -0.050382286891784 -0.26501187673283194 -0.06059866067328017 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e30 3.0614960052287974 4.643570548705205 32.60954843601642 -0.12557785300043242 -0.25469614092626397 0.004019186755453347 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e31 11.864176413801474 4.542458675233888 13.495074921535403 0.03696650133669034 -0.26501187673283194 -0.06416684106898864 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e32 11.938718327762047 4.469927965526392 31.422760445019318 0.040565293893993 -0.26501187673283194 -0.07116000788382025 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e33 18.40099140144452 4.821705684901863 14.584816175271666 -0.06503069557153913 -0.26501187673283194 0.004920574536876612 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e34 18.96470213734876 4.463978360375592 33.73781297703149 -0.023473577871945248 -0.26501187673283194 0.076259703410775 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e35 27.566335349685268 4.677717566450021 15.344005817963717 0.0020695884531508166 -0.26501187673283194 0.0697990402418084 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e36 26.872785720228833 4.830504706383243 32.62306623660699 -0.035436344186808605 -0.26501187673283194 0.026491020101461968 item=minecraft:detector_rail count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e37 37.6767046926666 4.678010312237271 6.569674569173036 -0.057641940759403765 -0.23042028238044074 0.016599288362134125 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e38 41.68885434244109 4.797946131094604 6.517574336112976 -0.07434107215695827 -0.23042028238044074 -0.0036251302247423387 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e39 46.93269464435407 5.001327352441368 6.675344719690161 0.05114232347810642 -0.23042028238044074 0.016738342278099658 item=minecraft:powered_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e40 38.12659848823613 4.871048009146999 10.910781887259096 -0.03693057399236865 -0.23042028238044074 0.03925941297857252 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e41 42.727096641569936 4.720779635136569 11.540544100878197 0.030058448342920017 -0.23042028238044074 0.06673340376863479 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e42 47.19427222978084 4.7435929965155985 10.202737896351906 0.07446558885682153 -0.23042028238044074 -0.026944283336999404 item=minecraft:activator_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e43 38.657696980035865 4.694664838615661 14.518142453198582 0.02721231807029614 -0.23042028238044074 -0.01138835554520102 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e44 42.65816427509284 5.060810830484754 14.713831312481533 0.013517025231855162 -0.23042028238044074 0.015596218721834568 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e45 46.863123101896655 4.646834432386908 13.736397539711705 0.03423085131256003 -0.23042028238044074 -0.0689835739556946 item=minecraft:detector_rail count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e46 3.7939366752558956 5.713125662611241 2.4414091280943433 0.03847821435921045 -0.08484884818708481 -0.02751636307059281 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 14 e47 3.875 5.542084899934132 20.764990749759868 0 -0.08484884818708481 0.03351292197600985 item=minecraft:rail count=1 age=7 pickup-delay=3 on-ground=false
+entity 14 e48 37.9308745409039 5.6308 2.528703009211025 -0.058964555625735396 -0.07761599999999999 -0.026687883911925704 item=minecraft:rail count=1 age=6 pickup-delay=4 on-ground=false

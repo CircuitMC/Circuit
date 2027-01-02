@@ -421,6 +421,8 @@ RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts:
     // lists its recipes in it.
     const auto by_id = [](const auto& a, const auto& b) { return recipes::id_before(a.id, b.id); };
     std::ranges::stable_sort(out.crafting, by_id);
+    // Positions in saved worlds and logs are older than these recipes.
+    out.late_crafting = std::ranges::stable_partition(out.crafting, [](const auto& r) { return r.result.components.empty(); }).size();
     std::ranges::stable_sort(out.special, by_id);
     std::ranges::stable_sort(out.cooking, by_id);
     std::ranges::stable_sort(out.stonecutting, by_id);
