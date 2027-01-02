@@ -54,6 +54,10 @@ struct PredicateWorld {
 [[nodiscard]] std::optional<bool> test_predicate(const gameplay::RewardPredicate&, const PredicateWorld&,
                                                  const std::optional<EntityTarget>& self, contracts::DimensionId, contracts::Vec3 origin);
 
+// What 1.21.4 says about a predicate in a command whose type_specific names
+// a kind that it does not know.
+[[nodiscard]] std::optional<std::string> unknown_entity_data(const auth::Json& test, std::int32_t protocol);
+
 // The reason why the text of an entity or a location predicate is broken.
 [[nodiscard]] std::optional<std::string> broken_entity_test(const auth::Json&, const data::DataPacks&, std::int32_t protocol);
 [[nodiscard]] std::optional<std::string> broken_location_test(const auth::Json&, const data::DataPacks&, std::int32_t protocol);

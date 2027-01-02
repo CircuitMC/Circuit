@@ -3,6 +3,7 @@
 #include "text_component.hpp"
 #include "reward_tables.hpp"
 #include "item_argument.hpp"
+#include "predicate_snbt.hpp"
 #include "snbt.hpp"
 #include "wire.hpp"
 #include <algorithm>
@@ -149,6 +150,27 @@ std::optional<CommandFailure> modifier_failure(std::string_view command, std::si
     }
     const auto read = snbt::read(command, at, modern);
     if (!read) return read.error();
+    const auto refused = [&](std::string why) {
+        return CommandFailure{"argument.resource_or_id.failed_to_parse", {std::move(why)}, read->end};
+    };
+    using protocol::nbt::TagType;
+    const auto word = [&](std::string_view key) {
+        const auto* tag = read->tag.type() == TagType::compound ? read->tag.find(key) : nullptr;
+        return tag && tag->type() == TagType::string ? std::optional(tag->text()) : std::nullopt;
+    };
+    if (const auto name = word("function"); name && (*name == "set_count" || *name == "minecraft:set_count")) {
+        const auto whole = predicate_snbt(read->tag, modern);
+        if (!read->tag.find("count"))
+            return whole ? std::optional(refused(std::format("Failed to parse either. First: No key count in MapLike[{0}]; Second: Not a list: {0}", *whole)))
+                         : std::nullopt;
+        const auto count = word("count") ? macro_snbt(*read->tag.find("count"), modern) : std::nullopt;
+        if (whole && count)
+            return refused(std::format("Failed to parse either. First: Failed to parse either. First: Not a number; Second: Failed to parse either. "
+                                       "First: Not a map: {0}; Second: Not a map: {0}; Second: Not a list: {1}", *count, *whole));
+    }
+    constexpr std::string_view roles[]{"this", "attacker", "direct_attacker", "attacking_player"};
+    if (const auto role = word("entity"); role && word("function") && !std::ranges::contains(roles, std::string_view(*role)))
+        return refused("Unknown element name:" + *role);
     // Recorded for a function that no release has.
     const auto* function = read->tag.type() == protocol::nbt::TagType::compound ? read->tag.find("function") : nullptr;
     if (!function || function->type() != protocol::nbt::TagType::string || read->tag.keys().size() != 1) return {};

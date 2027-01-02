@@ -1291,11 +1291,24 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
             if (args[1] == "predicate" && current && (args[2].starts_with('{') || args[2].starts_with('['))) {
                 auto own = inline_predicate(text, static_cast<std::size_t>(args[2].data() - text.data()), bundle.protocol == 772);
                 if (!own) return std::unexpected("expected a predicate");
+                if (auto fault = bundle.protocol == 769 ? unknown_entity_data(own->first, bundle.protocol) : std::nullopt) {
+                    if (error) error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse", {*fault}, own->second};
+                    return std::unexpected(std::move(*fault));
+                }
                 condition.target = PredicateTest{{}, std::make_shared<const auth::Json>(std::move(own->first))};
                 const auto* end = text.data() + own->second;
                 while (!args.empty() && args.front().data() < end) args = args.subspan(1);
             } else if (args[1] == "predicate") {
                 const auto id = function_name(args[2]);
+                if (!id && current && error) {
+                    // 1.21.8 reads up to the colon and takes that for data.
+                    const auto at = static_cast<std::size_t>(args[2].data() - text.data());
+                    const auto colon = std::min(args[2].find(':'), args[2].size());
+                    if (bundle.protocol == 769) error->failure = CommandFailure{"argument.resource_or_id.invalid", {}, at};
+                    else if (const auto word = args[2].substr(0, colon); !word.empty() && std::ranges::all_of(word, [](char c) { return c >= 'A' && c <= 'Z'; }))
+                        error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
+                            {std::format("Failed to parse either. First: Not a map: \"{0}\"; Second: Not a list: \"{0}\"", word)}, at + colon};
+                }
                 if (!current || !id) return std::unexpected("expected a named predicate under v15");
                 const auto* files = packs ? packs->resources("predicate") : nullptr;
                 if (!files || !files->contains(*id)) {
@@ -5128,7 +5141,9 @@ struct Plan {
         };
         context.queries.text = [&](gameplay::RewardSource role, std::span<const std::byte> text) -> std::optional<std::vector<std::byte>> {
             const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
-            if (role != gameplay::RewardSource::subject || !tables) return {};
+            // A command knows no attacker: the text stays as it is written.
+            if (role != gameplay::RewardSource::subject) return std::vector<std::byte>(text.begin(), text.end());
+            if (!tables) return {};
             protocol::Reader in(text);
             const auto form = protocol::nbt::read_network(in);
             if (!form) return {};

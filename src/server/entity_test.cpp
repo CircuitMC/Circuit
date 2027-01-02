@@ -88,6 +88,15 @@ using Kind = Json::Kind;
 struct Unknown {};
 struct Broken { std::string reason; };
 [[noreturn]] void broken(std::string reason) { throw Broken{std::move(reason)}; }
+
+bool known_data(std::string_view kind, std::int32_t protocol) {
+    constexpr std::string_view always[]{"minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
+                                        "minecraft:raider", "minecraft:sheep"};
+    constexpr std::string_view looks[]{"minecraft:axolotl", "minecraft:fox", "minecraft:mooshroom", "minecraft:rabbit", "minecraft:horse",
+        "minecraft:llama", "minecraft:villager", "minecraft:parrot", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:painting",
+        "minecraft:cat", "minecraft:frog", "minecraft:wolf"};
+    return std::ranges::contains(always, kind) || (protocol == 769 && std::ranges::contains(looks, kind));
+}
 void require(bool known) { if (!known) throw Unknown{}; }
 template<class T> const T& need(const std::optional<T>& value) {
     require(value.has_value());
@@ -582,7 +591,8 @@ public:
         if (const auto* asked = at("movement"); asked && !moves(*asked, who)) return false;
         const Place here{who.ref.dimension, who.position};
         if (const auto* asked = at("location"); asked && !location(*asked, here)) return false;
-        if (const auto* asked = at("stepping_on"); asked && (!grounded(who) || !location(*asked, below(here, .2)))) return false;
+        if (const auto* asked = at("stepping_on"); asked &&
+            ((world.bundle.protocol == 772 && !grounded(who)) || !location(*asked, below(here, .2)))) return false;
         if (const auto* asked = at("movement_affected_by"); asked && (!grounded(who) || !location(*asked, below(here, .5)))) return false;
         if (const auto* asked = at("effects"); asked && !affected(*asked, who)) return false;
         if (const auto* asked = at("flags"); asked && !flags(*asked, who)) return false;
@@ -882,12 +892,7 @@ struct Checker {
         const auto* type = v.string("type");
         if (!type) broken("type_specific has no type");
         const auto kind = full(*type);
-        constexpr std::string_view always[]{"minecraft:lightning", "minecraft:fishing_hook", "minecraft:player", "minecraft:slime",
-                                            "minecraft:raider", "minecraft:sheep"};
-        constexpr std::string_view looks[]{"minecraft:axolotl", "minecraft:fox", "minecraft:mooshroom", "minecraft:rabbit", "minecraft:horse",
-            "minecraft:llama", "minecraft:villager", "minecraft:parrot", "minecraft:salmon", "minecraft:tropical_fish", "minecraft:painting",
-            "minecraft:cat", "minecraft:frog", "minecraft:wolf"};
-        if (!std::ranges::contains(always, kind) && !(protocol == 769 && std::ranges::contains(looks, kind)))
+        if (!known_data(kind, protocol))
             broken("unknown entity data " + kind);
         if (kind == "minecraft:slime") range(v.find("size"), "size");
         if (kind != "minecraft:player") return;
@@ -912,6 +917,22 @@ struct Checker {
     }
 };
 } // namespace
+
+std::optional<std::string> unknown_entity_data(const Json& test, std::int32_t protocol) {
+    if (test.kind() == Json::Kind::array) {
+        for (const auto& part : test.items())
+            if (auto fault = unknown_entity_data(part, protocol)) return fault;
+        return {};
+    }
+    if (test.kind() != Json::Kind::object) return {};
+    for (const auto& [key, part] : test.members()) {
+        const auto* kind = key == "type_specific" && part.kind() == Json::Kind::object ? part.string("type") : nullptr;
+        if (kind && !known_data(full(*kind), protocol))
+            return "Unknown registry key in ResourceKey[minecraft:root / minecraft:entity_sub_predicate_type]: " + full(*kind);
+        if (auto fault = unknown_entity_data(part, protocol)) return fault;
+    }
+    return {};
+}
 
 std::optional<std::string> broken_entity_test(const Json& test, const data::DataPacks& packs, std::int32_t protocol) {
     try {
