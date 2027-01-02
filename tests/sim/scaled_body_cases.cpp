@@ -17,9 +17,17 @@ struct Pair : Scene {
         large = cow.id;
         const BoundActor target{cow.id, cow.uuid.high, cow.uuid.low, level};
         if (!command) require(gameplay::import_attributes(cow, {{AttributeKey::scale, scale, {}}}, bundle.protocol), "its size");
-        if (kind == EntityKind::cow) other = ground_cow(state, 40.5 + apart).id;
+        if (kind == EntityKind::cow) {
+            // As summoned: it has pushed itself away in its first turn and
+            // does not know the ground yet.
+            auto& small = ground_cow(state, 40.5 + apart);
+            small.velocity = {.05f, -.0784, 0};
+            small.on_ground = false;
+            other = small.id;
+        }
         else {
             auto& shot = put(state, kind, {40.5 + apart, 64. + height, 8.5});
+            shot.snowball().thrown = SnowballThrow{{17, 20}};
             shot.velocity = {-1.5, 0, 0};
             other = shot.id;
         }
@@ -35,7 +43,7 @@ struct Pair : Scene {
         e.animal().no_gravity = false;
         e.on_ground = true;
         e.tick_count = 200;
-        e.animal().activity.origin = gameplay::animal::BreedOrigin::wild_cow;
+        e.animal().activity.origin = gameplay::animal::BreedOrigin::mobile;
         return e;
     }
 };

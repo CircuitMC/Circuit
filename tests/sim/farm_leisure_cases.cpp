@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // What farm animals do on their own as on the official servers (probes
 // creatures/idlers, creatures/pasture and creatures/strolls).
+#include "../support/placement_scenes.hpp"
 #include "species_scene.hpp"
 #include "animal_environment.hpp"
 #include "farm_leisure.hpp"
@@ -22,7 +23,7 @@ struct Herd : Scene {
         auto& a = e.animal();
         a.no_gravity = false;
         a.timers.age = age;
-        a.activity.origin = age < 0 ? BreedOrigin::born : kind == EntityKind::cow ? BreedOrigin::wild_cow : BreedOrigin::wild_flock;
+        a.activity.origin = age < 0 ? BreedOrigin::born : kind == EntityKind::cow ? BreedOrigin::mobile : BreedOrigin::walking_flock;
         if (kind == EntityKind::chicken) a.timers.egg_lay_time = 200000;
         e.on_ground = true;
         return e;
@@ -59,7 +60,7 @@ Strolls watch_herd(std::string_view game, EntityKind kind, int turns, std::optio
             const bool moving = d > .004;
             if (moving && !b.moving) { b.way = 0; b.steps = 0; ++out.count; if (t > 101) ++out.later; }
             if (moving) { b.way += d; ++b.steps; ++out.walking; if (b.steps > 15 && d > .05) paces.push_back(d); }
-            else { ++out.standing; if (b.moving) lengths.push_back(b.way); }
+            else { if (e->animal().leisure.company) ++out.standing; if (b.moving) lengths.push_back(b.way); }
             b.moving = moving;
         }
     }
@@ -70,16 +71,18 @@ Strolls watch_herd(std::string_view game, EntityKind kind, int turns, std::optio
 }
 
 CIRCUIT_TEST("farm animals near a player stroll as often, as far and as fast as recorded") {
-    // Both releases, twelve of a kind for 2400 turns: one walk in about 126
-    // turns of standing, about 7.3 blocks long.
-    const std::map<EntityKind, double> paces{{EntityKind::cow, .081}, {EntityKind::sheep, .109}, {EntityKind::pig, .130}, {EntityKind::chicken, .130}};
+    // Twelve of a kind for 2400 turns: one walk in about 126 turns of standing,
+    // about 7.3 blocks long. The commonest steps in creatures/strolls.
+    const std::map<EntityKind, std::array<double, 2>> paces{{EntityKind::cow, {.086, .088}}, {EntityKind::sheep, {.114, .1165}},
+                                                            {EntityKind::pig, {.135, .1375}}, {EntityKind::chicken, {.135, .1375}}};
     for (const auto game : games)
-        for (const auto& [kind, pace] : paces) {
+        for (const auto& [kind, both] : paces) {
+            const double pace = both[game == std::string_view("java-1.21.8")];
             const auto seen = watch_herd(game, kind, 2400, Vec3{56.5, ground, .5});
             const auto told = std::format("{} kind {}: one walk in {:.0f} turns, {:.2f} blocks, {:.3f} a turn", game, int(kind), seen.chance(), seen.length, seen.pace);
             require(seen.chance() > 95 && seen.chance() < 165, told);
             require(seen.length > 5.5 && seen.length < 9., told);
-            require(std::abs(seen.pace - pace) < .004, told);
+            require(std::abs(seen.pace - pace) < .001, told);
         }
 }
 
@@ -135,8 +138,10 @@ CIRCUIT_TEST("the young walk to an adult that is three blocks away, and no farth
             require(gap > .8 && gap < 1.5, std::format("{} kind {} stops {:.2f} beside it", game, int(kind), gap));
             std::ranges::sort(pace);
             const auto usual = pace.empty() ? 0. : pace[pace.size() / 2];
-            const auto recorded = kind == EntityKind::cow ? .1335 : kind == EntityKind::sheep ? .1375 : .16;
-            require(std::abs(usual - recorded) < .005, std::format("{} kind {} walks {:.3f} a turn", game, int(kind), usual));
+            // The commonest steps in creatures/alarms.
+            const double recorded = game == std::string_view("java-1.21.8") ? kind == EntityKind::cow ? .137 : kind == EntityKind::sheep ? .141 : .167
+                                                                             : kind == EntityKind::cow ? .134 : kind == EntityKind::sheep ? .138 : .163;
+            require(std::abs(usual - recorded) < .0015, std::format("{} kind {} walks {:.4f} a turn", game, int(kind), usual));
         }
 }
 CIRCUIT_TEST("a blow makes a farm animal run off for two seconds at the recorded pace") {
@@ -204,9 +209,14 @@ CIRCUIT_TEST("farm animals stay on the grass and out of water and deep pits") {
                 for (int y = 64 - depth; y < 64; ++y) build.push_back(circuit::test::place({x, y, z}, change));
                 if (place) build.push_back(circuit::test::place({x, 63 - depth, z}, blocks::stone()));
             }
+            if (!place) {
+                const auto& grass = scenes::state_of(herd.bundle.schema.content_release, "grass_block[snowy=false]");
+                for (int x = 36; x <= 70; ++x) for (int z = -20; z <= 20; ++z)
+                    if (x < 51 || x > 58 || z < -8 || z > 8) build.push_back(circuit::test::place({x, 63, z}, grass));
+            }
             herd.step(std::move(build));
             auto state = herd.strict->dump();
-            for (int i = 0; i < 12; ++i) Herd::add(state, EntityKind::cow, {47.5 + i % 3, ground, -5.5 + 4 * (i / 3)});
+            for (int i = 0; i < 12; ++i) Herd::add(state, EntityKind::cow, {40.5 + 4 * (i % 3), ground, -7.5 + 5 * (i / 3)});
             herd.open(state);
             int inside{}, walks{}, ended{};
             std::map<std::uint64_t, AnimalLeisure::Way> before;
