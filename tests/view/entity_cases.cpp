@@ -1423,11 +1423,15 @@ CIRCUIT_TEST("animal arrow pulses follow the viewer clock and use the motion at 
             if (!cow.later) expected.push_back(v1);
             expected.push_back(s.c.wire.player_data(3, next));
             expected.push_back(v1);
+            // Here this is the body's own turn too, and by now it stands still.
+            if (clock == Clock::running) expected.push_back(s.c.wire.entity_motion(3, {}));
             if (clock == Clock::rejoin)
                 require(s.c.take(a) == expected && s.c.take(b).empty(), "only the continuous observer receives the change");
             else s.both(expected);
             s.view.publish(s.scene, s.c.out, {}, {}, true);
-            s.both({});
+            // After a return its turn comes one publication later.
+            if (clock == Clock::rejoin) s.both({s.c.wire.entity_motion(3, {})});
+            else s.both({});
         }
     }
 }
