@@ -577,6 +577,9 @@ CIRCUIT_TEST("monster spawning resumes a private despawn trial without consuming
             body.seeded = true;
             // The first next_int(800) from the saved all-zero state is zero.
             body.own_random = 0;
+            // A drowned of 1.21.8 looks for turtle eggs in its first turn and
+            // draws its next wait from the same stream.
+            if (body.zombie_family()) body.egg_visit = {{}, 400, 0, EggVisit::Stage::waiting};
             activity(body).idle_ticks = 599;
             scene.open(state);
             const auto waiting = scene.step();

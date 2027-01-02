@@ -394,6 +394,25 @@ struct SectionPlace {
     [[nodiscard]] bool valid() const noexcept { return moved() ? last != 0 : !last && !turn; }
 };
 
+// A zombie or one of its kin and the turtle eggs that it looks for
+// (egg_raid.hpp). Empty until its first turn.
+struct EggVisit {
+    enum class Stage : std::uint8_t { none, waiting, going, trampling };
+    static constexpr std::uint16_t longest_wait = 400;
+    static constexpr std::uint8_t most_steps = 62;
+    BlockPos nest{};       // while it goes there or is there
+    std::uint16_t turns{}; // until it looks again, or since it last planned its way
+    std::uint8_t steps{};  // on the nest; on the way 1: that ended short of the nest, 2: it lands first
+    Stage stage{};
+    bool operator==(const EggVisit&) const = default;
+    [[nodiscard]] bool valid() const noexcept {
+        if (stage > Stage::trampling || (stage != Stage::waiting && stage != Stage::going && turns) || turns > longest_wait) return false;
+        if (stage == Stage::going && (turns >= 40 || steps > 2)) return false;
+        if (stage < Stage::going) return nest == BlockPos{} && !steps;
+        return steps < most_steps && contracts::within_border(nest) && nest.y >= -4096 && nest.y < 4096;
+    }
+};
+
 // Shared by all records, including saved and returning entities.
 // Player identity survives a transfer or a reconnect. A creature seat
 // names a runtime entity in the same dimension as its hull.
@@ -484,6 +503,7 @@ struct EntityHeader {
     // The tick from which the sound of its kind grows likelier with every
     // tick (voices.hpp). Zero until the first turn after a birth or a load.
     Tick voice{};
+    EggVisit egg_visit{};
     [[nodiscard]] bool in_transit() const noexcept { return gateway_cell.has_value() || gateway_wait; }
     [[nodiscard]] bool valid_transit() const noexcept {
         if (contact_kind > PortalContactKind::gateway || (contact_kind != PortalContactKind::unrecorded && !gateway_cell)) return false;
@@ -1570,6 +1590,30 @@ struct PigRide {
     bool operator==(const PigRide&) const = default;
 };
 
+// What a farm animal does when nothing else calls (farm_leisure.hpp): it
+// strolls, a young one keeps to an adult, and a hurt one runs. Empty for an
+// animal that stands still and has had no player near for a while.
+struct AnimalLeisure {
+    enum class Way : std::uint8_t { none, stroll, follow, flight };
+    static constexpr std::uint8_t company_turns = 100, walk_turns = 120, panic_turns = 39;
+    BlockPos goal{};
+    BlockPos step{};        // the next cell while it is under way
+    std::uint8_t company{}; // turns it still strolls after the last player near
+    std::uint8_t left{};    // turns this way may still take, or before the young look again for an adult
+    std::uint8_t panic{};   // turns in which it still runs off after a blow
+    bool under_way{};       // it has taken the first step
+    Way way{};
+    [[nodiscard]] bool present() const noexcept { return company || left || panic || way != Way::none; }
+    void stop() noexcept { goal = step = {}; left = 0; under_way = false; way = Way::none; }
+    [[nodiscard]] bool valid() const noexcept {
+        if (way > Way::flight || company > company_turns || left > walk_turns || panic > panic_turns) return false;
+        if (way == Way::none) return goal == BlockPos{} && step == BlockPos{} && !under_way;
+        const auto fits = [](BlockPos p) { return contracts::within_border(p) && p.y >= -4096 && p.y <= 4096; };
+        return fits(goal) && (under_way ? fits(step) : step == BlockPos{});
+    }
+    bool operator==(const AnimalLeisure&) const = default;
+};
+
 // Kind gives the species. The entity header owns the random stream.
 struct AnimalPayload {
     animal::Timers timers;
@@ -1595,6 +1639,7 @@ struct AnimalPayload {
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
     animal::BreedActivity activity{};
+    AnimalLeisure leisure{};
     ActorState<PigRide> pig{};
     constexpr AnimalPayload() = default;
     constexpr AnimalPayload(animal::Timers counters, bool floating = false, std::int32_t growth = 0,

@@ -67,6 +67,24 @@ CIRCUIT_TEST("a turtle egg cracks and hatches on random ticks in front of a play
     }
 }
 
+CIRCUIT_TEST("a zombie tramples turtle eggs in front of a creative player") {
+    for (auto version : releases) {
+        Scene h(version);
+        h.tick({SetDayTime{18000}, h.cell(nest, "turtle_egg[eggs=2]")});
+        h.run("summon zombie 5.5 0.0 3.5 {PersistenceRequired:1b}");
+        require(h.bodies(EntityKind::zombie).size() == 1, "the zombie");
+        int crunches{}, breaks{}, others{};
+        for (int i = 0; i < 200 && !breaks; ++i) {
+            h.tick();
+            const auto seen = h.look();
+            crunches += seen.heard("minecraft:entity.zombie.destroy_egg");
+            breaks += seen.heard("minecraft:entity.turtle.egg_break");
+            others += static_cast<int>(std::ranges::count(seen.effects, 2001));
+        }
+        require(crunches == 11 && breaks == 1 && !others, std::format("eleven crunches, then the whole nest: {} {} {}", crunches, breaks, others));
+    }
+}
+
 SetBlock cage(const Scene& h, std::string_view creature) {
     trial::Config config;
     trial::Spawn spawn;

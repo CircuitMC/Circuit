@@ -1,0 +1,35 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Bodies inside the box of a creature of scale 16",
+  "families": [
+    "V26"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [
+    "tick_command"
+  ],
+  "minutes": 2,
+  "seed": 2718,
+  "samples": 1,
+  "world": {
+    "load": [
+      -64,
+      -64,
+      79,
+      63
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false,
+    "mob_griefing": false
+  }
+}

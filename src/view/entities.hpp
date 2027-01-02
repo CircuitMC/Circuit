@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include "farm_heads.hpp"
 #include "trail.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -480,6 +481,9 @@ private:
     // Also track out-of-range candidates in sent columns. A camera change
     // can reveal them even with no engine changes and no new chunk data.
     std::map<Target, std::set<net::ConnId>> subscribers_;
+    // The heads of farm animals with nothing to do, the same for all viewers.
+    std::map<Target, FarmHead> heads_;
+    const FarmHead& farm_head(Target, const gameplay::Entity&);
     std::map<Target, std::pair<contracts::BlockPos, contracts::Direction>> frames_;
     std::map<Target, std::int32_t> pending_orb_values_;
     struct Embedded {

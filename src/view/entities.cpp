@@ -14,6 +14,7 @@
 #include "../server/potion_color.hpp"
 #include "../server/item_text.hpp"
 #include <bit>
+#include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -388,6 +389,7 @@ void EntityView::unsubscribe(ConnId id, Target target) {
             beats_.erase(beat);
         }
         frames_.erase(target);
+        heads_.erase(target);
         subscribers_.erase(it);
     }
 }
@@ -578,6 +580,26 @@ void EntityView::forget_projectile(Target target) {
     if (it == arrow_starts_.end()) return;
     arrow_updates_[it->second % arrow_interval].erase(target);
     arrow_starts_.erase(it);
+}
+
+const FarmHead& EntityView::farm_head(Target target, const Entity& e) {
+    const auto [it, fresh] = heads_.try_emplace(target);
+    auto& head = it->second;
+    if (fresh) head.yaw = head.body = head.rested = e.animal().activity.yaw;
+    else if (head.tick == e.last_tick) return head;
+    constexpr double eye_height = 1.62;
+    double nearest = 36.;
+    std::optional<Vec3> eyes;
+    for (const auto& [_, observer] : observers_) {
+        if (observer.camera.dimension != target.first) continue;
+        const auto& at = observer.camera.position;
+        const double x = at.x - e.position.x, y = at.y - e.position.y, z = at.z - e.position.z, d = x * x + y * y + z * z;
+        if (d <= nearest) nearest = d, eyes = Vec3{at.x, at.y + eye_height, at.z};
+    }
+    const auto& a = e.animal();
+    const bool moving = a.leisure.way != gameplay::AnimalLeisure::Way::none || a.food_follow.active || a.activity.waypoint_code;
+    head.turn(e, gameplay::entity_eye_height(e).value_or(1.f), eyes ? &*eyes : nullptr, moving);
+    return head;
 }
 
 EntityView::Track* EntityView::follow(Target target, const Entity& e, bool born) {
@@ -2741,6 +2763,12 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool pig = portal_view_ && e.kind == EntityKind::pig;
     const bool moving = walking || (pig && e.animal().pig.read().rider != PlayerKey{}) || (portal_view_ && species &&
                                     e.animal().activity.origin == gameplay::animal::BreedOrigin::born);
+    // It looks around unless it has a mate, a rider or fixed angles.
+    const bool idle = walking && !mate && !traits.angles() && !e.animal().injury.dead(e.kind) &&
+        e.animal().activity.target == entity::Uuid{} && e.animal().pig.read().rider == PlayerKey{};
+    // It goes on in every tick, also in those in which nobody is told.
+    const auto* looks = idle ? &farm_head({observer.camera.dimension, e.id}, e) : nullptr;
+    const float pitch = looks ? looks->pitch : traits.pitch;
     const auto news = [&] {
         if (spawn || !species) return false;
         const auto& state = e.animal();
@@ -2830,15 +2858,15 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (species || bundled) out.send(to, packet(wire_, "bundle_delimiter").bytes());
             if (moving) {
                 const auto& brain = e.animal().activity;
-                const auto head = traits.angles() ? traits.yaw : look_at_mate(brain, e.position, mate, {});
-                c.walk = std::make_unique<Walk>(e.velocity, traits.body_yaw(brain.yaw), head, traits.pitch, e.last_tick);
+                const auto head = traits.angles() ? traits.yaw : looks ? looks->yaw : look_at_mate(brain, e.position, mate, {});
+                c.walk = std::make_unique<Walk>(e.velocity, traits.body_yaw(brain.yaw), head, pitch, e.last_tick);
                 if (!walking && offspring_head && !traits.angles()) c.walk->head = *offspring_head;
             }
             const bool hatched = portal_view_ && e.kind == EntityKind::chicken && e.animal().hatched;
             const auto yaw = walking ? c.walk->yaw : hatched ? e.animal().activity.yaw
                            : bundled && e.kind == EntityKind::item ? std::fmod(e.item().rotation.yaw, 360.f) : 0.f;
             const auto head = walking ? c.walk->head : offspring_head.value_or(0.f);
-            out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, place, traits.pitch,
+            out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, place, idle ? c.walk->pitch : traits.pitch,
                                             traits.body_yaw(yaw), traits.body_yaw(head), data, e.velocity));
         }
         observer.visible.emplace(c.number, e.id);
@@ -2856,13 +2884,13 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         if (changed && !hurt && !notified) out.send(to, wire_.entity_motion(c.number, e.velocity));
         if (changed || hurt) walk.sent = e.velocity;
         auto motion = travel(turn, c, walk.yaw, walk.pitch,
-                             {e.position, traits.body_yaw(e.animal().activity.yaw), traits.pitch, e.on_ground}, e.velocity, seated);
+                             {e.position, traits.body_yaw(e.animal().activity.yaw), pitch, e.on_ground}, e.velocity, seated);
         reached = c.position;
         if (impact) impact->precursor = std::move(motion);
         else if (!motion.empty()) out.send(to, motion);
         const auto& brain = e.animal().activity;
         walk.yaw = traits.body_yaw(brain.yaw);
-        walk.pitch = traits.pitch;
+        walk.pitch = pitch;
         if (!turn.regular) {
             // The head waits for the turn.
         } else if (walking && e.last_tick != walk.tick) {
@@ -2870,7 +2898,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 send_any(out, to, animal_speed(wire_, c.number, animal_defaults(*species).speed, {}, {}, listed(e)));
                 c.animal = AnimalState::current;
             }
-            const auto head = look_at_mate(brain, before, mate, walk.head);
+            const auto head = looks ? looks->yaw : look_at_mate(brain, before, mate, walk.head);
             if (packed_angle(head) != packed_angle(walk.head))
                 out.send(to, wire_.head_rotation(c.number, head));
             walk.head = head;

@@ -262,6 +262,9 @@ public:
     // Whether a chunk's section (from the lowest, 0) holds states that make
     // it random-ticked (ticks_section_randomly), as it is now.
     virtual bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) = 0;
+    // Whether a search for states with raw values from `first` to `last` has
+    // to read that section. True tells nothing; false says that it has none.
+    [[nodiscard]] virtual bool section_may_hold(ChunkPos, std::int32_t /*section*/, std::uint32_t /*first*/, std::uint32_t /*last*/) { return true; }
     // The world's difficulty (contracts::SetDifficulty).
     virtual std::uint8_t difficulty() = 0;
     virtual bool command_blocks() const { return false; }
@@ -347,6 +350,10 @@ public:
     }
     // False only if the ordinary feet-cell bounds suffice throughout this level.
     [[nodiscard]] virtual bool has_wide_bodies(bool /*dragon_parts*/) const { return true; }
+    // False only if no creature of this level is larger than its kind.
+    [[nodiscard]] virtual bool has_scaled_bodies() const { return true; }
+    // The scale attribute of a creature of this level was raised.
+    virtual void scaled_body() {}
     // Same cell bounds, visibility and ID order, restricted to wardens.
     virtual std::vector<EntityId> warden_listeners(BlockPos, BlockPos) = 0;
     // Same cell bounds, visibility and ID order, restricted to boats: every

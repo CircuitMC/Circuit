@@ -24,6 +24,7 @@ struct Heard {
     std::string name;
     float volume{1}, pitch{1};
     bool player{}; // in the players' category instead of the blocks'
+    bool hostile{}; // in that of hostile creatures
 };
 // What a sound_played record after fire_charge_use sounds like; none for a
 // block without that sound.

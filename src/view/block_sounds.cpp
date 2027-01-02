@@ -56,6 +56,11 @@ std::optional<Heard> of(const contracts::TraceRecord& e, std::int32_t protocol) 
         lock.player = true;
         return lock;
     }
+    case zombie_destroy_egg: {
+        auto crunch = plain("entity.zombie.destroy_egg", 0.5f);
+        crunch.hostile = true;
+        return crunch;
+    }
     case turtle_egg_break: return plain("entity.turtle.egg_break", 0.7f);
     case piston_extend: return plain("block.piston.extend", 0.5f);
     case piston_contract: return plain("block.piston.contract", 0.5f);

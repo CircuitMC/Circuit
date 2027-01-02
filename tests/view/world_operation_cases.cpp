@@ -103,7 +103,12 @@ CIRCUIT_TEST("a modifier that can fork the source hides the failures behind it")
 CIRCUIT_TEST("a condition that nobody passes ends the command in silence") { both("empt"); }
 CIRCUIT_TEST("the last of two equal score filters counts") { both("dups"); }
 CIRCUIT_TEST("execute on relations and positioned over follow the official servers") { both("rel"); }
-CIRCUIT_TEST("execute summon continues as the new entity like the official servers") { both("xsum"); }
+CIRCUIT_TEST("execute summon continues as the new entity like the official servers") {
+    // Here the rest of a typed command runs one tick after its summon
+    // (docs/SERVER.md). The recorded pigs, all in one place, stood still at
+    // that moment, and the ids are those of pigs that do too.
+    both("xsum", false, "pack", 7);
+}
 CIRCUIT_TEST("a line of a function sees what earlier lines changed") { both("dep", false, "lines"); }
 CIRCUIT_TEST("strict placement keeps, replaces and copies contents like the official server") {
     if (const auto data = content(true)) {

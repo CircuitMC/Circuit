@@ -89,6 +89,9 @@ struct StrictLevel {
     // leave both counts unchanged.
     std::size_t wide_bodies{}, dragons{};
     void index_body(const Entity& e, bool add);
+    // Set by the first creature larger than its kind and kept until the world
+    // is opened again: it only widens searches.
+    bool scaled_bodies{};
     std::set<EntityId> pearls; // includes suspended columns, in current ID order
     std::set<EntityId> wardens, villagers; // include suspended columns, filtered by find() on read
     // The list that holds every entity of a kind, if one does.
@@ -418,6 +421,7 @@ private:
     bool hold_gateway(ChunkPos pos) override;
     bool hold_drops(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
+    bool section_may_hold(ChunkPos chunk, std::int32_t section, std::uint32_t first, std::uint32_t last) override;
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }
     bool force_game_mode() const override { return header.forced_modes; }
@@ -451,8 +455,10 @@ private:
                                const std::function<bool(const Entity&)>& matches) override;
     bool has_wide_bodies(bool dragon_parts) const override {
         const auto& lv = active();
-        return lv.wide_bodies || (dragon_parts && lv.dragons);
+        return lv.wide_bodies || lv.scaled_bodies || (dragon_parts && lv.dragons);
     }
+    bool has_scaled_bodies() const override { return active().scaled_bodies; }
+    void scaled_body() override { active().scaled_bodies = true; }
     std::vector<EntityId> villagers_in_cells(BlockPos low, BlockPos high) override;
     std::vector<EntityId> warden_listeners(BlockPos low, BlockPos high) override;
     std::vector<EntityId> boats_in_cells(BlockPos low, BlockPos high) override;

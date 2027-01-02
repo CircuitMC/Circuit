@@ -215,6 +215,7 @@ void clear_waypoints(Entity& rider) {
     if (!animal_species(rider.kind)) return;
     rider.animal().activity.waypoint_code = 0;
     rider.animal().food_follow.waypoint = 0;
+    rider.animal().leisure.stop();
 }
 
 void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {

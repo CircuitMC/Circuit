@@ -254,6 +254,10 @@ bool StrictWorld::section_ticks_randomly(ChunkPos chunk, std::int32_t section) {
     return active().store.ticks_randomly(chunk_origin(chunk, world().min_y + section * 16));
 }
 
+bool StrictWorld::section_may_hold(ChunkPos chunk, std::int32_t section, std::uint32_t first, std::uint32_t last) {
+    return active().store.holds(chunk_origin(chunk, world().min_y + section * 16), first, last);
+}
+
 std::optional<contracts::Generation> StrictWorld::chunk_generation(ChunkPos chunk) {
     return active().store.generation(chunk);
 }
@@ -352,7 +356,8 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
 }
 
 void StrictLevel::index_body(const Entity& e, bool add) {
-    if (!gameplay::detail::needs_wide_search(e, true)) return;
+    if (add && gameplay::creature_size(e) > 1.f) scaled_bodies = true;
+    if (!gameplay::detail::wide_kind(e, true)) return;
     auto& count = e.kind == gameplay::EntityKind::ender_dragon ? dragons : wide_bodies;
     if (add) ++count;
     else --count;

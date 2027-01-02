@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "crowding.hpp"
 #include "animal_environment.hpp"
+#include "body_candidates.hpp"
 #include "boat.hpp"
 #include "internal.hpp"
 #include "mount.hpp"
@@ -59,7 +60,8 @@ void push_others(RuleContext& ctx, EntityId id) {
     const auto box = entity_box(*self);
     // Half of the width of the widest body: a ghast, or a slime of any size
     // that spawns on its own. Twice that is their height.
-    const double reach = ctx.has_wide_bodies(false) ? 3 : 2;
+    // The scale attribute makes any of them larger.
+    const double reach = ctx.has_scaled_bodies() ? widest_reach : ctx.has_wide_bodies(false) ? 3 : 2;
     const auto low = block_of({box.min_x - reach, box.min_y - 2 * reach, box.min_z - reach});
     const auto high = block_of({box.max_x + reach, box.max_y, box.max_z + reach});
     std::array<Contact, 48> few;
