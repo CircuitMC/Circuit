@@ -24,9 +24,15 @@ public:
 
     // One outstanding save. Take its result exactly once before touching
     // the directory again. A failed save or append ends this writer.
-    Status start(Snapshot snapshot, std::optional<FlatColumns> flat = {});
+    // With `first`, an ordinary log changes to the prefix format at this cut
+    // if it can: the next tick must begin with a command group up to that
+    // admission. Otherwise it stays ordinary, which framed() tells after poll().
+    Status start(Snapshot snapshot, std::optional<FlatColumns> flat = {}, std::optional<std::uint64_t> first = {});
     [[nodiscard]] bool busy() const { return save_.valid(); }
     [[nodiscard]] bool framed() const { return framed_; }
+    // Columns that no save holds yet, the largest number if the writer
+    // cannot tell. Only between two saves.
+    [[nodiscard]] std::size_t unsaved() const;
     // Every completed tick through this one survives a power loss.
     [[nodiscard]] std::uint64_t durable() const { return durable_; }
     // Wait before using the directory directly. With wait=false, only
@@ -62,8 +68,16 @@ private:
         std::mutex handoff;
         std::vector<std::byte> suffix;
         bool mirror{};
+        // Until the publisher knows the format of the new log it gets every
+        // record in both. All of this under handoff as well.
+        std::optional<std::uint64_t> first;
+        std::vector<std::byte> framed;
+        std::condition_variable arrived;
+        bool settled{}, switched{};
     };
     Status catch_up();
+    bool settle_format(bool possible);
+    Status encode_switched(const contracts::TickInput&, std::vector<std::byte>&);
     Status write_record(const contracts::TickInput&, bool sync, bool prefix);
     Status write_log(const Path&, std::span<const std::byte>, bool sync);
     Status guarded(std::move_only_function<Status()> work);

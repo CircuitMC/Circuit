@@ -366,12 +366,13 @@ class Encounters(Work):
 
             def rows(self):
                 return [("rx", "damage_event", {"entityId": 5}), ("rx", "system_chat", {"content": encounter.MARK}),
-                        ("rx", "spawn_entity", {"type": 1}), ("rx", "entity_destroy", {"entityIds": [8]})]
+                        ("rx", "spawn_entity", {"type": 1, "entityId": 8}), ("rx", "entity_destroy", {"entityIds": [8]})]
         watch = encounter.Watch.__new__(encounter.Watch)
-        watch.kinds = {1: "witch"}
+        watch.kinds, watch.latest = {1: "witch"}, {}
         events = watch.packets(Client(), 1, False)["events"]
         self.assertEqual([e[0] for e in events], [0, 1, 1])
         self.assertEqual(events[1][2]["type"], "witch")
+        self.assertEqual(watch.latest, {"witch": 8})
         with self.assertRaises(ProbeError):
             watch.packets(Client(), 2, False)
 

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Order of the chunk batches and the loading screen after a first join, a far teleport, another dimension and a portal",
+  "families": ["V05", "V32"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 8,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"operators": {"alice": 4}, "properties": {"level-type": "minecraft\\:normal", "view-distance": 6, "simulation-distance": 4, "spawn-monsters": false}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

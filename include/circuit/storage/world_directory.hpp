@@ -408,6 +408,7 @@ private:
     std::optional<Manifest> manifest_;
     bool column_layout_{}; // even after a fallback to the imported v1 snapshot
     Columns columns_ = std::make_shared<Columns::element_type>(); // external files in the last recovered or written index
+    Columns pristine_ = std::make_shared<Columns::element_type>(); // digests of the last written columns without one
     // The last generation that was read back. Before any was, the oldest.
     std::optional<Generation> trusted_;
     // What the manifest names, and the next one will, as the previous

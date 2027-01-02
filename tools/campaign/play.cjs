@@ -104,6 +104,7 @@ class Player {
     this.bot.chat('/' + line)
     if (!answer) return sleep(150)
     return until(() => this.messages.slice(from).find((m) => answer.test(m)), `an answer to /${line}`, timeout)
+      .catch((e) => { throw new Error(`${e.message}; the last of ${this.messages.length} lines: ${JSON.stringify(this.messages.slice(-3))}`) })
   }
 
   async help (why, ...lines) {

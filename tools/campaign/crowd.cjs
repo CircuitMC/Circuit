@@ -140,6 +140,21 @@ serve({
     return seen
   },
   async order ({ lines }) { for (const line of lines) await players[0].command(line) },
+  // Every player has a line of its own, and a place along it for every second.
+  async fly ({ places, lane }) {
+    const begin = Date.now()
+    for (const [second, x] of places.entries()) {
+      for (const [n, p] of players.entries()) p.bot.chat(`/execute in overworld run tp @s ${x} 130 ${n * lane}`)
+      await sleep(Math.max(0, begin + (second + 1) * 1000 - Date.now()))
+    }
+    return Date.now() - begin
+  },
+  // How many of these places are loaded.
+  async loaded ({ places }) {
+    let found = 0
+    for (const [x, z] of places) found += /passed/.test(await players[0].command(`execute in overworld if loaded ${x} 64 ${z}`, /^Test (passed|failed)/))
+    return found
+  },
   async ask ({ line, answer }) { return players[0].command(line, new RegExp(answer)) }
 })
 note('ready')

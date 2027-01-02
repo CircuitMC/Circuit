@@ -217,7 +217,7 @@ struct SecondaryColumn {
 };
 
 struct Payloads {
-    ColumnIndex columns;
+    ColumnIndex columns, pristine;
     CheckpointFormat format;
     std::uint8_t version{original};
     std::size_t secondary_columns{};
@@ -236,7 +236,7 @@ struct Payloads {
 std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
                                                    const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
                                                    std::set<std::string>* damaged, const std::optional<FlatColumns>& flat,
-                                                   bool repair = false) {
+                                                   bool repair = false, const ColumnIndex* pristine = nullptr) {
     if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
     Payloads result;
     ColumnWrites writes(fs);
@@ -268,7 +268,27 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
         std::map<ChunkPos, LevelDump> changed;
         if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
         if (!level.entities.empty() && result.version == original) result.version = with_awaiting;
-        for (auto& [pos, column] : changed) {
+        const auto packed = c.packed[std::to_underlying(level.dimension)];
+        // One column after another, so that few are unpacked at a time.
+        while (!changed.empty()) {
+            auto taken = changed.extract(changed.begin());
+            const auto pos = taken.key();
+            auto& column = taken.mapped();
+            // Nothing has changed since the column was compared with its
+            // terrain. Scheduled work is checked against the blocks again.
+            const auto compared = [&]() -> const std::string* {
+                if (!pristine || !dirty || dirty->contains({level.dimension, pos}) || !column.ticks.empty() ||
+                    !column.turn_offs.empty()) return nullptr;
+                const auto it = pristine->find({level.dimension, pos});
+                return it == pristine->end() ? nullptr : &it->second;
+            }();
+            if (packed && !compared) {
+                packed->append(pos, column.blocks);
+                // The state was checked without them.
+                if (!column.valid_bound_inventories(true, false)) return std::unexpected("invalid bound inventory host or order");
+                if (!column.valid_spawners(true, false)) return std::unexpected("invalid spawner host or order");
+                if (!column.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
+            }
             if (background && count++ % 32 == 0) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now >= next_check) {
@@ -279,7 +299,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             }
             // Empty Nether and End records are literal snapshots. Never
             // reconstruct a secondary dimension with the overworld profile.
-            if (result.rows && current && level.dimension != contracts::DimensionId::overworld &&
+            if (!compared && result.rows && current && level.dimension != contracts::DimensionId::overworld &&
                 result.inline_count < FlatRows::max_records && column.chunks.size() == 1 &&
                 FlatRows::valid_empty(column.chunks.front(), c.state.time) &&
                 visit_lists(column, [](const auto& entries, auto) { return entries.empty(); })) {
@@ -309,7 +329,21 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                 level.entities.insert(level.entities.end(), std::make_move_iterator(column.entities.begin()),
                                       std::make_move_iterator(column.entities.end()));
             };
-            if (room && secondary && secondary->matches(column, level.chunks.size() + 1, &digest, &updates, keep_entities, keep_orders)) {
+            const auto known = [&](const FlatRows& rows) {
+                if (!compared || !rows.fits(level.chunks.size() + 1) || (!keep_entities && !column.entities.empty()) ||
+                    (!keep_orders && !column.block_entities.empty())) return false;
+                digest = *compared;
+                if (keep_orders)
+                    for (const auto& [_, object] : column.block_entities) orders.push_back(object.order);
+                return true;
+            };
+            // Leaves and scheduled work are saved beside the digest.
+            const auto keep_digest = [&](bool alone) {
+                if (alone && !digest.empty()) result.pristine.insert_or_assign(ChunkKey{level.dimension, pos}, digest);
+            };
+            if (room && secondary && (known(*secondary) ||
+                secondary->matches(column, level.chunks.size() + 1, &digest, &updates, keep_entities, keep_orders))) {
+                keep_digest(!local.ticks);
                 level.chunks.push_back(column.chunks.front());
                 result.secondary_digests.emplace(ChunkKey{level.dimension, pos}, SecondaryColumn{std::move(digest), local});
                 result.secondary_state.entities += local.entities;
@@ -329,9 +363,11 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                 column.chunks.front().structures = {};
                 for (const auto& [p,object] : column.block_entities) orders.push_back(object.order);
             }
+            const auto leaves_before = result.leaves.blocks.size() + result.leaves.missing.size();
             if (assembled || (room && !selected && result.rows->fits(count_here, result.structures.cells()) &&
-                              result.rows->matches(column, count_here, &digest, current ? &result.leaves : nullptr,
-                                                   keep_entities, keep_orders))) {
+                              (known(*result.rows) || result.rows->matches(column, count_here, &digest, current ? &result.leaves : nullptr,
+                                                   keep_entities, keep_orders)))) {
+                keep_digest(!local.ticks && leaves_before == result.leaves.blocks.size() + result.leaves.missing.size());
                 result.residents += local.entities;
                 move_entities();
                 if (!digest.empty()) result.digests.push_back(std::move(digest));
@@ -343,6 +379,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                 result.columns.erase({level.dimension, pos});
                 continue;
             }
+            if (packed && compared) packed->append(pos, column.blocks); // no room beside the others
             const auto bytes = encode_column(column, format->base);
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format->base); !ok) return std::unexpected(ok.error());
             auto& hash = result.columns.at({level.dimension, pos});
@@ -374,8 +411,9 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
 std::string column_name(std::string_view sha) { return std::format("col-{}.bin", sha); }
 
 Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint c, ColumnIndex previous,
-                            std::optional<std::set<ChunkKey>> dirty, const std::optional<FlatColumns>& flat) {
-    if (auto files = write_payloads(fs, root, c, previous, dirty ? &*dirty : nullptr, nullptr, flat); !files)
+                            std::optional<std::set<ChunkKey>> dirty, const std::optional<FlatColumns>& flat,
+                            const ColumnIndex* pristine) {
+    if (auto files = write_payloads(fs, root, c, previous, dirty ? &*dirty : nullptr, nullptr, flat, false, pristine); !files)
         return std::unexpected(files.error());
     return {};
 }
@@ -383,8 +421,8 @@ Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint c, Colu
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
                                                     const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
                                                     std::set<std::string>& damaged, const std::optional<FlatColumns>& flat,
-                                                    bool repair) {
-    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat, repair);
+                                                    bool repair, const ColumnIndex* pristine) {
+    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat, repair, pristine);
     if (!files) return std::unexpected(files.error());
     const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
@@ -441,7 +479,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     w.varint(static_cast<std::int32_t>(files->columns.size()));
     for (const auto& [key, hash] : files->columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);
-    return Generation{std::move(files->columns), w.take()};
+    return Generation{std::move(files->columns), w.take(), std::move(files->pristine)};
 }
 
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,

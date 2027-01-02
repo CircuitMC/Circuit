@@ -585,6 +585,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     tracked_through_.reset();
     dirty_.clear();
     last_flat_.reset();
+    pristine_ = std::make_shared<detail::ColumnIndex>();
     auto manifest = read_manifest();
     if (!manifest) return std::unexpected(manifest.error());
     if (!*manifest) {
@@ -878,6 +879,8 @@ Status WorldDirectory::checkpoint(const Checkpoint& c) {
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
     if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
         return std::unexpected("checkpoint identity does not match this world");
+    if (std::ranges::any_of(c.packed, [](const auto& blocks) { return static_cast<bool>(blocks); }))
+        return std::unexpected("packed blocks require a file per column");
     if (const auto format = detail::saving_format(c); !format) return std::unexpected(format.error());
     auto pending = begin_checkpoint(c.state.time);
     if (!pending) return std::unexpected(pending.error());
@@ -928,11 +931,11 @@ Status WorldDirectory::prepare_snapshot(std::move_only_function<Checkpoint()> sn
     try {
         auto write = [&fs = fs_, root = root_, snapshot = std::move(snapshot),
                       previous = tracked ? columns_ : std::make_shared<detail::ColumnIndex>(),
-                      dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
+                      pristine = pristine_, dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
             auto state = snapshot();
             // The result may wait long for the next save, and this with it.
             snapshot = nullptr;
-            return detail::prepare_column_files(fs, root, std::move(state), *previous, std::move(dirty), flat);
+            return detail::prepare_column_files(fs, root, std::move(state), *previous, std::move(dirty), flat, pristine.get());
         };
         if (dynamic_cast<PosixFilesystem*>(&fs_)) {
             preparation_ = std::async(std::launch::async, std::move(write));
@@ -1003,13 +1006,13 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         next.has_activation = manifest_->has_activation;
     }
     const bool framed = next.prefix_from.has_value();
-    auto header = segment_header(tick, contracts::has_player_rules(rules_id_),
-                                 framed ? WalMode::prefixes : WalMode::ordinary);
+    auto header = segment_header(tick, contracts::has_player_rules(rules_id_), WalMode::ordinary);
     auto position = progress_;
-    if (framed) {
+    const auto frame = [&](bool first_prefix) -> Status {
+        header = segment_header(tick, contracts::has_player_rules(rules_id_), WalMode::prefixes);
         // This is the last logged admission before the new segment.
         // Zero is reserved for activation without a known predecessor.
-        if ((!first && !position.admission) || position.admission >= INT64_MAX)
+        if ((!first_prefix && !position.admission) || position.admission >= INT64_MAX)
             return std::unexpected("unrepresentable WAL admission");
         put64(header, serial);
         put64(header, expected_namespace_->high);
@@ -1019,6 +1022,10 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         position.base = tick;
         position.generation = serial;
         position.ordinal = 0;
+        return {};
+    };
+    if (framed) {
+        if (auto ok = frame(first); !ok) return ok;
         // Encode before writing anything. The synced segment, including
         // this first prefix, must precede durable manifest publication.
         if (first) {
@@ -1045,9 +1052,12 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     }
     // A policy change requires a fresh comparison, including previously
     // unmodified columns which may now use a different representation.
-    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(manifest_->checkpoint)->tick;
+    // So does a second save of one tick, which repairs files. The first group
+    // of a stopped clock follows a save of its own tick and does not wait.
+    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ &&
+                         (first || tick > parse_checkpoint(manifest_->checkpoint)->tick);
     auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), *columns_, tracked ? &dirty_ : nullptr, damaged_, flat,
-                                         static_cast<bool>(make_check_));
+                                         static_cast<bool>(make_check_), pristine_.get());
     if (!staged) return std::unexpected(staged.error());
     next.checkpoint_sha = sha256_hex(staged->bytes);
     const auto tmp = root_ / (next.checkpoint + ".tmp");
@@ -1055,6 +1065,13 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     if (auto ok = fs_.rename(tmp, root_ / next.checkpoint); !ok) return ok;
     const auto segment = segment_name(tick, serial);
     next.segments.push_back(segment);
+    // Beside the ticks the first group comes from the log, which has it by now.
+    if (live && !framed &&
+        live->settle_format(mode_ == WalMode::prefixes && manifest_ && expected_namespace_ && next.previous.starts_with("gen-"))) {
+        next.prefix_from = serial;
+        next.has_activation = true;
+        if (auto ok = frame(true); !ok) return ok;
+    }
     if (auto ok = fs_.write_file(root_ / segment, header); !ok) return ok;
     if (live) {
         if (auto ok = live->catch_up(); !ok) return ok;
@@ -1077,6 +1094,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     tracked_through_ = tick;
     dirty_.clear();
     columns_ = std::make_shared<detail::ColumnIndex>(std::move(staged->columns));
+    pristine_ = std::make_shared<detail::ColumnIndex>(std::move(staged->pristine));
     last_flat_ = std::move(flat);
     Generation written{next.checkpoint, next.checkpoint_sha, columns_};
     if (!fallback_) fallback_ = written;

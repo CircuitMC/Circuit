@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/column_blocks.hpp>
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include "projection.hpp"
@@ -182,6 +183,8 @@ private:
 // One dimension. A node owns its sections and keeps the less frequently
 // accessed records out of the block lookup path. Unloading hides the node
 // without discarding the data needed for a subsequent reload.
+class PackedColumns;
+
 class ColumnStore {
 public:
     // The executor validates game state before import. Order within each
@@ -273,8 +276,7 @@ public:
     // in canonical order; the caller canonicalizes the other lists.
     void append_to(gameplay::LevelDump& level, contracts::Tick now) const;
     // Append everything except blocks and return their independent packed copy.
-    using PackedBlocks = std::move_only_function<void(gameplay::LevelDump&)>;
-    [[nodiscard]] PackedBlocks snapshot(gameplay::LevelDump& level, contracts::Tick now) const;
+    [[nodiscard]] std::shared_ptr<const PackedColumns> snapshot(gameplay::LevelDump& level, contracts::Tick now) const;
     [[nodiscard]] bool empty() const { return columns_.empty() && pending_structures_.empty(); }
     [[nodiscard]] const auto& structure_origins() const { return structure_origins_; }
     void find_place(gameplay::places::Search& search) const;
@@ -470,10 +472,22 @@ private:
     void share(contracts::ChunkPos pos, const ColumnStore& live, const Sections& own, bool generated);
     void append_records(gameplay::LevelDump& level, contracts::Tick now) const;
     void append_blocks(gameplay::LevelDump& level) const;
+    void append_blocks(contracts::ChunkPos pos, decltype(gameplay::LevelDump::blocks)& out) const;
+    friend class PackedColumns;
     void append_column(gameplay::LevelDump& level, contracts::ChunkPos pos, contracts::Tick now) const;
     Column& owner(contracts::BlockPos pos);
     [[nodiscard]] const Column* loaded(contracts::ChunkPos pos) const;
     [[nodiscard]] const Section* readable(contracts::BlockPos pos) const;
+};
+
+// A copy of the blocks of a store that shares nothing with it.
+class PackedColumns final : public gameplay::ColumnBlocks {
+    ColumnStore store_;
+public:
+    explicit PackedColumns(const ColumnStore& live);
+    void append(contracts::ChunkPos, decltype(gameplay::LevelDump::blocks)&) const override;
+    // All columns at once, in the order of a dump.
+    void expand(gameplay::LevelDump&) const;
 };
 
 } // namespace circuit::runtime::detail

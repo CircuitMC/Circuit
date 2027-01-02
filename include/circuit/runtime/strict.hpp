@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/column_blocks.hpp>
 #include <circuit/runtime/engine.hpp>
+#include <array>
+#include <memory>
 
 namespace circuit::runtime {
 
@@ -17,6 +20,15 @@ namespace circuit::runtime {
 // The strict engine defers unpacking block palettes and sorting to the caller.
 using Snapshot = std::move_only_function<gameplay::WorldDump()>;
 [[nodiscard]] Snapshot snapshot(const Engine& engine);
+
+// The same, but the state has no blocks: each level hands them out column by
+// column, so that a save need not hold all of them unpacked. An engine that
+// keeps no columns leaves the pointers empty and the blocks in the state.
+struct PackedSnapshot {
+    Snapshot state;
+    std::array<std::shared_ptr<const gameplay::ColumnBlocks>, contracts::dimension_count> blocks{};
+};
+[[nodiscard]] PackedSnapshot packed_snapshot(const Engine& engine);
 // The ticket selection for a later clean stop also advances on a skipped save.
 [[nodiscard]] std::vector<gameplay::Ticket> saved_tickets(const Engine& engine);
 

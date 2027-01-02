@@ -195,6 +195,127 @@ CIRCUIT_TEST("a live save and fallback replay to the same oracle bytes after lat
     }
 }
 
+// Counts what a save asks for, and refuses a second column beside the first.
+struct Asked : circuit::gameplay::ColumnBlocks {
+    std::shared_ptr<const circuit::gameplay::ColumnBlocks> blocks;
+    std::vector<ChunkPos>* columns;
+    Asked(std::shared_ptr<const circuit::gameplay::ColumnBlocks> blocks, std::vector<ChunkPos>* columns)
+        : blocks(std::move(blocks)), columns(columns) {}
+    void append(ChunkPos pos, std::vector<std::pair<BlockPos, std::uint32_t>>& out) const override {
+        require(out.empty(), "a column of its own");
+        blocks->append(pos, out);
+        columns->push_back(pos);
+    }
+};
+
+CIRCUIT_TEST("a save unpacks only changed columns, one at a time, into the files of a complete state") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const std::string rule(bundle.rules->id);
+        MemoryFilesystem complete, packed;
+        WorldDirectory a(complete, root, id, rule), b(packed, root, id, rule);
+        auto engine = circuit::runtime::strict_engine_factory()(bundle, 7, {}, nullptr);
+        Admissions admit;
+        std::vector<ChunkPos> columns;
+        const auto save = [&] {
+            columns.clear();
+            a.checkpoint_columns({id, rule, 7, engine->dump(), {}}).value();
+            auto taken = circuit::runtime::packed_snapshot(*engine);
+            Checkpoint c{id, rule, 7, taken.state(), {}, {}};
+            for (const auto& level : c.state.levels) require(level.blocks.empty(), "no blocks in the state");
+            for (std::size_t i = 0; i < c.packed.size(); ++i)
+                if (taken.blocks[i]) c.packed[i] = std::make_shared<const Asked>(std::move(taken.blocks[i]), &columns);
+            b.checkpoint_columns(std::move(c)).value();
+            const auto names = complete.list(root).value();
+            require(packed.list(root).value() == names, "the same files");
+            for (const auto& name : names)
+                require(complete.read_file(root / name).value() == packed.read_file(root / name).value(), "the bytes of " + name);
+        };
+        save();
+        const auto advance = [&](std::vector<CommandBody> commands) {
+            TickInput in{engine->time() + 1, admit(std::move(commands))};
+            a.append(in, true).value();
+            b.append(in, true).value();
+            engine->advance(in.commands);
+            a.mark_dirty(in.tick, engine->persistence().columns);
+            b.mark_dirty(in.tick, engine->persistence().columns);
+        };
+        advance({ticket(1, {}, 2)});
+        advance({place({-1, 1, -1}, blocks::stone()), place({-16, 40, -3}, blocks::glass()), place({0, 0, 0}, blocks::stone()),
+                 place({15, 255, 15}, blocks::stone()), place({17, 7, 3}, blocks::redstone_block()), place({17, 7, -3}, blocks::hopper())});
+        save();
+        require(columns.size() == engine->dump().overworld().chunks.size() && columns.size() > 4, "every new column");
+        advance({place({17, 8, 3}, blocks::stone())});
+        save();
+        // The hopper that has just been placed changes its column as well.
+        require(columns == std::vector{ChunkPos{1, -1}, ChunkPos{1, 0}}, "only the changed columns");
+        // What was saved opens again.
+        auto disk = packed.crashed();
+        WorldDirectory reader(disk, root, id, rule);
+        const auto r = reader.recover().value().value();
+        require(r.checkpoint.state.overworld().blocks == engine->dump().overworld().blocks, "the blocks of the world");
+        // A single file needs them all.
+        auto taken = circuit::runtime::packed_snapshot(*engine);
+        MemoryFilesystem single;
+        WorldDirectory other(single, root, id, rule);
+        require(!other.checkpoint({id, rule, 7, taken.state(), {}, std::move(taken.blocks)}), "refused instead of lost");
+    }
+}
+
+struct Listed : circuit::gameplay::ColumnBlocks {
+    std::vector<std::pair<BlockPos, std::uint32_t>> blocks;
+    void append(ChunkPos pos, std::vector<std::pair<BlockPos, std::uint32_t>>& out) const override {
+        for (const auto& block : blocks) if (chunk_of(block.first) == pos) out.push_back(block);
+    }
+};
+
+CIRCUIT_TEST("a save of packed blocks finds the block under every sealed chest, spawner and waiting hopper") {
+    using namespace circuit::gameplay;
+    for (const auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto cage = BlockState::registered(registry::block(registry::find_block(bundle.schema.content_release, "spawner").value()).default_state);
+        auto c = state(id, 0);
+        c.rules_id = portal_rules;
+        const auto open = [&](storage::Filesystem& disk) { return WorldDirectory{disk, root, std::string(id), std::string(portal_rules), space, storage::WalMode::prefixes}; };
+        auto& level = c.state.level(DimensionId::overworld);
+        level.chunks.clear();
+        const auto add = [&](BlockPos at, BlockState block) -> BlockEntity& {
+            level.chunks.push_back({chunk_of(at), 1, ChunkLevel::unloaded, 34, 34});
+            level.blocks.emplace_back(at, block.raw());
+            auto& be = level.block_entities.emplace_back(at, BlockEntity{}).second;
+            be.kind = block == cage ? BlockType::other : block.type();
+            be.order = level.next_block_entity_order++;
+            if (block != cage) be.slots.resize(container_size(be.kind));
+            return be;
+        };
+        add({2, 30, 2}, blocks::chest()).loot = {DeferredLoot::Table::named, -17, "lab:chests/treasure"};
+        add({18, 31, 2}, cage).spawner = PassiveSpawner{AnimalSpecies::cow, 1, 200, 200, 4, 6, 16, 4};
+        add({34, 32, 2}, blocks::hopper()).cooldown = -1;
+
+        MemoryFilesystem complete;
+        auto whole = open(complete);
+        whole.checkpoint_columns(c).value();
+        for (std::size_t missing = 0; missing <= level.blocks.size(); ++missing) {
+            auto listed = std::make_shared<Listed>();
+            auto cut = c;
+            listed->blocks = std::move(cut.state.level(DimensionId::overworld).blocks);
+            cut.state.level(DimensionId::overworld).blocks.clear();
+            const bool all = missing == listed->blocks.size();
+            if (!all) listed->blocks.erase(listed->blocks.begin() + static_cast<std::ptrdiff_t>(missing));
+            cut.packed[std::to_underlying(DimensionId::overworld)] = std::move(listed);
+            MemoryFilesystem packed;
+            auto dir = open(packed);
+            const auto saved = dir.checkpoint_columns(std::move(cut));
+            require(saved.has_value() == all, saved ? "a host is missing" : saved.error());
+            if (!all) continue;
+            const auto names = complete.list(root).value();
+            require(packed.list(root).value() == names, "the same files");
+            for (const auto& name : names)
+                require(complete.read_file(root / name).value() == packed.read_file(root / name).value(), "the bytes of " + name);
+        }
+    }
+}
+
 CIRCUIT_TEST("a live save keeps a change to the same column after the cut") {
     MemoryFilesystem disk;
     const auto id = versions[1];
@@ -226,7 +347,9 @@ CIRCUIT_TEST("a live save keeps a change to the same column after the cut") {
 }
 
 CIRCUIT_TEST("a crash or full disk at each live publication operation preserves every confirmed tick") {
-    for (const auto id : versions) for (bool framed : {false, true}) for (bool crash : {false, true}) {
+    enum class Log { ordinary, framed, switching };
+    for (const auto id : versions) for (const auto log : {Log::ordinary, Log::framed, Log::switching}) for (bool crash : {false, true}) {
+        const bool framed = log == Log::framed;
         for (std::size_t step = 0;; ++step) {
             require(step < 32, "bounded publication");
             MemoryFilesystem disk;
@@ -243,7 +366,7 @@ CIRCUIT_TEST("a crash or full disk at each live publication operation preserves 
                 auto c = state(id, 1);
                 c.state.level(DimensionId::overworld).chunks.push_back({{}, 1, ChunkLevel::unloaded, 34, 34});
                 return c;
-            }).value();
+            }, {}, log == Log::switching ? std::optional<std::uint64_t>(20) : std::nullopt).value();
             gate.wait();
             writer.append(input(2), true).value();
             const auto at = disk.operations() + step;
@@ -260,13 +383,48 @@ CIRCUIT_TEST("a crash or full disk at each live publication operation preserves 
                 const auto base = (**recovered).checkpoint.state.time;
                 if (base == 1) expect(disk.crashed(nullptr, visible), id, 0, 2, true);
                 else require(!result.status && base == 0, "no false success");
+                require(log == Log::ordinary || base != 1 || reader.uses_prefix_wal(), "the log that belongs to the new checkpoint");
             }
+            require(!result.status || writer.framed() == (log != Log::ordinary), "the format of the log");
             if (!result.status) {
                 require(!writer.append(input(3), true) && !dir.logging(), "stop after a failed publication");
                 if (!crash) require(result.status.error().contains("no space"), "full disk reported");
             }
             if (disk.operations() <= at) break;
         }
+    }
+}
+
+CIRCUIT_TEST("a live save changes the log format with the first group of the next tick, and not without one") {
+    for (const auto id : versions) for (const int group : {0, 1, 2, 3}) {
+        MemoryFilesystem disk;
+        auto dir = open_world(disk, id);
+        dir.checkpoint_columns(state(id, 0)).value();
+        LiveWriter writer(dir);
+        writer.append(input(1), true).value();
+        Gate gate;
+        writer.start([&] { gate.stop(); return state(id, 1); }, {}, std::uint64_t{20} + group - 1).value();
+        gate.wait();
+        // Group 0: nothing of this tick belongs to it. Group 3: no tick comes.
+        const TickInput second{2, {{20, SetDayTime{2}}, {21, SetDayTime{3}}, {22, SetDayTime{4}}}}, third{3, {{30, SetDayTime{5}}}};
+        if (group != 3) {
+            writer.append(second, true).value();
+            writer.append(third, false).value();
+        }
+        gate.release.release();
+        writer.poll(15s).value().status.value();
+        const bool changed = group == 1 || group == 2;
+        require(writer.framed() == changed, "a group of its own begins the new log");
+        const Tick last = group == 3 ? 1 : 3;
+        const TickInput open{last + 1, {{40, SetDayTime{6}}}};
+        require(writer.append(open, true, true).has_value() == changed, "a prefix at once");
+        auto image = disk.crashed();
+        auto reader = open_world(image, id);
+        const auto read = reader.recover().value().value();
+        require(read.checkpoint.state.time == 1 && reader.uses_prefix_wal() == changed, "the new checkpoint and its log");
+        auto expected = group == 3 ? std::vector<TickInput>{} : std::vector{second, third};
+        if (changed) expected.push_back(open);
+        require(read.inputs == expected && reader.last_tick() == last + changed, "every input once and in order");
     }
 }
 

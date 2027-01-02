@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/entity/identity.hpp>
+#include <circuit/gameplay/column_blocks.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <cstddef>
 #include <expected>
@@ -330,6 +331,9 @@ struct Checkpoint {
     std::uint64_t seed{};
     gameplay::WorldDump state;
     std::map<std::string, std::vector<std::byte>> extras;
+    // By dimension: the blocks of a level in place of those in `state`, for a
+    // world directory with a file per column. Nothing else reads them.
+    std::array<std::shared_ptr<const gameplay::ColumnBlocks>, contracts::dimension_count> packed{};
     bool operator==(const Checkpoint&) const = default;
 };
 
