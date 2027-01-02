@@ -11,8 +11,8 @@
 #include "../server/score_criterion.hpp"
 #include "../server/snbt.hpp"
 #include "title.hpp"
+#include <circuit/contracts/saved_attributes.hpp>
 #include <circuit/data/packs.hpp>
-#include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <algorithm>
 #include <array>
@@ -643,7 +643,10 @@ private:
 
     [[nodiscard]] std::optional<bool> knows(std::string_view registry, const std::string& name) const {
         if (registry == "minecraft:entity_type") return at_.tables.entity_type(name).has_value();
-        if (registry == "minecraft:attribute") return gameplay::attributes::by_name(name).has_value();
+        if (registry == "minecraft:attribute") {
+            const auto key = contracts::attribute_key(name); // also one that players do not have
+            return key && contracts::attribute_exists(*key, at_.bundle.protocol);
+        }
         if (registry == "minecraft:mob_effect") return gameplay::effects::id(name).has_value();
         if (registry == "minecraft:enchantment") return std::ranges::contains(server::enchantment_registry().entries, name);
         const auto* registries = server::synced_registries(at_.bundle.schema.registries);

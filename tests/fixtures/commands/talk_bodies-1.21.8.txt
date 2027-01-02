@@ -2453,7 +2453,7 @@
 - data get entity @e[tag=a_cow,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cow",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_cow,limit=1] active_effects
+> data get entity @e[tag=a_cow,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cow",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_cow,limit=1] Team
@@ -2628,7 +2628,7 @@
 - data get entity @e[tag=m_cow,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cow",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_cow,limit=1] active_effects
+> data get entity @e[tag=m_cow,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cow",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_cow,limit=1] Team
@@ -2749,7 +2749,7 @@
 - data get entity @e[tag=a_sheep,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:sheep",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_sheep,limit=1] active_effects
+> data get entity @e[tag=a_sheep,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:sheep",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_sheep,limit=1] Team
@@ -2924,7 +2924,7 @@
 - data get entity @e[tag=m_sheep,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:sheep",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_sheep,limit=1] active_effects
+> data get entity @e[tag=m_sheep,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:sheep",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_sheep,limit=1] Team
@@ -3045,7 +3045,7 @@
 - data get entity @e[tag=a_villager,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:villager",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_villager,limit=1] active_effects
+> data get entity @e[tag=a_villager,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:villager",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_villager,limit=1] Team
@@ -3220,7 +3220,7 @@
 - data get entity @e[tag=m_villager,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:villager",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_villager,limit=1] active_effects
+> data get entity @e[tag=m_villager,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:villager",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_villager,limit=1] Team
@@ -3341,7 +3341,7 @@
 - data get entity @e[tag=a_zombie,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:zombie",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_zombie,limit=1] active_effects
+> data get entity @e[tag=a_zombie,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:zombie",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_zombie,limit=1] Team
@@ -3516,7 +3516,7 @@
 - data get entity @e[tag=m_zombie,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:zombie",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_zombie,limit=1] active_effects
+> data get entity @e[tag=m_zombie,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:zombie",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_zombie,limit=1] Team
@@ -3637,7 +3637,7 @@
 - data get entity @e[tag=a_horse,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:horse",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_horse,limit=1] active_effects
+> data get entity @e[tag=a_horse,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:horse",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_horse,limit=1] Team
@@ -3812,7 +3812,7 @@
 - data get entity @e[tag=m_horse,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:horse",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_horse,limit=1] active_effects
+> data get entity @e[tag=m_horse,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:horse",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_horse,limit=1] Team
@@ -3933,7 +3933,7 @@
 - data get entity @e[tag=a_wolf,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:wolf",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"8.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_wolf,limit=1] active_effects
+> data get entity @e[tag=a_wolf,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:wolf",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_wolf,limit=1] Team
@@ -4108,7 +4108,7 @@
 - data get entity @e[tag=m_wolf,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:wolf",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"8.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_wolf,limit=1] active_effects
+> data get entity @e[tag=m_wolf,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:wolf",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_wolf,limit=1] Team
@@ -4229,7 +4229,7 @@
 - data get entity @e[tag=a_slime,limit=1] attributes
 = 1 3
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:slime",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:attack_damage"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"1.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_slime,limit=1] active_effects
+> data get entity @e[tag=a_slime,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:slime",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_slime,limit=1] Team
@@ -4404,7 +4404,7 @@
 - data get entity @e[tag=m_slime,limit=1] attributes
 = 1 3
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:slime",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:attack_damage"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"1.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_slime,limit=1] active_effects
+> data get entity @e[tag=m_slime,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:slime",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_slime,limit=1] Team
@@ -4525,7 +4525,7 @@
 - data get entity @e[tag=a_iron_golem,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:iron_golem",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_iron_golem,limit=1] active_effects
+> data get entity @e[tag=a_iron_golem,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:iron_golem",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_iron_golem,limit=1] Team
@@ -4700,7 +4700,7 @@
 - data get entity @e[tag=m_iron_golem,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:iron_golem",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_iron_golem,limit=1] active_effects
+> data get entity @e[tag=m_iron_golem,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:iron_golem",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_iron_golem,limit=1] Team
@@ -4821,7 +4821,7 @@
 - data get entity @e[tag=a_cod,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cod",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_cod,limit=1] active_effects
+> data get entity @e[tag=a_cod,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cod",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_cod,limit=1] Team
@@ -4996,7 +4996,7 @@
 - data get entity @e[tag=m_cod,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cod",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_cod,limit=1] active_effects
+> data get entity @e[tag=m_cod,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:cod",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_cod,limit=1] Team
@@ -5117,7 +5117,7 @@
 - data get entity @e[tag=a_armor_stand,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=a_armor_stand,limit=1] active_effects
+> data get entity @e[tag=a_armor_stand,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=a_armor_stand,limit=1] Team
@@ -5292,7 +5292,7 @@
 - data get entity @e[tag=m_armor_stand,limit=1] attributes
 = 1 2
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:movement_speed"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"}"},{"":", "},{"":"{"},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:max_health"},{"":"\""},{"":", "},{color:"aqua",text:"base"},{"":": "},{color:"gold",text:"12.0"},{color:"red",text:"d"},{"":"}"},{"":"]"}],text:""}]}
-- data get entity @e[tag=m_armor_stand,limit=1] active_effects
+> data get entity @e[tag=m_armor_stand,limit=1] active_effects
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hover_event:{action:"show_entity",id:"minecraft:armor_stand",name:"Bob",uuid:U},insertion:U,text:""},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"duration"},{"":": "},{color:"gold",text:"900"},{"":", "},{color:"aqua",text:"show_icon"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"amplifier"},{"":": "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:resistance"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 > data get entity @e[tag=m_armor_stand,limit=1] Team
