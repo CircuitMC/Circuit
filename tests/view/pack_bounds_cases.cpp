@@ -137,7 +137,7 @@ CIRCUIT_TEST("enchantments with numbers outside their format refuse the pack and
         }
         require(load("255", "1024", "1").has_value(), "the bounds themselves");
         const auto data = load("5", "10", "1e300");
-        require(data.has_value(), "a huge cost is no error");
+        require(data.has_value(), "a huge cost is no error" + (data ? "" : ": " + data.error()));
         const auto costs = data->game->enchantment_min_cost | std::views::values | std::views::keys;
         require(std::ranges::max(costs) == 1 << 22 && std::ranges::min(costs) >= 0, "a huge cost stays huge");
     }

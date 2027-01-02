@@ -127,7 +127,9 @@ CIRCUIT_TEST("each tick function has its own chain limit, and a broken member si
     tag(third, "tick", R"({"id":"p:error","required":false},"p:first",{"id":"p:none","required":false})");
     for (const auto version : versions) {
         Machine m(version, third);
-        require(take(m.step()) == std::vector<std::string>{"first"}, "the member without an error runs");
+        const auto before = std::ptrdiff_t(take(m.strict->dump()).size());
+        const auto seen = take(m.step());
+        require(std::vector(seen.begin() + before, seen.end()) == std::vector<std::string>{"first"}, "the member without an error runs");
     }
 }
 
@@ -139,7 +141,9 @@ CIRCUIT_TEST("a tick function may ask the predicates of a pack") {
     tag(pack, "tick", R"("p:ask")");
     for (const auto version : versions) {
         Machine m(version, pack);
-        require(take(m.step()) == std::vector<std::string>{"first"}, "the weather of the running tick");
+        const auto before = std::ptrdiff_t(take(m.strict->dump()).size());
+        const auto seen = take(m.step());
+        require(std::vector(seen.begin() + before, seen.end()) == std::vector<std::string>{"first"}, "the weather of the running tick");
     }
 }
 } // namespace

@@ -256,9 +256,13 @@ CIRCUIT_TEST("custom data arguments retain finite scalars and distinguish legacy
         const auto partial = [&](std::string_view text) { return arg.predicate(text).bind(nullptr, &arg.context).value().matches(stack); };
         require(partial("*[custom_data~{s:[2]}]") == (version == 772) && !partial("*[custom_data~{s:[3]}]") &&
                 partial("*[custom_data~{s:[I;1,2]}]") == (version == 769), "partial matching of lists and arrays");
+        // Recorded with data modify: 1.21.8 takes any whole numbers in an array and
+        // no infinite number, 1.21.4 is the other way round.
         for (auto text : {"stone[custom_data={s:[I;1b]}]", "stone[custom_data={s:[L;2]}]", "stone[custom_data={s:-NaNf}]",
-                          "stone[custom_data={s:+Infinityf}]", "stone[custom_data={s:1e999d}]"})
-            require(!server::item_argument(text, arg.tables, arg.codec, arg.context), text);
+                          "stone[custom_data={s:+Infinityf}]", "stone[custom_data={s:1e999d}]"}) {
+            const bool array = std::string_view(text).contains(';');
+            require(server::item_argument(text, arg.tables, arg.codec, arg.context).has_value() == (array == (version == 772)), text);
+        }
     }
 }
 

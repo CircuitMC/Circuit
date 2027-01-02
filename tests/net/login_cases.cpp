@@ -171,8 +171,8 @@ struct Client {
         if (experiment) {
             const auto flags = co_await next();
             const auto offered = co_await next();
-            require(storage::sha256_hex(flags) == experiment->flags, "observed experimental feature order");
-            require(storage::sha256_hex(offered) == (version == 769 ? experiment->packs_769 : experiment->packs_772),
+            require(experiment->flags.empty() || storage::sha256_hex(flags) == experiment->flags, "observed experimental feature order");
+            require(experiment->packs_769.empty() || storage::sha256_hex(offered) == (version == 769 ? experiment->packs_769 : experiment->packs_772),
                     "observed ordered core and experiment tuples");
             co_return;
         }
@@ -613,7 +613,8 @@ CIRCUIT_TEST("clients get the definitions of entries that packs add or replace")
                   [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
                 for (const bool core : {true, false}) {
                     Client client{co_await pace::tcp::connect(endpoint), 256};
-                    co_await client.login(version);
+                    const ExperimentOffer both{experiment, {}, {}, {}}; // only alone they are compared with a recording
+                    co_await client.login(version, false, experiment.empty() ? nullptr : &both);
                     Writer selection;
                     std::vector<std::string_view> known{"core"};
                     for (const auto name : data::split_experiments(experiment)) known.push_back(name);
@@ -643,6 +644,7 @@ CIRCUIT_TEST("clients get the definitions of entries that packs add or replace")
                     }
                     require(sent == 4, "four definitions come from the pack");
                     (void)co_await client.next(); // tags
+                    require(co_await client.next() == bytes({3}), "server finished configuration");
                     const auto ack = client.frame(Writer().varint(3));
                     co_await client.socket.write_all(ack);
                     co_await client.closed();

@@ -1835,8 +1835,8 @@ CIRCUIT_TEST("quoted spaces survive tokenization and item filters reject extra c
         std::string input = "*[count=1";
         for (int i = 0; i < 15; ++i) input += ",custom_data";
         require(server::parse_item_filter(input + "]", tables, nullptr, consumed).has_value() &&
-                !server::parse_item_filter(input + ",custom_data]", tables, nullptr, consumed),
-                "the filter budget includes count");
+                server::parse_item_filter(input + ",custom_data]", tables, nullptr, consumed).has_value(),
+                "only the length of the text bounds the number of tests");
         require(!server::parse_item_predicate("stick[custom_data={}]", tables),
                 "the pre-v15 parser still rejects component filters");
     }

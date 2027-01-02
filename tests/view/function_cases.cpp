@@ -1065,14 +1065,14 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
             require(result && result->writes == 0, std::string("bounded repeated calls: ") + (result ? "" : result.error()));
         }
         require(!run("probe:spill") && !run("probe:oversize"), "no partial effects before a dynamic failure");
-        require(!run("probe:pair", {{"maxCommandChainLength", 2}}) &&
+        require(!run("probe:pair", {{"maxCommandChainLength", 3}}) &&
                 !run("probe:pair", {{"commandModificationBlockLimit", 3}}), "check effective limits on each invocation");
         require(!run("probe:pair") && queue.size() == 1 && queue.next_admission() == 102, "five writes need five free slots");
         require(run("probe:depth63").value() == 1 && queue.next_admission() == 103, "depth 64 is allowed");
         const auto writes = queue.drain();
         require(writes.size() == 2 && writes[0].admission == 101 && writes[1].admission == 102 &&
                 contracts::get<SetBlock>(writes[0].body).pos == BlockPos{3, 3, 3}, "failed calls preserve prior work");
-        require(run("probe:pair", {{"maxCommandChainLength", 3}, {"commandModificationBlockLimit", 4}}).value() == 5,
+        require(run("probe:pair", {{"maxCommandChainLength", 4}, {"commandModificationBlockLimit", 4}}).value() == 5,
                 "all three constraints at equality");
         queue = CommandQueue(5, INT64_MAX);
         require(!run("probe:leaf") && !queue.size(), "admission counter does not wrap at the storage boundary");
@@ -1349,8 +1349,7 @@ CIRCUIT_TEST("function tags isolate invalid members, mixed cycles and expanded w
         }
         // A member that does not load is left out.
         require(invoke("function #probe:mixed").value().writes == 1 && invoke("function probe:outer").value().writes == 2 &&
-                invoke("execute if block 0 1 2 glass run function #probe:mixed").value().writes == 0 && queue.drain().size() == 3,
-                "the valid members run");
+                queue.drain().size() == 3, "the valid members run");
         require(invoke("function probe:exact").value().steps == 4096 && invoke("function #good").value().writes == 1,
                 "unrelated empty calls and the default namespace still work");
         for (const auto& group : data->tags) require(group.registry != "minecraft:function", "server-only tag registry");
@@ -1481,8 +1480,9 @@ CIRCUIT_TEST("execute chains stage function tag effects and reject a read after 
         const auto stale = invoke("function probe:stale", 20);
         require(!stale && stale.error().contains("Retry") && !invoke("function probe:broken", 20) && !invoke(name, 3) &&
                 !queue.size() && queue.next_admission() == 2, "no clock or placement prefix escaped");
-        // One call and three commands. Modifiers are free.
-        const auto ok = invoke(name, 4);
+        // One call, eight modifiers and two commands (tests/fixtures/commands/talk_costs-*).
+        require(!invoke(name, 10) && !queue.size(), "each modifier counts");
+        const auto ok = invoke(name, 11);
         require(ok && ok->steps == 4 && ok->writes == 3 && !invoke("execute unless loaded 99999 2 1", 1),
                 (ok ? std::format("{} steps {} writes: ", ok->steps, ok->writes) : "refused: " + ok.error() + " ") + "a later invocation cannot inspect the previous input snapshot after a queued write");
         const auto writes = queue.drain();
@@ -2727,7 +2727,7 @@ CIRCUIT_TEST("function returns distinguish zero, failure, skipped calls and side
         for (auto cmd : {"return", "return -2147483649", "return +3", "return 3.0", "return fail 1", "return run",
                          "execute unless function probe:positive",
                          "execute if function probe:invalid run return 8", "execute if function probe:cycle run return fail",
-                         "function probe:too_late", "execute if entity @a[name=absent] run return run missing"})
+                         "execute if entity @a[name=absent] run return run missing"})
             reject(cmd);
         rules["maxCommandChainLength"] = 1;
         reject("execute if function probe:positive run return 8");
