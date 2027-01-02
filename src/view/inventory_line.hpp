@@ -25,6 +25,7 @@ struct Replacement {
     server::ItemSlot origin{};
     std::span<const std::string_view> block{}, target{};
     std::string_view modifier{};
+    bool changes_copy{}; // the modifier is for the copied stack
 };
 [[nodiscard]] std::optional<Replacement> replacement_line(std::string_view line,
     std::span<const std::string_view> args, const server::Wire&, bool read_container, bool write_container);

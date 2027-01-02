@@ -19,6 +19,7 @@ struct BlockProgramState {
     std::uint8_t& difficulty;
     std::optional<std::uint8_t>& default_mode;
     std::optional<contracts::SetWorldSpawn>& world_spawn;
+    contracts::WorldBorder& border;
     gameplay::Scoreboard& board;
     gameplay::CommandStore& store;
     gameplay::PlacementBudget& budget;

@@ -34,7 +34,8 @@ std::optional<BlockPos> surface(RuleContext& ctx, BlockPos start, int reach, boo
             if (!contracts::within_border(BlockPos{x, start.y, z})) continue;
             const auto top = ctx.column_top(x, z);
             if (!top) continue;
-            const int from = result ? result->y + 1 : ctx.world().min_y;
+            // The lowest layer does not count (probe travel/gateways).
+            const int from = result ? result->y + 1 : ctx.world().min_y + 1;
             for (int y = *top; y >= from; --y) {
                 const BlockPos p{x, y, z};
                 const auto state = ctx.block(p);

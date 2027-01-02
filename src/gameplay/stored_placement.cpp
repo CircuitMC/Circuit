@@ -134,7 +134,7 @@ PlacementStatus check(RuleContext& ctx, const StoredPlacement& body, std::int32_
         if (!in_world(ctx.world(), pos)) return PlacementStatus::outside;
     }
     if (body.fill && std::cmp_greater(body.volume(), limit)) return PlacementStatus::too_many;
-    if (body.volume() > StoredPlacement::max_cells) return PlacementStatus::capacity;
+    if (body.volume() > StoredPlacement::max_fill) return PlacementStatus::capacity;
     const auto first = chunk_of(body.from), last = chunk_of(body.to);
     for (auto z = std::min(first.z, last.z); z <= std::max(first.z, last.z); ++z)
         for (auto x = std::min(first.x, last.x); x <= std::max(first.x, last.x); ++x)
@@ -258,7 +258,8 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         return finish(plan ? PlacementStatus::placed : PlacementStatus::unchanged);
     }
     if (body.loot) {
-        auto plan = detail::prepare_loot(ctx, *body.loot, body.from, budget.cells);
+        auto plan = detail::prepare_loot(ctx, *body.loot, body.from,
+                                         std::min(budget.cells, StoredPlacement::max_cells));
         if (!plan && plan.error() == ErrorCode::capacity_exceeded) return reject(PlacementStatus::capacity);
         if (!plan && plan.error() == ErrorCode::unsupported) return reject(PlacementStatus::unavailable);
         const auto count = plan ? plan->count : 0u;

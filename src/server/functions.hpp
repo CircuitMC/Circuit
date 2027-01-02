@@ -218,6 +218,7 @@ struct CommandSource {
     // Messages borrow the active codec during planning. Only a command
     // block or command cart supplies a custom fallback name.
     std::function<const Wire&()> message_wire{};
+    std::optional<contracts::WorldBorder> border{}; // in this moment, if the source may change it
     const contracts::CommandMemory* message_author{};
     bool allow_attributes{};
     const gameplay::BossBars* bars{};
@@ -244,6 +245,13 @@ struct CommandReport {
     std::vector<Setting> settings{};
     std::optional<contracts::SetWorldSpawn> world_spawn{};
     bool show_world_spawn{};
+    // The border after each change and the packet that tells the clients.
+    struct Border {
+        std::uint64_t admission{};
+        contracts::WorldBorder state;
+        std::optional<protocol::Bytes> packet{};
+    };
+    std::vector<Border> borders{};
     // Project accepted changes for later input in this publication.
     std::vector<contracts::PlayerMode> modes{};
     std::vector<contracts::PlayerEffect> effects{};

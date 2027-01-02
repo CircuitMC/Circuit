@@ -29,7 +29,8 @@ struct CommandEffect {
     CommandEffect&, std::string_view, std::span<const std::string_view>, std::int32_t protocol, float yaw, float pitch,
     std::optional<contracts::Vec3> local_origin = {}, const protocol::ComponentContext& components = {});
 
-// No value means the plan would exceed its message budget.
+// No value means the plan would exceed its message budget. `reached` is how many players hear or see it.
 [[nodiscard]] std::optional<protocol::nbt::Tag> stage_effect(
-    const CommandEffect&, const server::Wire&, std::span<const server::CommandPlayer* const>, runtime::BlockEffects&);
+    const CommandEffect&, const server::Wire&, std::span<const server::CommandPlayer* const>, runtime::BlockEffects&,
+    std::int32_t& reached);
 } // namespace circuit::view

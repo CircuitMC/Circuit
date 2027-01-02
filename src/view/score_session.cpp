@@ -328,6 +328,16 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
                 update.result.status == gameplay::PlacementStatus::placed && official_scores() &&
                 !placement_requests_.empty() && placement_requests_.front().admission == update.admission)
                 placement_requests_.front().labels.success = summon_line(engine, update.admission);
+            // The reply names the entity as the edit left it.
+            const auto* edit = update.command.operation ? std::get_if<contracts::EditEntity>(&*update.command.operation) : nullptr;
+            if (edit && update.result.status == gameplay::PlacementStatus::placed && !placement_requests_.empty() &&
+                placement_requests_.front().admission == update.admission && !placement_requests_.front().labels.names.empty()) {
+                const auto body = engine.entity(edit->target.level, edit->target.id);
+                if (auto name = body ? data_entity_name(*body, tables_) : std::nullopt) {
+                    auto& label = placement_requests_.front().labels.names.front();
+                    label = scores_ ? entity_label(&scores_->board(), {edit->target.high, edit->target.low}, std::move(*name)) : std::move(*name);
+                }
+            }
             placement_commit(update, out);
             if (const auto* move = update.command.operation ? std::get_if<contracts::MoveActors>(&*update.command.operation) : nullptr;
                 move && move->to && !move->level && update.result.status == gameplay::PlacementStatus::placed)

@@ -11,6 +11,7 @@
 #include "fish_summon.hpp"
 #include "summon_arguments.hpp"
 #include "inventory_line.hpp"
+#include "../server/entity_selector.hpp"
 #include "../server/scheduled_summon.hpp"
 #include "../server/entity_data.hpp"
 #include "projectile_summon.hpp"
@@ -28,6 +29,7 @@
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
 #include "command_error.hpp"
+#include "command_syntax.hpp"
 #include "command_feedback.hpp"
 #include "../server/server_data.hpp"
 #include "../server/command_target.hpp"
@@ -382,6 +384,22 @@ bool splits_call(const server::Functions& functions, std::span<const std::string
 }
 } // namespace
 
+// Explains a text that is no command of the sender's tree.
+bool Sessions::misread(const Player& sender, std::string_view text, net::Outbox& out) {
+    if (!avatars() || !config_.command_help || !operation_commands(*config_.command_help) || command_feedback::illegal_chat_text(text))
+        return false;
+    const auto& scoped = config_.permission_help.at(permission(sender));
+    const auto fault = command_fault(scoped ? *scoped : *config_.command_help, text,
+                                     {bundle_, tables_, &wire_.components(), config_.data && config_.data->packs ? &*config_.data->packs : nullptr,
+                                      config_.data ? &config_.data->components : nullptr});
+    if (!fault) return false;
+    const bool modern = bundle_.protocol == 772;
+    const auto reply = command_feedback::diagnostic(text, command_feedback::command_failure(*fault, modern), modern);
+    out.send(sender.id, wire_.system_chat(reply.message));
+    if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+    return true;
+}
+
 void Sessions::local_command(Player& sender, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
                              std::optional<std::size_t> reward) {
     std::string function;
@@ -394,16 +412,17 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
-    // Without modifiers "execute run" is the command that follows it. One text
-    // can repeat it thousands of times.
-    constexpr std::string_view bare_execute = "execute run ";
-    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
-        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     if (!reward && !resuming_ && waiting_commands_.size() < max_waiting_commands &&
         std::ranges::contains(waiting_commands_, sender.id, &WaitingCommand::sender)) {
         waiting_commands_.push_back({sender.id, std::string(text)});
         return;
     }
+    if (!reward && !resuming_ && misread(sender, text, out)) return;
+    // Without modifiers "execute run" is the command that follows it. One text
+    // can repeat it thousands of times.
+    constexpr std::string_view bare_execute = "execute run ";
+    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
+        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     const Selecting selecting(selecting_, engine);
     // Only a wound meets a shield. Any other command finds the queue as it is.
     if (text.contains("damage") || text.contains("function")) raise_guards(engine);
@@ -486,11 +505,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const auto choose_entity = [&] {
         if (root != "data" || args.size() < 4 || !scores_ || !config_.command_help ||
             !operation_commands(*config_.command_help) || bundle_.rules->id != portal_rules) return false;
-        const auto selector = [](std::string_view token) {
+        const auto selector = [&](std::string_view token) {
+            if (const auto id = server::selector::loose_uuid(token)) return !online_.contains({id->high, id->low});
             return (token.starts_with("@e") || token.starts_with("@n")) && !token.contains("type=player") &&
                    !token.contains("type=minecraft:player");
         };
         if (args[1] == "get" && args[2] == "entity") return selector(args[3]);
+        if (args[2] == "entity") return entity_data_commands(*config_.command_help);
         if (args[1] != "modify" || args[2] != "storage" || !storage_commands(*config_.command_help) ||
             !entity_data_commands(*config_.command_help)) return false;
         for (std::size_t i = 6; i + 2 < args.size(); ++i)
@@ -667,7 +688,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const auto roster = (scores_ || reward) ? command_roster() : std::vector<server::CommandPlayer>{};
         server::CommandSource source{
             block_of(sender.position), bundle_, fingerprint, game_rules_, engine, day_time_.value_or(sky.day_time),
-            !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
+            published_ == engine.time() ? settled() : std::nullopt,
             peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, sender.dimension,
             scores_ ? &scores_->board() : nullptr, {reward.has_value() || permission(sender) >= 2, sender.profile.name, roster},
             !score_requests_.empty(), score_requests_.size() < score_reply_limit};
@@ -689,6 +710,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_attributes = reward || attribute_commands(*config_.command_help);
             source.sound_seed = sound_seed_.count();
             source.difficulty = difficulty_;
+            if (source.settings) source.border = present_border();
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = spawn_column(sender.id);
             source.allow_experience = reward || experience_settled();
@@ -858,7 +880,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 if (found == online_.end()) return {};
                 const auto& target = players_.at(found->second);
                 if (!current_roster(target)) return {};
-                const auto inventory = command_inventory(target, engine);
+                const auto inventory = command_inventory(target, engine, true);
                 if (!inventory) return {};
                 return range.count(*inventory, target.held, filter);
             };
@@ -931,7 +953,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     const auto& client = clients_.at(target.id);
                     if (!current_roster(target) || client.moving || client.correction ||
                         client.awaiting_resume || target.awaiting_position) return {};
-                    const auto inventory = command_inventory(target, engine);
+                    const auto inventory = command_inventory(target, engine, true);
                     if (!inventory) return {};
                     return player_data_source(*inventory, target.held, true, field, tables_, wire_);
                 };
@@ -1217,6 +1239,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             }
         }
         apply_settings(UINT64_MAX);
+        for (const auto& wall : result->borders) {
+            actions_.emplace(wall.admission, Action{sender.id});
+            accept_border(wall.state);
+            if (wall.packet) broadcast(*wall.packet, out);
+        }
         for (const auto& mode : result->modes) {
             auto& target = players_.at(online_.at({mode.player.hi, mode.player.lo}));
             if (target.profile.game_mode != mode.mode) publish_mode(target, mode.mode, out);
@@ -1316,7 +1343,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             return;
         case Reply::group:
             if (component) {
-                if (root == "tellraw") return;
+                if (root == "tellraw" || !result->feedback.empty()) return;
                 std::vector<PlayerKey> audience;
                 if (args[1].starts_with('@'))
                     audience = this->audience(sender, args[1]);
@@ -1592,11 +1619,23 @@ const gameplay::Scoreboard* Sessions::selector_scores(std::string_view text) con
     return &scores_->board();
 }
 
+std::optional<std::uint64_t> Sessions::settled() const {
+    if (!prefix_) return settled_admission_;
+    if (prefix_->pending || !prefix_->own_turns) return {};
+    return prefix_->admission + 1;
+}
+
+bool Sessions::prefix_current() const {
+    return prefix_ && !prefix_->pending && commands_.next_admission() - (prefix_->admission + 1) == commands_.size();
+}
+
 bool Sessions::experience_settled() const {
     // Read only published levels. Some inventory commands spend or grant
     // experience without an explicit ChangeExperience admission. A frozen
     // prefix may already have left the queue ahead of its final publication.
-    return !prefix_ &&
+    // The turns of the players in it spend and grant none.
+    const auto first = settled();
+    return (!prefix_ || (first && commands_.next_admission() - *first == commands_.size())) &&
         commands_.all_pending([](auto, const CommandBody& body, auto) {
             return !contracts::holds_alternative<ChangeExperience>(body) && !contracts::holds_alternative<LoseExperience>(body) &&
                    !contracts::holds_alternative<PickUp>(body) && !contracts::holds_alternative<ContainerClick>(body) &&

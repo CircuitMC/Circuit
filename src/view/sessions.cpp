@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../gameplay/spawn_ground.hpp"
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
@@ -281,29 +282,12 @@ bool Sessions::load_landing(const Landing& place) {
 // Draw from the same bounded square for new bodies and respawns. The
 // resolved position is recorded in the command, so replay never draws.
 Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
-    const auto radius = std::clamp(spawn_radius_, 0, 64);
-    if (!radius || !valid_position(home)) return home;
-    const auto offset = [&] { return static_cast<int>(spawn_rng_.bounded(2 * radius + 1)) - radius; };
-    const auto base = block_of(home);
-    for (int attempt = 0; attempt < 16; ++attempt) {
-        const auto x = base.x + offset();
-        const auto z = base.z + offset();
-        for (auto y = bundle_.world.min_y + bundle_.world.height - 1; y >= bundle_.world.min_y; --y) {
-            const auto state = engine.block(level, {x, y, z});
-            if (!state) break;
-            if (state->is(gameplay::BlockType::air)) continue;
-            const auto shape = gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
-            if (shape.empty()) continue;
-            const auto full_top = [](const auto& b) {
-                return b.min_x <= 0 && b.max_x >= 1 && b.min_z <= 0 && b.max_z >= 1 && b.max_y >= 1;
-            };
-            const Vec3 point{x + 0.5, y + 1.0, z + 0.5};
-            if (std::ranges::any_of(shape, full_top) && !gameplay::waterlogged_block(*state) &&
-                fits_tickets(point, config_)) return point;
-            break;
-        }
-    }
-    return home;
+    if (!valid_position(home)) return home;
+    const auto point = gameplay::detail::spawn_ground::landing(
+        bundle_.world, bundle_.schema.content_release, block_of(home), spawn_radius_, edges(border_, level),
+        [&](BlockPos p) { return engine.block(level, p); },
+        [&](std::uint32_t count) { return spawn_rng_.bounded(count); });
+    return fits_tickets(point, config_) ? point : home;
 }
 
 void Sessions::ticking(Ticking state, TickNotice notice, net::Outbox& out) {
@@ -525,6 +509,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
         if (named) submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
+        if (!saved || (!saved->living.dead && !saved->awaiting_credits)) await_client(p);
+        p.loading_kept = saved && saved->loading;
     }
 
     const auto overworld = request.registry_layout == net::RegistryLayout::standard ? dimension_type_ : 0;
@@ -1612,6 +1598,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         if (p.awaiting_position) return;
         if (move->position && !valid_position(*move->position)) move->position = nearest_valid(*move->position);
     }
+    if (std::holds_alternative<server::intent::Loaded>(intent)) return client_loaded(p);
+    if (p.loading && needs_surroundings(intent)) return;
     const auto* move = std::get_if<server::intent::Move>(&intent);
     if ((move && ((move->position && *move->position != p.position) ||
                   (move->rotation && *move->rotation != std::pair{p.yaw, p.pitch}))) || std::holds_alternative<server::intent::MoveVehicle>(intent) ||
@@ -1691,6 +1679,7 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
         else packet(event, out, dispatch, engine);
     }
     pulse(out);
+    pass_loading();
     cutoff_ = batch.cutoff;
     return cutoff_;
 }
@@ -1735,6 +1724,48 @@ void Sessions::pulse(net::Outbox& out) {
         }
         const auto told = out.share(wire_.player_info_latency(latencies));
         for (const auto id : listing_order_) out.send(id, told);
+    }
+}
+
+void Sessions::await_client(Player& p) noexcept {
+    if (!avatars() || bundle_.rules->id != portal_rules) return;
+    p.loading = ClientLoading::longest;
+    p.loading_changed = true;
+}
+
+// A word in the same batch as the new body leaves nothing to announce,
+// unless the save still holds the protection of an earlier session.
+// Otherwise it takes its place before what the client does next.
+void Sessions::client_loaded(Player& p) {
+    if (!p.loading) return;
+    p.loading = 0;
+    p.loading_changed = !p.loading_changed || std::exchange(p.loading_kept, false);
+    announce_loading(p);
+}
+
+void Sessions::announce_loading(Player& p) {
+    if (!p.loading_changed || !commands_.can_admit(1)) return;
+    StoredPlacement body;
+    body.return_only = true;
+    body.operation = ClientLoading{p.key(), p.loading};
+    submit(commands_, p.dimension, {std::move(body)});
+    p.loading_changed = false;
+}
+
+bool Sessions::needs_surroundings(const server::Intent& intent) noexcept {
+    namespace input = server::intent;
+    return std::visit([]<class T>(const T&) {
+        return std::is_same_v<T, input::Move> || std::is_same_v<T, input::Dig> || std::is_same_v<T, input::UseOn> ||
+               std::is_same_v<T, input::Use> || std::is_same_v<T, input::Interact> || std::is_same_v<T, input::Attack> ||
+               std::is_same_v<T, input::Sneak> || std::is_same_v<T, input::Sprint> || std::is_same_v<T, input::Glide> ||
+               std::is_same_v<T, input::MountJump> || std::is_same_v<T, input::VehicleInventory>;
+    }, intent);
+}
+
+void Sessions::pass_loading() {
+    for (auto& [_, p] : players_) {
+        announce_loading(p);
+        if (p.loading) --p.loading;
     }
 }
 

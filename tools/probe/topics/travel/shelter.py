@@ -27,7 +27,7 @@ def run(context):
     def bed():
         s.setup("?kill @e[type=zombie]", "?fill 9 -60 2 26 -53 14 air", "?fill 9 -61 2 26 -61 14 stone",
                 "time set noon", "spawnpoint alice 0 -60 0", "tp alice 15.5 -60 6.5 0 30", *BED)
-        s.step(3)
+        s.step(22)  # a dying zombie still counts
         observe()
 
     def sleep(distance, dy=0, wall=False):
@@ -88,8 +88,7 @@ def run(context):
                 observe()
                 s.setup("kill alice")
                 alice.rows()
-                alice.send("client_command", actionId="perform_respawn")
-                alice.request(op="settle")
+                alice.respawn()
                 s.step(3)
                 state = body(s, "alice", "Pos Dimension Health")
                 if not state["Health"]:

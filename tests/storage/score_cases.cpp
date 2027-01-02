@@ -28,6 +28,29 @@ void grow(Scoreboard& board) {
         require(board.set({std::to_string(i), "A"}, i - 25).has_value(), "cross expansion thresholds");
 }
 
+// An objective, the display of a holder and a team whose names are components of several parts.
+Scoreboard::Image named_board() {
+    const BossTitle name{R"({"extra":[{"color":"gold","text":"VIP"},{"text":"] "}],"text":"["})", std::string(BossTitle::whole)};
+    auto style = name;
+    style.text.clear();
+    Scoreboard board;
+    require(board.create("A", name.text, "dummy", style) && board.set({"x", "A"}, 1) &&
+            board.control({ScoreControl::Action::name, "A", "x", 0, {}, name}), "named board");
+    auto image = board.image();
+    auto& team = image.teams["red"];
+    team.display = team.prefix = team.suffix = name;
+    return image;
+}
+
+CIRCUIT_TEST("a checkpoint keeps names of several parts of an objective, a holder and a team") {
+    for (auto id : versions) {
+        auto c = snapshot(id);
+        c.state.scores = ScoreSnapshot(named_board());
+        const auto back = storage::decode_checkpoint(storage::encode_checkpoint(c));
+        require(back && *back == c, "the same scoreboard");
+    }
+}
+
 CIRCUIT_TEST("global scoreboard is lossless with full, compact and separately reused columns") {
     for (auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);

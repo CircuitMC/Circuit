@@ -145,7 +145,7 @@
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:fox",name:{translate:"entity.minecraft.fox"},uuid:U},insertion:U,translate:"entity.minecraft.fox"}]}
 > item replace entity @e[tag=x] weapon with sweet_berries
 < {translate:"commands.item.entity.set.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:fox",name:{translate:"entity.minecraft.fox"},uuid:U},insertion:U,translate:"entity.minecraft.fox"},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:sweet_berries"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.sweet_berries"}],text:""}]}]}
-- summon arrow 1 -50 1 {Tags:["w"],NoGravity:1b}
+> summon arrow 1 -50 1 {Tags:["w"],NoGravity:1b}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
 - item replace entity @e[tag=w] contents with stick
 < {translate:"commands.item.entity.set.success.single",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}

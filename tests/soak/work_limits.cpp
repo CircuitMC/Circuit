@@ -186,7 +186,7 @@ CIRCUIT_TEST("work limits refuse a biome box before visiting intermediate column
         auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 93, {}, &state);
         const std::vector<Command> setup{
             {1, AddTicket{1, {}, 0, TicketType::forced, 33}},
-            {2, AddTicket{2, {8, 0}, 0, TicketType::forced, 33}},
+            {2, AddTicket{2, {8, 8}, 0, TicketType::forced, 33}},
             {3, SetGameRule{"commandModificationBlockLimit", INT32_MAX}}};
         strict->advance(setup);
         oracle->advance(setup);
@@ -194,7 +194,7 @@ CIRCUIT_TEST("work limits refuse a biome box before visiting intermediate column
         // would first try to copy the columns and fail on the gap.
         StoredPlacement place{};
         place.return_only = true;
-        place.operation = FillBiome{{0, -60, 0}, {128, 200, 0}, "minecraft:desert"};
+        place.operation = FillBiome{{0, -60, 0}, {128, 200, 128}, "minecraft:desert"};
         const std::vector<Command> commands{{4, place}};
         strict->advance(commands);
         oracle->advance(commands);

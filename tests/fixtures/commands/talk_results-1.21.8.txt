@@ -1,0 +1,216 @@
+# commands/talk_results, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# forced chunks
+~ gamerule sendCommandFeedback true
+~ forceload remove all
+> forceload query
+= 1 0
+< {color:"red",extra:[{translate:"commands.forceload.added.none",with:["minecraft:overworld"]}],text:""}
+> forceload add 800 800
+= 1 1
+< {translate:"commands.forceload.added.single",with:["[50, 50]","minecraft:overworld"]}
+> forceload add 800 800 847 831
+= 1 5
+< {translate:"commands.forceload.added.multiple",with:[{"":5},{"":"minecraft:overworld"},{"":"[50, 50]"},{"":"[52, 51]"}]}
+> forceload add 800 800 847 831
+= 0 0
+< {color:"red",extra:[{translate:"commands.forceload.added.failure"}],text:""}
+> forceload query
+= 1 6
+< {translate:"commands.forceload.list.multiple",with:[{"":6},{"":"minecraft:overworld"},{"":"[50, 50], [51, 50], [52, 50], [50, 51], [51, 51], [52, 51]"}]}
+> forceload query 800 800
+= 1 1
+< {translate:"commands.forceload.query.success",with:["[50, 50]","minecraft:overworld"]}
+> forceload query 900 900
+= 0 0
+< {color:"red",extra:[{translate:"commands.forceload.query.failure",with:["[56, 56]","minecraft:overworld"]}],text:""}
+> forceload remove 800 800
+= 1 1
+< {translate:"commands.forceload.removed.single",with:["[50, 50]","minecraft:overworld"]}
+> forceload remove 800 800 847 831
+= 1 5
+< {translate:"commands.forceload.removed.multiple",with:[{"":5},{"":"minecraft:overworld"},{"":"[50, 50]"},{"":"[52, 51]"}]}
+> forceload remove 800 800
+= 0 0
+< {color:"red",extra:[{translate:"commands.forceload.removed.failure"}],text:""}
+> forceload add 800 800
+= 1 1
+< {translate:"commands.forceload.added.single",with:["[50, 50]","minecraft:overworld"]}
+> forceload query
+= 1 1
+< {translate:"commands.forceload.list.single",with:["minecraft:overworld","[50, 50]"]}
+> forceload remove all
+= 1 0
+< {translate:"commands.forceload.removed.all",with:["minecraft:overworld"]}
+> forceload remove all
+= 1 0
+< {translate:"commands.forceload.removed.all",with:["minecraft:overworld"]}
+> execute positioned 1600 0 1600 run forceload add ~ ~
+= 1 1
+< {translate:"commands.forceload.added.single",with:["[100, 100]","minecraft:overworld"]}
+> forceload add 0 0 100000 100000
+= 0 0
+< {color:"red",extra:[{translate:"commands.forceload.toobig",with:[{"":256},{"":39075001L}]}],text:""}
+~ forceload remove all
+# boss bars
+~ bossbar add t:a "x"
+> bossbar set t:a visible false
+= 1 0
+< {translate:"commands.bossbar.set.visible.success.hidden",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]}]}
+> bossbar set t:a visible false
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.set.visibility.unchanged.hidden"}],text:""}
+> bossbar set t:a visible true
+= 1 0
+< {translate:"commands.bossbar.set.visible.success.visible",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]}]}
+> bossbar set t:a value 7
+= 1 7
+< {translate:"commands.bossbar.set.value.success",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]},{"":7}]}
+> bossbar set t:a value 7
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.set.value.unchanged"}],text:""}
+> bossbar set t:a max 5
+= 1 5
+< {translate:"commands.bossbar.set.max.success",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]},{"":5}]}
+> bossbar get t:a value
+= 1 7
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]},{"":7}]}
+> bossbar get t:a max
+= 1 5
+< {translate:"commands.bossbar.get.max",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]},{"":5}]}
+> bossbar get t:a visible
+= 1 1
+< {translate:"commands.bossbar.get.visible.visible",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]}]}
+> bossbar get t:a players
+= 1 0
+< {translate:"commands.bossbar.get.players.none",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]}]}
+> bossbar set t:a players @a
+= 1 1
+< {translate:"commands.bossbar.set.players.success.some",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]},{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> bossbar set t:a players @a
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.set.players.unchanged"}],text:""}
+> bossbar get t:a players
+= 1 1
+< {translate:"commands.bossbar.get.players.some",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]},{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> bossbar set t:a players
+= 1 0
+< {translate:"commands.bossbar.set.players.success.none",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]}]}
+> bossbar set t:a name "x"
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.set.name.unchanged"}],text:""}
+> bossbar set t:a color white
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.set.color.unchanged"}],text:""}
+> bossbar set t:a style progress
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.set.style.unchanged"}],text:""}
+> bossbar add t:a "x"
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.create.failed",with:["t:a"]}],text:""}
+> bossbar remove t:nope
+= 0 0
+< {color:"red",extra:[{translate:"commands.bossbar.unknown",with:["t:nope"]}],text:""}
+> bossbar remove t:a
+= 1 0
+< {translate:"commands.bossbar.remove.success",with:[{color:"white",hover_event:{action:"show_text",value:"t:a"},insertion:"t:a",translate:"chat.square_brackets",with:["x"]}]}
+# attributes
+> attribute @s movement_speed get
+= 1 0
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.10000000149011612d}]}
+> attribute @s movement_speed get 100
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.10000000149011612d}]}
+> attribute @s movement_speed base get 1000
+= 1 100
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.10000000149011612d}]}
+> attribute @s movement_speed base get -15.5
+= 1 -1
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.movement_speed"},{"":"alice"},{"":0.10000000149011612d}]}
+> attribute @s max_health get 0.33
+= 1 6
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s max_health base get 1e9
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run attribute @s max_health base get 1e9"},color:"gray",extra:[{"":"..."},{"":"base get 1"},{color:"red",text:"e9",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> attribute @s max_health base set 7.9
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.9d}]}
+> attribute @s max_health get
+= 1 7
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":7.9d}]}
+> attribute @s max_health modifier add t:m 1.5 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health modifier value get t:m
+= 1 1
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"},{"":1.5d}]}
+> attribute @s max_health modifier value get t:m 3
+= 1 4
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"},{"":1.5d}]}
+> attribute @s max_health get
+= 1 9
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":9.4d}]}
+> attribute @s max_health modifier remove t:m
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{"":"alice"}]}
+> attribute @s max_health base set 20
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
+> attribute @s flying_speed get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
+~ summon cow 8 -60 8 {Tags:["c"],NoAI:1b}
+> attribute @e[tag=c,limit=1] max_health get
+= 1 10
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":10d}]}
+> attribute @e[tag=c,limit=1] movement_speed get 100
+= 1 20
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.movement_speed"},{translate:"entity.minecraft.cow"},{"":0.20000000298023224d}]}
+> attribute @e[tag=c,limit=1] max_health base set 31
+= 1 1
+< {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":31d}]}
+> attribute @e[tag=c,limit=1] max_health base get
+= 1 31
+< {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":31d}]}
+> attribute @e[tag=c,limit=1] attack_damage get
+= 0 0
+< {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{translate:"entity.minecraft.cow"},{translate:"attribute.name.attack_damage"}]}],text:""}
+> attribute @e[tag=c,limit=1] max_health modifier add t:m 2 add_value
+= 1 1
+< {translate:"commands.attribute.modifier.add.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+> attribute @e[tag=c,limit=1] max_health get
+= 1 33
+< {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":33d}]}
+> attribute @e[tag=c,limit=1] max_health modifier value get t:m
+= 1 2
+< {translate:"commands.attribute.modifier.value.get.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"},{"":2d}]}
+> attribute @e[tag=c,limit=1] max_health modifier remove t:m
+= 1 1
+< {translate:"commands.attribute.modifier.remove.success",with:[{"":"t:m"},{translate:"attribute.name.max_health"},{translate:"entity.minecraft.cow"}]}
+# sounds and particles
+~ tp @s 0.5 -60 0.5
+> playsound ui.button.click master @s 500 -60 500
+= 0 0
+< {color:"red",extra:[{translate:"commands.playsound.failed"}],text:""}
+> playsound ui.button.click master @s 500 -60 500 1 1 0.5
+= 1 1
+< {translate:"commands.playsound.success.single",with:[{"":"minecraft:ui.button.click"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> playsound ui.button.click master @a
+= 1 1
+< {translate:"commands.playsound.success.single",with:[{"":"minecraft:ui.button.click"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> stopsound @a
+= 1 1
+< {translate:"commands.stopsound.success.sourceless.any"}
+> particle flame 500 -60 500 0 0 0 0 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.particle.failed"}],text:""}
+> particle flame 40 -60 0 0 0 0 0 1 normal
+= 0 0
+< {color:"red",extra:[{translate:"commands.particle.failed"}],text:""}
+> particle flame 40 -60 0 0 0 0 0 1 force
+= 1 1
+< {translate:"commands.particle.success",with:["minecraft:flame"]}
+> particle flame 0 -60 0 0 0 0 0 5 normal @a
+= 1 1
+< {translate:"commands.particle.success",with:["minecraft:flame"]}

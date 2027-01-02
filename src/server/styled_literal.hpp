@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "rich_text.hpp"
 #include <circuit/contracts/bossbar.hpp>
 #include <circuit/protocol/nbt.hpp>
 
@@ -9,6 +10,7 @@ namespace circuit::server {
     using protocol::nbt::Tag;
     using Style = contracts::BossTitle;
     if (value.color.empty() && !value.present) return Tag::string(value.text);
+    if (value.color == Style::whole) return rich::component(value);
     auto result = Tag::compound();
     if (!value.color.empty()) result.set("color", Tag::string(value.color));
     const auto flag = [&](const char* name, Style::Style mask) {

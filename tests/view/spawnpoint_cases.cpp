@@ -212,7 +212,7 @@ CIRCUIT_TEST("personal spawn preflights all selected profiles, syntax and queue 
         test.process();
         require(test.h.queue.size() == 1 && test.h.queue.all_pending([](auto, const auto& body, auto) {
             const auto* point = contracts::get_if<SetPlayerSpawn>(&body);
-            return point && *point == SetPlayerSpawn{other, {-4, -59, 7}, 0} && !std::signbit(point->angle);
+            return point && *point == SetPlayerSpawn{other, {-5, -59, 7}, 0} && !std::signbit(point->angle);
         }), "negative zero is normalized before validation");
     }
 }

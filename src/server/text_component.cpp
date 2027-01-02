@@ -671,7 +671,7 @@ struct Resolver {
             if (!source.score) return std::unexpected("");
             const auto value = source.score(score->find("name")->text(), score->find("objective")->text());
             if (!value) return std::unexpected(value.error());
-            base = Tag::string(*value ? std::to_string(**value) : "");
+            base = value->value_or(Tag::string(""));
         } else if (tag.find("nbt")) base = data(tag, depth);
         if (!base) return base;
         auto out = as_compound(std::move(*base));

@@ -96,8 +96,11 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                         else ++same;
                     } else ++same;
                 }
-                t->run("kill @e[type=!player]");
-                t->ticks(22);
+                // A slime leaves smaller ones with its tags. The recording cleared the place as often.
+                for (int i = 0; i < 3; ++i) {
+                    t->run("kill @e[type=!player]");
+                    t->ticks(22);
+                }
             }
         }
         require(differ.empty(), version + differ);

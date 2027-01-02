@@ -9,13 +9,19 @@
 
 namespace circuit::view {
 
-// Gives a component that names selectors, scores or data its final text.
-using ResolveText = std::function<std::expected<protocol::nbt::Tag, command_feedback::CommandError>(const protocol::nbt::Tag&)>;
-
 // Parse one component and diagnose offsets in the original command. Without
 // a resolver a component may hold only what every reader sees alike.
 [[nodiscard]] std::expected<protocol::nbt::Tag, command_feedback::CommandError>
 command_component(std::string_view args, std::size_t cursor, bool modern, const ResolveText* resolve = nullptr);
+
+// How much of a text is its first component.
+[[nodiscard]] std::expected<std::size_t, command_feedback::CommandError>
+component_length(std::string_view text, std::size_t offset, bool modern);
+
+// What a component says, with the parts that name selectors, scores or data as they are written. Teams and objectives
+// keep such parts.
+[[nodiscard]] std::expected<protocol::nbt::Tag, command_feedback::CommandError>
+written_component(std::string_view args, std::size_t cursor, bool modern);
 
 // The payload starts with a subcommand, after the single player argument.
 // The offset is its byte position in the command before any tokenization.

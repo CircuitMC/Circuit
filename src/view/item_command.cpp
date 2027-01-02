@@ -183,7 +183,8 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
             if (args.size() <= 5) return unexpected(args.size());
             const auto origin = server::parse_item_slot(args[5], modern);
             if (!origin || origin->number < 0) return unknown_slot(5);
-            if (args.size() != 6) return unexpected(6);
+            if (args.size() != 6 && !modifiers) return unexpected(6);
+            if (args.size() > 6) request.modifier = text.substr(at(6)), request.changes_copy = true;
             request.block = args.subspan(2, 3);
             request.origin = *origin;
             return request;
@@ -198,7 +199,8 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
         }
         const auto origin = server::parse_item_slot(args[3], modern);
         if (!origin || (origin->number < 0 && !modifiers)) return unknown_slot(3);
-        if (args.size() != 4) return unexpected(4);
+        if (args.size() != 4 && !modifiers) return unexpected(4);
+        if (args.size() > 4) request.modifier = text.substr(at(4)), request.changes_copy = true;
         request.source = args[2];
         request.origin = *origin;
         return request;
@@ -663,7 +665,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     const auto command_source = [&](std::span<const server::CommandPlayer> roster) {
         return server::CommandSource{
             block_of(sender.position), bundle_, {}, game_rules_, engine, 0,
-            !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
+            published_ == engine.time() ? settled() : std::nullopt,
             peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position,
             sender.dimension, nullptr, {permission(sender) >= 2, sender.profile.name, roster}};
     };
