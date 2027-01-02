@@ -125,6 +125,11 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         throw std::invalid_argument("invalid session range");
     view_.broadcast_range(config_.broadcast_range);
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+        view_.hear([this](const runtime::Engine& engine, DimensionId dimension, const gameplay::Entity& e,
+                          const footsteps::Gait::Turn& turn, net::Outbox& out) {
+            return tread(engine, dimension, e, turn, out);
+        });
+    if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
     if (config_.presentation_fault) {
         const auto part = [this](const std::exception& e, std::string_view name) { return tolerate(e, name); };
