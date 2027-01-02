@@ -328,7 +328,8 @@ constexpr int row = 12;
 WorldDump crowd(Pair& p) {
     p.step({SetGameRule{"randomTickSpeed", 0}});
     if (has_player_rules(p.bundle.rules->id)) p.step({SetGameRule{"doMobSpawning", 0}});
-    std::vector<CommandBody> carts{ticket(1, {}, 2)};
+    p.step({ticket(1, {}, 2)});
+    std::vector<CommandBody> carts;
     for (int n = 0; n < row; ++n) carts.push_back(SummonEntity{"minecraft:minecart", {4.5 + .05 * n, 90, 4.5}, {60, 0, 0}});
     return p.step(std::move(carts));
 }
@@ -368,7 +369,7 @@ CIRCUIT_TEST("no other world opens beyond the speed limit") {
     };
     const auto with = [&](auto change) {
         auto state = good;
-        change(state.overworld().entities.at(0));
+        change(state.level(overworld).entities.at(0));
         return state;
     };
     const auto fast = with([](Entity& e) { e.velocity.x = 70; });
@@ -380,7 +381,7 @@ CIRCUIT_TEST("no other world opens beyond the speed limit") {
     Pair other(player_rules);
     other.step({ticket(1, {}, 2)});
     auto snow = other.step({SummonEntity{"minecraft:snowball", {4.5, 90, 4.5}, {}}});
-    snow.overworld().entities.at(0).velocity.x = 70;
+    snow.level(overworld).entities.at(0).velocity.x = 70;
     require(refused(snow, player_rules) == 2, "nor anything but a cart");
 }
 
