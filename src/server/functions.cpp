@@ -2214,7 +2214,8 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
         if (!contracts::holds_alternative<PlayerMove>(body) && !contracts::holds_alternative<PlayerSneak>(body) &&
             !contracts::holds_alternative<PlayerResume>(body) && !contracts::holds_alternative<SetDayTime>(body) &&
             !contracts::holds_alternative<SetWeather>(body) && !contracts::holds_alternative<SetGameRule>(body) &&
-            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body)) return false;
+            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body) &&
+            !contracts::holds_alternative<KnowRecipes>(body)) return false;
     }
     return true;
 }

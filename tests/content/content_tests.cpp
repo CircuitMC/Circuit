@@ -566,7 +566,9 @@ int main() {
                 require(trace.has_value(), entry.path().string());
                 const auto check = [&](const evidence::Fixture& f, const fs::path& path, const SelectedEngine& engine) {
                     EngineRun run;
-                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(engine), packs));
+                    evidence::FixtureOptions options;
+                    if (f.source == contracts::EvidenceSource::harness_trace) options.late_loading = loading_delay(path);
+                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(engine), packs), options);
                     require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{} {}: {}", engine.name, path.string(), r.detail));
                     run.finish((path.parent_path().filename() / path.filename()).generic_string());
                 };

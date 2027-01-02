@@ -6,6 +6,7 @@
 #include "criteria.hpp"
 #include "statistics.hpp"
 #include "item_wear.hpp"
+#include "sensor.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -89,6 +90,7 @@ Plan cast(RuleContext& ctx, const PlayerFishing& action, Vec3 feet, double eye, 
         const auto id = ctx.spawn_entity(body);
         projectile_sound(ctx, TraceKind::fishing_cast, id, feet, sound);
         record_spawn(ctx, id, body);
+        vibration::player_event(ctx, vibration::Event::projectile_shoot, body.position, body.fishing().owner);
         statistics::item(ctx, ctx.player(body.fishing().owner), statistics::used, items::fishing_rod);
     };
 }

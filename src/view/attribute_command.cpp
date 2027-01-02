@@ -123,6 +123,8 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
                               std::same_as<T, contracts::PlayerShield>)
                     return true;
                 if constexpr (std::same_as<T, contracts::PlayerFrozenTick>) return reading;
+                // Learned recipes change no stack, and no command writes them back (rel-1.21.8).
+                if constexpr (std::same_as<T, contracts::KnowRecipes>) return true;
                 if constexpr (std::same_as<T, contracts::PlayerAttack>)
                     if (action.target == player.key()) return false;
                 if constexpr (requires { action.player; }) return action.player != player.key();

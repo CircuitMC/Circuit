@@ -336,7 +336,9 @@ InWater water_at(RuleContext& ctx, const physics::Aabb& entity) {
                 ++count;
             }
     if (std::sqrt(sum.x * sum.x + sum.y * sum.y + sum.z * sum.z) > 0.0) {
-        sum = {sum.x / count, sum.y / count, sum.z / count};
+        // The mean is a product with 1 / count, which rounds its own way for three cells (random_cells_a).
+        if (const double share = 1.0 / count; live(ctx)) sum = {sum.x * share, sum.y * share, sum.z * share};
+        else sum = {sum.x / count, sum.y / count, sum.z / count};
         const double length = std::sqrt(sum.x * sum.x + sum.y * sum.y + sum.z * sum.z);
         out.push = {sum.x / length * 0.014, sum.y / length * 0.014, sum.z / length * 0.014};
     }
@@ -451,9 +453,16 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
     if (moved) *moved = made;
     if (self && live(ctx) && lifted_on_the_way(*self))
         lift_in_columns(ctx, self->kind == EntityKind::minecart ? position : start, position, velocity, width, height, true);
-    if (landed && self && live(ctx) && made != Vec3{})
+    if (landed && self && live(ctx))
         if (const auto on = ground_cell(ctx, physics::box_at(position, width, height), position, made, true, 1.0e-5);
-            ctx.world().contains_y(on.y) && vibration::sensor(ctx.block(on))) vibration::stepped(ctx, on, *self, position);
+            ctx.world().contains_y(on.y)) {
+            const auto floor = ctx.block(on);
+            if (vibration::sensor(floor)) {
+                if (made != Vec3{}) vibration::stepped(ctx, on, *self, position);
+            }
+            // Also under what lies still: an item tries to move every fourth tick (ore_dust).
+            else if (floor.is(BlockType::other)) light_ore(ctx, on, floor);
+        }
     // Honey and soul sand slow what moves in or on them: the block at its
     // feet, or the one half a block below, in the column that holds it up
     // (items and primed TNT observed), but not under water or, with the v15
@@ -1115,6 +1124,10 @@ LevelRandom own_random(const Entity& e) {
         (void)r.next_float();
     }
     return r;
+}
+LevelRandom beside_level(RuleContext& ctx) {
+    const auto state = ctx.random_draws([](LevelRandom& level) { return level.state(); });
+    return LevelRandom(static_cast<std::int64_t>((state ^ static_cast<std::uint64_t>(ctx.now())) * 0x9e3779b97f4a7c15u));
 }
 void keep_random(Entity& e, const LevelRandom& r) {
     e.seeded = true;

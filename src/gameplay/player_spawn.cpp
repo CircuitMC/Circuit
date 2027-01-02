@@ -2,6 +2,7 @@
 #include "boat.hpp"
 #include "door_keeping.hpp"
 #include "player_spawn.hpp"
+#include "sensor.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
@@ -220,6 +221,7 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
         const auto changed = with_charge(clicked, fuel + 1);
         return SpawnPlan{[&ctx, c, changed] {
             play_block_sound(ctx, c.pos, contracts::SoundEvent::anchor_charge, changed);
+            vibration::block(ctx, vibration::Event::block_change, c.pos, c.player);
             set_block(ctx, c.pos, changed);
             if (c.survival) {
                 auto& inv = ctx.player(c.player);

@@ -1783,6 +1783,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         return [&ctx, c, clicked] {
             if (detail::shears_carve(clicked)) {
                 detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
+                vibration::block(ctx, vibration::Event::shear, c.pos, c.player);
                 if (c.survival) statistics::item(ctx, ctx.player(c.player), statistics::used, items::shears);
             } else detail::harvest_hive(ctx, c.pos);
             if (!c.survival || c.spared) return;
@@ -1864,8 +1865,9 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
             if (detail::composter_ready(clicked)) return [&ctx, c] { detail::pop_bone_meal(ctx, c.pos); };
             if (detail::compost_chance(held) > 0.0f) {
                 if (clicked.level() == 7) return [] {};
-                return [&ctx, c, held] {
+                return [&ctx, c, held, clicked] {
                     detail::compost(ctx, c.pos, held);
+                    if (ctx.block(c.pos) != clicked) vibration::block(ctx, vibration::Event::block_change, c.pos, c.player);
                     if (!c.survival) return;
                     auto& inv = ctx.player(c.player);
                     auto& slot = inv.slots[c.slot];
@@ -1952,6 +1954,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
             if (detail::lectern_takes(ctx, held))
                 return [&ctx, c, held, clicked] {
                     detail::put_lectern_book(ctx, c.pos, held);
+                    vibration::block(ctx, vibration::Event::block_change, c.pos, c.player);
                     detail::play_block_sound(ctx, c.pos, contracts::SoundEvent::book_put, clicked);
                     if (!c.survival) return;
                     auto& inv = ctx.player(c.player);
@@ -2009,6 +2012,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!actor) return std::unexpected(ErrorCode::not_usable);
         return [&ctx,c,actor = *actor] {
             detail::walls::place(ctx,actor);
+            vibration::player_event(ctx, vibration::Event::entity_place, actor.actor.position, c.player);
             if (!c.survival) return;
             auto& inv = ctx.player(c.player);
             if (inv.slots[c.slot].item == items::item_frame)
@@ -2035,6 +2039,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c] {
             if (!detail::use_bone_meal(ctx, c.pos, c.face)) return;
+            vibration::block(ctx, vibration::Event::item_interact_finish, c.pos, c.player);
             if (c.survival) statistics::item(ctx, ctx.player(c.player), statistics::used, items::bone_meal);
             if (detail::growth::live(ctx)) ctx.record(TraceKind::level_event, c.pos, 1505, 15);
             if (!c.survival) return;
@@ -2056,7 +2061,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
             // block is placed; for other clicks see plan(PlayerUse).
             if (put && detail::growth::live(ctx) && c.sneaking && detail::is_dark_ore(clicked))
                 return [&ctx, at = c.pos, clicked, put = std::move(*put)] {
-                    set_block(ctx, at, detail::growth::with(clicked, "lit", "true"));
+                    detail::light_ore(ctx, at, clicked);
                     put();
                 };
             return put;
@@ -2160,8 +2165,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         !detail::is_dark_ore(clicked)) return use;
     if (c.sneaking && (!inventory->slots[contracts::hotbar_first + inventory->avatar->held].empty() ||
                        !inventory->slots[contracts::offhand_slot].empty())) return use;
-    return [&ctx, at = c.pos, lit = detail::growth::with(clicked, "lit", "true"), use = std::move(use)] {
-        set_block(ctx, at, lit);
+    return [&ctx, at = c.pos, clicked, use = std::move(use)] {
+        detail::light_ore(ctx, at, clicked);
         if (use) (*use)();
     };
 }
@@ -3217,6 +3222,39 @@ bool apply_summon(RuleContext& ctx, const contracts::CommandBody& body) {
     return true;
 }
 
+namespace {
+// What a player wears before a click or a command may change it.
+struct Worn {
+    contracts::PlayerKey player{};
+    std::array<std::uint16_t, 4> items{};
+};
+std::array<std::uint16_t, 4> worn_items(const PlayerInventory& inv) {
+    std::array<std::uint16_t, 4> out{};
+    for (std::size_t i = 0; i < out.size(); ++i) out[i] = inv.slots[5 + i].empty() ? std::uint16_t{} : inv.slots[5 + i].item;
+    return out;
+}
+std::optional<Worn> dressing(RuleContext& ctx, const contracts::Command& command) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return {};
+    contracts::PlayerKey player{};
+    if (const auto* click = contracts::get_if<contracts::ContainerClick>(&command.body)) player = click->player;
+    else if (const auto* set = contracts::get_if<contracts::SetPlayerSlot>(&command.body)) player = set->player;
+    else if (const auto* use = contracts::get_if<contracts::PlayerUseItem>(&command.body)) player = use->player;
+    const auto* inv = player == contracts::PlayerKey{} ? nullptr : ctx.peek_player(player);
+    if (!inv || !inv->avatar) return {};
+    return Worn{player, worn_items(*inv)};
+}
+// Putting a thing on and taking one off are heard (survival/vibrations).
+void dressed(RuleContext& ctx, const Worn& before) {
+    const auto* inv = ctx.peek_player(before.player);
+    if (!inv || !inv->avatar) return;
+    const auto now = worn_items(*inv);
+    for (std::size_t i = 0; i < now.size(); ++i)
+        if (now[i] != before.items[i])
+            vibration::player_event(ctx, now[i] == std::uint16_t{} ? vibration::Event::unequip : vibration::Event::equip,
+                                    inv->avatar->position, before.player);
+}
+} // namespace
+
 void apply_command(RuleContext& ctx, const contracts::Command& command, const AvatarPoses* poses) {
     if (!contracts::supports_extension(command, ctx.bundle().rules->id, ctx.bundle().id)) {
         ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::unsupported));
@@ -3276,6 +3314,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     std::optional<std::pair<contracts::PlayerKey, bool>> seat;
     bool tied{};
     std::optional<detail::criteria::BlockUse> block_use;
+    Vec3 stood{};
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         if (const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body)) {
             const auto* before = ctx.peek_player(use->player);
@@ -3290,6 +3329,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
             touched = input.target;
             seat = detail::criteria::seat(*target);
             tied = target->leash() != nullptr;
+            stood = target->position;
             auto& fact = interaction.emplace(detail::criteria::about("minecraft:player_interacted_with_entity", *target));
             fact.player = input.player;
             fact.stack = player->slots[hand ? contracts::offhand_slot : contracts::hotbar_first + player->avatar->held];
@@ -3309,21 +3349,30 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         }
     }
     ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
+    const auto worn = dressing(ctx, command);
     (*planned)();
     ctx.replaced().open = false;
+    if (worn) dressed(ctx, *worn);
     if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {
         // The conditions see the creature as the use left it. Untying it or
         // telling it to sit is the creature's own answer to a hand, whatever
         // the hand holds (probe progress/interaction_items).
         const auto key = interaction->player;
+        // A creature that is led, untied or told to sit stays unheard, and so
+        // do stands, frames, carts and boats (survival/vibrations).
+        bool heard = true;
         if (const auto* after = ctx.peek_entity(touched)) {
             const auto now = detail::criteria::seat(*after);
+            heard = tied == (after->leash() != nullptr) && !(seat && now && seat->first == now->first && seat->second != now->second) &&
+                    !after->is_vehicle() && !after->hanging() && after->kind != EntityKind::armor_stand &&
+                    after->kind != EntityKind::interaction;
             if ((tied && !after->leash()) || (seat && now && seat->first == now->first && seat->second != now->second))
                 interaction->stack = {};
             detail::criteria::name(*interaction, *after);
         }
         ctx.credit(key, std::move(*interaction));
+        if (heard) vibration::player_event(ctx, vibration::Event::entity_interact, stood, key);
     }
 }
 

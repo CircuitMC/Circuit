@@ -242,6 +242,7 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
             owner.on_ground = false;
             owner.fall_distance = 0;
             ctx.relocate_player(seat.player, owner.position);
+            vibration::player_event(ctx, vibration::Event::entity_dismount, boat.position, seat.player);
         }
     }
     ctx.record(TraceKind::boat_leave, cell, boat.id.value, seat.player.hi, seat.player.lo);
@@ -393,6 +394,7 @@ Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
         if (seats[0].creature.value) std::swap(seats[0], seats[1]); // a player sits in front of it (storage/vehicle_return)
         sync(ctx, boat);
         ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
+        vibration::player_event(ctx, vibration::Event::entity_mount, boat.position, key);
     };
 }
 

@@ -167,6 +167,7 @@ bool dispense(RuleContext& ctx, BlockPos front, Direction facing, const ItemStac
     const auto body = made(ctx, stack, feet, yaw);
     if (!body) return false;
     appear(ctx, *body, {});
+    if (ctx.bundle().rules->id == contracts::portal_rules) (void)ctx.random_float();
     return true;
 }
 

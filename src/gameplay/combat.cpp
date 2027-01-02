@@ -14,6 +14,7 @@
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/fireball_direction.hpp>
 #include "player_internal.hpp"
+#include "sensor.hpp"
 #include "creeper_hit.hpp"
 #include "cart.hpp"
 #include "dragon_parts.hpp"
@@ -488,6 +489,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         state.damage += 10.f * amount;
         state.hurt = 10;
         state.reversed = !state.reversed;
+        const auto hull = target->position;
         const bool creative = p.game_mode == 1;
         const bool prime = minecart && !creative && state.damage > 40.f && detail::cart::fast_explosive(*target);
         const bool breaks = creative || (state.damage > 40.f && !prime);
@@ -500,6 +502,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         if (breaks) detail::cart::destroy(ctx, *target, !creative, RemovalReason::hurt);
         else if (prime) detail::cart::prime_after_hit(ctx, *ctx.entity(attack.target), std::move(state));
         else ctx.entity(attack.target)->vehicle_load() = CartRecord(std::move(state));
+        vibration::player_event(ctx, vibration::Event::entity_damage, hull, attack.player);
         return {};
     }
     if (target->kind == EntityKind::shulker_bullet) {
@@ -530,8 +533,12 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
                    block_of(shot->position), attack.target.value, angles, strong);
         return {};
     }
-    if (target->kind == EntityKind::armor_stand)
-        return detail::stand::attack(ctx, *target, *inventory, admission);
+    if (target->kind == EntityKind::armor_stand) {
+        const auto feet = target->position;
+        auto struck = detail::stand::attack(ctx, *target, *inventory, admission);
+        if (struck) vibration::player_event(ctx, vibration::Event::entity_damage, feet, attack.player);
+        return struck;
+    }
     if (target->kind == EntityKind::end_crystal) {
         const bool creative = p.game_mode == 1;
         const bool breaks = creative || !target->crystal().invulnerable;
@@ -586,6 +593,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     }();
     if (!result) return std::unexpected(result.error());
     if (*result) {
+        vibration::harmed(ctx, attack.target, impact.position, attack.player);
         auto& from = ctx.player(attack.player);
         if (sweep && !attack.dragon_part && !puppet && action)
             action->sweep_players(from, {}, box.inflate(1, .25, 1), base, ratio, charge);

@@ -162,14 +162,20 @@ void refresh_comparator(RuleContext& ctx, BlockPos pos, BlockState s) {
 void tick_comparator(RuleContext& ctx, BlockPos pos, BlockState s) { refresh_comparator(ctx, pos, s); }
 
 void container_changed(RuleContext& ctx, BlockPos pos) {
+    // A comparator that lost its support breaks when it hears of the
+    // container (random machines).
+    const auto hear = [&](BlockPos at) {
+        if (ctx.bundle().rules->id == contracts::portal_rules && !can_survive(ctx, at, ctx.block(at))) notify_single(ctx, at, pos);
+        else check_comparator(ctx, at);
+    };
     for (auto d : spread_order) {
         const auto n = pos.relative(d);
         const auto ns = ctx.block(n);
         if (ns.is(BlockType::comparator)) {
-            check_comparator(ctx, n);
+            hear(n);
         } else if (is_conductor(ns)) {
             const auto m = n.relative(d);
-            if (ctx.block(m).is(BlockType::comparator)) check_comparator(ctx, m);
+            if (ctx.block(m).is(BlockType::comparator)) hear(m);
         }
     }
 }
