@@ -6,6 +6,7 @@
 //
 //   older_play play <folder> <first> <count> [options]
 //     --ticks N      commands and ticks of each world (100)
+//     --scene N      one scene (see world.hpp) in every world, by number
 //     --engine NAME  strict or oracle
 //     --jobs N       processes, one world each
 //     --saves write|read   the states that worlds are opened from in the
@@ -108,6 +109,7 @@ int main(int argc, char** argv) {
             const auto& option = words[i];
             const auto next = [&] { return ++i < words.size() ? words[i] : throw std::invalid_argument(option + ": a value is missing"); };
             if (option == "--ticks") options.ticks = std::stoi(next());
+            else if (option == "--scene") options.scene = std::stoi(next());
             else if (option == "--jobs") jobs = std::stoi(next());
             else if (option == "--engine") options.oracle = next() == "oracle";
             else if (option == "--saves") (next() == "write" ? options.write_saves : options.read_saves) = true;

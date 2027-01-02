@@ -186,7 +186,7 @@ std::optional<std::string_view> opened_fault(const Entity& e, const HostScope& a
     if (e.position.y < floor || e.position.y >= ceiling + e.rocket_ascent()) return "entity height";
     if (animal_species(e.kind) && (e.last_tick > at.now || !valid_animal_height(e, at.bundle, shape)))
         return "stationary animal tick or position";
-    if (!valid_velocity(e.velocity)) return "entity velocity";
+    if (!valid_velocity(e.velocity) && !shoved_cart(e, at.bundle)) return "entity velocity";
     if (e.piston_tick > at.now || !contracts::finite(e.piston_push) ||
         std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
         return "entity piston push";

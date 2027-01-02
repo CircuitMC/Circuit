@@ -2334,6 +2334,11 @@ struct EntityDescriptor {
 };
 [[nodiscard]] const EntityDescriptor* entity_descriptor(EntityKind) noexcept;
 [[nodiscard]] std::optional<std::string_view> entity_payload_fault(const Entity& e);
+// Before v15 carts could push each other past max_entity_speed, and such a
+// world has to open. A cart's own step is capped along both horizontal axes
+// before it moves, so that no sweep depends on this speed; the bound keeps its
+// square finite. Everything else needs valid_velocity.
+[[nodiscard]] bool shoved_cart(const Entity& e, const contracts::VersionBundle& bundle) noexcept;
 // The boats both target versions have, by BoatPayload::variant.
 using contracts::boat_types;
 using contracts::chest_boat_types;

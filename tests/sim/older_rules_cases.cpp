@@ -7,7 +7,15 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <array>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
 #include <format>
+#include <limits>
+#include <mutex>
+#include <thread>
 
 namespace {
 using namespace circuit::test;
@@ -311,6 +319,89 @@ CIRCUIT_TEST("the older rule sets go without what campfires, rims and shelves do
         state = p.step({PlayerMove{user, {8.5, 64.4, 2.5}, 0, 0, true, false}});
         for (int i = 0; i < 3; ++i) state = p.step();
         require((state.players.at(0).avatar->living.health < 20) == now, "a campfire burns who stands in it");
+    }
+}
+
+// Carts that crowd into each other. Each push adds a fifth of both speeds, so
+// that a row of them passes the speed that a world can hold, here at once.
+constexpr int row = 12;
+WorldDump crowd(Pair& p) {
+    p.step({SetGameRule{"randomTickSpeed", 0}});
+    if (has_player_rules(p.bundle.rules->id)) p.step({SetGameRule{"doMobSpawning", 0}});
+    std::vector<CommandBody> carts{ticket(1, {}, 2)};
+    for (int n = 0; n < row; ++n) carts.push_back(SummonEntity{"minecraft:minecart", {4.5 + .05 * n, 90, 4.5}, {60, 0, 0}});
+    return p.step(std::move(carts));
+}
+double fastest(const WorldDump& state) {
+    double most = 0;
+    for (const auto& e : state.overworld().entities) most = std::max(most, std::abs(e.velocity.x));
+    return most;
+}
+
+CIRCUIT_TEST("a world of the older rule sets with carts beyond the speed limit opens and goes on") {
+    for (const auto rules : {first_rules, identity_rules, player_rules}) {
+        Pair p(rules);
+        auto state = crowd(p);
+        for (int n = 0; n < 40 && fastest(state) <= 64; ++n) state = p.step();
+        require(fastest(state) > 64, "the carts are too fast");
+        const auto file = circuit::storage::encode_checkpoint({"java-1.21.8", std::string(p.bundle.rules->id), 0, state, {}});
+        const auto back = circuit::storage::decode_checkpoint(file);
+        require(back && back->state == state, back ? "the file keeps the speeds" : back.error());
+        Pair again(rules, &back->state);
+        for (int n = 0; n < 20; ++n) require(again.step() == p.step(), std::format("{}: tick {} after the start", rules, n + 1));
+    }
+}
+
+CIRCUIT_TEST("no other world opens beyond the speed limit") {
+    Pair p(player_rules);
+    p.step({ticket(1, {}, 2)});
+    const auto good = p.step({SummonEntity{"minecraft:minecart", {4.5, 90, 4.5}, {}}});
+    const auto refused = [](const WorldDump& state, std::string_view rules) {
+        int count = 0;
+        for (const auto& factory : {circuit::runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()})
+            try {
+                circuit::runtime::EngineOptions options;
+                options.data = packs();
+                (void)factory(rules_of(rules), 7, options, &state);
+            } catch (const std::exception&) { ++count; }
+        return count;
+    };
+    const auto with = [&](auto change) {
+        auto state = good;
+        change(state.overworld().entities.at(0));
+        return state;
+    };
+    const auto fast = with([](Entity& e) { e.velocity.x = 70; });
+    require(refused(fast, player_rules) == 0, "a cart before v15 may be fast");
+    require(refused(good, portal_rules) == 0 && refused(fast, portal_rules) == 2, "not under v15");
+    for (const double bad : {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 1e200})
+        require(refused(with([&](Entity& e) { e.velocity.z = bad; }), player_rules) == 2, std::format("not at {}", bad));
+    require(refused(with([](Entity& e) { e.velocity.y = 70; }), player_rules) == 2, "nor straight up");
+    Pair other(player_rules);
+    other.step({ticket(1, {}, 2)});
+    auto snow = other.step({SummonEntity{"minecraft:snowball", {4.5, 90, 4.5}, {}}});
+    snow.overworld().entities.at(0).velocity.x = 70;
+    require(refused(snow, player_rules) == 2, "nor anything but a cart");
+}
+
+// The released program never returned from this click, so the process ends
+// instead of the whole run waiting for it.
+CIRCUIT_TEST("throwing all of a preview without packs comes to an end") {
+    for (const auto rules : {first_rules, identity_rules, player_rules, portal_rules}) {
+        Pair p(rules, nullptr, nullptr);
+        furnish(p);
+        p.step({SetPlayerSlot{user, 0, {item("minecraft:stick"), 3}}, SetPlayerSlot{user, 1, {item("minecraft:sugar"), 2}}});
+        std::mutex lock;
+        std::condition_variable_any done;
+        std::jthread guard([&](std::stop_token stop) {
+            std::unique_lock held(lock);
+            if (done.wait_for(held, stop, std::chrono::seconds(60), [&] { return stop.stop_requested(); }) || stop.stop_requested()) return;
+            std::fputs("FAIL throwing all of a preview without packs did not end within a minute\n", stderr);
+            std::_Exit(1);
+        });
+        const auto state = p.step({click(std::nullopt, 0, 1, 4)});
+        guard.request_stop();
+        require(state.players.at(0).slots[0].empty() && state.overworld().entities.empty(), "the preview is gone and nothing lies there");
     }
 }
 } // namespace

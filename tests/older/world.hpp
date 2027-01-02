@@ -55,13 +55,14 @@ struct Options {
     int ticks{100};
     bool oracle{}, write_saves{}, read_saves{}, cover{true};
     int state_at{-1}, trace_at{-1};
+    int scene{-1}; // this one in every world
     std::filesystem::path state_file;
     std::shared_ptr<const GameData> (*data)(const VersionBundle&){}; // the packs of a release
 };
 
-enum Scene { soup, pistons, wires, rails, hoppers, fluids, fire, falling, growth, doors, blasts, portals, machines, creatures, people, sculk, scene_count };
+enum Scene { soup, pistons, wires, rails, hoppers, fluids, fire, falling, growth, doors, blasts, portals, machines, creatures, people, sculk, travel, scene_count };
 constexpr std::array<std::string_view, scene_count> scene_names{"soup", "pistons", "wires", "rails", "hoppers", "fluids", "fire", "falling",
-    "growth", "doors", "blasts", "portals", "machines", "creatures", "people", "sculk"};
+    "growth", "doors", "blasts", "portals", "machines", "creatures", "people", "sculk", "travel"};
 
 using Names = std::vector<std::string_view>;
 inline const Names& palette(int scene) {
@@ -108,6 +109,8 @@ inline const Names& palette(int scene) {
         {"chest", "crafting_table", "furnace", "oak_door", "lever", "stone_button", "white_bed", "cake", "bell", "note_block", "farmland", "grass_block", "water", "lava", "cauldron", "water_cauldron", "composter", "jukebox", "flower_pot", "oak_log", "pumpkin", "tnt", "obsidian", "sand", "torch", "oak_sign",
          "repeater", "comparator", "oak_fence_gate", "respawn_anchor", "campfire", "candle", "beehive", "cactus", "ladder", "honey_block", "slime_block", "cobweb", "oak_pressure_plate", "tripwire", "detector_rail", "rail", "barrel", "dispenser", "decorated_pot", "chiseled_bookshelf", "lectern", "enchanting_table", "anvil", "dragon_egg", "nether_portal", "powder_snow", "sweet_berry_bush"},
         {"sculk_sensor", "calibrated_sculk_sensor", "sculk_shrieker", "sculk_catalyst", "sculk", "sculk_vein", "redstone_wire", "redstone_lamp", "comparator", "piston", "white_wool", "white_carpet", "note_block", "lever", "water", "stone", "amethyst_block", "hopper", "dispenser", "oak_door", "redstone_block"},
+        {"rail", "rail", "powered_rail", "detector_rail", "activator_rail", "white_bed", "red_bed", "respawn_anchor", "stone", "water", "ice", "packed_ice", "blue_ice", "redstone_block", "lever", "oak_fence", "oak_slab",
+         "nether_portal", "slime_block", "honey_block", "soul_sand", "cobweb", "ladder", "oak_trapdoor", "glass", "hopper", "lily_pad", "powder_snow"}
     }};
     return all[static_cast<std::size_t>(scene)];
 }
@@ -121,7 +124,7 @@ public:
         const auto set = rules[static_cast<std::size_t>(number / 2 % 4)];
         bundle_ = set.empty() ? *BundleRegistry::select_for_simulation(version) : *BundleRegistry::select_for_replay(version, set);
         players_ = has_player_rules(bundle_->rules->id);
-        scene_ = number / 8 % scene_count;
+        scene_ = options.scene >= 0 ? options.scene % scene_count : number / 8 % scene_count;
         with_data_ = below(3) != 0;
         engine_options_.data = with_data_ && options_.data ? options_.data(*bundle_) : nullptr;
         with_data_ = engine_options_.data != nullptr;
@@ -430,8 +433,60 @@ private:
         case creatures:
             for (int n = 0; n < 5; ++n) spawn();
             break;
+        case travel: journey(at); break;
         default: break;
         }
+    }
+    // Beds and anchors with players at them, carts that meet, and boats among animals.
+    void journey(BlockPos at) {
+        static constexpr std::array<std::string_view, 6> names{"down", "up", "north", "south", "west", "east"};
+        const Vec3 middle{at.x + .5, at.y + .1, at.z + .5};
+        switch (below(3)) {
+        case 0: {
+            const auto way = side();
+            const std::string facing(names[static_cast<std::size_t>(way)]);
+            const auto head = neighbor(at, way);
+            put(at, with("white_bed", {{"facing", facing}, {"part", "foot"}, {"occupied", "false"}}));
+            put(head, with("white_bed", {{"facing", facing}, {"part", "head"}, {"occupied", one_in(8) ? "true" : "false"}}));
+            if (one_in(2)) put(neighbor(one_in(2) ? at : head, Direction::up), some_state(one_in(2) ? soup : travel));
+            if (one_in(2)) put(neighbor(at, side()), with("respawn_anchor", {{"charges", std::string(1, static_cast<char>('0' + below(5)))}}));
+            if (below(3)) add(SetDayTime{13000 + below(9000)});
+            if (one_in(3)) spawn(middle);
+            rest(at);
+            if (players_ && one_in(2)) add(PlayerRespawn{who(), middle});
+            break;
+        }
+        case 1: {
+            const bool along = one_in(2);
+            const int length = 4 + below(6);
+            for (int n = 0; n < length; ++n) {
+                const BlockPos p{at.x + (along ? n : 0), at.y, at.z + (along ? 0 : n)};
+                put({p.x, p.y - 1, p.z}, with(one_in(5) ? "redstone_block" : "stone"));
+                put(p, with(any(std::array{"rail", "rail", "powered_rail", "powered_rail", "detector_rail", "activator_rail"}), {{"shape", along ? "east_west" : "north_south"}}));
+            }
+            for (int n = 2 + below(3); n > 0; --n) {
+                const double where = part() * (length - 1), speed = .8 * (part() - .5);
+                add(SummonEntity{"minecraft:minecart", {middle.x + (along ? where : 0), middle.y, middle.z + (along ? 0 : where)}, {along ? speed : 0, 0, along ? 0 : speed}});
+                if (one_in(2)) spawn({middle.x + (along ? where : 0), middle.y, middle.z + (along ? 0 : where)});
+            }
+            break;
+        }
+        default:
+            for (int n = 1 + below(3); n > 0; --n) {
+                const Vec3 p{middle.x + 2 * part(), middle.y, middle.z + 2 * part()};
+                add(SummonEntity{any(std::array{"minecraft:oak_boat", "minecraft:bamboo_raft", "minecraft:spruce_boat", "minecraft:minecart"}), p, some_push()});
+                for (int k = below(4); k > 0; --k) spawn({p.x + part() - .5, p.y, p.z + part() - .5});
+            }
+            if (one_in(3)) for (int x = -1; x < 4; ++x) for (int z = -1; z < 4; ++z) put({at.x + x, at.y - 1, at.z + z}, with(one_in(4) ? "blue_ice" : "water"));
+        }
+    }
+    void rest(BlockPos bed) {
+        const auto user = who();
+        add(PlayerPresence{user, {bed.x + part() * 3 - 1, bed.y + .0, bed.z + part() * 3 - 1}, false, true, 0});
+        PlayerUse use;
+        use.player = user, use.slot = 36, use.pos = bed, use.face = Direction::up, use.survival = survives(user), use.reach = 3, use.free = 3;
+        if (one_in(2)) add(SetPlayerSlot{user, 36, one_in(3) ? ItemStack{*items::by_name("minecraft:glowstone"), 3} : ItemStack{}});
+        add(use);
     }
     void machine_step() {
         if (switches_.empty()) return;
@@ -445,11 +500,12 @@ private:
         return {p.x + part(), p.y + part(), p.z + part()};
     }
     Vec3 some_push() { return one_in(2) ? Vec3{} : Vec3{part() - .5, part() - .5, part() - .5}; }
-    void spawn() {
+    void spawn() { spawn(some_point()); }
+    void spawn(Vec3 at) {
         const auto species = any(std::array{AnimalSpecies::chicken, AnimalSpecies::cow, AnimalSpecies::sheep});
         SpawnAnimal animal;
         animal.species = species;
-        animal.position = some_point();
+        animal.position = at;
         animal.age = one_in(3) ? -below(3000) : one_in(3) ? below(300) : 0;
         animal.in_love = one_in(3) ? below(600) : 0;
         if (species == AnimalSpecies::chicken) animal.egg_lay_time = below(400);
@@ -479,6 +535,7 @@ private:
     }
 
     void act() {
+        if (scene_ == travel && one_in(8)) return journey({below(8) - 4, floor_y + 1 + below(2), below(8) - 4});
         const int kind = below(100);
         if (kind < 12) put(some_cell(), one_in(3) ? blocks::air() : some_state(one_in(10) ? soup : scene_), some_level());
         else if (kind < 15) {
@@ -545,10 +602,29 @@ private:
         if (s.type == "minecraft:experience_orb") s.value = 1 + below(100), s.count = 1 + below(3), s.age = one_in(5) ? 5990 : 0;
         add(s, some_level());
     }
+    // A player beside two animals, with what they want in the hand.
+    void care(const Entity& e) {
+        const auto user = who();
+        const auto id = [](std::string_view name) { return items::by_name(name).value_or(1); };
+        const auto name = entity_kind_name(e.kind);
+        add(PlayerPresence{user, {e.position.x + part() * 2 - 1, e.position.y, e.position.z + part() * 2 - 1}, false, true, 0});
+        const auto food = name == "minecraft:chicken" ? any(std::array{"minecraft:wheat_seeds", "minecraft:pumpkin_seeds", "minecraft:egg"}) : "minecraft:wheat";
+        const auto tool = any(std::array{"minecraft:bucket", "minecraft:shears", "minecraft:lead", "minecraft:name_tag", "minecraft:white_dye"});
+        const bool feed = below(4) != 0;
+        add(SetPlayerSlot{user, 36, {id(feed ? food : tool), static_cast<std::uint8_t>(feed ? 9 : 1)}});
+        int fed = 0;
+        for (const auto& other : now_.overworld().entities) {
+            if (other.kind != e.kind || (other.id != e.id && one_in(3))) continue;
+            if (feed) add(PlayerFeedAnimal{user, other.id, 0});
+            else add(PlayerUseAnimal{user, other.id, 0, one_in(2)});
+            if (++fed == 4) break;
+        }
+    }
     void entity() {
         Level level{};
         const auto* e = some_entity(level);
         if (!e) return;
+        if (players_ && level == Level::overworld && animal_species(e->kind) && below(3)) return care(*e);
         switch (below(6)) {
         case 0: add(RemoveEntity{e->id}, level); break;
         case 1: add(PickUp{who(), e->id, static_cast<std::uint8_t>(36 + below(9)), one_in(4)}, level); break;
@@ -574,7 +650,10 @@ private:
         case 1: add(PlayerMode{user, static_cast<std::uint8_t>(any(std::array{0, 0, 0, 0, 1, 1, 3}))}, level); break;
         case 2: add(PlayerHurt{user, static_cast<float>(1 + below(8)), static_cast<std::uint8_t>(below(12))}, level); break;
         case 3: add(PlayerEffect{user, static_cast<std::uint8_t>(below(40)), below(4), one_in(4) ? 0 : 20 + below(400)}, level); break;
-        case 4: add(PlayerRespawn{user, {.5, floor_y + 1., .5}}, level); break;
+        case 4:
+            if (self && !self->living.dead) add(PlayerHurt{user, 100, static_cast<std::uint8_t>(below(12))}, level);
+            add(PlayerRespawn{user, {.5, floor_y + 1., .5}}, level);
+            break;
         case 5: case 6: case 7: add(PlayerAttack{user, user == first ? second : first, below(30), static_cast<std::uint8_t>(one_in(5) ? 45 : 255), one_in(3)}, level); break;
         case 8: add(PlayerSneak{user, one_in(2)}, level); break;
         case 9: add(PlayerResume{user, static_cast<std::uint8_t>(below(9))}, level); break;

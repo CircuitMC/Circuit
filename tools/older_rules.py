@@ -39,7 +39,7 @@ def prepare(args):
 
 
 def play(program, folder, args, *more):
-    return subprocess.Popen([program, "play", str(folder), str(args.first), str(args.worlds), "--ticks", str(args.ticks),
+    return subprocess.Popen([program, "play", str(folder), str(args.first), str(args.worlds), "--ticks", str(args.ticks), "--scene", str(args.scene),
                              "--jobs", str(max(1, args.jobs)), *more])
 
 
@@ -54,7 +54,8 @@ def first_difference(old, new):
     for i in range(max(len(old), len(new))):
         a, b = (lines[i] if i < len(lines) else "nothing" for lines in (old, new))
         if a != b:
-            return a, b
+            # The released program stops where it cannot open its own save.
+            return None if a.startswith("threw ") else (a, b)
     return None
 
 
@@ -76,7 +77,7 @@ def explain(args, world, tick, folders, engine):
         folder.mkdir(parents=True)
         for save in folders[0].glob(f"{world}.*.save"):
             shutil.copy(save, folder)
-        subprocess.run([program, "play", str(folder), str(world), "1", "--ticks", str(args.ticks), "--jobs", "1", "--saves", "read",
+        subprocess.run([program, "play", str(folder), str(world), "1", "--ticks", str(args.ticks), "--scene", str(args.scene), "--jobs", "1", "--saves", "read",
                         "--state", str(tick), str(place / f"{side}.state"), "--trace", str(tick), *more], check=False)
         log = read(folder, world)
         found.append([line for line in log if line.startswith("  ")])
@@ -158,6 +159,7 @@ def main():
     c.add_argument("--first", type=int, default=0)
     c.add_argument("--worlds", type=int, default=512)
     c.add_argument("--ticks", type=int, default=100)
+    c.add_argument("--scene", type=int, default=-1, help="one scene in every world, by its number in world.hpp")
     c.add_argument("--jobs", type=int, default=8)
     c.add_argument("--engine", choices=["both", "strict", "oracle"], default="both")
     c.add_argument("--keep-old", action="store_true", help="use the results of the released program that are there")

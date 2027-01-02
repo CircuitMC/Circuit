@@ -7,21 +7,22 @@
 #include <sstream>
 
 namespace {
-constexpr std::array<std::uint64_t, 32> pinned{
-    0x57ec3a2e3c98af0c, 0x8b1e7393e0ee2fc0, 0x23a762fb12988260, 0xf5bbf688ecec7c69,
-    0x5d6d80f2fdaa4786, 0xd3e659db2168fe58, 0xa47efe1b3be38e80, 0x9997ccd22ad39603,
-    0x33974ace0fe35b35, 0xf93f763689a81a41, 0x452aef54e0b01197, 0x1bb181add58baf16,
-    0xffaaed4249e2590c, 0x627f7e4767377ba2, 0xb0c75c9b1ad25f82, 0x6a9bc681bf79f31d,
-    0xf592f2c73fd14019, 0x16daadcccef0d181, 0x80019e9f0adb97f4, 0x40ee799803f3c6f5,
-    0x65104780564e0fe9, 0xbb1418a43d85087d, 0x41bef82d6222a863, 0x2afadc574da3cfba,
-    0x639c678b0ccbe02b, 0x49d15d9d01516d57, 0x47de3f7fafd67d01, 0xd44156de7d26bc8f,
-    0x8a1ff3e0c82fa730, 0x3aa8f8110fd2ce23, 0x3058fbfe61134f98, 0xbc03115435d7692d};
+constexpr std::array<std::uint64_t, 34> pinned{
+    0xe65635076e106bd2, 0x2fa1a1bdaba7faf5, 0x28c4687db64cc6e1, 0x95cff9edebf3870,
+    0xfef9195f8343c99b, 0x106a05d184680bc2, 0xf97fd7f4d205d301, 0x2e2d659525360491,
+    0x5837c26573a97dee, 0x72e8207997298717, 0x730f41e615f9af1, 0x3f8230c2e71e86b7,
+    0xd0dbcddbff75de, 0x276f551b31b9d2a9, 0xf5f80d7c9005f5f5, 0x2c76a9dbdb961ac1,
+    0x6e6c6c0cf627f24c, 0x664bd7a5ffb09b3c, 0x4cd93e13c921e4de, 0xa2a038d0b1c27950,
+    0xd9fe68989c292a30, 0x5f1535abd8d78f70, 0xf549540a0daa630f, 0xa055e0b28476a531,
+    0x49159d834b9a257f, 0xea198f4dda62083d, 0xc1f7bb4df385c381, 0xabdc6c59fa32abb2,
+    0xc1610c76589fe862, 0x271d643cfea3e9d3, 0x6b4628a3b78da3ca, 0x66356158a9126855,
+    0xd8cd4c80c7e38a6c, 0x56bbfa8c9c2f5dc};
 
 CIRCUIT_TEST("random worlds give the results of the released rule sets") {
     std::string changed;
     for (int n = 0; n < static_cast<int>(pinned.size()); ++n) {
         // Every scene twice, each time with other rules or another version.
-        const int scene = n % 16, number = scene * 8 + (scene * 3 + n / 16 * 5) % 8;
+        const int scene = n % 17, number = scene * 8 + (scene * 3 + n / 17 * 5) % 8;
         circuit::test::older::Options options;
         options.ticks = 40;
         options.cover = false;

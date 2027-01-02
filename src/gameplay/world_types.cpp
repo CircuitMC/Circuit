@@ -5645,6 +5645,12 @@ bool recoverable_ammunition(const contracts::ItemStack& stack) {
 }
 } // namespace
 
+bool shoved_cart(const Entity& e, const contracts::VersionBundle& bundle) noexcept {
+    constexpr double most = 1.0e100;
+    return e.kind == EntityKind::minecart && bundle.rules && bundle.rules->id != contracts::portal_rules &&
+           std::abs(e.velocity.x) <= most && std::abs(e.velocity.z) <= most && std::abs(e.velocity.y) <= max_entity_speed;
+}
+
 std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (const auto& s = e.locator.read(); !s.valid(false) || (s.active() && !e.waypoint_source()))
         return "invalid locator";

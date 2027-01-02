@@ -24,7 +24,9 @@ python3 tools/older_rules.py compare ../released/<build folder>/older_play \
 
 The official jars must be set as for the other tests (`docs/DEVELOPMENT.md`);
 worlds with data packs cannot be made without them. 1024 worlds of 80 ticks
-take about four minutes on twelve cores. `--first` moves on to other worlds.
+take about four minutes on twelve cores. `--first` moves on to other worlds,
+`--scene` plays one scene in all of them (16: beds, anchors, carts that meet,
+boats among animals).
 The program exits with 1 when anything differs, names the first tick that does,
 the commands before it and the difference, and ends with the commands, blocks
 and entities that the worlds reached.
@@ -36,8 +38,13 @@ the released source, never from this one.
 Not reached: fixed saves of real servers, more than two players, items with
 attribute components, generated terrain, and the network protocol.
 
-One difference is wanted. Under the older rule sets without data packs the
+Two differences are wanted. Under the older rule sets without data packs the
 released program never returns from throwing a whole stack (Ctrl and the drop
 key) out of the result slot of a crafting grid that a save had filled. Here the
 preview is dropped, as in v15. No log can hold that click, for the program that
 would have written it did not come back. The worlds leave that click out.
+
+Another is that carts of an older rule set which pushed each other beyond 64
+blocks a tick are saved and opened again. The released program saved them, too,
+but could not open the file (`shoved_cart`). The comparison of such a world ends
+there, and it is named as one that the released program did not finish.
