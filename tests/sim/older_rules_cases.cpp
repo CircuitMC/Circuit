@@ -77,7 +77,7 @@ struct Pair {
         require(state == oracle->dump() && strict->trace() == oracle->trace() && strict->persistence() == oracle->persistence(),
                 "both engines agree");
         for (const auto& r : of_kind(strict->events(), TraceKind::command_rejected))
-            require(false, std::format("tick {} refuses a command: {} {} {}", state.time, r.a, r.b, r.c));
+            require(false, std::format("{}: tick {} refuses a command: {} {} {}", bundle.rules->id, state.time, r.a, r.b, r.c));
         return state;
     }
 };
@@ -194,7 +194,7 @@ CIRCUIT_TEST("only the current rules changed what the menus do with the packs") 
         step({click(chest, 51, 1, 5), click(chest, -999, 2, 5)});
         if (now) {
             step({click(chest, -999, 0, 5), click(chest, 50, 1, 5)});
-            step({PlayerUse{.player = user, .slot = 44, .pos = chest, .reach = 255}});
+            step({PlayerUse{.player = user, .slot = 36, .pos = chest, .survival = true, .reach = 3}});
             tell(!self().drag_stage, "a drag ends as a window opens");
         }
         changes.compare(rules, seen, &Pinned::menus);
@@ -294,18 +294,17 @@ CIRCUIT_TEST("a saved world with sequences in two dimensions continues those of 
 // Found by tools/older_rules.py: each of these had reached the older rule sets, too.
 CIRCUIT_TEST("the older rule sets go without what campfires, rims and shelves do now") {
     constexpr BlockPos rim{3, 64, 3}, shelf{5, 64, 3}, embers{8, 64, 2};
-    const auto hopper = [](std::string_view way) { return registry_block("minecraft:hopper", {{"facing", way}}); };
     for (const auto rules : {first_rules, identity_rules, player_rules, portal_rules}) {
         const bool now = rules == portal_rules;
         Pair p(rules);
         p.step({SetGameRule{"randomTickSpeed", 0}});
         if (has_player_rules(p.bundle.rules->id)) p.step({SetGameRule{"doMobSpawning", 0}});
         arrive(p, overworld);
-        p.step({place(rim, hopper("north")), place(rim.relative(Direction::up), registry_block("minecraft:stone_pressure_plate")),
-                place(shelf, registry_block("minecraft:chiseled_bookshelf", {{"facing", "north"}})), InsertItem{shelf, 0, {item("minecraft:book"), 1}}});
-        auto state = p.step({place(rim, hopper("south"))});
+        p.step({place(rim, blocks::hopper(Direction::north)), place(rim.relative(Direction::up), blocks::pressure_plate(blocks::ButtonKind::stone)),
+                place(shelf, blocks::chiseled_bookshelf(Direction::north)), InsertItem{shelf, 0, {item("minecraft:book"), 1}}});
+        auto state = p.step({place(rim, blocks::hopper(Direction::south))});
         require(state_at(state, rim.relative(Direction::up)).is_air() == !now, "a plate stands on a rim");
-        state = p.step({PlayerUse{.player = user, .slot = 36, .pos = shelf, .face = Direction::north, .reach = 3, .cursor_x = .9f, .cursor_y = .9f, .cursor_z = 0}});
+        state = p.step({PlayerUse{.player = user, .slot = 36, .pos = shelf, .face = Direction::north, .survival = true, .reach = 3, .cursor_x = .9f, .cursor_y = .9f, .cursor_z = 0}});
         require(state.players.at(0).slots[36] == ItemStack{item("minecraft:book"), 1}, "the book comes out");
         if (!has_player_rules(p.bundle.rules->id)) continue;
         p.step({place(embers, registry_block("minecraft:campfire", {{"lit", "true"}}))});
