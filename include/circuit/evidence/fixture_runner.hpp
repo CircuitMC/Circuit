@@ -90,9 +90,14 @@ using CommandReader =
     std::function<std::vector<contracts::CommandBody>(const contracts::VersionBundle& bundle, std::string_view command)>;
 // How to run a fixture: the parsers above, and the rule set (the default
 // bundle's when empty; the live server's is contracts::portal_rules).
+// The official servers load columns beside the tick, so a column that was not
+// loaded, and the ticking of those that wait for it, can come later than the
+// ticket. `late_loading` allows the recording that many ticks. Every other
+// status change still has its exact tick.
 struct FixtureOptions {
     CommandReader commands{};
     std::string_view rules{};
+    contracts::Tick late_loading{};
 };
 
 FixtureReport evaluate_fixture(const Fixture& fixture, const ExecutorFactory& executor, const FixtureOptions& options = {});

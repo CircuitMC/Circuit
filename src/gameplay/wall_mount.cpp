@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "wall_mount.hpp"
 #include "internal.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/item_ids.hpp>
 #include <array>
 #include <algorithm>
@@ -231,6 +232,7 @@ bool use(RuleContext& ctx, EntityId id, PlayerKey key, std::uint8_t slot, bool c
         cue(ctx,TraceKind::frame_rotate,*actor);
         auto& d = ctx.entity(id)->wall().object;
         d.rotation = (d.rotation+1)%8;
+        vibration::block(ctx, vibration::Event::block_change, cell, key);
     } else {
         if (held.empty()) return false;
         if (const auto number = chart(ctx.data(), held)) {

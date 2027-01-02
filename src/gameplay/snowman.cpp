@@ -99,7 +99,8 @@ void trail(RuleContext& ctx, EntityId id) {
     const auto layer = BlockState::registered(registry::block(*name).default_state);
     // A block at the end of its move bears snow already (lift_kinds_a).
     const auto borne = [&](BlockPos p) {
-        if (supported_at(ctx, p, layer)) return true;
+        if (supported(layer, [&](BlockPos o) { return ctx.block({p.x + o.x, p.y + o.y, p.z + o.z}); },
+                      ctx.bundle().schema.content_release, [&] { return ctx.light(p); })) return true;
         const auto under = p.relative(Direction::down);
         return ctx.world().contains_y(under.y) && ctx.block(under).is(BlockType::moving_piston) &&
                !as_settled(ctx, under).is(BlockType::honey_block) && // it does so by its name, which it has only at rest (carry_honey_a)

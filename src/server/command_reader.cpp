@@ -149,6 +149,19 @@ std::optional<float> CommandReader::decimal(float low, float high) {
     return value;
 }
 
+std::optional<double> CommandReader::real() {
+    if (failure_) return {};
+    const auto start = at_;
+    const auto digits = number(true);
+    double value{};
+    const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value, std::chars_format::fixed);
+    if (digits.empty()) fail("parsing.double.expected");
+    else if (error != std::errc{} || end != digits.data() + digits.size() || !std::isfinite(value))
+        fail("parsing.double.invalid", {std::string(digits)}, start);
+    if (failure_) return {};
+    return value;
+}
+
 std::optional<bool> CommandReader::boolean() {
     if (failure_) return {};
     const auto start = at_;

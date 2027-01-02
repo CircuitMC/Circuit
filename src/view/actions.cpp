@@ -46,8 +46,10 @@ namespace input = server::intent;
 namespace {
 
 BlockPos block(protocol::WirePosition p) { return {p.x, p.y, p.z}; }
-Vec3 eye(const Sessions::Player& p, Vec3 feet) { return {feet.x, feet.y + (p.sneaking ? 1.27 : 1.62), feet.z}; }
-Vec3 eye(const Sessions::Player& p) { return eye(p, p.position); }
+Vec3 eye(const Sessions::Player& p, Vec3 feet, float scale) {
+    return {feet.x, feet.y + gameplay::player::tall(p.sneaking ? 1.27 : 1.62, scale), feet.z};
+}
+Vec3 eye(const Sessions::Player& p, float scale) { return eye(p, p.position, scale); }
 double reach(const Sessions::Player& p) { return p.profile.game_mode == 1 ? 6.0 : 5.5; }
 
 // A disabled local command has no visible root. Preserve the previous
@@ -66,13 +68,13 @@ bool hidden_command(std::string_view root, bool portal, ChunkProjection projecti
            (portal && projection == ChunkProjection::current && std::ranges::contains(operators, root));
 }
 
-bool reachable(const Sessions::Player& p, Vec3 feet, BlockPos at) {
+bool reachable(const Sessions::Player& p, Vec3 feet, BlockPos at, float scale) {
     const auto axis = [](double x, double lo) { return x - std::clamp(x, lo, lo + 1.0); };
-    const auto e = eye(p, feet);
+    const auto e = eye(p, feet, scale);
     const auto x = axis(e.x, at.x), y = axis(e.y, at.y), z = axis(e.z, at.z);
     return x * x + y * y + z * z <= reach(p) * reach(p);
 }
-bool reachable(const Sessions::Player& p, BlockPos at) { return reachable(p, p.position, at); }
+bool reachable(const Sessions::Player& p, BlockPos at, float scale) { return reachable(p, p.position, at, scale); }
 
 std::uint64_t wear_seed(std::uint64_t seed, PlayerKey key, std::uint64_t admission) {
     return gameplay::Rng::derive_seed({seed, key.hi, key.lo, admission});
@@ -373,7 +375,7 @@ std::optional<float> Sessions::dig_progress(const Player& p, gameplay::BlockStat
             current->slots[offhand_slot] = client.tool(offhand_slot);
         }
         effects = gameplay::player::dig_effects(*current, data);
-        auto point = eye(p);
+        auto point = eye(p, scale(p));
         point.y -= 1.0 / 9.0;
         const auto cell = block_of(point);
         const auto height = gameplay::fluid_height(engine.block(p.dimension, cell).value_or(gameplay::blocks::air()),
@@ -438,8 +440,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     const bool pending = client.correction || (client.moving && !walking) || (avatars() && p.awaiting_position);
     const auto level = p.dimension;
     const auto allowed = [&](BlockPos pos) {
-        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, p.position, pos) &&
-               (!walking || reachable(p, client.motion->position, pos)) && view_.columns().watching(id, {level, chunk_of(pos)});
+        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, p.position, pos, scale(p)) &&
+               (!walking || reachable(p, client.motion->position, pos, scale(p))) && view_.columns().watching(id, {level, chunk_of(pos)});
     };
     const auto guarded = [&](BlockPos pos) {
         const auto guard = spawn_guard(p, engine);
@@ -586,7 +588,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         client.acknowledgements.push_back(dig->sequence);
         const auto at = block(dig->pos);
-        if (dig->status == 1 && reachable(p, at)) cancel_dig(p, at, out);
+        if (dig->status == 1 && reachable(p, at, scale(p))) cancel_dig(p, at, out);
         if (dig->status != 0 && dig->status != 2) return;
         // Beyond the world border only the sequence is acknowledged.
         if (!inside_border(level, at)) return;
@@ -927,7 +929,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (used.item == gameplay::items::written_book) {
             if (avatars() && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
                 !creative && p.profile.game_mode != 3 && (!ticking_.frozen || ticking_.steps))
-                (void)commands_.admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, 4.5, true, {}, true, false, false,
+                (void)commands_.admit(PlayerUseItem{p.key(), slot, eye(p, scale(p)), yaw, pitch, 4.5, true, {}, true, false, false,
                                                     spawn_guard(p, engine)}, p.dimension);
             out.send(id, wire_.open_book(use->hand));
             return;
@@ -952,7 +954,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             const bool extra = current && !fish && bundle_.protocol == 772 &&
                                gameplay::equipment::extra_on_use(client.tool(slot), data).has_value();
             const bool equip = extra || (current && !fish && gameplay::equipment::on_use(client.tool(slot), data));
-            admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true, fish, extra,
+            admit(PlayerUseItem{p.key(), slot, eye(p, scale(p)), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true, fish, extra,
                                 current && !extra ? spawn_guard(p, engine) : std::nullopt},
                   std::move(action));
             if (!equip) return;
@@ -1001,10 +1003,15 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         std::optional<BlockHit> target;
         if (hit && hit->slot == slot && hit->item == used.item && engine.time() - hit->tick <= 1 && allowed(hit->block.pos))
             target = hit->block;
-        admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, reach(p), !creative, target}, std::move(action));
+        admit(PlayerUseItem{p.key(), slot, eye(p, scale(p)), yaw, pitch, reach(p), !creative, target}, std::move(action));
         return;
     }
     if (fallback) fallback(arrival, p, intent);
+}
+
+float Sessions::scale(const Player& p) const {
+    const auto found = clients_.find(p.id);
+    return found != clients_.end() && found->second.avatar ? found->second.avatar->scale() : 1.f;
 }
 
 bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
@@ -1028,16 +1035,18 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
                 (payload.shot->creative_only && p->profile.game_mode != 1)) return false;
         }
         if (!c.avatar || !c.avatar->previous || c.avatar->respawning) return false;
-        const gameplay::player::Pose pose{c.avatar->forced_pose, p->sneaking};
-        const auto current = c.avatar->previous->sleeping_at ? 2 : pose.id();
+        const gameplay::player::Pose pose{c.avatar->forced_pose, p->sneaking, c.avatar->scale()};
+        const auto current = c.avatar->previous->sleeping_at ? gameplay::player::Stance{2} : pose.id();
         if (!gameplay::in_arrow_pickup_range(p->position, current, entity.position)) return false;
     } else {
         if (!orb && (entity.kind != gameplay::EntityKind::item || entity.item().pickup_delay > 0)) return false;
         if (const auto owner = entity.item_owner(); owner && *owner != p->key()) return false;
         const auto pos = entity.position;
         const double width = orb ? 0.5 : 0.25;
-        if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
-            pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
+        const auto size = scale(*p);
+        const auto side = gameplay::player::tall(0.3, {0, size}) + 1 + width / 2;
+        if (std::abs(pos.x - p->position.x) >= side || std::abs(pos.z - p->position.z) >= side ||
+            pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + gameplay::player::tall(1.8, {0, size}) + 0.5) return false;
         // A queued pickup reserves the drop for this turn. Leave it for
         // the next viewer if even a partial insertion cannot fit.
         if (!orb && p->profile.game_mode != 1) {
@@ -1055,8 +1064,8 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
 std::optional<BlockHit> Sessions::brush_target(const Player& p, const runtime::Engine& engine) const {
     const auto& client = clients_.at(p.id);
     const auto& motion = client.motion;
-    auto origin = eye(p);
-    if (motion) origin = {motion->position.x, motion->position.y + (p.sneaking ? 1.27 : 1.62), motion->position.z};
+    auto origin = eye(p, scale(p));
+    if (motion) origin = {motion->position.x, motion->position.y + gameplay::player::tall(p.sneaking ? 1.27 : 1.62, scale(p)), motion->position.z};
     const auto hit = gameplay::detail::brush_hit(origin, motion ? motion->yaw : p.yaw, motion ? motion->pitch : p.pitch,
         p.profile.game_mode == 1 ? 5. : 4.5, bundle_, [&](BlockPos pos) {
             if (!bundle_.shape(p.dimension).contains_y(pos.y)) return gameplay::blocks::air();
@@ -1077,7 +1086,7 @@ std::optional<BlockHit> Sessions::brush_target(const Player& p, const runtime::E
         const auto& peer = players_.at(id);
         if (peer.profile.game_mode == 3) continue;
         const auto& avatar = clients_.at(id).avatar;
-        const gameplay::player::Pose pose{avatar ? avatar->forced_pose : 0, peer.sneaking};
+        const gameplay::player::Pose pose{avatar ? avatar->forced_pose : 0, peer.sneaking, scale(peer)};
         if (gameplay::detail::segment_entry(origin, delta, gameplay::player::body(peer.position, pose.id()), .1)) return {};
     }
     return hit;
@@ -1143,7 +1152,7 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
         if (request && request->delayed) {
             const auto at = request->at;
             const auto state = engine.block(level, at);
-            if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at) || p.awaiting_position ||
+            if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at, scale(p)) || p.awaiting_position ||
                 !view_.columns().watching(id, {level, chunk_of(at)})) {
                 request.reset();
             } else if (const auto progress = dig_progress(p, *state, engine); !progress) {
@@ -1160,9 +1169,10 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
         // The largest pickup reach is just over 1.55 blocks horizontally.
         // Keep the visible network order when only part of the queue is free.
         const auto center = block_of({p.position.x, 0, p.position.z});
+        const auto around = 2 + static_cast<std::int32_t>(std::max(0.f, std::ceil(.3f * (scale(p) - 1))));
         // During a frozen prefix the engine may still have an open tick.
         // Keep the original visible-only reads until that tick closes.
-        if (const auto nearby = prefix_ ? std::nullopt : engine.entities_near(level, center, 2)) {
+        if (const auto nearby = prefix_ ? std::nullopt : engine.entities_near(level, center, around)) {
             using Candidate = std::pair<std::int32_t, const gameplay::Entity*>;
             std::vector<Candidate> visible;
             for (const auto* e : *nearby)

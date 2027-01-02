@@ -7,7 +7,7 @@
 namespace circuit::gameplay::player {
 template<class Read>
 bool exposed_to_rain(const contracts::VersionBundle& bundle, contracts::DimensionId level,
-                     contracts::Vec3 feet, std::int32_t pose, const Read& read, std::string_view biome, int sea_level,
+                     contracts::Vec3 feet, player::Stance pose, const Read& read, std::string_view biome, int sea_level,
                      const BiomeWeather* weather = nullptr) {
     if (level != contracts::DimensionId::overworld) return false;
     if (bundle.rules->id == contracts::portal_rules &&

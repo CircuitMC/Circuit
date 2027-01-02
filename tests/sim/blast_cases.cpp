@@ -492,13 +492,14 @@ CIRCUIT_TEST("an enderman hurt by a blast without an author may teleport and kee
         auto& crowd = before.level(home).entities;
         crowd.clear();
         constexpr Vec3 at{8.5, 64., 8.5};
-        for (int i = 0; i < 48; ++i) {
+        // Apart from each other, so that nothing but the blast pushes them.
+        for (int i = 0; i < 24; ++i) {
             auto e = pattern;
             e.assign_spawn_id({before.next_entity_id++});
             e.uuid = {25, e.id.value};
-            const double turn = i * .13;
+            const double turn = i * .26;
             e.position = {at.x + 5. * std::cos(turn), at.y, at.z + 5. * std::sin(turn)};
-            e.own_random = 0x5DEECE66DULL * (i + 1) & ((1ULL << 48) - 1);
+            e.own_random = 0x5DEECE66DULL * (2 * i + 1) & ((1ULL << 48) - 1);
             crowd.push_back(std::move(e));
         }
         WorldDump after;
@@ -520,7 +521,7 @@ CIRCUIT_TEST("an enderman hurt by a blast without an author may teleport and kee
             if (!(health(*now) < health(old)) || (std::abs(push - i) > 1e-5 && std::abs(push - i * .98) > 1e-5))
                 note_fault(std::format("push {} for {}, health {}", push, i, health(*now)), "enderman");
         }
-        if (!moved || moved == 48) note_fault(std::format("{} of 48 moved, cart {}, on {}", moved, cart, game), "enderman");
+        if (!moved || moved == 24) note_fault(std::format("{} of 24 moved, cart {}, on {}", moved, cart, game), "enderman");
     }
 }
 

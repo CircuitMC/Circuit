@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/bound_actor.hpp>
 #include <circuit/contracts/ids.hpp>
+#include <circuit/contracts/saved_attributes.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -11,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-// Replay tag 303: a deferred command leaf whose payload starts with one of
+// Replay tag 303, and tag 326 for set_attribute: a deferred command leaf whose payload starts with one of
 // these ids. This is the only list of them. A new operation takes the next
 // free id. Ids are never reused or renumbered, and a reader rejects any id
 // that is not listed here. A record holds the request, never its outcome:
@@ -34,7 +35,8 @@ enum class WorldOperationId : std::uint8_t {
     run_command = 13,
     summon_data = 14,
     set_actor_item = 15,
-    // 16 and 17 belong to operations that this list does not have yet.
+    set_attribute = 16,
+    // 17 belongs to an operation that this list does not have yet.
     difficulty_lock = 18,
 };
 
@@ -209,6 +211,19 @@ struct SetActorItem {
     bool operator==(const SetActorItem&) const = default;
 };
 
+// The writes of `/attribute`. Only `base_set` and `modifier_add` have an
+// amount, and only the modifier's two name one, by its whole resource id.
+struct SetAttribute {
+    enum class Write : std::uint8_t { base_set, base_reset, modifier_add, modifier_remove };
+    BoundActor target;
+    AttributeKey attribute{};
+    Write write{};
+    double amount{};
+    std::string modifier{};
+    AttributeOperation operation{};
+    bool operator==(const SetAttribute&) const = default;
+};
+
 // The lock that an operator puts on the difficulty of the world. It binds the
 // menu of the clients, never the command.
 struct DifficultyLock {
@@ -218,13 +233,13 @@ struct DifficultyLock {
 
 // The alternatives follow the order of the ids.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem, DifficultyLock>;
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem, SetAttribute, DifficultyLock>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
     return std::holds_alternative<DifficultyLock>(op) ? WorldOperationId::difficulty_lock
                                                       : static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_actor_item) + 1);
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_attribute) + 1);
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.

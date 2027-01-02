@@ -1,0 +1,41 @@
+{"probe": "survival/egg_creatures", "revision": "b4223eec01cb97e0", "version": "1.21.8"}
+{"case": "eggs, cow falls", "value": [[0, 0, 20, 29], [7, 12, 15, 11]]}
+{"case": "eggs, cow stands", "value": [[0, 0, 4, 45], [3, 9, 21, 14]]}
+{"case": "eggs, zombie falls", "value": [[0, 1, 4, 44], [0, 0, 0, 0]]}
+{"case": "eggs, zombie stands", "value": [[0, 0, 0, 49], [0, 0, 0, 0]]}
+{"case": "eggs, husk falls", "value": [[0, 0, 0, 49], [0, 0, 0, 0]]}
+{"case": "eggs, husk stands", "value": [[0, 0, 1, 48], [0, 0, 0, 0]]}
+{"case": "eggs, zombified_piglin falls", "value": [[0, 0, 0, 49], [0, 0, 0, 0]]}
+{"case": "eggs, zombified_piglin stands", "value": [[0, 0, 0, 49], [0, 0, 0, 0]]}
+{"case": "eggs, drowned falls", "value": [[0, 0, 0, 49], [0, 0, 0, 0]]}
+{"case": "eggs, drowned stands", "value": [[0, 0, 0, 49], [0, 0, 0, 0]]}
+{"case": "eggs, skeleton falls", "value": [[0, 0, 13, 36], [6, 14, 15, 14]]}
+{"case": "eggs, skeleton stands", "value": [[0, 0, 5, 44], [5, 17, 12, 14]]}
+{"case": "eggs, villager falls", "value": [[0, 2, 20, 27], [7, 14, 14, 11]]}
+{"case": "eggs, villager stands", "value": [[0, 0, 2, 47], [5, 9, 20, 15]]}
+{"case": "eggs, chicken falls", "value": [[0, 0, 5, 44], [6, 16, 17, 8]]}
+{"case": "eggs, chicken stands", "value": [[0, 0, 5, 44], [4, 22, 13, 9]]}
+{"case": "eggs, pig falls", "value": [[0, 3, 17, 29], [6, 12, 17, 9]]}
+{"case": "eggs, pig stands", "value": [[0, 0, 3, 46], [6, 12, 21, 8]]}
+{"case": "eggs, turtle falls", "value": [[0, 1, 10, 38], [0, 4, 12, 33]]}
+{"case": "eggs, turtle stands", "value": [[0, 0, 0, 49], [0, 0, 0, 49]]}
+{"case": "eggs, bat falls", "value": [[0, 0, 0, 49], [0, 0, 0, 49]]}
+{"case": "eggs, bat stands", "value": [[0, 0, 0, 49], [0, 0, 0, 49]]}
+{"case": "eggs, fox falls", "value": [[0, 1, 19, 29], [5, 12, 22, 9]]}
+{"case": "eggs, fox stands", "value": [[0, 0, 4, 45], [8, 7, 13, 20]]}
+{"case": "eggs, rabbit falls", "value": [[0, 1, 13, 35], [3, 9, 19, 11]]}
+{"case": "eggs, rabbit stands", "value": [[0, 1, 5, 43], [3, 11, 21, 14]]}
+{"case": "eggs, iron_golem falls", "value": [[0, 2, 19, 28], [7, 11, 14, 11]]}
+{"case": "eggs, iron_golem stands", "value": [[0, 0, 6, 43], [4, 10, 23, 12]]}
+{"case": "eggs, armor_stand falls", "value": [[1, 2, 18, 28], [5, 12, 19, 8]]}
+{"case": "eggs, armor_stand stands", "value": [[0, 0, 2, 47], [1, 11, 17, 19]]}
+{"case": "field, cow falls one block", "value": [[24]]}
+{"case": "field, cow falls three quarters", "value": [[37]]}
+{"case": "field, zombie falls one block", "value": [[25]]}
+{"case": "field, zombie falls three quarters", "value": [[35]]}
+{"case": "field, chicken falls one block", "value": [[49]]}
+{"case": "field, chicken falls three quarters", "value": [[49]]}
+{"case": "field, fox falls one block", "value": [[49]]}
+{"case": "field, fox falls three quarters", "value": [[49]]}
+{"case": "field, iron_golem falls one block", "value": [[20]]}
+{"case": "field, iron_golem falls three quarters", "value": [[40]]}

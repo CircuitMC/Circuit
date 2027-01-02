@@ -11,6 +11,7 @@
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include "internal.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -154,6 +155,7 @@ void leave(RuleContext& ctx, Entity& body, PlayerKey key, bool dismount) {
             owner.on_ground = false;
             owner.fall_distance = 0;
             ctx.relocate_player(key, owner.position);
+            vibration::player_event(ctx, vibration::Event::entity_dismount, body.position, key);
         }
     }
     ctx.record(TraceKind::mount_leave, block_of(body.position), body.id.value, key.hi, key.lo);
@@ -203,7 +205,8 @@ void fall(RuleContext& ctx, Riders riders, double distance, float transferred) {
             ctx.dimension() != inv->avatar->dimension || !survival_like(inv->avatar->game_mode)) continue;
         const auto safe = living::attribute(inv->avatar->living, attributes::Attribute::safe_fall_distance);
         const auto amount = !last && transferred > 0 ? transferred :
-            static_cast<float>(fall_points(static_cast<float>(distance), safe, last));
+            static_cast<float>(fall_points(static_cast<float>(distance), safe, last,
+                                          living::attribute(inv->avatar->living, attributes::Attribute::fall_damage_multiplier)));
         if (!(amount > 0)) continue;
         auto& owner = ctx.player(key);
         auto& avatar = *owner.avatar;
@@ -350,6 +353,7 @@ Plan board(RuleContext& ctx, const Entity& body, PlayerKey key) {
         sync(ctx, e);
         stacks::sync(ctx, e.id);
         ctx.record(TraceKind::mount_board, block_of(e.position), id.value, key.hi, key.lo);
+        vibration::player_event(ctx, vibration::Event::entity_mount, e.position, key);
     };
 }
 

@@ -2,6 +2,7 @@
 #pragma once
 #include "boat.hpp"
 #include "cramming.hpp"
+#include "crowding.hpp"
 #include "footsteps.hpp"
 #include "grudge.hpp"
 #include <bit>
@@ -128,6 +129,7 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
         voices::speak(ctx, id);
         share_anger(ctx, id);
         run_actor_turn(ctx, id, turn);
+        press(ctx, id);
     }
     travel::close_turn(ctx, id, start);
     // A rider ends its turn in its seat, also a still one whose turn moves

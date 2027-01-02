@@ -133,7 +133,7 @@ ItemStack Sessions::block_pick(const Player& p, BlockPos at, bool data, const ru
 }
 
 ItemStack Sessions::entity_pick(const Player& p, std::int32_t number, const runtime::Engine& engine) const {
-    const Vec3 eye{p.position.x, p.position.y + (p.sneaking ? 1.27 : 1.62), p.position.z};
+    const Vec3 eye{p.position.x, p.position.y + gameplay::player::tall(p.sneaking ? 1.27 : 1.62, scale(p)), p.position.z};
     const double reach = p.profile.game_mode == 1 ? 8. : 6.;
     if (const auto fence = view_.knot(p.id, number)) {
         const Vec3 at{fence->x + .5, fence->y + .375, fence->z + .5};

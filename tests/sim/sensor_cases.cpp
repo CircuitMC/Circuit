@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "dispenser_fixture.hpp"
 #include <circuit/gameplay/vibration.hpp>
+#include <fstream>
 
 namespace {
 using namespace circuit::test;
@@ -96,5 +97,57 @@ CIRCUIT_TEST("water muffles clicks and a powered rear input filters a calibrated
         require(rig.read().wet && rig.read().power == 12 && rig.data().last == 9 &&
                 rig.records(TraceKind::sensor_click).empty(), "wet activation without a sound");
     }
+}
+
+// What an item in a hand does to a block, as a sensor beside it heard it on
+// the official server (tests/fixtures/probes/survival/vibrations-*.jsonl).
+CIRCUIT_TEST("a sensor hears what an item does to a block as on the official servers") {
+    constexpr PlayerKey hand{5, 9};
+    constexpr BlockPos target{7, 64, 9}, ear{8, 64, 7};
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 13> uses{{
+        {"stone", "stone"}, {"flint_and_steel", "stone"}, {"bone_meal", "grass_block"}, {"iron_hoe", "dirt"},
+        {"iron_shovel", "grass_block"}, {"iron_axe", "oak_log"}, {"honeycomb", "copper_block"}, {"iron_axe", "waxed_copper_block"},
+        {"shears", "pumpkin"}, {"glowstone", "respawn_anchor"}, {"flint_and_steel", "candle"},
+        {"flint_and_steel", "campfire[lit=false]"}, {"iron_shovel", "campfire"}}};
+    std::string failures;
+    for (const auto* release : {"1.21.4", "1.21.8"}) {
+        std::map<std::string, int> heard;
+        std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/probes/survival/vibrations-" + release + ".jsonl");
+        for (std::string line; std::getline(file, line);) {
+            constexpr std::string_view head = "{\"case\": \"", middle = "\", \"value\": ";
+            const auto end = line.find(middle);
+            if (!line.starts_with(head) || end == std::string::npos) continue;
+            heard[line.substr(head.size(), end - head.size())] = std::atoi(line.c_str() + end + middle.size());
+        }
+        require(heard.size() == 143, "every recorded case is read");
+        for (const auto& [item, name] : uses) {
+            Acoustic rig((std::string("java-") + release).c_str(), DimensionId::overworld);
+            auto state = name == "stone" ? blocks::stone() : rig.block(name.substr(0, name.find('[')));
+            if (name.ends_with("[lit=false]")) {
+                auto props = registry::properties(state.registry_state());
+                for (auto& [key, val] : props) if (key == "lit") val = "false";
+                state = BlockState::registered(registry::state_of(*registry::block_of(state.registry_state()), props).value());
+            }
+            std::vector<CommandBody> yard{place(lever, blocks::air()), place(listener, blocks::air()), PlayerPresence{hand, {8.5, 64, 10.5}},
+                                          PlayerMode{hand, 0}, place(target, state)};
+            for (int x = 5; x <= 10; ++x) for (int z = 6; z <= 11; ++z) yard.push_back(place({x, 63, z}, blocks::stone()));
+            yard.push_back(SetPlayerSlot{hand, hotbar_first, {items::by_name(std::string("minecraft:").append(item)).value(), 1}});
+            rig.step(std::move(yard));
+            rig.step({place(ear, rig.block("sculk_sensor"))});
+            require(rig.strict->block(rig.level, target).value() == state, std::string(name) + " stands");
+            rig.step();
+            PlayerUse use{hand, hotbar_first, target, Direction::up, Direction::north, Direction::north, false, true, 3, 3};
+            use.cursor_y = 1;
+            rig.step({use});
+            for (int n = 0; n < 8; ++n) rig.step();
+            const auto want = heard.at(std::string(item) + " on " + std::string(name));
+            const auto got = static_cast<int>(rig.data(ear).last);
+            if (got != want)
+                failures += std::format("\n{}: {} on {}: heard {}, recorded {}; it is {}, above it {}", release, item, name, got, want,
+                                        block_notation(rig.strict->block(rig.level, target).value()),
+                                        block_notation(rig.strict->block(rig.level, target.relative(Direction::up)).value()));
+        }
+    }
+    require(failures.empty(), failures);
 }
 } // namespace

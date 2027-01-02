@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <circuit/gameplay/stance.hpp>
 #include <cstdint>
 #include <optional>
 
@@ -21,5 +22,5 @@ struct CrossbowUse {
 [[nodiscard]] std::optional<CrossbowUse> crossbow_use(const PlayerInventory&, std::uint8_t slot, bool creative,
                                                        const GameData*);
 // The view suggests pickups, the simulation checks them again in order.
-[[nodiscard]] bool in_arrow_pickup_range(contracts::Vec3 feet, std::int32_t pose, contracts::Vec3 arrow) noexcept;
+[[nodiscard]] bool in_arrow_pickup_range(contracts::Vec3 feet, player::Stance pose, contracts::Vec3 arrow) noexcept;
 } // namespace circuit::gameplay

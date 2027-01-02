@@ -45,7 +45,20 @@ def handle(numbers):
 
 
 def entity(server, who, keys):
-    return fields(value(server.ask(f"data get entity {who}")), keys)
+    if server.kind != "circuit":
+        return fields(value(server.ask(f"data get entity {who}")), keys)
+    # Circuit answers for the fields of most creatures but not for all of them at once.
+    if not check(server, "entity " + who):
+        return None
+    found = {}
+    for key in keys.split():
+        try:
+            data = value(server.ask(f"data get entity {who} {key}"))
+        except ProbeError:
+            continue
+        if data is not None:
+            found[key] = data
+    return found
 
 
 def entities(server, selector, keys, dimension=None):
@@ -53,6 +66,10 @@ def entities(server, selector, keys, dimension=None):
     if not dimension and not check(server, "entity " + selector):
         return []
     where = f"in {dimension} " if dimension else ""
+    if server.kind == "circuit":
+        lines = server.ask(f"execute {where}as {selector} run data get entity @s UUID")
+        bodies = [handle(value([line])) for line in lines if "has the following entity data: " in line]
+        return [entity(server, who, keys) for who in bodies]
     if dimension:
         answer = server.ask(f"execute in {dimension} if entity {selector}")
         if "Test failed" in answer:
@@ -267,9 +284,10 @@ def restart(stage):
         server.operator = None
     server.start()
     server.freeze()
-    server.setup("tick rate 1000")
     park_operator(server)
     stage.players = {name: server.join(name, want=("advancements",)) for name in stage.players}
+    # A server counts the time that a login may take in ticks.
+    server.setup("tick rate 1000")
     stage.ids.clear()
     server.step(3)
     return [when, server.game_time()]
