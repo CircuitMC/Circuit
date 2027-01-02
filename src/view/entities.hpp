@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include "footsteps.hpp"
 #include "trail.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -121,6 +122,11 @@ public:
     void cart_primed(Target, net::Outbox&, std::size_t& staged) const;
     void burst_throw(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status = 3) const;
     void fade_shot(Target target, net::Outbox& out, std::size_t& staged);
+    // Called when a body that somebody watches comes into water, or a step of
+    // it is due. True when it took the step.
+    using Hear = std::function<bool(const runtime::Engine&, contracts::DimensionId, const gameplay::Entity&,
+                                    const footsteps::Gait::Turn&, net::Outbox&)>;
+    void hear(Hear hear) { hear_ = std::move(hear); }
     void finish_births(std::vector<BirthUpdate>& updates, net::Outbox& out);
     // Conversion inherits one frame of the old burn flag. The new
     // entity starts with a clear fire timer, including on disk.
@@ -314,6 +320,9 @@ private:
     // the entity is tried again in a later turn.
     [[nodiscard]] bool may_show(Observer&, const Candidate&, const gameplay::Entity&) const;
     Fault fault_{};
+    void listen(const runtime::Engine&, Target, const gameplay::Entity&, net::Outbox&);
+    std::map<Target, footsteps::Gait> gaits_{};
+    Hear hear_{};
     using Slot = std::pair<std::uint16_t, std::uint32_t>;
     static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }
 

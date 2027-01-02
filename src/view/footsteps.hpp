@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "block_sounds.hpp"
+#include <circuit/gameplay/world_types.hpp>
 #include <functional>
 #include <vector>
 
@@ -21,4 +22,38 @@ struct Floor {
 [[nodiscard]] std::vector<block_sounds::Heard> steps(const Floor&, std::int32_t protocol);
 // The sound of walking on one block; none for air and fluids.
 [[nodiscard]] std::optional<block_sounds::Heard> step(gameplay::BlockState, std::int32_t protocol);
+
+// The way of a body, for the ticks in which it is heard.
+class Gait {
+public:
+    Gait(contracts::Vec3 at, bool wet) noexcept : at_(at), wet_(wet) {}
+    struct Turn {
+        contracts::Vec3 way{};
+        bool wet{}, entered{}, due{}; // came into water; a step is due where there is ground or water
+    };
+    // One tick of movement.
+    Turn advance(contracts::Vec3 at, bool wet) noexcept;
+    void stepped(gameplay::EntityKind) noexcept;
+    [[nodiscard]] contracts::Vec3 at() const noexcept { return at_; }
+
+private:
+    contracts::Vec3 at_;
+    float way_{}, next_{1};
+    bool wet_;
+};
+// Whether the feet are under the surface of water.
+[[nodiscard]] bool wet(contracts::Vec3 feet, const std::function<gameplay::BlockState(contracts::BlockPos)>&);
+// Recorded with tools/probe/topics/seen/splash. Nothing for bodies that fall in unheard.
+[[nodiscard]] std::optional<block_sounds::Heard> splash(const gameplay::Entity&, contracts::Vec3 way);
+[[nodiscard]] float water_pitch(std::uint64_t seed) noexcept; // around 1, as far as 0.4 off
+// Nothing for the kinds that swim unheard.
+[[nodiscard]] std::optional<block_sounds::Heard> swim(gameplay::EntityKind, contracts::Vec3 way);
+[[nodiscard]] float splash_volume(contracts::Vec3 speed) noexcept;
+[[nodiscard]] float swim_volume(contracts::Vec3 speed) noexcept;
+// Whether the way of a body is worth following at all.
+[[nodiscard]] bool moving(const gameplay::Entity&) noexcept;
+// Recorded with tools/probe/topics/seen/treads and strokes.
+[[nodiscard]] bool audible(gameplay::EntityKind) noexcept;
+[[nodiscard]] bool hostile(gameplay::EntityKind) noexcept; // the category of its sounds
+[[nodiscard]] std::vector<block_sounds::Heard> tread(gameplay::EntityKind, bool young, const Floor&, std::int32_t protocol);
 } // namespace circuit::view::footsteps

@@ -1,0 +1,133 @@
+{"probe": "seen/splash", "revision": "bb3281623b81613b", "version": "1.21.8"}
+{"case": "item at 0 0", "value": [[4, [0.0, -0.11526, 0.0], [0.0, -0.15216, 0.0], [["entity.generic.splash", 8, 4.5, -57.125, 4.5, 0.0304, 0.7725]]]]}
+{"case": "item at 0 -0.2", "value": [[2, [0.0, -0.2352, 0.0], [0.0, -0.2697, 0.0], [["entity.generic.splash", 8, 4.5, -57.25, 4.5, 0.0539, 0.9777]]]]}
+{"case": "item at 0 -0.6", "value": [[1, [0.0, -0.6, 0.0], [0.0, -0.6272, 0.0], [["entity.generic.splash", 8, 4.5, -57.375, 4.5, 0.1254, 1.0381]]]]}
+{"case": "item at 0 -1", "value": [[1, [0.0, -1.0, 0.0], [0.0, -1.0192, 0.0], [["entity.generic.splash", 8, 4.5, -57.75, 4.5, 0.2038, 0.6695]]]]}
+{"case": "item at 0 -2", "value": [[1, [0.0, -2.0, 0.0], [0.0, -1.9992, 0.0], [["entity.generic.splash", 8, 4.5, -58.75, 4.5, 0.3998, 1.1103]]]]}
+{"case": "item at 0.5 -0.2", "value": [[2, [0.49, -0.2352, 0.0], [0.4802, -0.2697, 0.0], [["entity.generic.splash", 8, 5.375, -57.25, 4.5, 0.069, 1.309]]]]}
+{"case": "item at 1 0", "value": [[4, [0.94119, -0.11526, 0.0], [0.0, -0.15216, 0.0], [["entity.generic.splash", 8, 7.875, -57.125, 4.5, 0.0304, 1.0532]]]]}
+{"case": "item at 2 -2", "value": [[1, [2.0, -2.0, 0.0], [1.96, -1.9992, 0.0], [["entity.generic.splash", 8, 6.5, -58.75, 4.5, 0.4366, 1.2532]]]]}
+{"case": "pig at 0 0", "value": [[4, [0.0, -0.23053, 0.0], [0.0, -0.30432, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0461, 1.2718]]]]}
+{"case": "pig at 0 -0.2", "value": [[2, [0.0, -0.2744, 0.0], [0.0, -0.34731, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0549, 1.1956]]]]}
+{"case": "pig at 0 -0.6", "value": [[1, [0.0, -0.6, 0.0], [0.0, -0.6664, 0.0], [["entity.generic.splash", 6, 4.5, -57.375, 4.5, 0.12, 0.97]]]]}
+{"case": "pig at 0 -1", "value": [[1, [0.0, -1.0, 0.0], [0.0, -1.0584, 0.0], [["entity.generic.splash", 6, 4.5, -57.75, 4.5, 0.2, 1.1452]]]]}
+{"case": "pig at 0 -2", "value": [[1, [0.0, -2.0, 0.0], [0.0, -2.0384, 0.0], [["entity.generic.splash", 6, 4.5, -58.75, 4.5, 0.4, 1.0767]]]]}
+{"case": "pig at 0.5 -0.2", "value": [[2, [0.455, -0.2744, 0.0], [0.41405, -0.34731, 0.0], [["entity.generic.splash", 6, 5.375, -57.25, 4.5, 0.0683, 1.0509]]], [4, [0.33124, -0.28285, 0.0], [0.26499, -0.23128, 0.0], [["entity.generic.swim", 6, 6.125, -57.875, 4.5, 0.1118, 1.3011]]]]}
+{"case": "pig at 1 0", "value": [[4, [0.75357, -0.23053, 0.0], [0.0, -0.30432, 0.0], [["entity.generic.splash", 6, 7.5, -57.25, 4.5, 0.0817, 0.9555], ["entity.generic.swim", 6, 7.5, -57.25, 4.5, 0.0807, 0.8216]]]]}
+{"case": "pig at 2 -2", "value": [[1, [2.0, -2.0, 0.0], [1.82, -2.0384, 0.0], [["entity.generic.splash", 6, 6.5, -58.75, 4.5, 0.4382, 0.9971], ["entity.generic.swim", 6, 6.5, -58.75, 4.5, 0.7668, 0.6258]]]]}
+{"case": "arrow at 0 0", "value": []}
+{"case": "arrow at 0 -0.2", "value": [[2, [0.0, -0.248, 0.0], [0.0, -0.29552, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0591, 0.9625]]]]}
+{"case": "arrow at 0 -0.6", "value": []}
+{"case": "arrow at 0 -1", "value": []}
+{"case": "arrow at 0 -2", "value": []}
+{"case": "arrow at 0.5 -0.2", "value": [[2, [0.495, -0.248, 0.0], [0.49005, -0.29552, 0.0], [["entity.generic.splash", 6, 5.375, -57.25, 4.5, 0.0736, 0.8419]]]]}
+{"case": "arrow at 1 0", "value": []}
+{"case": "arrow at 2 -2", "value": []}
+{"case": "item falls", "value": [[9, [0.0, -0.2925, 0.0], [0.0, -0.32585, 0.0], [["entity.generic.splash", 8, 4.5, -57.25, 4.5, 0.0652, 1.0011]]]]}
+{"case": "arrow falls", "value": [[9, [0.0, -0.38628, 0.0], [0.0, -0.43241, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0865, 1.2291]]]]}
+{"case": "spectral_arrow falls", "value": [[9, [0.0, -0.38628, 0.0], [0.0, -0.43241, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0865, 0.893]]]]}
+{"case": "trident falls", "value": [[9, [0.0, -0.38628, 0.0], [0.0, -0.43241, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0865, 1.0461]]]]}
+{"case": "snowball falls", "value": [[10, [0.0, -0.25685, 0.0], [0.0, -0.28399, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0568, 0.9704]]]]}
+{"case": "egg falls", "value": [[10, [0.0, -0.25685, 0.0], [0.0, -0.28399, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0568, 1.2483]]]]}
+{"case": "ender_pearl falls", "value": [[10, [0.0, -0.25685, 0.0], [0.0, -0.28399, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0568, 1.025]]]]}
+{"case": "tnt falls", "value": []}
+{"case": "falling_block falls", "value": []}
+{"case": "experience_orb falls", "value": []}
+{"case": "oak_boat falls", "value": [[10, [0.0, -0.36, 0.0], [0.0, 0.0, 0.0], [["entity.generic.splash", 6, 4.5, -57.375, 4.5, 0.072, 0.8753]]]]}
+{"case": "minecart falls", "value": [[9, [0.0, -0.2558, 0.0], [0.0, -0.28101, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0562, 1.0216]]]]}
+{"case": "armor_stand falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.9214]]]]}
+{"case": "fireball falls", "value": []}
+{"case": "small_fireball falls", "value": []}
+{"case": "splash_potion falls", "value": [[8, [0.0, -0.33628, 0.0], [0.0, -0.38241, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0765, 1.0005]]]]}
+{"case": "experience_bottle falls", "value": [[7, [0.0, -0.40554, 0.0], [0.0, -0.47079, 0.0], [["entity.generic.splash", 6, 4.5, -57.5, 4.5, 0.0942, 0.9943]]]]}
+{"case": "allay falls", "value": []}
+{"case": "armadillo falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0944]]]]}
+{"case": "axolotl falls", "value": [[7, [0.00018, -0.4475, 0.00021], [0.0, -0.51695, 0.0], [["entity.axolotl.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.9697]]]]}
+{"case": "bat falls", "value": []}
+{"case": "bee falls", "value": [[9, [0.0, -0.42851, 0.0], [0.0, -0.33981, 0.0], [["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0857, 1.121]]]]}
+{"case": "blaze falls", "value": [[16, [0.0, -0.19023, 0.0], [0.0, -0.19025, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0228, 0.9876]]]]}
+{"case": "bogged falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.8991], ["entity.generic.extinguish_fire", 5, 4.5, -57.125, 4.5, 0.7, 1.7189]]]]}
+{"case": "breeze falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1703]]]]}
+{"case": "camel falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0733]]]]}
+{"case": "cat falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.008]]]]}
+{"case": "cave_spider falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0382]]]]}
+{"case": "chicken falls", "value": [[16, [0.0, -0.11414, 0.0], [0.0, -0.11415, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0228, 1.0153]]]]}
+{"case": "cod falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.7872]]]]}
+{"case": "cow falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.1586]]]]}
+{"case": "creaking falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.6765]]]]}
+{"case": "creeper falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0289]]]]}
+{"case": "dolphin falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.dolphin.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.8341]]]]}
+{"case": "donkey falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0984]]]]}
+{"case": "drowned falls", "value": [[7, [-0.00197, -0.49225, -0.00706], [-0.00369, -0.56864, -0.00445], [["entity.hostile.splash", 5, 4.375, -57.375, 4.375, 0.1001, 0.8489]]]]}
+{"case": "elder_guardian falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.8552]]]]}
+{"case": "enderman falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0583]]]]}
+{"case": "endermite falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.7263]]]]}
+{"case": "evoker falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.7944]]]]}
+{"case": "fox falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.9619]]]]}
+{"case": "frog falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.7542]]]]}
+{"case": "ghast falls", "value": []}
+{"case": "giant falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1689]]]]}
+{"case": "glow_squid falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.4475, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.846]]]]}
+{"case": "goat falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.6327]]]]}
+{"case": "guardian falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1226]]]]}
+{"case": "hoglin falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0962]]]]}
+{"case": "horse falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0126]]]]}
+{"case": "husk falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.109]]]]}
+{"case": "iron_golem falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.7423]]]]}
+{"case": "llama falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0601]]]]}
+{"case": "magma_cube falls", "value": [[7, [-0.00273, -0.4475, 0.01484], [0.0, -0.51695, 0.0135], [["entity.generic.splash", 5, 4.375, -57.125, 4.5, 0.0895, 0.9295]]]]}
+{"case": "mooshroom falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.7568]]]]}
+{"case": "ocelot falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0601]]]]}
+{"case": "panda falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.7309]]]]}
+{"case": "parrot falls", "value": []}
+{"case": "phantom falls", "value": []}
+{"case": "pig falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0426]]]]}
+{"case": "piglin falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.9459]]]]}
+{"case": "pillager falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.9569]]]]}
+{"case": "polar_bear falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.9605]]]]}
+{"case": "pufferfish falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.7569]]]]}
+{"case": "rabbit falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.9962]]]]}
+{"case": "ravager falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.98]]]]}
+{"case": "salmon falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.1783]]]]}
+{"case": "sheep falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.011]]]]}
+{"case": "shulker falls", "value": []}
+{"case": "silverfish falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0902]]]]}
+{"case": "skeleton falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0116]]]]}
+{"case": "slime falls", "value": [[7, [-0.01247, -0.4475, 0.0], [-0.0168, -0.51695, 0.0003], [["entity.generic.splash", 5, 4.375, -57.125, 4.5, 0.0895, 1.1848]]]]}
+{"case": "sniffer falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.8945]]]]}
+{"case": "snow_golem falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.9744]]]]}
+{"case": "spider falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 0.9591]]]]}
+{"case": "squid falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.4475, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.8065]]]]}
+{"case": "stray falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0749]]]]}
+{"case": "strider falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.1831]]]]}
+{"case": "tadpole falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0804]]]]}
+{"case": "turtle falls", "value": [[7, [0.00177, -0.49671, 0.00177], [0.00195, -0.5793, 0.00195], [["entity.generic.splash", 6, 4.5, -57.375, 4.5, 0.1022, 0.896]]]]}
+{"case": "vex falls", "value": []}
+{"case": "villager falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.1759]]]]}
+{"case": "warden falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1598]]]]}
+{"case": "witch falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1585]]]]}
+{"case": "wither falls", "value": [[16, [0.0, -0.19023, 0.0], [0.0, -0.19025, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0228, 1.1532]]]]}
+{"case": "wither_skeleton falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1486]]]]}
+{"case": "wolf falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 0.8779]]]]}
+{"case": "zoglin falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.2093]]]]}
+{"case": "zombie falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.1526]]]]}
+{"case": "happy_ghast falls", "value": []}
+{"case": "burning zombie falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.hostile.splash", 5, 4.5, -57.125, 4.5, 0.0895, 1.0905], ["entity.generic.extinguish_fire", 5, 4.5, -57.125, 4.5, 0.7, 1.4926]]]]}
+{"case": "burning pig falls", "value": [[7, [0.0, -0.4475, 0.0], [0.0, -0.51695, 0.0], [["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0895, 1.0605], ["entity.generic.extinguish_fire", 6, 4.5, -57.125, 4.5, 0.7, 1.7373]]]]}
+{"case": "burning arrow falls", "value": [[9, [0.0, -0.38628, 0.0], [0.0, -0.43241, 0.0], [["entity.generic.extinguish_fire", 6, 4.5, -57.25, 4.5, 0.7, 1.8572], ["entity.generic.splash", 6, 4.5, -57.25, 4.5, 0.0865, 0.768]]]]}
+{"case": "burning item falls", "value": [[9, [0.0, -0.2925, 0.0], [0.0, -0.32585, 0.0], [["entity.generic.extinguish_fire", 8, 4.5, -57.25, 4.5, 0.7, 1.7595], ["entity.generic.splash", 8, 4.5, -57.25, 4.5, 0.0652, 1.2113]]]]}
+{"case": "burning minecart falls", "value": [[9, [0.0, -0.2558, 0.0], [0.0, -0.28101, 0.0], [["entity.generic.extinguish_fire", 6, 4.5, -57.125, 4.5, 0.7, 1.5869], ["entity.generic.splash", 6, 4.5, -57.125, 4.5, 0.0562, 0.9628]]]]}
+{"case": "alice falls 0.2 in creative", "value": [["bob", "entity.player.splash", 7, 4.5, -57.125, 4.5, 0.1034, 0.847]]}
+{"case": "alice falls 0.2 in survival", "value": [["bob", "entity.player.splash", 7, 4.5, -57.125, 4.5, 0.1034, 0.819], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 1.131]]}
+{"case": "alice falls 1 in creative", "value": [["bob", "entity.player.splash", 7, 4.5, -57.25, 4.5, 0.1434, 0.9974], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 1.1918]]}
+{"case": "alice falls 1 in survival", "value": [["bob", "entity.player.splash", 7, 4.5, -57.25, 4.5, 0.1434, 0.8691], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 0.7999]]}
+{"case": "alice falls 3 in creative", "value": [["bob", "entity.player.splash", 7, 4.5, -57.375, 4.5, 0.1931, 0.9569], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 0.8211]]}
+{"case": "alice falls 3 in survival", "value": [["bob", "entity.player.splash", 7, 4.5, -57.375, 4.5, 0.1931, 1.104], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 0.8002]]}
+{"case": "alice falls 6 in creative", "value": [["bob", "entity.player.splash", 7, 4.5, -57.625, 4.5, 0.239, 0.8827], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 1.0737]]}
+{"case": "alice falls 6 in survival", "value": [["bob", "entity.player.splash", 7, 4.5, -57.625, 4.5, 0.2499, 1.017], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 1.0198]]}
+{"case": "alice falls 10 in creative", "value": [["bob", "entity.player.splash.high_speed", 7, 4.5, -57.875, 4.5, 0.2914, 1.0293], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 1.1656]]}
+{"case": "alice falls 10 in survival", "value": [["bob", "entity.player.splash.high_speed", 7, 4.5, -57.875, 4.5, 0.2813, 0.8557], ["bob", "entity.player.swim", 7, 4.625, -59.0, 4.5, 0.0017, 0.813]]}
+{"case": "alice falls 20 in creative", "value": [["bob", "entity.player.splash.high_speed", 7, 4.5, -57.375, 4.5, 0.3563, 1.3698], ["bob", "entity.player.swim", 7, 4.75, -59.0, 4.5, 0.0017, 1.1743]]}
+{"case": "alice falls 20 in survival", "value": [["bob", "entity.player.splash.high_speed", 7, 4.5, -57.375, 4.5, 0.3476, 1.048], ["bob", "entity.player.swim", 7, 4.75, -59.0, 4.5, 0.0017, 0.7986]]}
+{"case": "alice falls 40 in creative", "value": [["bob", "entity.player.splash", 7, 4.5, -58.875, 4.5, 0.0157, 1.0275], ["bob", "entity.player.swim", 7, 4.75, -59.0, 4.5, 0.0017, 1.011]]}
+{"case": "alice falls 40 in survival", "value": [["bob", "entity.player.splash", 7, 4.5, -58.875, 4.5, 0.0157, 0.7888], ["bob", "entity.player.swim", 7, 4.75, -59.0, 4.5, 0.0017, 1.233]]}

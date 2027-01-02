@@ -474,6 +474,8 @@ private:
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&,
                         const FrozenAvatarNotice* frozen = nullptr);
     void avatar_finish(Player&, net::Outbox&);
+    bool tread(const runtime::Engine&, contracts::DimensionId, const gameplay::Entity&, const footsteps::Gait::Turn&, net::Outbox&);
+    void splash(const Player&, const gameplay::PlayerAvatar&, double fall, net::Outbox&);
     void footstep(const Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&);
     std::map<net::ConnId, Trail::Update> trail_updates();
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle, net::Outbox&);

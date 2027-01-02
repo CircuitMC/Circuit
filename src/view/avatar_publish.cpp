@@ -318,9 +318,55 @@ void Sessions::footstep(const Player& p, const PlayerAvatar& avatar, const runti
     const auto floor = footsteps::floor_at(avatar.position, avatar.on_ground, avatar.stride.wet, [&](BlockPos at) {
         return engine.block(p.dimension, at).value_or(gameplay::blocks::air());
     });
+    if (avatar.stride.wet) {
+        const auto seed = sound_seed_++;
+        out.send(audience, out.share(wire_.named_sound("entity.player.swim", avatar.position,
+            footsteps::swim_volume({0, avatar.vertical_motion, 0}), footsteps::water_pitch(seed),
+            static_cast<std::int64_t>(seed), server::Wire::SoundCategory::player)));
+    }
     for (const auto& sound : footsteps::steps(floor, wire_.protocol()))
         out.send(audience, out.share(wire_.named_sound(sound.name, avatar.position, sound.volume, sound.pitch,
                                                        static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::player)));
+}
+
+void Sessions::splash(const Player& p, const PlayerAvatar& avatar, double fall, net::Outbox& out) {
+    auto audience = nearby(avatar.position, 16, p.dimension);
+    std::erase(audience, p.id);
+    if (audience.empty()) return;
+    const auto volume = footsteps::splash_volume({0, fall, 0});
+    const auto seed = sound_seed_++;
+    out.send(audience, out.share(wire_.named_sound(volume < .25f ? "entity.player.splash" : "entity.player.splash.high_speed",
+        avatar.position, volume, footsteps::water_pitch(seed), static_cast<std::int64_t>(seed), server::Wire::SoundCategory::player)));
+}
+
+bool Sessions::tread(const runtime::Engine& engine, DimensionId dimension, const gameplay::Entity& e,
+                     const footsteps::Gait::Turn& turn, net::Outbox& out) {
+    const auto group = e.kind == EntityKind::item ? server::Wire::SoundCategory::ambient
+        : footsteps::hostile(e.kind) ? server::Wire::SoundCategory::hostile : server::Wire::SoundCategory::neutral;
+    const auto play = [&](const block_sounds::Heard& sound, bool varied) {
+        const auto audience = nearby(e.position, 16. * std::max(1.f, sound.volume), dimension);
+        if (audience.empty()) return;
+        const auto seed = sound_seed_++;
+        out.send(audience, out.share(wire_.named_sound(sound.name, e.position, sound.volume,
+            varied ? footsteps::water_pitch(seed) : sound.pitch, static_cast<std::int64_t>(seed), group)));
+    };
+    if (turn.entered)
+        if (const auto sound = footsteps::splash(e, turn.way)) play(*sound, true);
+    if (!turn.due || (!e.waypoint_source() && e.kind != EntityKind::armor_stand)) return false;
+    const auto floor = footsteps::floor_at(e.position, e.on_ground, false, [&](BlockPos at) {
+        return engine.block(dimension, at).value_or(gameplay::blocks::air());
+    });
+    const bool solid = !floor.below.is_air() && !floor.below.is(gameplay::BlockType::water) && !gameplay::is_lava(floor.below);
+    if (!solid && !turn.wet) return false;
+    // Unlike a player, a creature wades with its usual steps.
+    if (!solid) {
+        if (const auto sound = footsteps::swim(e.kind, turn.way)) play(*sound, true);
+        return true;
+    }
+    if (!footsteps::audible(e.kind)) return true;
+    const bool young = e.kind == EntityKind::turtle && e.mob().equipped().profile.young();
+    for (const auto& sound : footsteps::tread(e.kind, young, floor, wire_.protocol())) play(sound, false);
+    return true;
 }
 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
@@ -844,6 +890,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         }
         if (avatar.on_ground) a.lifted = false;
     }
+    if (!fresh && avatar.stride.wet && !a.previous->stride.wet && avatar.game_mode != 3 && !life.dead)
+        splash(p, avatar, a.previous->vertical_motion, out);
     if (!fresh && avatar.stride.next != a.previous->stride.next && !life.dead) footstep(p, avatar, engine, out);
     if (tick.sprint_hit) client.sprinting = false;
     const bool shown_sprint = a.effects_before_attack ? (a.data.flags.value_or(0) & 8) != 0 : client.sprinting;
