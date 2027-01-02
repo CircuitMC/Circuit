@@ -87,7 +87,7 @@ struct Aquifer::Field {
         const int first_x, first_y, first_z;
         std::vector<std::optional<Site>> sites;
         std::map<std::pair<int, int>, int> heights;
-        std::vector<double> scratch;
+        SpatialDensity::Work scratch;
 
         Column(const Field& f, contracts::ChunkPos c)
             : field(f), first_x(c.x - 1), first_y(floor_div(f.shape.min_y + 1, rise) - 1),

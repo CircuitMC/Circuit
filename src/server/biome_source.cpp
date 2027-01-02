@@ -128,7 +128,7 @@ struct EndBiomes {
     std::uint8_t cell(contracts::BlockPos p) const {
         const auto c = contracts::chunk_of(p);
         if (std::int64_t{c.x} * c.x + std::int64_t{c.z} * c.z <= 64 * 64) return 0;
-        std::vector<double> work;
+        SpatialDensity::Work work;
         return outer(erosion.point(c.x * 16 + 8, p.y, c.z * 16 + 8, work));
     }
 
@@ -148,7 +148,7 @@ struct EndBiomes {
         const int margin = window ? 1 : 0;
         const int side = 4 + 2 * margin;
         Field::Cells result((height / 4) * side * side);
-        std::vector<double> work;
+        SpatialDensity::Work work;
         const bool fixed = erosion.constant_y();
         // The central disk includes its rim. All 16 cells in a layer
         // share the value at the centre of their own chunk. Border cells
@@ -418,7 +418,7 @@ struct Climate {
 
     std::optional<std::uint8_t> cell(contracts::BlockPos p) const {
         std::array<double, 6> point;
-        std::vector<double> work;
+        SpatialDensity::Work work;
         for (std::size_t i = 0; i < axes.size(); ++i) {
             const auto& axis = axes[i];
             if (axis.function && !axis.function->direct_quart()) return {};
@@ -434,7 +434,7 @@ struct Climate {
     // Whatever the depth, the winner is the best region of its depth interval.
     std::optional<Field::Slots> tower(int x, int z) const {
         std::array<double, 6> point{};
-        std::vector<double> work;
+        SpatialDensity::Work work;
         for (const auto a : level_axes) {
             const auto& axis = axes[a];
             if (axis.function && (!axis.function->direct_quart() || !axis.function->constant_y())) return {};
@@ -461,7 +461,8 @@ struct Climate {
             return result;
         }
         Line line;
-        fill(line, point, work);
+        std::vector<double> sums;
+        fill(line, point, sums);
         for (const auto& entry : line.best) {
             if (entry.tied) return {};
             result.set(regions[entry.region].slot);
@@ -545,7 +546,7 @@ struct Climate {
 // sea-independent Y=0 with the depth channel fixed at zero. A strict
 // improvement is required so ties retain the earlier candidate.
 contracts::ChunkPos spawn_chunk(const Climate& climate, const std::vector<Region>& targets) {
-    std::vector<double> work;
+    SpatialDensity::Work work;
     const auto score = [&](int x, int z) {
         std::array<double, 6> point{};
         for (std::size_t i = 0; i < point.size(); ++i) {

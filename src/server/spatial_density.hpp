@@ -18,7 +18,7 @@
 namespace circuit::server {
 
 // One immutable, fully resolved expression graph per preset. Sampling a
-// chunk allocates scratch storage local to that call. There is no mutable
+// chunk allocates scratch storage local to that call (density_lines.hpp). There is no mutable
 // random stream or dependency on the state of any neighbouring chunk.
 class SpatialDensity {
 public:
@@ -35,10 +35,13 @@ public:
     // Whether one point answers for every height above and below it.
     [[nodiscard]] bool constant_y() const noexcept;
 
-    // Direct point queries use the caller's reusable work area. They
-    // never sample a mutable neighbour or retain data across calls.
-    [[nodiscard]] double point(int x, int y, int z, std::vector<double>& work) const;
-    [[nodiscard]] std::optional<int> preliminary_height(int x, int z, std::vector<double>& work) const;
+    // The reusable scratch of direct queries, for one caller at a time. It
+    // remembers the last position of the last function that used it.
+    class Work;
+
+    // Direct point queries never sample a mutable neighbour.
+    [[nodiscard]] double point(int x, int y, int z, Work& work) const;
+    [[nodiscard]] std::optional<int> preliminary_height(int x, int z, Work& work) const;
 
     // Scan the initial density at each chunk corner, west to east
     // on the north side followed by west to east on the south side.
@@ -56,5 +59,21 @@ private:
     struct Plan;
     std::shared_ptr<const Plan> plan_;
     explicit SpatialDensity(std::shared_ptr<const Plan> plan) : plan_(std::move(plan)) {}
+};
+
+class SpatialDensity::Work {
+public:
+    Work();
+    ~Work();
+    Work(const Work&);
+    Work(Work&&) noexcept;
+    Work& operator=(const Work&);
+    Work& operator=(Work&&) noexcept;
+
+private:
+    friend class SpatialDensity;
+    struct Lines;
+    std::unique_ptr<Lines> lines_;
+    Lines& of(const std::shared_ptr<const Plan>& plan);
 };
 } // namespace circuit::server

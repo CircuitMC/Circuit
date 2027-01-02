@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -67,6 +68,8 @@ public:
         std::int64_t seed, std::string_view key, const auth::Json& definition,
         NoiseRandom mode = NoiseRandom::modern);
     [[nodiscard]] double sample(double x, double y, double z) const;
+    // The same values at several heights, which costs much less for each.
+    void line(double x, std::span<const double> y, double z, double* out) const;
 
 private:
     friend class BlendedNoise;
@@ -75,7 +78,8 @@ private:
         std::array<double, 3> offset;
         std::array<std::uint8_t, 256> permutation;
         template<class Generator> void initialize(Generator& random);
-        [[nodiscard]] double evaluate(double x, double y, double z, double step = 0.) const;
+        // Add weight * gradient(x, y * scale, z) for each height.
+        void accumulate(double x, std::span<const double> y, double scale, double z, double step, double weight, double* sum) const;
     };
     struct Octave {
         Lattice left, right;
@@ -94,7 +98,8 @@ public:
     };
 
     explicit BlendedNoise(std::int64_t seed, NoiseRandom mode = NoiseRandom::modern);
-    [[nodiscard]] double sample(int x, int y, int z, const Parameters& scales) const;
+    // One value for each height above a point.
+    void line(int x, std::span<const double> y, int z, const Parameters& scales, double* out) const;
 
 private:
     std::array<TerrainNoise::Lattice, 40> basis_;

@@ -43,7 +43,7 @@ double cell(const std::vector<double>& column, int x, int y, int z) {
 
 CIRCUIT_TEST("spatial density rounds the gradient product before the zero threshold") {
     const auto field = profile(R"({"type":"y_clamped_gradient","from_y":0,"to_y":3,"from_value":1,"to_value":-2})").value();
-    std::vector<double> work;
+    SpatialDensity::Work work;
     require(field.point(0, 1, 0, work) == 0. && cell(field.column({}), 0, 1, 0) == 0.,
             "separate rounding keeps the surface below Y=1");
 }
@@ -378,7 +378,7 @@ CIRCUIT_TEST("old blended noise validates scales and cannot be treated as consta
 CIRCUIT_TEST("spatial noise accepts high frequencies without aliasing distinct spline ordinates") {
     const auto field = profile(R"({"type":"noise","xz_scale":1000000,"y_scale":-2048.5,"noise":"lab:plates"})").value();
     const auto noise = server::TerrainNoise::compile(835017, "lab:plates", auth::Json::parse(resources.at("lab:plates")).value()).value();
-    std::vector<double> work;
+    SpatialDensity::Work work;
     for (const int x : {-29999983, -17, 0, 37, 29999983}) {
         for (const int y : {-64, 0, 319}) {
             const double expected = noise.sample(x * 1.e6, y * -2048.5, x * -1.e6);
@@ -428,7 +428,7 @@ CIRCUIT_TEST("all named noise settings in each supplied server pack have executa
             for (const auto& [channel, expr] : object(entry, "noise_router", 15).members()) {
                 auto graph = SpatialDensity::compile(expr, *functions, *noises, 41, shape, width, step, mode);
                 require(graph.has_value(), id + "/" + channel);
-                std::vector<double> work;
+                SpatialDensity::Work work;
                 const double initial = graph->point(-193, shape.min_y, 144, work);
                 const double other = graph->point(77, shape.min_y + shape.height - 1, -93, work);
                 require(std::isfinite(initial) && std::isfinite(other) && graph->point(-193, shape.min_y, 144, work) == initial,

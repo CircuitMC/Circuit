@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 
@@ -77,14 +78,33 @@ double blend(double a, double b, double t) {
     return a + t * (b - a);
 }
 
-double slope(int id, double x, double y, double z) {
-    // Each direction selects two axes and a sign for each projection.
-    const std::array<double, 3> point{x, y, z};
-    static constexpr std::array<int, 16> axis_a{0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1};
-    static constexpr std::array<int, 16> axis_b{1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 0, 2};
-    const double u = point[axis_a[id]], v = point[axis_b[id]];
-    return (id & 1 ? -u : u) + (id & 2 ? -v : v);
-}
+// A gradient has two of the three axes, each with a sign. Along a vertical
+// line only the Y term changes: the rest is one of eight sums for each of the
+// four edges of a lattice cell. A gradient without Y adds -0, which keeps the
+// sign of a zero.
+struct Direction {
+    std::uint8_t rest;
+    std::uint64_t vertical, sign;
+};
+constexpr std::array<Direction, 16> directions = [] {
+    constexpr std::uint64_t all = ~std::uint64_t{}, minus = std::uint64_t{1} << 63;
+    enum : std::uint8_t { x, minus_x, z, minus_z };
+    std::array<Direction, 16> result{};
+    for (unsigned i = 0; i < 4; ++i) {
+        result[i] = {static_cast<std::uint8_t>(i & 1 ? minus_x : x), all, i & 2 ? minus : 0};
+        result[4 + i] = {static_cast<std::uint8_t>(4 + i), 0, minus};
+        result[8 + i] = {static_cast<std::uint8_t>(i & 2 ? minus_z : z), all, i & 1 ? minus : 0};
+    }
+    result[12] = {x, all, 0};
+    result[13] = {z, all, minus};
+    result[14] = {minus_x, all, 0};
+    result[15] = {minus_z, all, minus};
+    return result;
+}();
+
+// The values of two edges, north and south, or of their bit patterns.
+using Pair [[gnu::vector_size(16)]] = double;
+using Bits [[gnu::vector_size(16)]] = std::int64_t;
 } // namespace
 
 std::uint64_t terrain_position_seed(std::int32_t x, std::int32_t y, std::int32_t z) noexcept {
@@ -279,49 +299,115 @@ void TerrainNoise::Lattice::initialize(Generator& random) {
         std::swap(permutation[i], permutation[i + random.next_int(256 - i)]);
 }
 
-double TerrainNoise::Lattice::evaluate(double x, double y, double z, double step) const {
+// Improved gradient noise at one X and Z. The hashes and the horizontal part of
+// the four edges are kept for each lattice layer that the line passes.
+void TerrainNoise::Lattice::accumulate(double x, std::span<const double> y, double scale, double z, double step,
+                                       double weight, double* sum) const {
     const auto wrap = [](double q) {
         constexpr double period = 0x1p25;
+        if (std::abs(q) < 0x1p23) return q; // the multiple is zero
         return q - std::floor(q / period + .5) * period;
     };
-    const double px = wrap(x) + offset[0], py = wrap(y) + offset[1], pz = wrap(z) + offset[2];
-    const int ix = static_cast<int>(std::floor(px));
-    const int iy = static_cast<int>(std::floor(py));
-    const int iz = static_cast<int>(std::floor(pz));
-    const double u = px - ix, v = py - iy, w = pz - iz;
-    const double tx = ease(u), ty = ease(v);
-    // Only the projection is quantized. The interpolation weights still
-    // follow the continuous Y coordinate, including below the zero plane.
-    double vy = v;
-    if (step > 0.) {
-        const double offset_y = y >= 0. ? std::min(v, y) : v;
-        vy -= std::floor(offset_y / step + 1e-7) * step;
+    const auto whole = [](double q) {
+        const int n = static_cast<int>(q);
+        return n - (q < n);
+    };
+    const double px = wrap(x) + offset[0], pz = wrap(z) + offset[2];
+    const int ix = whole(px), iz = whole(pz);
+    const double u = px - ix, w = pz - iz;
+    const double tx = ease(u), tz = ease(w);
+    const auto perm = [&](int n) -> int { return permutation[static_cast<std::uint8_t>(n)]; };
+    const std::array columns{perm(ix), perm(ix + 1)};
+
+    // By kind, and then west and east: the terms of X and Z.
+    std::array<std::array<Pair, 2>, 8> rest;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const double dx = u - static_cast<double>(i);
+        const Pair along{dx, dx}, across{w, w - 1};
+        rest[0][i] = along;
+        rest[1][i] = -along;
+        rest[2][i] = across;
+        rest[3][i] = -across;
+        rest[4][i] = along + across;
+        rest[5][i] = -along + across;
+        rest[6][i] = along - across;
+        rest[7][i] = -along - across;
     }
-    const auto perm = [&](int n) { return permutation[static_cast<std::uint8_t>(n)]; };
-    const auto at = [&](int dx, int dy, int dz) {
-        const int id = perm(perm(perm(ix + dx) + iy + dy) + iz + dz) & 15;
-        return slope(id, u - dx, vy - dy, w - dz);
+    struct Layer {
+        int y = std::numeric_limits<int>::min();
+        std::array<Pair, 2> fixed;
+        std::array<Bits, 2> vertical, sign;
     };
-    const auto slice = [&](int dz) {
-        return blend(blend(at(0, 0, dz), at(1, 0, dz), tx), blend(at(0, 1, dz), at(1, 1, dz), tx), ty);
+    std::array<Layer, 2> layers;
+    const auto layer = [&](int level) -> const Layer& {
+        auto& entry = layers[static_cast<unsigned>(level) & 1];
+        if (entry.y == level) return entry;
+        entry.y = level;
+        for (std::size_t i = 0; i < 2; ++i) {
+            const int hash = perm(columns[i] + level) + iz;
+            const auto& north = directions[perm(hash) & 15];
+            const auto& south = directions[perm(hash + 1) & 15];
+            entry.fixed[i] = Pair{rest[north.rest][i][0], rest[south.rest][i][1]};
+            entry.vertical[i] = Bits{static_cast<std::int64_t>(north.vertical), static_cast<std::int64_t>(south.vertical)};
+            entry.sign[i] = Bits{static_cast<std::int64_t>(north.sign), static_cast<std::int64_t>(south.sign)};
+        }
+        return entry;
     };
-    return blend(slice(0), slice(1), ease(w));
+    const auto across = [](const Layer& l, double height, double t) {
+        const Pair high{height, height};
+        const auto slope = [&](std::size_t i) {
+            return l.fixed[i] + reinterpret_cast<Pair>((reinterpret_cast<Bits>(high) & l.vertical[i]) ^ l.sign[i]);
+        };
+        const Pair west = slope(0);
+        return west + t * (slope(1) - west);
+    };
+    for (std::size_t i = 0; i < y.size(); ++i) {
+        const double level = y[i] * scale;
+        const double py = wrap(level) + offset[1];
+        const int iy = whole(py);
+        const double v = py - iy;
+        // Only the projection is quantized. The interpolation weights still
+        // follow the continuous Y coordinate, including below the zero plane.
+        double vy = v;
+        if (step > 0.) {
+            const double offset_y = level >= 0. ? std::min(v, level) : v;
+            vy -= std::floor(offset_y / step + 1e-7) * step;
+        }
+        const Pair lower = across(layer(iy), vy, tx);
+        const Pair edges = lower + ease(v) * (across(layer(iy + 1), vy - 1, tx) - lower);
+        sum[i] += weight * blend(edges[0], edges[1], tz);
+    }
 }
 
 double TerrainNoise::sample(double x, double y, double z) const {
-    if (!(std::abs(x) <= 0x1p45 && std::abs(y) <= 0x1p45 && std::abs(z) <= 0x1p45))
+    double result;
+    line(x, {&y, 1}, z, &result);
+    return result;
+}
+
+void TerrainNoise::line(double x, std::span<const double> y, double z, double* out) const {
+    const auto valid = [](double q) { return std::abs(q) <= 0x1p45; };
+    if (!valid(x) || !valid(z) || !std::ranges::all_of(y, valid))
         throw std::invalid_argument("noise coordinates out of range");
     // The spatial ratio and gain were fitted to threshold heights from
     // the custom ridge preset. Both banks have independent permutations.
     constexpr double ratio = 337. / 331.;
-    const double rx = x * ratio, ry = y * ratio, rz = z * ratio;
-    double a = 0., b = 0.;
-    for (const auto& octave : active_) {
-        const auto f = octave.frequency;
-        a += octave.weight * octave.left.evaluate(x * f, y * f, z * f);
-        b += octave.weight * octave.right.evaluate(rx * f, ry * f, rz * f);
+    constexpr std::size_t most = 64;
+    for (; !y.empty(); out += std::min(most, y.size()), y = y.subspan(std::min(most, y.size()))) {
+        const auto part = y.first(std::min(most, y.size()));
+        std::array<double, most> a, b, stretched;
+        for (std::size_t i = 0; i < part.size(); ++i) {
+            a[i] = b[i] = 0.;
+            stretched[i] = part[i] * ratio;
+        }
+        const double rx = x * ratio, rz = z * ratio;
+        for (const auto& octave : active_) {
+            const auto f = octave.frequency;
+            octave.left.accumulate(x * f, part, f, z * f, 0., octave.weight, a.data());
+            octave.right.accumulate(rx * f, {stretched.data(), part.size()}, f, rz * f, 0., octave.weight, b.data());
+        }
+        for (std::size_t i = 0; i < part.size(); ++i) out[i] = gain_ * (a[i] + b[i]);
     }
-    return gain_ * (a + b);
 }
 
 BlendedNoise::BlendedNoise(std::int64_t seed, NoiseRandom mode) {
@@ -335,30 +421,50 @@ BlendedNoise::BlendedNoise(std::int64_t seed, NoiseRandom mode) {
     for (auto& lattice : basis_) lattice.initialize(field);
 }
 
-double BlendedNoise::sample(int x, int y, int z, const Parameters& scales) const {
+void BlendedNoise::line(int x, std::span<const double> y, int z, const Parameters& scales, double* out) const {
     // The selector varies at a different rate from the two relief fields.
     // The spacing of vertical gradient steps follows each field's Y scale.
     const double horizontal = 684.412 * scales.horizontal;
     const double vertical = 684.412 * scales.vertical;
     const double step = vertical * scales.smear;
-    const double sx = x * horizontal, sy = y * vertical, sz = z * horizontal;
-    const auto sum = [&](int start, int count, double px, double py, double pz, double spacing) {
-        double value = 0., frequency = 1.;
+    const double sx = x * horizontal, sz = z * horizontal;
+    const auto sum = [&](std::size_t start, int count, double px, std::span<const double> py, double pz, double spacing, double* value) {
+        std::ranges::fill(value, value + py.size(), 0.);
+        double frequency = 1.;
         for (int i = 0; i < count; ++i) {
-            const auto& lattice = basis_[start + i];
-            value += lattice.evaluate(px * frequency, py * frequency, pz * frequency, spacing * frequency) / frequency;
+            basis_[start + static_cast<std::size_t>(i)].accumulate(px * frequency, py, frequency, pz * frequency,
+                                                                   spacing * frequency, 1. / frequency, value);
             frequency *= .5;
         }
-        return value;
     };
-    const double selector = sum(32, 8, sx / scales.horizontal_divisor, sy / scales.vertical_divisor,
-                                sz / scales.horizontal_divisor, step / scales.vertical_divisor);
-    const double t = (selector / 10. + 1.) * .5;
-    // Outside the transition, only one bank contributes.
-    const auto relief = [&](int start) { return sum(start, 16, sx, sy, sz, step) * 0x1p-16; };
-    if (t <= 0.) return relief(0);
-    if (t >= 1.) return relief(16);
-    return blend(relief(0), relief(16), t);
+    constexpr std::size_t most = 64;
+    for (; !y.empty(); out += std::min(most, y.size()), y = y.subspan(std::min(most, y.size()))) {
+        const auto count = std::min(most, y.size());
+        std::array<double, most> height, slow, selector;
+        for (std::size_t i = 0; i < count; ++i) {
+            height[i] = y[i] * vertical;
+            slow[i] = height[i] / scales.vertical_divisor;
+        }
+        sum(32, 8, sx / scales.horizontal_divisor, {slow.data(), count}, sz / scales.horizontal_divisor,
+            step / scales.vertical_divisor, selector.data());
+        for (std::size_t i = 0; i < count; ++i) selector[i] = (selector[i] / 10. + 1.) * .5;
+        // Outside the transition, only one bank contributes.
+        std::array<std::array<double, most>, 2> relief;
+        for (std::size_t bank = 0; bank < 2; ++bank) {
+            std::array<double, most> wanted, value;
+            std::size_t used{};
+            const auto reads = [&](std::size_t i) { return bank ? selector[i] > 0. : selector[i] < 1.; };
+            for (std::size_t i = 0; i < count; ++i) if (reads(i)) wanted[used++] = height[i];
+            if (!used) continue;
+            sum(bank * 16, 16, sx, {wanted.data(), used}, sz, step, value.data());
+            used = 0;
+            for (std::size_t i = 0; i < count; ++i) if (reads(i)) relief[bank][i] = value[used++] * 0x1p-16;
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto t = selector[i];
+            out[i] = t <= 0. ? relief[0][i] : t >= 1. ? relief[1][i] : blend(relief[0][i], relief[1][i], t);
+        }
+    }
 }
 
 } // namespace circuit::server
