@@ -10,9 +10,10 @@
 
 // Evaluates a density graph along vertical lines and by demand. A line holds
 // the samples of every step that somebody asked for, at one X and Z and a fixed
-// distance in Y, or for the boxes of blocks of the noise cells there. A step computes missing samples only, and it asks an operand
-// only for the samples it reads: one side of a choice, two ordinates of a
-// spline, one side of a minimum. What decides that is first taken from bounds,
+// distance in Y, or for the boxes of blocks of the noise cells there. A step
+// computes missing samples only, and it asks an operand only for the samples it
+// reads: one side of a choice, two ordinates of a spline, one side of a
+// minimum. What decides that is first taken from bounds,
 // which cost no noise: a field that grows with the depth under the ground soon
 // leaves the range in which a noise of known strength can matter.
 namespace circuit::server::density {
@@ -43,8 +44,9 @@ public:
     [[nodiscard]] T* take(int count) {
         const auto size = static_cast<std::size_t>(count);
         if (size > left_) {
-            blocks_.push_back(std::make_unique_for_overwrite<T[]>(block));
-            left_ = block;
+            // A row of the largest noise cells is longer than a usual block.
+            left_ = std::max(block, size);
+            blocks_.push_back(std::make_unique_for_overwrite<T[]>(left_));
         }
         left_ -= size;
         return blocks_.back().get() + left_;

@@ -468,6 +468,39 @@ CIRCUIT_TEST("the ground of a column has the sign of every density and the densi
     }
 }
 
+CIRCUIT_TEST("a column interpolates between the corners of its noise cells for every width of a cell") {
+    // Outside a column the interpolated function itself is known at any point.
+    for (const int width : {4, 8, 16}) for (const int rise : {4, 8}) {
+        const auto field = profile(unary("interpolated", binary("add", R"("lab:y")", under)), {{"lab:y", height}}, 835017, width, rise).value();
+        SpatialDensity::Work work;
+        for (const contracts::ChunkPos pos : {contracts::ChunkPos{0, 0}, {-1, 2}, {5, -7}}) {
+            const auto between = [](double a, double b, double t) { return a + t * (b - a); };
+            const auto below = [](int v, int size) { return v - ((v % size) + size) % size; };
+            const auto whole = field.column(pos), ground = field.ground(pos, {});
+            server::BlockLevels wanted{};
+            wanted.fill(server::LevelMask::range(100, 140));
+            const auto part = field.sparse(pos, wanted, 0., -1.);
+            const auto quarts = field.quart_column(pos);
+            for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
+                const auto at = static_cast<std::size_t>(i);
+                require((ground[at] > 0.) == (whole[at] > 0.), "the ground has the same sign");
+                const int level = i / 256, x = pos.x * 16 + i % 16, z = pos.z * 16 + i / 16 % 16;
+                if (level >= 100 && level < 140) require(part[at] == whole[at], "a wanted level");
+                if (level % 4 == 0 && x % 4 == 0 && z % 4 == 0)
+                    require(quarts[static_cast<std::size_t>((level / 4 * 4 + i / 64 % 4) * 4 + i % 16 / 4)] == whole[at], "a quart");
+                if (i % 97) continue;
+                const int y = level - 64, left = below(x, width), low = below(y, rise), back = below(z, width);
+                const auto edge = [&](int px, int pz) {
+                    return between(field.point(px, low, pz, work), field.point(px, low + rise, pz, work), (y - low) / static_cast<double>(rise));
+                };
+                const auto side = [&](int pz) { return between(edge(left, pz), edge(left + width, pz), (x - left) / static_cast<double>(width)); };
+                require(whole[at] == between(side(back), side(back + width), (z - back) / static_cast<double>(width)),
+                        "interpolated between the corners of its cell");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("a sparse column holds the density at each wanted level outside the idle range") {
     const auto cave = unary("interpolated", binary("add", R"("lab:y")", under));
     for (const auto& root : {cave, binary("max", unary("abs", cave), binary("mul", "0.5", edge)), under}) {
