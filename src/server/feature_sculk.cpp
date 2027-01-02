@@ -65,7 +65,7 @@ struct SculkPatch {
             const auto faces = static_cast<std::uint8_t>(vein ? it->second & 63U : 0U);
             const bool solid = m.solid && std::ranges::all_of(contracts::all_directions,
                 [&](Direction d) { return gameplay::registry::face_covered(m.raw, d); });
-            return {Faces::open(m), m.water, patch.substrate.contains(m.name), solid, id == patch.sculk, vein,
+            return {Faces::open(m), m.water, patch.substrate.contains(m), solid, id == patch.sculk, vein,
                     m.name == "sculk_sensor" || m.name == "sculk_shrieker", faces};
         }
         bool attach(Site p, Direction d) {
@@ -81,7 +81,7 @@ struct SculkPatch {
             return view.put(p, mask ? patch.veins.state[fluid | mask] : fluid ? patch.water : patch.air);
         }
         bool convert(Site p) {
-            return patch.substrate.contains(view.at(p).name) && view.put(p, patch.sculk);
+            return patch.substrate.contains(view.at(p)) && view.put(p, patch.sculk);
         }
         bool grow(Site p, bool shrieker) {
             const auto& before = view.at(p);

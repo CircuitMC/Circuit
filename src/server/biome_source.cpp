@@ -5,6 +5,7 @@
 #include "registries.hpp"
 #include "spatial_density.hpp"
 #include "tile_cache.hpp"
+#include <circuit/gameplay/generation_meter.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -127,7 +128,7 @@ struct EndBiomes {
     std::uint8_t cell(contracts::BlockPos p) const {
         const auto c = contracts::chunk_of(p);
         if (std::int64_t{c.x} * c.x + std::int64_t{c.z} * c.z <= 64 * 64) return 0;
-        std::vector<double> work;
+        SpatialDensity::Work work;
         return outer(erosion.point(c.x * 16 + 8, p.y, c.z * 16 + 8, work));
     }
 
@@ -147,7 +148,7 @@ struct EndBiomes {
         const int margin = window ? 1 : 0;
         const int side = 4 + 2 * margin;
         Field::Cells result((height / 4) * side * side);
-        std::vector<double> work;
+        SpatialDensity::Work work;
         const bool fixed = erosion.constant_y();
         // The central disk includes its rim. All 16 cells in a layer
         // share the value at the centre of their own chunk. Border cells
@@ -235,21 +236,16 @@ struct Climate {
     }
 
     // The overworld tables hold thousands of regions but only a few depth
-    // intervals, and depth is the only channel that follows Y. One pass over
-    // the other five channels then answers a whole vertical line of cells.
-    struct Depths {
-        struct Group {
-            double low, high;
-            std::size_t first, last;
-        };
-        std::vector<Group> groups;
-        std::vector<std::size_t> source; // region of each packed row
-        std::array<std::vector<double>, 5> low, high;
-        std::vector<double> cost;
+    // intervals, and depth is the only channel that follows Y. One search of
+    // the other five channels for each interval then answers a whole vertical
+    // line of cells. An interval has its own tree, from `root` on.
+    struct Interval {
+        double low, high;
+        std::size_t root;
     };
+    std::vector<Interval> intervals;
     static constexpr std::size_t depth_axis = 4;
     static constexpr std::array<std::size_t, 5> level_axes{0, 1, 2, 3, 5};
-    Depths depths;
 
     void index_depths() {
         std::vector<std::pair<double, double>> spans;
@@ -259,18 +255,11 @@ struct Climate {
             if (spans.size() > 16) return;
         }
         for (const auto& [low, high] : spans) {
-            const auto first = depths.source.size();
-            for (std::size_t i = 0; i < regions.size(); ++i) {
-                const auto& r = regions[i];
-                if (r.low[depth_axis] != low || r.high[depth_axis] != high) continue;
-                depths.source.push_back(i);
-                depths.cost.push_back(r.cost);
-                for (std::size_t a = 0; a < level_axes.size(); ++a) {
-                    depths.low[a].push_back(r.low[level_axes[a]]);
-                    depths.high[a].push_back(r.high[level_axes[a]]);
-                }
-            }
-            depths.groups.push_back({low, high, first, depths.source.size()});
+            const auto first = order.size();
+            for (std::size_t i = 0; i < regions.size(); ++i)
+                if (regions[i].low[depth_axis] == low && regions[i].high[depth_axis] == high) order.push_back(i);
+            intervals.push_back({low, high, branches.size()});
+            build(first, order.size());
         }
     }
 
@@ -278,42 +267,58 @@ struct Climate {
     // Costs are sums of squared integers, hence exact in any order.
     struct Line {
         struct Best {
-            double cost;
-            std::size_t region;
-            bool tied;
+            double cost = std::numeric_limits<double>::infinity();
+            std::size_t region{};
+            bool tied{};
         };
         std::vector<Best> best;
         std::array<double, 6> level{};
     };
-    void fill(Line& line, const std::array<double, 6>& point, std::vector<double>& work) const {
-        line.level = point;
-        work = depths.cost;
-        for (std::size_t a = 0; a < level_axes.size(); ++a) {
-            const double at = point[level_axes[a]];
-            const double* low = depths.low[a].data();
-            const double* high = depths.high[a].data();
-            double* sum = work.data();
-            for (std::size_t i = 0; i < work.size(); ++i) {
-                const double under = low[i] - at, over = at - high[i];
-                const double delta = std::max(0., std::max(under, over));
-                sum[i] += delta * delta;
+    // The nearest region of one interval, the first one in the order of the
+    // table if several are. A region known from a cell nearby narrows the search.
+    Line::Best nearest(const Interval& interval, std::array<double, 6> point, std::optional<std::size_t> hint) const {
+        point[depth_axis] = interval.low; // No region of the interval is away from it.
+        Line::Best best;
+        double limit = hint ? cost(regions[*hint], point, best.cost) : best.cost;
+        const auto search = [&](auto&& self, std::size_t at) -> void {
+            const auto& node = branches[at];
+            if (!node.right) {
+                for (auto i = node.first; i < node.last; ++i) {
+                    const auto region = order[i];
+                    const auto d = cost(regions[region], point, limit);
+                    if (d > limit) continue;
+                    if (d < best.cost) best = {d, region, false};
+                    else best = {d, std::min(best.region, region), true};
+                    limit = d;
+                }
+                return;
             }
-        }
-        line.best.clear();
-        for (const auto& group : depths.groups) {
-            const auto begin = work.begin() + static_cast<std::ptrdiff_t>(group.first);
-            const auto end = work.begin() + static_cast<std::ptrdiff_t>(group.last);
-            const auto at = std::min_element(begin, end);
-            line.best.push_back({*at, depths.source[static_cast<std::size_t>(at - work.begin())],
-                                 std::find(at + 1, end, *at) != end});
-        }
+            auto near = at + 1, far = node.right;
+            auto a = cost(branches[near].bounds, point, limit), b = cost(branches[far].bounds, point, limit);
+            if (b < a) {
+                std::swap(near, far);
+                std::swap(a, b);
+            }
+            if (a <= limit) self(self, near);
+            if (b <= limit) self(self, far);
+        };
+        search(search, interval.root);
+        return best;
+    }
+    // The line may hold another cell, whose winners are then the hints.
+    void fill(Line& line, const std::array<double, 6>& point) const {
+        line.level = point;
+        const bool hints = !line.best.empty();
+        line.best.resize(intervals.size());
+        for (std::size_t i = 0; i < intervals.size(); ++i)
+            line.best[i] = nearest(intervals[i], point, hints ? std::optional(line.best[i].region) : std::nullopt);
     }
     const Region* nearest(const Line& line, double depth, const Region* previous, bool& tied) const {
         double best = std::numeric_limits<double>::infinity();
         std::size_t winner{};
         tied = false;
-        for (std::size_t g = 0; g < depths.groups.size(); ++g) {
-            const auto& group = depths.groups[g];
+        for (std::size_t g = 0; g < intervals.size(); ++g) {
+            const auto& group = intervals[g];
             const double delta = depth - std::clamp(depth, group.low, group.high);
             const auto& entry = line.best[g];
             const double total = entry.cost + delta * delta;
@@ -335,41 +340,44 @@ struct Climate {
         return &regions[winner];
     }
 
+    // Split regions[order[first, last)] until few are left, by the widest axis.
+    void build(std::size_t first, std::size_t last) {
+        auto box = regions[order[first]];
+        auto low = box.low, high = box.high;
+        for (std::size_t a = 0; a < low.size(); ++a) low[a] = high[a] = box.low[a] + box.high[a];
+        for (auto i = first + 1; i < last; ++i) {
+            const auto& r = regions[order[i]];
+            box.cost = std::min(box.cost, r.cost);
+            for (std::size_t a = 0; a < low.size(); ++a) {
+                box.low[a] = std::min(box.low[a], r.low[a]);
+                box.high[a] = std::max(box.high[a], r.high[a]);
+                const double mid = r.low[a] + r.high[a];
+                low[a] = std::min(low[a], mid);
+                high[a] = std::max(high[a], mid);
+            }
+        }
+        const auto node = branches.size();
+        branches.push_back({box, first, last});
+        if (last - first <= 8) return;
+        std::size_t axis{};
+        for (std::size_t a = 1; a < low.size(); ++a)
+            if (high[a] - low[a] > high[axis] - low[axis]) axis = a;
+        const auto centre = [&](std::size_t i) { return regions[i].low[axis] + regions[i].high[axis]; };
+        const auto split = first + (last - first) / 2;
+        std::nth_element(order.begin() + first, order.begin() + split, order.begin() + last,
+            [&](auto a, auto b) { return centre(a) != centre(b) ? centre(a) < centre(b) : a < b; });
+        build(first, split);
+        branches[node].right = branches.size();
+        build(split, last);
+    }
+
+    // The tree of all regions comes first, then one for each depth interval.
     void index() {
         if (regions.size() <= 16) return;
-        index_depths();
         order.resize(regions.size());
         std::iota(order.begin(), order.end(), std::size_t{});
-        const auto build = [&](auto&& self, std::size_t first, std::size_t last) -> void {
-            auto box = regions[order[first]];
-            auto low = box.low, high = box.high;
-            for (std::size_t a = 0; a < low.size(); ++a) low[a] = high[a] = box.low[a] + box.high[a];
-            for (auto i = first + 1; i < last; ++i) {
-                const auto& r = regions[order[i]];
-                box.cost = std::min(box.cost, r.cost);
-                for (std::size_t a = 0; a < low.size(); ++a) {
-                    box.low[a] = std::min(box.low[a], r.low[a]);
-                    box.high[a] = std::max(box.high[a], r.high[a]);
-                    const double mid = r.low[a] + r.high[a];
-                    low[a] = std::min(low[a], mid);
-                    high[a] = std::max(high[a], mid);
-                }
-            }
-            const auto node = branches.size();
-            branches.push_back({box, first, last});
-            if (last - first <= 8) return;
-            std::size_t axis{};
-            for (std::size_t a = 1; a < low.size(); ++a)
-                if (high[a] - low[a] > high[axis] - low[axis]) axis = a;
-            const auto centre = [&](std::size_t i) { return regions[i].low[axis] + regions[i].high[axis]; };
-            const auto split = first + (last - first) / 2;
-            std::nth_element(order.begin() + first, order.begin() + split, order.begin() + last,
-                [&](auto a, auto b) { return centre(a) != centre(b) ? centre(a) < centre(b) : a < b; });
-            self(self, first, split);
-            branches[node].right = branches.size();
-            self(self, split, last);
-        };
-        build(build, 0, regions.size());
+        build(0, regions.size());
+        index_depths();
     }
 
     const Region* nearest(const std::array<double, 6>& point, const Region* previous, bool& tied) const {
@@ -417,7 +425,7 @@ struct Climate {
 
     std::optional<std::uint8_t> cell(contracts::BlockPos p) const {
         std::array<double, 6> point;
-        std::vector<double> work;
+        SpatialDensity::Work work;
         for (std::size_t i = 0; i < axes.size(); ++i) {
             const auto& axis = axes[i];
             if (axis.function && !axis.function->direct_quart()) return {};
@@ -433,14 +441,14 @@ struct Climate {
     // Whatever the depth, the winner is the best region of its depth interval.
     std::optional<Field::Slots> tower(int x, int z) const {
         std::array<double, 6> point{};
-        std::vector<double> work;
+        SpatialDensity::Work work;
         for (const auto a : level_axes) {
             const auto& axis = axes[a];
             if (axis.function && (!axis.function->direct_quart() || !axis.function->constant_y())) return {};
             point[a] = axis.function ? coordinate(static_cast<float>(axis.function->point(x, 0, z, work))) : axis.value;
         }
         Field::Slots result;
-        if (depths.groups.empty()) {
+        if (intervals.empty()) {
             // A short list without an index. Keep every region that is the
             // best of its depth interval, with all that tie.
             if (regions.size() > 64) return {};
@@ -460,7 +468,7 @@ struct Climate {
             return result;
         }
         Line line;
-        fill(line, point, work);
+        fill(line, point);
         for (const auto& entry : line.best) {
             if (entry.tied) return {};
             result.set(regions[entry.region].slot);
@@ -469,6 +477,7 @@ struct Climate {
     }
 
     Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
+        const gameplay::GenerationMeter::Scope scope(window ? "biome window" : "biome column", this, pos);
         std::array<std::vector<double>, 6> fields;
         for (std::size_t a = 0; a < axes.size(); ++a)
             if (const auto& axis = axes[a].function)
@@ -481,7 +490,7 @@ struct Climate {
             return point;
         };
         const auto level = [&] {
-            if (depths.groups.empty()) return false;
+            if (intervals.empty()) return false;
             for (const auto a : level_axes) {
                 const auto& f = fields[a];
                 for (std::size_t i = side * side; i < f.size(); ++i)
@@ -490,12 +499,16 @@ struct Climate {
             return true;
         }();
         std::vector<Line> lines(level ? side * side : 0);
-        std::vector<double> work;
+        const Line* last{};
         const auto sample = [&](int i, const Region* previous, bool& tied) {
             if (!level) return nearest(parameters(i), previous, tied);
             auto& line = lines[i % (side * side)];
             const auto point = parameters(i);
-            if (line.best.empty()) fill(line, point, work);
+            if (line.best.empty()) {
+                if (last) line.best = last->best;
+                fill(line, point);
+                last = &line;
+            }
             return nearest(line, point[depth_axis], previous, tied);
         };
         Field::Cells result(height / 4 * side * side);
@@ -543,7 +556,7 @@ struct Climate {
 // sea-independent Y=0 with the depth channel fixed at zero. A strict
 // improvement is required so ties retain the earlier candidate.
 contracts::ChunkPos spawn_chunk(const Climate& climate, const std::vector<Region>& targets) {
-    std::vector<double> work;
+    SpatialDensity::Work work;
     const auto score = [&](int x, int z) {
         std::array<double, 6> point{};
         for (std::size_t i = 0; i < point.size(); ++i) {

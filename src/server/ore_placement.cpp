@@ -98,18 +98,28 @@ void cluster(RandomSequence& sequence, int x, int y, int z, int size, Visit visi
         if (s.radius == 0.) continue;
         const auto lo = [r = s.radius](double v) { return static_cast<int>(std::floor(v - r)); };
         const auto hi = [r = s.radius](double v) { return static_cast<int>(std::floor(v + r)); };
-        const auto square = [r = s.radius](int v, double centre) {
-            const double d = (v + .5 - centre) / r;
-            return d * d;
+        // The squared distances along each axis, for the block centres there.
+        struct Axis {
+            int low, high;
+            std::array<double, 12> squares;
         };
-        for (int a = lo(s.x); a <= hi(s.x); ++a) {
-            const double xx = square(a, s.x);
+        const auto axis = [&](double centre) {
+            Axis result{lo(centre), hi(centre), {}};
+            for (int v = result.low; v <= result.high; ++v) {
+                const double d = (v + .5 - centre) / s.radius;
+                result.squares[static_cast<std::size_t>(v - result.low)] = d * d;
+            }
+            return result;
+        };
+        const auto ax = axis(s.x), ay = axis(s.y), az = axis(s.z);
+        for (int a = ax.low; a <= ax.high; ++a) {
+            const double xx = ax.squares[static_cast<std::size_t>(a - ax.low)];
             if (xx >= 1.) continue;
-            for (int b = lo(s.y); b <= hi(s.y); ++b) {
-                const double xy = xx + square(b, s.y);
+            for (int b = ay.low; b <= ay.high; ++b) {
+                const double xy = xx + ay.squares[static_cast<std::size_t>(b - ay.low)];
                 if (xy >= 1.) continue;
-                for (int c = lo(s.z); c <= hi(s.z); ++c) {
-                    if (xy + square(c, s.z) >= 1.) continue;
+                for (int c = az.low; c <= az.high; ++c) {
+                    if (xy + az.squares[static_cast<std::size_t>(c - az.low)] >= 1.) continue;
                     const auto index = static_cast<std::size_t>(((c - z + 14) * 16 + b - y + 8) * 28 + a - x + 14);
                     if (seen.test(index)) continue;
                     seen.set(index);
