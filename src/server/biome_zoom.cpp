@@ -32,6 +32,12 @@ int check_window(contracts::ChunkPos pos, contracts::WorldShape shape, std::span
 std::uint8_t zoom(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t seed,
                   std::span<const std::uint8_t> window, int layers, int x, int y, int z) {
     const int gx = x / 4, gy = (y + 2) / 4 - 1, gz = z / 4;
+    // Inside a biome all eight sites have its name.
+    const auto* low = window.data() + std::clamp(gy, 0, layers - 1) * plane + gz * row + gx;
+    const auto* high = window.data() + std::clamp(gy + 1, 0, layers - 1) * plane + gz * row + gx;
+    if (std::ranges::all_of(std::array{low, high}, [&](const auto* p) {
+            return p[0] == *low && p[1] == *low && p[row] == *low && p[row + 1] == *low;
+        })) return *low;
     const auto sample = [&](int dx, int dy, int dz) {
         const auto row_at = std::clamp(gy + dy, 0, layers - 1) * plane + (gz + dz) * row;
         return site(seed, pos.x * 4 + gx + dx - 1, shape.min_y / 4 + gy + dy,
@@ -47,6 +53,14 @@ std::uint8_t block_biome(contracts::ChunkPos pos, contracts::WorldShape shape, s
     if (x < 0 || x >= 16 || z < 0 || z >= 16 || !shape.contains_y(y))
         throw std::invalid_argument("position outside biome window");
     return zoom(pos, shape, seed, window, layers, x + 2, y - shape.min_y, z + 2);
+}
+
+ZoomedBiomes::ZoomedBiomes(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t hashed_seed,
+                           std::vector<std::uint8_t> window)
+    : pos_(pos), shape_(shape), seed_(hashed_seed), window_(std::move(window)), layers_(check_window(pos, shape, window_)) {}
+
+std::uint8_t ZoomedBiomes::at(int x, int y, int z) const {
+    return zoom(pos_, shape_, seed_, window_, layers_, x + 2, y - shape_.min_y, z + 2);
 }
 
 std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::WorldShape shape,

@@ -23,6 +23,20 @@ using runtime::hashed_world_seed;
 [[nodiscard]] std::uint8_t block_biome(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t hashed_seed,
                                        std::span<const std::uint8_t> window, int x, int y, int z);
 
+// The same for a caller that owns the window and asks for many positions.
+class ZoomedBiomes {
+public:
+    ZoomedBiomes(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t hashed_seed, std::vector<std::uint8_t> window);
+    [[nodiscard]] std::uint8_t at(int x, int y, int z) const;
+
+private:
+    contracts::ChunkPos pos_;
+    contracts::WorldShape shape_;
+    std::int64_t seed_;
+    std::vector<std::uint8_t> window_;
+    int layers_;
+};
+
 // Sample only one altitude per horizontal cell. Heights are offsets
 // from min_y, in Z,X order. The input window is the same as above.
 [[nodiscard]] std::array<std::uint8_t, 256> height_biomes(
