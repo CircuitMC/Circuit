@@ -140,7 +140,7 @@ CIRCUIT_TEST("only the current rules keep a grid that cannot hold the placed rec
     changes.done();
 }
 
-constexpr BlockPos bench{1, 64, 1}, smithy{2, 64, 1}, chest{3, 64, 1};
+constexpr BlockPos bench{7, 64, 1}, smithy{8, 64, 1}, chest{9, 64, 1};
 ContainerClick click(std::optional<BlockPos> window, std::int16_t slot, std::uint8_t button = 0, std::uint8_t mode = 0) {
     return {user, window, slot, button, mode, false, {8.5, 65, 8.5}, {}};
 }
