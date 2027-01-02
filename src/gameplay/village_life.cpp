@@ -469,7 +469,7 @@ std::optional<Vec3> hero_in_sight(RuleContext& ctx, const Entity& e) {
         if (!inv || !inv->avatar || inv->avatar->living.dead) continue;
         const auto eye = entity_eye_height(e).value_or(1.62f);
         const auto pose = ctx.player_pose(p.player);
-        const double height = pose == 3 ? .4 : pose == 5 ? 1.27 : 1.62;
+        const double height = player::tall(pose == 3 ? .4 : pose == 5 ? 1.27 : 1.62, pose);
         if (first_block(ctx, {e.position.x, e.position.y + eye, e.position.z},
                         {p.position.x, p.position.y + height, p.position.z}, RayPurpose::item)) continue;
         range = d;

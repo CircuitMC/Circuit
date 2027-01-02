@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "growth.hpp"
 #include "internal.hpp"
 #include <array>
 #include <string>
@@ -75,14 +76,18 @@ std::array<bool, 4> joined_sides(BlockState wall) {
     return out;
 }
 
+// What stands beside a wall or a fence. A base that draws in still bears them
+// under the live rules; the strict rules know only what has arrived.
+BlockState leaned_on(RuleContext& ctx, BlockPos p) { return growth::live(ctx) ? bearing(ctx, p) : as_settled(ctx, p); }
+
 std::array<bool, 4> joined_from(RuleContext& ctx, BlockPos pos, BlockState s) {
     std::array<bool, 4> out{};
-    for (std::size_t i = 0; i < 4; ++i) out[i] = connector_joins(s, as_settled(ctx, pos.relative(sides[i])), sides[i]);
+    for (std::size_t i = 0; i < 4; ++i) out[i] = connector_joins(s, leaned_on(ctx, pos.relative(sides[i])), sides[i]);
     return out;
 }
 
 BlockState wall_from(RuleContext& ctx, BlockPos pos, BlockState s, std::array<bool, 4> joined) {
-    return wall_under(s, joined, as_settled(ctx, pos.relative(Direction::up)), ctx.bundle().schema.content_release);
+    return wall_under(s, joined, leaned_on(ctx, pos.relative(Direction::up)), ctx.bundle().schema.content_release);
 }
 
 BlockState fence_with(BlockState s, std::array<bool, 4> joined) {
@@ -105,11 +110,11 @@ void connector_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direct
         if (d == Direction::down) return;
         auto joined = joined_sides(s);
         for (std::size_t i = 0; i < 4; ++i)
-            if (sides[i] == d) joined[i] = connector_joins(s, as_settled(ctx, pos.relative(d)), d);
+            if (sides[i] == d) joined[i] = connector_joins(s, leaned_on(ctx, pos.relative(d)), d);
         next = wall_from(ctx, pos, s, joined);
     } else {
         if (!contracts::is_horizontal(d)) return;
-        const bool join = connector_joins(s, as_settled(ctx, pos.relative(d)), d);
+        const bool join = connector_joins(s, leaned_on(ctx, pos.relative(d)), d);
         for (std::size_t i = 0; i < 4; ++i)
             if (sides[i] == d) next = with_values(s, {{std::string(side_names[i]), join ? "true" : "false"}});
     }

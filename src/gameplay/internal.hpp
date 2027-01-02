@@ -39,6 +39,8 @@ void set_block_quiet(RuleContext& ctx, BlockPos pos, BlockState state);
 // `told`: the players near it see and hear it break. Not so where a caller
 // tells them itself, or where no recording shows that they are told.
 void destroy_block(RuleContext& ctx, BlockPos pos, bool told = true);
+// Breaks a diode or dust that a shape update finds unsupported.
+void break_loose(RuleContext& ctx, BlockPos pos);
 // Output update of a diode-like component: its front block, then the front
 // block's neighbors except the component itself.
 void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optional<BlockState> cause = std::nullopt);
@@ -284,6 +286,10 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
 // keep after drawing from it.
 LevelRandom own_random(const Entity& e);
 void keep_random(Entity& e, const LevelRandom& r);
+// A stream for what a new entity decides by its own random. It starts from
+// the level's state and leaves that where it was, as both official servers'
+// draw counts show for dispensed shots and rockets.
+LevelRandom beside_level(RuleContext& ctx);
 Vec3 projectile_velocity(LevelRandom&, float horizontal, float vertical, float speed, float lift = 0.f);
 void projectile_sound(RuleContext&, contracts::TraceKind, EntityId, Vec3, float);
 void arrow_impact_sound(RuleContext& ctx, const Entity& arrow, contracts::Vec3 at);
@@ -307,6 +313,10 @@ void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, co
 // The block at `p`, or the block a moving piston there carries once its move
 // is complete (its shape by then).
 BlockState as_settled(RuleContext& ctx, BlockPos p);
+// What a block standing on or hanging from `p` finds there: a moved block at
+// the end of its way is there already, and a base that draws its head in
+// bears what an extended one does (both official servers; piston_tops).
+BlockState bearing(RuleContext& ctx, BlockPos p);
 // Whether a piston head still has its base (or the moving piston taking its place).
 bool head_has_base(RuleContext& ctx, BlockPos pos, BlockState head);
 // Block-entity tick of a moving piston: completes the move after two ticks.
@@ -328,6 +338,10 @@ bool washed_away(BlockType t) noexcept;
 // ---- rails (rail.cpp) ----
 // A rail appeared (placed, set or moved in): its shape and its neighbors'.
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item);
+// A powered, activator or detector rail that turned where nothing bears it
+// breaks: its neighbors have heard of the turn, a sign on it has not yet
+// (rail_ends, random_cells_a).
+void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s);
 // A neighbor update from a block `cause`.
 void check_rail(RuleContext& ctx, BlockPos pos, BlockState cause);
 void rail_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
@@ -402,6 +416,8 @@ std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& 
 BlockPos ground_cell(RuleContext& ctx, const physics::Aabb& box, Vec3 position, Vec3 moved, bool landed, double depth);
 void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d);
 void tick_farmland(RuleContext& ctx, BlockPos pos);
+// Lifts who stands on it, but not the player whose move tramples it.
+void to_dirt(RuleContext& ctx, BlockPos pos, contracts::PlayerKey treading = {});
 void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- snow and ice (snow.cpp) ----
@@ -856,6 +872,8 @@ std::optional<BlockState> with_water(BlockState s, bool wet);
 // Plan an automatic use without changing the cell or taking an item.
 bool accepts_bucket(BlockState state, bool lava);
 bool breaks_for_water(BlockState state);
+// Whether poured water goes into the block as its property.
+bool floods(BlockState state);
 std::optional<std::uint16_t> filled_bucket(BlockState state);
 bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava);
 std::optional<std::uint16_t> take_fluid(RuleContext& ctx, BlockPos pos);
@@ -913,6 +931,10 @@ bool is_weathering(BlockState s);
 void weathering_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // Redstone ore of either kind that is not lit.
 bool is_dark_ore(BlockState s);
+// Redstone ore lights up under a hand or under what moves on it. Its dust
+// draws three numbers at each face that no solid cube covers, lit or not.
+bool occludes_whole(std::uint32_t state);
+void light_ore(RuleContext& ctx, BlockPos pos, BlockState s);
 // Pointed dripstone (dripstone.cpp).
 bool is_pointed_dripstone(BlockState s);
 bool dripstone_supported(RuleContext& ctx, BlockPos pos, BlockState s);

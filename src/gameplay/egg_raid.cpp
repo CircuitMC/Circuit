@@ -52,7 +52,8 @@ std::optional<BlockPos> find(RuleContext& ctx, Vec3 feet) {
     for (int cx = (base.x - across) >> 4; cx <= (base.x + across) >> 4; ++cx)
         for (int cz = (base.z - across) >> 4; cz <= (base.z + across) >> 4; ++cz)
             for (int sy = low >> 4; low <= high && sy <= high >> 4; ++sy) {
-                if (!ctx.section_ticks_randomly({cx, cz}, sy - (world.min_y >> 4))) continue;
+                const int section = sy - (world.min_y >> 4);
+                if (!ctx.section_ticks_randomly({cx, cz}, section) || !ctx.section_may_hold({cx, cz}, section, eggs.first, eggs.last)) continue;
                 for (int y = std::max(low, sy * 16); y <= std::min(high, sy * 16 + 15); ++y)
                     for (int z = std::max(base.z - across, cz * 16); z <= std::min(base.z + across, cz * 16 + 15); ++z)
                         for (int x = std::max(base.x - across, cx * 16); x <= std::min(base.x + across, cx * 16 + 15); ++x) {

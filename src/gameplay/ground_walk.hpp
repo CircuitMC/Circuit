@@ -44,7 +44,7 @@ void roam_ground(RuleContext&, Entity&, GroundWalker, float& yaw, float& head_ya
 // Whether a box meets the shape of a block or a boat.
 [[nodiscard]] bool in_blocks(RuleContext&, const physics::Aabb&);
 // What it climbs without a jump, in blocks.
-[[nodiscard]] float climbing_step(EntityKind) noexcept;
+[[nodiscard]] float climbing_step(const Entity&) noexcept;
 // Whether it is a living walker that climbs small steps.
 [[nodiscard]] bool ground_climber(const Entity&) noexcept;
 // Whether it swims up in water instead of walking on the bottom.

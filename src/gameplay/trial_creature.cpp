@@ -161,7 +161,7 @@ bool nearby_player(RuleContext& ctx, BlockPos pos, const Presence& p, int radius
     const auto* a = viewer(ctx, p);
     if (!a || a->game_mode == 1) return false;
     const auto pose = ctx.player_pose(p.player);
-    const auto y = pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f;
+    const auto y = player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose);
     return clear_path(ctx, {p.position.x, p.position.y + y, p.position.z}, pos);
 }
 

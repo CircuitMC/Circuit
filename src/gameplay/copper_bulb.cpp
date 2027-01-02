@@ -71,9 +71,9 @@ void update(RuleContext& ctx, contracts::BlockPos pos, BlockState s) {
         next.lit = !next.lit;
         ctx.record(contracts::TraceKind::copper_bulb_sound, pos, next.lit);
     }
-    // Losing power also pulses an observer. Only a toggle changes the
-    // analog output. The lamp does not energize adjacent dust.
-    detail::set_block_quiet(ctx, pos, bulbs().values[bulbs().index(s) / 4][next.key()]);
-    if (powered) detail::container_changed(ctx, pos);
+    // Every change updates the neighbors, so dust beside the bulb reads its
+    // power then (random machines). Losing power also pulses an observer. Only a
+    // toggle changes the analog output.
+    set_block(ctx, pos, bulbs().values[bulbs().index(s) / 4][next.key()]);
 }
 } // namespace circuit::gameplay::bulb

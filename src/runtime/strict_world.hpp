@@ -418,6 +418,7 @@ private:
     bool hold_gateway(ChunkPos pos) override;
     bool hold_drops(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
+    bool section_may_hold(ChunkPos chunk, std::int32_t section, std::uint32_t first, std::uint32_t last) override;
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }
     bool force_game_mode() const override { return header.forced_modes; }
@@ -508,7 +509,7 @@ private:
             header.end_fight = gameplay::EndFight::initial(std::bit_cast<std::int64_t>(seed));
         return header.end_fight ? &*header.end_fight : nullptr;
     }
-    std::int32_t player_pose(PlayerKey) const override;
+    gameplay::player::Stance player_pose(PlayerKey) const override;
     std::optional<std::uint8_t> raised_shield(PlayerKey) const override;
     void disable_guard(PlayerKey) override;
     bool land_pearl(PlayerKey, contracts::Vec3, EntityId) override;

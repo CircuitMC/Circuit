@@ -593,7 +593,7 @@ void Sessions::read_dye(std::span<const TraceRecord> events, CoatChanges& change
     it->second = static_cast<std::uint8_t>(color.b);
 }
 
-void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
+void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out, bool told) {
     const auto audience = subscribers_.find(target);
     if (audience == subscribers_.end()) return;
     for (auto id : audience->second) {
@@ -601,6 +601,7 @@ void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
         if (!c.visible) continue;
         const auto item = payload(packed, c.stack);
         c.stack = item;
+        if (!told) continue;
         const auto wire_item = tables_.item_id(mapping_.item_name(item.item)).value();
         out.send(id, wire_.item_metadata(c.number, {wire_item, item.count, item.damage, item.components}));
     }
@@ -1026,6 +1027,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         bool changed_slot{};
     };
     ItemPickup pickup{};
+    std::optional<std::size_t> partly; // the record of a stack taken in part
     const TraceRecord* shearing{};
     CoatChanges dyes;
     std::size_t animal_frames{};
@@ -1405,6 +1407,20 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             } else if (a.hand) {
                 hand = HandAction{a.id, *a.hand, a.dropped, a.using_other_hand, std::move(timer)};
             } else if (a.collected) {
+                // Who takes a part of an item entity sees only the own slots
+                // change: nobody is told that the entity holds fewer.
+                const auto shrinks = [&](const auto& next) {
+                    return next.kind == entity_stack_changed && next.a == a.collected->value;
+                };
+                if (bundle_.rules->id == portal_rules) {
+                    auto j = i + 1;
+                    while (j < events.size() && events[j].key.phase == Phase::commands && events[j].key.root == e.key.root &&
+                           !shrinks(events[j])) ++j;
+                    if (j < events.size() && events[j].key.phase == Phase::commands && events[j].key.root == e.key.root) {
+                        partly = j;
+                        break;
+                    }
+                }
                 client.collected_orb |= a.orb;
                 for (const auto& [id, other] : clients_) {
                     const auto number = view_.network_id(id, {level, *a.collected});
@@ -2298,7 +2314,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.love_started({level, {e.a}}, out, animal_frames);
             break;
         case entity_stack_changed:
-            view_.stack({level, {e.a}}, e.c, out);
+            view_.stack({level, {e.a}}, e.c, out, partly != i);
             break;
         case boat_slot_changed: case cart_slot_changed:
             if (!e.a || (e.b >> 48) >= 27 || (e.c >> 48))

@@ -402,12 +402,12 @@ struct EggVisit {
     static constexpr std::uint8_t most_steps = 62;
     BlockPos nest{};       // while it goes there or is there
     std::uint16_t turns{}; // until it looks again, or since it last planned its way
-    std::uint8_t steps{};  // on the nest; on the way 1: that ended short of the nest
+    std::uint8_t steps{};  // on the nest; on the way 1: that ended short of the nest, 2: it lands first
     Stage stage{};
     bool operator==(const EggVisit&) const = default;
     [[nodiscard]] bool valid() const noexcept {
         if (stage > Stage::trampling || (stage != Stage::waiting && stage != Stage::going && turns) || turns > longest_wait) return false;
-        if (stage == Stage::going && (turns >= 40 || steps > 1)) return false;
+        if (stage == Stage::going && (turns >= 40 || steps > 2)) return false;
         if (stage < Stage::going) return nest == BlockPos{} && !steps;
         return steps < most_steps && contracts::within_border(nest) && nest.y >= -4096 && nest.y < 4096;
     }
