@@ -1009,7 +1009,8 @@ CIRCUIT_TEST("a save generates only changed columns again to compare them, and w
         told.checkpoint_with_prefix(state(true), group, nullptr, policy).value();
         require(asked.empty(), "the switch of the log format generates nothing");
         same();
-        WorldDirectory reader(one, root, id, rules, space_id, WalMode::prefixes);
+        auto image = one.crashed();
+        WorldDirectory reader(image, root, id, rules, space_id, WalMode::prefixes);
         const auto read = reader.recover([&](const auto&) { return policy.terrain; }).value().value();
         require(read.checkpoint == state(false), "what was saved opens again");
     }
