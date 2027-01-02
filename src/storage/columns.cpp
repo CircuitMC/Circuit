@@ -479,7 +479,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     w.varint(static_cast<std::int32_t>(files->columns.size()));
     for (const auto& [key, hash] : files->columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);
-    return Generation{std::move(files->columns), std::move(files->pristine), w.take()};
+    return Generation{std::move(files->columns), w.take(), std::move(files->pristine)};
 }
 
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,

@@ -29,8 +29,8 @@ std::expected<gameplay::LevelDump, std::string> decode_column(std::span<const st
 
 struct Generation {
     ColumnIndex columns;
-    ColumnIndex pristine; // the digests of columns that equal their terrain and need no file
     std::vector<std::byte> bytes;
+    ColumnIndex pristine{}; // the digests of columns that equal their terrain and need no file
 };
 
 // Stages payloads only. Never publish an index or repair a damaged slot.
