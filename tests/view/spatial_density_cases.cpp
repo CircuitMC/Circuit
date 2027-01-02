@@ -468,6 +468,27 @@ CIRCUIT_TEST("the ground of a column has the sign of every density and the densi
     }
 }
 
+CIRCUIT_TEST("a sparse column holds the density at each wanted level outside the idle range") {
+    const auto cave = unary("interpolated", binary("add", R"("lab:y")", under));
+    for (const auto& root : {cave, binary("max", unary("abs", cave), binary("mul", "0.5", edge)), under}) {
+        const auto field = profile(root, {{"lab:y", height}}, 835017, 4, 8).value();
+        const auto whole = field.column({-1, 3});
+        server::BlockLevels wanted{};
+        for (int i = 0; i < 256; ++i) if (i % 7 != 3) wanted[static_cast<std::size_t>(i)] = server::LevelMask::range(i, i + 90);
+        const auto all = field.sparse({-1, 3}, wanted, 0., -1.);
+        const auto part = field.sparse({-1, 3}, wanted, -.25, .5);
+        int skipped{};
+        for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
+            const auto at = static_cast<std::size_t>(i);
+            const bool asked = wanted[at % 256].test(i / 256);
+            require(all[at] == (asked ? whole[at] : 0.), "the whole demand");
+            require(part[at] == all[at] || (part[at] == 0. && whole[at] >= -.25 && whole[at] <= .5), "only idle cells are left out");
+            skipped += part[at] != all[at];
+        }
+        require(skipped > 100 || root == under, "idle cells cost nothing");
+    }
+}
+
 CIRCUIT_TEST("a set of levels keeps its members across words") {
     using server::LevelMask;
     auto levels = LevelMask::range(60, 130);

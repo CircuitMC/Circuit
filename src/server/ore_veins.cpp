@@ -4,6 +4,7 @@
 #include "aquifer.hpp"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace circuit::server {
@@ -45,47 +46,83 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, s
     const auto origin = contracts::chunk_origin(pos, shape_.min_y);
     if ((!channels_[0].field && std::abs(channels_[0].constant) < .4) ||
         (!channels_[1].field && channels_[1].constant >= 0.)) return;
-    // A gap field is needed only at candidate ore cells. In empty columns
-    // the ridged field can also remain unevaluated.
-    std::array<std::vector<double>, 3> sampled;
-    const auto at = [&](int key, int offset) {
-        const auto& channel = channels_[key];
-        if (!channel.field) return channel.constant;
-        if (sampled[key].empty()) sampled[key] = channel.field->column(pos);
-        return sampled[key][offset];
+    struct Band { int low, high; const Materials& palette; bool positive; };
+    const std::array bands{Band{-60, -8, iron_, false}, Band{0, 50, copper_, true}};
+    // A cell that stays in the race, with the state of its own stream.
+    struct Candidate {
+        int target, offset;
+        const Materials* palette;
+        double strength;
+        PositionalRandom::Stream stream;
     };
-    const auto band = [&](int low, int high, const Materials& palette, bool positive) {
-        const int first = std::max(low, window_.min_y);
-        const int end = std::min(high + 1, window_.min_y + window_.height);
-        for (int y = first; y < end; ++y) {
+    std::vector<Candidate> candidates;
+    const auto keep_if = [&](auto&& test) { std::erase_if(candidates, [&](auto& c) { return !test(c); }); };
+    const auto solid = [&](int target) {
+        // Aquifer pressure can close a cavity. The wall participates
+        // in vein placement even where the original density was negative.
+        const auto at = static_cast<std::size_t>(target);
+        return local.empty() ? density[at] > 0. : local[at] == AquiferCell::solid;
+    };
+    // Evaluate each field only where the ones before it leave a choice, and
+    // not where all values of a noise cell lie from `low` to `high`.
+    using Samples = std::vector<double>;
+    const auto sample = [&](int key, const BlockLevels& wanted, double low, double high) {
+        const auto& field = channels_[static_cast<std::size_t>(key)].field;
+        return field ? field->sparse(pos, wanted, low, high) : Samples{};
+    };
+    const auto value = [&](int key, const Samples& samples, int offset) {
+        return samples.empty() ? channels_[static_cast<std::size_t>(key)].constant : samples[static_cast<std::size_t>(offset)];
+    };
+    const auto left = [&] {
+        BlockLevels levels;
+        for (const auto& c : candidates) levels[static_cast<std::size_t>(c.offset % 256)].set(c.offset / 256);
+        return levels;
+    };
+    const int base = window_.min_y - shape_.min_y;
+
+    BlockLevels ground;
+    for (const auto& band : bands)
+        for (int y = std::max(band.low, window_.min_y); y < std::min(band.high + 1, window_.min_y + window_.height); ++y)
+            for (int i = 0; i < 256; ++i)
+                if (solid((y - shape_.min_y) * 256 + i)) ground[static_cast<std::size_t>(i)].set(y - window_.min_y);
+    const auto toggles = sample(0, ground, -.4, .4);
+    for (const auto& [low, high, palette, positive] : bands)
+        for (int y = std::max(low, window_.min_y); y < std::min(high + 1, window_.min_y + window_.height); ++y) {
             // The band limits and gap are single-precision cutoffs.
             // Compare the original double field against the widened value.
             const int edge = std::min(y - low, high - y);
             const double taper = edge < 20 ? -.2 + (edge / 20.) * .2 : 0.;
             for (int i = 0; i < 256; ++i) {
-                const int target = (y - shape_.min_y) * 256 + i;
-                // Aquifer pressure can close a cavity. The wall participates
-                // in vein placement even where the original density was negative.
-                if (local.empty() ? density[target] <= 0. : local[target] != AquiferCell::solid) continue;
                 const int offset = (y - window_.min_y) * 256 + i;
-                const double toggle = at(0, offset);
+                const double toggle = value(0, toggles, offset);
                 const double strength = std::abs(toggle);
-                if ((toggle > 0.) != positive || strength + taper < .4f) continue;
-                auto r = source_.sequence(origin.x + i % 16, y, origin.z + i / 16);
-                if (r.next_float() > .7f || at(1, offset) >= 0.) continue;
-                const double share = std::clamp((strength - .4) / (.6 - .4), 0., 1.);
-                const double richness = .1 + share * (.3 - .1);
-                auto material = palette.rock;
-                if (r.next_float() < richness && at(2, offset) > -.3f)
-                    material = r.next_float() < .02f ? palette.raw : palette.ore;
-                // A surface rule can repaint only the default block. All
-                // six vein products are solid and preserve run depths.
-                if (material != 1) result[target] = material;
+                if (strength + taper < .4f || (toggle > 0.) != positive || !ground[static_cast<std::size_t>(i)].test(y - window_.min_y)) continue;
+                auto stream = source_.sequence(origin.x + i % 16, y, origin.z + i / 16);
+                if (stream.next_float() > .7f) continue;
+                candidates.push_back({offset + base * 256, offset, &palette, strength, std::move(stream)});
             }
         }
+    if (candidates.empty()) return;
+    const auto ridges = sample(1, left(), 0., std::numeric_limits<double>::infinity());
+    keep_if([&](const Candidate& c) { return value(1, ridges, c.offset) < 0.; });
+    // A surface rule can repaint only the default block. All
+    // six vein products are solid and preserve run depths.
+    const auto put = [&](const Candidate& c, std::uint8_t material) {
+        if (material != 1) result[static_cast<std::size_t>(c.target)] = material;
     };
-    band(-60, -8, iron_, false);
-    band(0, 50, copper_, true);
+    keep_if([&](Candidate& c) {
+        const double share = std::clamp((c.strength - .4) / (.6 - .4), 0., 1.);
+        const double richness = .1 + share * (.3 - .1);
+        if (c.stream.next_float() < richness) return true;
+        put(c, c.palette->rock);
+        return false;
+    });
+    if (candidates.empty()) return;
+    const auto gaps = sample(2, left(), 0., -1.);
+    for (auto& c : candidates) {
+        const bool rich = value(2, gaps, c.offset) > -.3f;
+        put(c, !rich ? c.palette->rock : c.stream.next_float() < .02f ? c.palette->raw : c.palette->ore);
+    }
 }
 
 } // namespace circuit::server

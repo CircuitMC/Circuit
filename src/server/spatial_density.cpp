@@ -71,8 +71,11 @@ struct SpatialDensity::Plan : density::Graph {
         return islands && std::isnan(density) ? -1. : density;
     }
 
-    template<int stride, int margin = 0>
-    std::vector<double> evaluate(contracts::ChunkPos pos, const TileLevels* exact = nullptr) const {
+    // Evaluate a column and a margin around it. Before the lines of each column
+    // of noise cells, survey(field, cells, corner) looks at their bounds and
+    // returns the levels that a block at a local X and Z needs.
+    template<int stride, int margin = 0, class Survey>
+    void evaluate(contracts::ChunkPos pos, std::span<double> out, Survey&& survey) const {
         constexpr auto limit = contracts::world_border / 16;
         if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
             throw std::out_of_range("density column outside world bounds");
@@ -83,8 +86,6 @@ struct SpatialDensity::Plan : density::Graph {
         field.share_islands();
         field.share_corners(seams);
         constexpr int side = (16 + 2 * margin) / stride;
-        const int count = shape.height / stride;
-        std::vector<double> out(static_cast<std::size_t>(side * side * count));
         const int west = origin.x - margin, north = origin.z - margin, last = 16 + 2 * margin;
         auto cells = field.cell_line();
         auto line = field.block_line(cells);
@@ -92,15 +93,12 @@ struct SpatialDensity::Plan : density::Graph {
         for (int cz = north - wrap(north); cz < north + last; cz += width)
             for (int cx = west - wrap(west); cx < west + last; cx += width) {
                 cells.move(cx, origin.y, cz);
-                TileLevels open;
-                const bool survey = exact && !steps[root].gap;
-                if (survey) settle(field, cells, {cx - origin.x, cz - origin.z}, *exact, open, out);
-                else field.sharpen(density::Precision::corners);
+                field.sharpen(density::Precision::corners);
+                const auto needed = survey(field, cells, contracts::ChunkPos{cx - origin.x, cz - origin.z});
                 for (int x = std::max(cx, west); x < std::min(cx + width, west + last); x += stride)
                     for (int z = std::max(cz, north); z < std::min(cz + width, north + last); z += stride) {
                         const int column = (z - north) / stride * side + (x - west) / stride;
-                        const auto levels = survey ? open[static_cast<std::size_t>((z - north) / 4 * 4 + (x - west) / 4)]
-                                                   : LevelMask::range(0, count);
+                        const LevelMask levels = needed(x - origin.x, z - origin.z);
                         if (!levels.any()) continue;
                         line.move(x, origin.y, z);
                         const auto* values = line.need(root, levels);
@@ -110,6 +108,16 @@ struct SpatialDensity::Plan : density::Graph {
                     }
             }
         field.leave_corners();
+    }
+
+    template<int stride, int margin = 0>
+    std::vector<double> whole(contracts::ChunkPos pos) const {
+        constexpr int side = (16 + 2 * margin) / stride;
+        const int count = shape.height / stride;
+        std::vector<double> out(static_cast<std::size_t>(side * side * count));
+        evaluate<stride, margin>(pos, out, [&](auto&&...) {
+            return [levels = LevelMask::range(0, count)](int, int) { return levels; };
+        });
         return out;
     }
 
@@ -117,10 +125,11 @@ struct SpatialDensity::Plan : density::Graph {
 
     // Find in one column of noise cells those whose bounds tell solid from
     // open, and write one value for all their blocks. Spend more noise only on
-    // the cells that are still uncertain. Set the levels that need a value for
-    // each block.
-    void settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
-                TileLevels& open, std::vector<double>& out) const {
+    // the cells that are still uncertain. Return the levels of each tile that
+    // need a value for each block.
+    TileLevels settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
+                      std::span<double> out) const {
+        TileLevels open;
         auto rest = LevelMask::range(0, shape.height / height);
         const auto each_tile = [&](auto&& visit) {
             for (int z = corner.z; z < corner.z + width; z += 4) for (int x = corner.x; x < corner.x + width; x += 4)
@@ -154,6 +163,7 @@ struct SpatialDensity::Plan : density::Graph {
             each_tile([&](std::size_t tile, int) { open[tile] |= LevelMask::range(first * height, last * height); });
         });
         field.sharpen(corners);
+        return open;
     }
 };
 
@@ -570,19 +580,50 @@ PreliminarySurface SpatialDensity::preliminary_surface(contracts::ChunkPos pos) 
 }
 
 std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {
-    return plan_->evaluate<1>(pos);
+    return plan_->whole<1>(pos);
 }
 
 std::vector<double> SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) const {
-    return plan_->evaluate<1>(pos, &exact);
+    if (plan_->steps[plan_->root].gap) return column(pos);
+    std::vector<double> out(static_cast<std::size_t>(plan_->shape.height) * 256);
+    plan_->evaluate<1>(pos, out, [&](auto& field, auto& cells, contracts::ChunkPos corner) {
+        return [open = plan_->settle(field, cells, corner, exact, out)](int x, int z) {
+            return open[static_cast<std::size_t>(z / 4 * 4 + x / 4)];
+        };
+    });
+    return out;
+}
+
+std::vector<double> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const {
+    std::vector<double> out(static_cast<std::size_t>(plan_->shape.height) * 256);
+    plan_->evaluate<1>(pos, out, [&](auto&, auto& cells, contracts::ChunkPos corner) {
+        const int height = plan_->height;
+        LevelMask any;
+        for (int z = corner.z; z < corner.z + plan_->width; ++z) for (int x = corner.x; x < corner.x + plan_->width; ++x)
+            wanted[static_cast<std::size_t>(z * 16 + x)].runs([&](int first, int last) {
+                any |= LevelMask::range(first / height, (last - 1) / height + 1);
+            });
+        LevelMask levels;
+        if (any.any()) {
+            const auto at = cells.bounds(plan_->root, any);
+            any.where([&](int cell) { return !(at.low[cell] >= low && at.high[cell] <= high); }).runs([&](int first, int last) {
+                levels |= LevelMask::range(first * height, last * height);
+            });
+        }
+        return [&, levels](int x, int z) {
+            auto result = wanted[static_cast<std::size_t>(z * 16 + x)];
+            return result &= levels;
+        };
+    });
+    return out;
 }
 
 std::vector<double> SpatialDensity::quart_column(contracts::ChunkPos pos) const {
-    return plan_->evaluate<4>(pos);
+    return plan_->whole<4>(pos);
 }
 
 std::vector<double> SpatialDensity::quart_window(contracts::ChunkPos pos) const {
-    return plan_->evaluate<4, 4>(pos);
+    return plan_->whole<4, 4>(pos);
 }
 
 } // namespace circuit::server

@@ -56,6 +56,10 @@ public:
     // in `exact` is open, and elsewhere where its sign was not clear at once.
     [[nodiscard]] std::vector<double> ground(contracts::ChunkPos pos, const TileLevels& exact) const;
     // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
+    // The density at the wanted levels of each block, in Z,X order, and zero
+    // elsewhere. A noise cell whose values all lie from `low` to `high` may be
+    // left out.
+    [[nodiscard]] std::vector<double> sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const;
     [[nodiscard]] std::vector<double> quart_column(contracts::ChunkPos pos) const;
     // Include one cell from each adjoining column, keeping the same
     // vertical extent. A row is six cells wide and starts at x = -4.

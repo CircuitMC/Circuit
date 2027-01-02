@@ -86,5 +86,6 @@ private:
 
 // Levels of a chunk column, by its 4x4 tiles in Z,X order.
 using TileLevels = std::array<LevelMask, 16>;
+using BlockLevels = std::array<LevelMask, 256>;
 
 } // namespace circuit::server
