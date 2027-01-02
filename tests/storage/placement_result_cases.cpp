@@ -171,9 +171,10 @@ CIRCUIT_TEST("stored placement checks both original corners, vertical bounds and
 
 CIRCUIT_TEST("oversized stored fills honor endpoint priority and the live rule before any interior access") {
     constexpr BlockPos a{-1, 63, -49}, b{32767, 63, -49}, high{-1, 320, -49}, far{world_border, 63, -49};
+    constexpr BlockPos wide{StoredPlacement::max_fill - 1, 63, -49};
     for (auto version : versions) {
         Paired pair(version);
-        const auto start = pair.run({ticket(1, chunk_of(a), 0), ticket(2, chunk_of(b), 0), objective()});
+        const auto start = pair.run({ticket(1, chunk_of(a), 0), ticket(2, chunk_of(b), 0), ticket(3, chunk_of(wide), 0), objective()});
         const auto dry = pair.run({SetGameRule{"commandModificationBlockLimit", 32768},
                                    line(far, a), line(a, far), line(high, {4096, 63, -49}),
                                    line({4096, 63, -49}, high), line(b, a)});
@@ -187,13 +188,18 @@ CIRCUIT_TEST("oversized stored fills honor endpoint priority and the live rule b
         const auto one = pair.run({line(a, a)});
         pair.result(0, PlacementStatus::placed, 1);
         scores(one, 1);
-        const auto denied = pair.run({SetGameRule{"commandModificationBlockLimit", 32769}, line(b, a)});
+        const auto denied = pair.run({SetGameRule{"commandModificationBlockLimit", 5'000'000}, line(wide, a)});
         pair.result(0, PlacementStatus::capacity);
         scores(denied, 1);
         require(denied.overworld().chunks.size() == one.overworld().chunks.size() &&
-                state_at(denied, a) == blocks::stone() && state_at(denied, b).is_air(),
+                state_at(denied, a) == blocks::stone() && state_at(denied, wide).is_air(),
                 "raising the rule cannot exceed the hard editing budget or overwrite either target");
         pair.restart(denied);
+        // Recorded: a raised rule lets larger boxes through.
+        const auto large = pair.run({SetGameRule{"commandModificationBlockLimit", 32769}, line(b, a)});
+        pair.result(0, PlacementStatus::placed, 32768); // one of them is stone already
+        scores(large, 32768);
+        require(state_at(large, b) == blocks::stone(), "the far end is filled");
     }
 }
 

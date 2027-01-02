@@ -77,7 +77,7 @@ Planned clone(RuleContext& ctx, const CloneAction& op, const PlacementBudget& bu
     const auto limit = ctx.game_rule("commandModificationBlockLimit");
     const auto volume = from.volume();
     if (volume > limit) return refused(OperationFault::too_big, {double(limit), double(volume)});
-    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_cells))
+    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_fill))
         return std::unexpected(PlacementStatus::capacity);
     auto cells = std::make_shared<std::vector<Cell>>();
     std::int32_t count{};

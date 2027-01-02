@@ -120,7 +120,10 @@ struct Request {
         return {};
     }
 
-    Result<Instruction> parse(bool block = false) const {
+    enum class Target { storage, block, entity };
+
+    Result<Instruction> parse(Target where = Target::storage) const {
+        const bool block = where == Target::block;
         if (words.size() < 2) return syntax(words.size());
         const auto op = words[1];
         if (op != "get" && op != "merge" && op != "remove" && op != "modify") return syntax(1);
@@ -131,6 +134,8 @@ struct Request {
         if (block) {
             if (words[2] != "block" || result.query) return syntax(2);
             if (words.size() < i) return syntax(words.size());
+        } else if (where == Target::entity) {
+            if (words[2] != "entity" || result.query) return syntax(2);
         } else {
             if (words[2] != "storage") return syntax(2);
             auto id = resource(3);
@@ -186,6 +191,10 @@ std::expected<Instruction, Error> parse(std::string_view text, Words words, bool
 }
 
 std::expected<Instruction, Error> parse_block(std::string_view text, Words words, bool modern) {
-    return Request{text, words, modern}.parse(true);
+    return Request{text, words, modern}.parse(Request::Target::block);
+}
+
+std::expected<Instruction, Error> parse_entity(std::string_view text, Words words, bool modern) {
+    return Request{text, words, modern}.parse(Request::Target::entity);
 }
 } // namespace circuit::server::storage_syntax

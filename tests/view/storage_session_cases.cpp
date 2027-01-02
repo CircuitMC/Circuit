@@ -908,9 +908,10 @@ CIRCUIT_TEST("execute stores data get values, UTF-16 text lengths, materialized 
         read("block 11 -60 6 Items[0].count 0.5", 2);
         read("block 12 -60 6 Items", 0, 0);
         read("block 4000 -61 6 Items", 0, 0);
+        read("block 11 -60 6 UnknownProperty", 0, 0);
         for (auto source : {"storage probe:src n 1e3", "storage probe:src list[0]trailing",
                             "entity @s", "entity @s UnmodeledField", "entity @e[type=cow] Health",
-                            "block 11 -60 6 UnknownProperty", "storage invalid:ID list"}) {
+                            "storage invalid:ID list"}) {
             h.command(std::format("execute store result storage probe:dst leak int 1 run data get {}", source));
             session.process(*h.engine);
             require(!h.queue.size() && !session.replies().empty(), source);

@@ -199,6 +199,9 @@ struct ActorEffect {
 
 struct StoredPlacement {
     static constexpr std::size_t max_cells = 32768, max_destinations = 16, max_targets = 4096;
+    // The game rule bounds the blocks of one command and can be raised.
+    // This is what one command can change at most whatever the rule says.
+    static constexpr std::size_t max_fill = std::size_t{1} << 22;
     BlockPos from, to;
     std::uint32_t state{};
     bool fill{};
@@ -243,7 +246,7 @@ struct StoredPlacement {
         if (loot && loot->slots)
             return loot->slots->targets.size() * std::max(1u, loot->slots->count.value_or(1));
         const auto size = volume();
-        return size > max_cells ? 1 : size;
+        return size > max_fill ? 1 : size;
     }
 
     [[nodiscard]] bool writes_block_data() const noexcept {

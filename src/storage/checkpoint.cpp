@@ -6781,13 +6781,13 @@ bool decode_scores(Reader& r, gameplay::ScoreSnapshot& scores, bool teams, bool 
     }
     const auto definitions = r.u8();
     if (!definitions || (!teams && !*definitions) || *definitions > Board::max_objectives) return false;
-    const auto label = [&](contracts::BossTitle& value) {
+    const auto label = [&](contracts::BossTitle& value, const std::string* shown = nullptr) {
         if (!text(value.text, contracts::max_boss_text_bytes) || !text(value.color, 12)) return false;
         const auto present = r.u8(), enabled = r.u8();
         if (!present || !enabled) return false;
         value.present = *present;
         value.enabled = *enabled;
-        return value.valid();
+        return shown ? value.styles(*shown) : value.valid();
     };
     const auto format = [&](contracts::ScoreFormat& value) {
         const auto kind = r.u8();
@@ -6804,7 +6804,7 @@ bool decode_scores(Reader& r, gameplay::ScoreSnapshot& scores, bool teams, bool 
         def.hearts = *hearts;
         if (!criteria) continue;
         auto& settings = def.settings;
-        if (!text(settings.criterion, Board::max_name_bytes) || !label(settings.style)) return false;
+        if (!text(settings.criterion, Board::max_name_bytes) || !label(settings.style, &def.display)) return false;
         const auto automatic = r.boolean();
         if (!automatic || !format(settings.format)) return false;
         settings.automatic = *automatic;

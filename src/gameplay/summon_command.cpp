@@ -13,18 +13,63 @@
 namespace circuit::gameplay::operation {
 using namespace contracts;
 
+namespace {
+EntityOrigin entity_origin(RuleContext& ctx, LevelRandom& random) {
+    return {ctx.dimension(), ctx.now(), [&random](std::int32_t bound) { return random.next_int(bound); },
+            [&ctx](entity::Uuid uuid) { return ctx.known_player(uuid); },
+            [&ctx](std::int32_t id) {
+                const auto* here = detail::raids::level(ctx);
+                return here && std::ranges::contains(here->events, id, &Raid::id);
+            }};
+}
+} // namespace
+
+// The place, the identity and the seats are of the live entity. What the edit says about the rest comes from the host.
+Planned edit_entity(RuleContext& ctx, const EditEntity& op) {
+    const auto* loader = ctx.entity_loader();
+    if (!loader || !loader->edit) return refused(OperationFault::unsupported);
+    const CommandActorLevel scope(ctx, op.target.level);
+    const auto* body = find_body(ctx, op.target);
+    if (!body) return refused(OperationFault::missing);
+    auto random = ctx.preview_level_random();
+    auto next = loader->edit(ctx.bundle(), op, *body, entity_origin(ctx, random));
+    if (!next) return refused(next.error());
+    if (next->dead) {
+        auto end = detail::plan_discard(ctx, body->id);
+        if (!end) return refused(OperationFault::unsupported);
+        Plan plan{true, op.value};
+        plan.apply = [&ctx, op, end = std::move(*end)] {
+            const CommandActorLevel scope(ctx, op.target.level);
+            end();
+        };
+        return plan;
+    }
+    // A rider follows its vehicle.
+    if (ctx.vehicle_of(body->id).value) next->body.position = body->position;
+    if (const auto fault = admission(ctx, next->body); fault != OperationFault::none) return refused(fault);
+    if (!ctx.can_refer(next->body)) return refused(OperationFault::unsupported);
+    Plan plan{true, op.value};
+    plan.apply = [&ctx, op, next = std::make_shared<Entity>(std::move(next->body))] {
+        const CommandActorLevel scope(ctx, op.target.level);
+        const auto id = op.target.id;
+        const auto to = next->position;
+        const auto fallen = next->fall_distance;
+        next->position = ctx.peek_entity(id)->position;
+        const bool moves = to != next->position;
+        *ctx.entity(id) = std::move(*next);
+        if (!moves) return;
+        relocate(ctx, id, to);
+        ctx.entity(id)->fall_distance = fallen;
+    };
+    return plan;
+}
+
 Planned summon(RuleContext& ctx, const SummonData& op) {
     const auto* loader = ctx.entity_loader();
     if (!loader) return refused(OperationFault::unsupported);
     if (!ctx.chunk_generation(chunk_of(block_of(op.at)))) return refused(OperationFault::unloaded);
     auto random = std::make_shared<LevelRandom>(ctx.preview_level_random());
-    const EntityOrigin origin{ctx.dimension(), ctx.now(), [&](std::int32_t bound) { return random->next_int(bound); },
-                              [&ctx](entity::Uuid uuid) { return ctx.known_player(uuid); },
-                              [&ctx](std::int32_t id) {
-                                  const auto* here = detail::raids::level(ctx);
-                                  return here && std::ranges::contains(here->events, id, &Raid::id);
-                              }};
-    auto loaded = (*loader)(ctx.bundle(), op, origin);
+    auto loaded = loader->summon(ctx.bundle(), op, entity_origin(ctx, *random));
     if (!loaded) return refused(loaded.error());
     // The official servers report a stack of nothing as summoned, too.
     if (loaded->empty()) return Plan{true, 1};

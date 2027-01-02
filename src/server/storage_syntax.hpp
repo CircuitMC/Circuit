@@ -40,4 +40,7 @@ struct Error {
 // returns no storage id, preventing a block edit from naming a document.
 [[nodiscard]] std::expected<Instruction, Error> parse_block(
     std::string_view text, std::span<const std::string_view> words, bool modern);
+// The same with a selector as token 3.
+[[nodiscard]] std::expected<Instruction, Error> parse_entity(
+    std::string_view text, std::span<const std::string_view> words, bool modern);
 } // namespace circuit::server::storage_syntax

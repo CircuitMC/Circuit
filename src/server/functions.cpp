@@ -12,6 +12,7 @@
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
+#include "../view/border_command.hpp"
 #include "../view/attribute_query.hpp"
 #include "../view/forceload.hpp"
 #include "../view/operation_feedback.hpp"
@@ -29,6 +30,7 @@
 #include "structure_query.hpp"
 #include "function_macro.hpp"
 #include "item_argument.hpp"
+#include "item_text.hpp"
 #include "item_modify.hpp"
 #include "sound_seed.hpp"
 #include "block_argument.hpp"
@@ -98,10 +100,10 @@ using Words = std::vector<std::string_view>;
 
 // Additional resource limits for operator-supplied command programs.
 constexpr std::size_t max_depth = 32, max_steps = 4096, max_source_steps = 65536;
-constexpr std::size_t max_writes = 32768;
+constexpr std::size_t max_writes = StoredPlacement::max_fill;
 // Parse each external file at most once, including malformed resources.
 // Bound the decoded index independently of the compressed pack limit.
-constexpr std::size_t max_templates = 64, max_template_cells = 4 * max_writes;
+constexpr std::size_t max_templates = 64, max_template_cells = 4 * 32768;
 // A command remains one instruction. Bound its straight-line work and
 // storage separately, retaining the original two-modifier source budget.
 constexpr std::size_t max_modifiers = 16, max_source_modifiers = max_source_steps * 2;
@@ -843,7 +845,8 @@ std::expected<DataRead, std::string_view> parse_data(std::string_view text, std:
     }
     const auto* first = args.front().data();
     auto path = nbt_path::parse(text.substr(first - text.data()));
-    if (!path || (kind != Kind::storage && path->front().key.empty()))
+    // A filter on the root needs the whole of it, which a player does not have.
+    if (!path || ((kind == Kind::player || (kind != Kind::storage && path->front().kind == nbt_path::Step::field)) && path->front().key.empty()))
         return std::unexpected("invalid data path");
     const auto length = path->back().prefix;
     read.test.path = std::move(*path);
@@ -870,16 +873,24 @@ struct StoreStorage {
     bool success;
 };
 
+// Only the path, type and scale of `number` count.
+struct StoreEntity {
+    std::string token;
+    StorePath number;
+    nbt_path::Path path;
+    bool success{};
+};
+
 // Unlike an ordinary "run", a return redirect ends the current
 // function even if the command after it selects no targets.
 struct ReturnRun {};
 struct LiteralReturn { bool success; std::int32_t value; };
 
 using Modifier = std::variant<Position, Origin, Facing, Rotation, Anchor, Align,
-                              Condition, ExecutionPlayer, Relation, Over, Birth, DimensionId, StoreScore, StoreStorage, BlockTarget, ReturnRun>;
+                              Condition, ExecutionPlayer, Relation, Over, Birth, DimensionId, StoreScore, StoreStorage, StoreEntity, BlockTarget, ReturnRun>;
 bool store_modifier(const Modifier& op) {
     return std::holds_alternative<StoreScore>(op) || std::holds_alternative<StoreStorage>(op) ||
-           std::holds_alternative<BlockTarget>(op);
+           std::holds_alternative<StoreEntity>(op) || std::holds_alternative<BlockTarget>(op);
 }
 
 // Some recordings establish dispatch and success but do not expose the
@@ -887,6 +898,7 @@ bool store_modifier(const Modifier& op) {
 bool needs_number(const Modifier& op) {
     if (const auto* score = std::get_if<StoreScore>(&op)) return !score->success;
     if (const auto* storage = std::get_if<StoreStorage>(&op)) return !storage->success;
+    if (const auto* entity = std::get_if<StoreEntity>(&op)) return !entity->success;
     if (const auto* block = std::get_if<BlockTarget>(&op)) return !block->success;
     return std::holds_alternative<ReturnRun>(op);
 }
@@ -905,6 +917,7 @@ struct StorageOperation {
     storage_syntax::Instruction command;
     std::optional<DataRead> input{};
     std::optional<Position> block{};
+    std::string entity{}; // a selector or a name
 };
 using StorageAction = std::shared_ptr<const StorageOperation>;
 using CallInput = std::variant<protocol::nbt::Tag, DataRead>;
@@ -915,9 +928,11 @@ struct AttributeLine { std::string text; };
 struct BarLine {
     std::variant<view::BossRead, BossMutation> command;
     std::string target{};
+    std::string dynamic{}; // the whole command if its name depends on the frame
 };
 
 struct ForceLine { std::string text; };
+struct BorderLine { std::string text; };
 struct EffectLine { std::string text; };
 
 struct BlockLine {
@@ -1056,7 +1071,7 @@ struct Locate {
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, BorderLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
                  std::shared_ptr<const OperationLine>, CommandFailure> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1066,7 +1081,8 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false,
-                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false) {
+                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false,
+                                                bool operations = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     // Any part of the text can become one NBT string.
@@ -1129,12 +1145,23 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                     args = args.subspan(9);
                     continue;
                 }
-                if (args[2] == "storage") {
+                if (args[2] == "storage" || args[2] == "entity") {
+                    const bool entity = args[2] == "entity";
+                    const auto token = args[3];
                     std::string id;
-                    if (!args[3].contains(':')) id = "minecraft:";
-                    else if (args[3].starts_with(':')) id = "minecraft";
-                    id += args[3];
-                    if (!valid_storage_id(id)) return std::unexpected("invalid storage identifier");
+                    if (entity) {
+                        if (!can_select(token, false, bundle)) {
+                            if (const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol))
+                                explain_target(text, token, *tables, false, false, error);
+                            return std::unexpected("expected one entity");
+                        }
+                        id = "minecraft:entity";
+                    } else {
+                        if (!token.contains(':')) id = "minecraft:";
+                        else if (token.starts_with(':')) id = "minecraft";
+                        id += token;
+                        if (!valid_storage_id(id)) return std::unexpected("invalid storage identifier");
+                    }
                     const auto* first = args[4].data();
                     const auto path = nbt_path::parse(text.substr(first - text.data()));
                     if (!path) return std::unexpected("invalid storage path");
@@ -1150,7 +1177,8 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                     StorePath destination{std::move(id), std::string(first, length),
                                           static_cast<StoreNumber>(1 + (type - types)), *scale};
                     if (!destination.valid()) return std::unexpected("invalid storage destination");
-                    step.modifiers.emplace_back(StoreStorage{std::move(destination), success});
+                    if (entity) step.modifiers.emplace_back(StoreEntity{std::string(token), std::move(destination), *path, success});
+                    else step.modifiers.emplace_back(StoreStorage{std::move(destination), success});
                     args = args.subspan(2);
                     continue;
                 }
@@ -1688,10 +1716,17 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     }
     if (args.front() == "forceload") {
         const auto tail = text.substr(args.front().data() - text.data());
-        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) || !view::valid_forceload(tail))
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || !view::valid_forceload(tail))
             return std::unexpected("expected a supported forced chunk command");
         step.action = ForceLine{std::string(tail)};
+        return step;
+    }
+    if (args.front() == "worldborder") {
+        const auto tail = text.substr(args.front().data() - text.data());
+        const auto answer = view::border_answer(tail, {}, {}, bundle.protocol >= 770);
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || (!answer && answer.error().cursor))
+            return std::unexpected("expected a world border command");
+        step.action = BorderLine{std::string(tail)};
         return step;
     }
     if (attribute_write(args) && permission >= 2) return operation();
@@ -1723,8 +1758,6 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
             if (!read) return std::unexpected("invalid boss bar query");
             line.command = std::move(*read);
         } else {
-            if (std::ranges::any_of(step.modifiers, needs_number))
-                return std::unexpected("unknown numeric result for a boss bar change");
             // Keep only the selector unresolved. An omitted audience is
             // already a valid write that clears the membership.
             if (args.size() == 5 && args[1] == "set" && args[3] == "players") {
@@ -1732,7 +1765,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 line.target = args[4];
                 tail = tail.substr(0, args[3].data() + args[3].size() - tail.data());
             }
-            auto write = view::boss_write(true, bundle.protocol, tail, {}, {});
+            const view::ResolveText later = [&](const protocol::nbt::Tag& words) -> std::expected<protocol::nbt::Tag, view::command_feedback::CommandError> {
+                line.dynamic = tail;
+                return words;
+            };
+            auto write = view::boss_write(true, bundle.protocol, tail, {}, {}, nullptr, nullptr, &later);
             if (!write) return std::unexpected("invalid boss bar change");
             line.command = std::move(*write);
         }
@@ -1743,20 +1780,28 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         const auto tail = text.substr(args.front().data() - text.data());
         view::CommandEffect effect{};
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) ||
             view::parse_effect(effect, tail, args, bundle.protocol, 0, 0, {}, context ? *context : protocol::ComponentContext{}) || !valid_execution_target(effect.target, true))
             return std::unexpected("expected a supported effect command");
         step.action = EffectLine{std::string(tail)};
         return step;
     }
     if (args.front() == "locate") {
-        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 ||
-            (args[1] != "structure" && args[1] != "poi"))
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 3 ||
+            (args[1] != "structure" && args[1] != "poi") || (args[1] == "structure" && args.size() != 3))
             return std::unexpected("expected locate structure <structure> or locate poi <poi> in v15");
         const bool place = args[1] == "poi";
         auto token = args[2];
         const bool tag = token.starts_with('#');
         if (tag) token.remove_prefix(1);
+        // The name ends where a letter of names does.
+        if (const auto end = token.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-./:"); place && !tag && end != token.npos) {
+            token = token.substr(0, end);
+            if (error && !token.contains(':') && !place_types(packs, bundle.protocol, "minecraft:" + std::string(token), false)) {
+                *error = {"argument.resource.not_found", static_cast<std::size_t>(token.data() - text.data()) + end, "minecraft:" + std::string(token)};
+                error->registry = "minecraft:point_of_interest_type";
+            }
+            return std::unexpected("unknown point of interest or tag");
+        }
         auto id = token.contains(':') ? std::string(token) : "minecraft:" + std::string(token);
         if (!valid_storage_id(id)) return std::unexpected(place ? "invalid point of interest" : "invalid structure name");
         if (place && !place_types(packs, bundle.protocol, id, tag)) {
@@ -1766,6 +1811,10 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 error->registry = "minecraft:point_of_interest_type";
             }
             return std::unexpected("unknown point of interest or tag");
+        }
+        if (args.size() > 3) {
+            if (error) error->failure = CommandFailure{"command.unknown.argument", {}, static_cast<std::size_t>(args[3].data() - text.data())};
+            return std::unexpected("expected nothing after the point of interest");
         }
         step.action = Locate{tag ? "#" + id : std::move(id), place};
         return step;
@@ -1780,13 +1829,20 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (!bundle.rules || bundle.rules->id != portal_rules)
             return std::unexpected("storage mutations require v15");
         const bool block = args.size() >= 6 && args[2] == "block";
-        auto parsed = block ? storage_syntax::parse_block(text, args, bundle.protocol == 772)
+        const bool entity = args.size() >= 5 && args[2] == "entity";
+        if (entity && !can_select(args[3], false, bundle)) {
+            if (const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol))
+                explain_target(text, args[3], *tables, false, false, error);
+            return std::unexpected("expected one entity");
+        }
+        auto parsed = entity ? storage_syntax::parse_entity(text, args, bundle.protocol == 772) : block ? storage_syntax::parse_block(text, args, bundle.protocol == 772)
                             : storage_syntax::parse(text, args, bundle.protocol == 772);
         if (!parsed && error && parsed.error().failure) error->failure = std::move(parsed.error().failure);
         if (!parsed || parsed->query) return std::unexpected("invalid data mutation");
         auto op = std::make_shared<StorageOperation>(StorageOperation{std::move(*parsed)});
         if (block && !op->block.emplace().parse(args.subspan(3, 3), bundle))
             return std::unexpected("invalid data target position");
+        if (entity) op->entity = args[3];
         if (const auto& input = op->command.source) {
             // Bind the same fields, selectors and coordinates as data
             // get. Its source starts at argument two. Leave substring
@@ -1885,6 +1941,9 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         const auto parsed = parse_calendar(fields);
         if (!parsed) return std::unexpected("invalid calendar command");
         step.action = *parsed;
+    } else if (asks_world && operations && args.front() == "fill" && bundle.rules && bundle.rules->id == portal_rules) {
+        // The world changes the box as one command, not block by block.
+        return operation();
     } else if (auto placement = parse_placement(args, bundle, capture)) {
         step.action = *placement;
     } else if (bundle.rules && bundle.rules->id == portal_rules && (args.front() == "setblock" || args.front() == "fill")) {
@@ -1973,7 +2032,8 @@ bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, 
     const auto op = parse_placement(args, bundle);
     if (!op) return false;
     const auto box = op->resolve(origin, bundle.shape(level));
-    return box && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), level);
+    constexpr std::size_t max_listed = 32768; // one place of the queue for each block
+    return box && box->volume <= max_listed && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), level);
 }
 
 struct Functions::Index {
@@ -2203,7 +2263,7 @@ std::span<const std::string> Functions::notes() const noexcept {
 namespace {
 // A held or deferred batch can leave the queue empty while the read engine
 // still exposes the previous tick. Require an unbroken run of pending IDs.
-// A small movement or clock-only batch cannot have changed any blocks.
+// Small movements, clocks, scores, boss bars and the border cannot have changed any blocks.
 bool readable(const CommandSource& source, const CommandQueue& queue) {
     if (!source.settled || queue.next_admission() < *source.settled ||
         queue.next_admission() - *source.settled != queue.size() || queue.size() > 128) return false;
@@ -2215,6 +2275,8 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
             !contracts::holds_alternative<PlayerResume>(body) && !contracts::holds_alternative<SetDayTime>(body) &&
             !contracts::holds_alternative<SetWeather>(body) && !contracts::holds_alternative<SetGameRule>(body) &&
             !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body) &&
+            !contracts::holds_alternative<ScoreMutation>(body) && !contracts::holds_alternative<BossMutation>(body) &&
+            !contracts::holds_alternative<WorldBorderChange>(body) &&
             !contracts::holds_alternative<KnowRecipes>(body)) return false;
     }
     return true;
@@ -2343,6 +2405,8 @@ struct StoreTargets {
     std::vector<ScoreKey> keys;
     const StoreStorage* storage{};
     std::optional<std::pair<DimensionId, StoreBlock>> block{};
+    const StoreEntity* entity{};
+    EntityTarget body{}; // of `entity`
 };
 } // namespace
 
@@ -2825,6 +2889,7 @@ struct Plan {
         } else if (test.kind == Kind::block) {
             if (!source.read_block) return std::unexpected("An authorized block data source is required.");
             if (!current) current = readable(source, queue);
+            if (source.item_error) source.item_error->pending = !*current;
             if (!*current || report.writes != block_data_writes + slot_writes)
                 return std::unexpected("Block changes may be pending. Retry after a complete tick.");
             auto at = frame.origin;
@@ -2840,6 +2905,7 @@ struct Plan {
                 if ((*box)->kind != state->type()) return std::unexpected("Inconsistent block entity.");
                 project_opening(**box, frame.level, at);
                 root = source.read_block(**box, *state, at, field);
+                if (!root) root = source.read_block(**box, *state, at, {}); // whoever asks says what is missing
                 if (root) apply_container_variant(*root, *state);
             } else {
                 root = implicit_block_data(*state, at, source.bundle.protocol == 772);
@@ -2862,8 +2928,8 @@ struct Plan {
             }
             if (!selected.size()) return missing("argument.entity.notfound.entity");
             if (selected.user) {
-                if (!source.read_player || field.empty()) return std::unexpected("Player data is unavailable.");
                 if (answer) answer->subject = selected.user->key;
+                if (!source.read_player || field.empty()) return std::unexpected("Player data is unavailable.");
                 root = source.read_player(selected.user->key, field);
                 if (const auto found = player_inventories.find(selected.user->key); found != player_inventories.end()) {
                     const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
@@ -3345,7 +3411,10 @@ struct Plan {
         const auto board = read_board(!store.target.holder().contains("scores={") && !store.target.holder().contains("team="));
         if (!board) return std::unexpected(board.error());
         const auto objective = store.target.objective();
+        // Recorded: in a function such a line does nothing, and the next one runs.
+        const bool line = frame.invocation != root_invocation;
         if (!(**board).objectives().contains(objective)) {
+            if (line) return false;
             inventory_error.key = "arguments.objective.notFound";
             inventory_error.name = objective;
             return std::unexpected("Unknown destination objective.");
@@ -3357,6 +3426,7 @@ struct Plan {
         const auto name = store.target.holder();
         if (name.starts_with('@') && actor_target(frame, name)) {
             const auto selected = actor_holders(frame, name, true);
+            if (selected && selected->empty() && line) return false;
             if (!selected || selected->empty() || selected->size() > max_score_targets - bound_keys)
                 return std::unexpected("Invalid or excessive entity score destinations.");
             for (const auto holder : *selected) targets.keys.emplace_back(holder, objective);
@@ -3364,6 +3434,7 @@ struct Plan {
             const auto selected = selection_group(frame, name, SelectorReadiness::settled);
             if (!selected) return std::unexpected(std::string(selected.error()));
             if (selected->empty()) {
+                if (line) return false;
                 inventory_error.key = "argument.entity.notfound.entity";
                 return std::unexpected("No score targets were selected.");
             }
@@ -3672,6 +3743,31 @@ struct Plan {
             frame.stores = stored.size();
             return true;
         }
+        if (const auto* store = std::get_if<StoreEntity>(&modifier)) {
+            if (!authorized_actor() || !source.read_entity || !source.allow_operations)
+                return std::unexpected("An authorized entity destination is required.");
+            if (bound_keys == max_score_targets) return std::unexpected("Too many command destinations.");
+            EntityTarget body;
+            if (actor_target(frame, store->token)) {
+                const auto selected = actors(frame, store->token, false);
+                if (!selected) return std::unexpected(selected.error());
+                if (!selected->size()) {
+                    inventory_error.key = "argument.entity.notfound.entity";
+                    return std::unexpected("No entity takes this result.");
+                }
+                if (!selected->user) body = selected->mobs.front();
+            } else {
+                const auto player = target(frame, store->token, false);
+                if (!player) return std::unexpected(std::string(player.error()));
+                if (!*player) return false;
+            }
+            // A player keeps what it has, and the command still runs.
+            if (!body.id.value) return true;
+            ++bound_keys;
+            stored.push_back({frame.stores, store->success, {}, {}, {}, store, body});
+            frame.stores = stored.size();
+            return true;
+        }
         if (const auto* player = std::get_if<ExecutionPlayer>(&modifier)) {
             if (actor_target(frame, player->token)) {
                 const auto selected = actors(frame, player->token, false);
@@ -3842,6 +3938,7 @@ struct Plan {
             ++report.admissions;
             return {};
         }
+        if (output.entity) return store_in_entity(*output.entity, output.body, result);
         if (const auto* target = output.storage) {
             if (placement_pending(true))
                 return std::unexpected("Placement results are pending. Retry after publication.");
@@ -3877,6 +3974,50 @@ struct Plan {
                 source.item_error->failure = CommandFailure{"command.failed", {"Cannot modify read-only score"}};
             return std::unexpected("Score destination no longer available.");
         }
+        return {};
+    }
+
+    // The changed fields of an entity that is not a player.
+    static std::expected<EditEntity, std::string> entity_edit(const EntityTarget& target, const protocol::nbt::Tag& before, const protocol::nbt::Tag& after, std::int32_t value) {
+        EditEntity op{{target.id, target.uuid.high, target.uuid.low, target.dimension}, {}, {}, value};
+        auto fields = protocol::nbt::Tag::compound();
+        for (std::size_t i = 0; i < after.keys().size(); ++i) {
+            const auto* old = before.find(after.keys()[i]);
+            if (!old || *old != after.items()[i]) fields.set(after.keys()[i], after.items()[i]);
+        }
+        for (const auto& key : before.keys())
+            if (!after.find(key)) op.removed.push_back(key);
+        if (!protocol::nbt::encodable(fields)) return std::unexpected("The entity data is too large.");
+        protocol::Writer out;
+        protocol::nbt::write_network(out, fields);
+        const auto bytes = std::as_bytes(std::span(out.bytes()));
+        op.fields.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        if (!valid_operation(WorldOperation{op})) return std::unexpected("The entity data is too large.");
+        return op;
+    }
+
+    std::expected<void, std::string> store_in_entity(const StoreEntity& target, const EntityTarget& ref, std::int32_t result) {
+        if (++storage_writes > 64 || report.writes >= max_writes) return std::unexpected("Entity assignment limit exceeded.");
+        const auto body = source.engine.entity(ref.dimension, ref.id);
+        if (!body || body->uuid != ref.uuid) return {};
+        const auto root = source.read_entity(*body, {});
+        auto number = storage_edit::number(target.number, result);
+        if (!root || !number) return std::unexpected("Entity data is unavailable.");
+        storage_edit::Edit edit{storage_edit::Operation::set};
+        edit.values.push_back(std::move(*number));
+        const auto next = view::storage::edited_root(*root, {target.number.path, target.path}, edit, source.bundle.protocol == 772);
+        if (!next) return {}; // a path that leads nowhere stores nothing
+        auto op = entity_edit(ref, *root, next->data, 1);
+        if (!op) return std::unexpected(std::move(op.error()));
+        StoredPlacement job;
+        job.from = job.to = block_of(body->position);
+        job.return_only = true;
+        job.operation = std::move(*op);
+        if (!job.valid(ref.dimension)) return std::unexpected("Invalid entity assignment.");
+        entities_stale = true;
+        changes.emplace_back(Spawn{ref.dimension, std::make_shared<const CommandBody>(std::move(job))});
+        ++report.writes;
+        ++report.admissions;
         return {};
     }
 
@@ -3991,7 +4132,15 @@ struct Plan {
                 name = player ? std::string(player->name) : found->front().uuid.text();
             }
             const auto value = (*board)->get({name, objective});
-            return value ? std::optional(*value) : std::nullopt;
+            if (!value) return std::nullopt;
+            const auto& settings = (*board)->objectives().find(objective)->second.settings;
+            const auto row = settings.rows.find(name);
+            using Format = ScoreFormat::Kind;
+            const auto& format = row != settings.rows.end() && row->second.format.kind != Format::inherited ? row->second.format : settings.format;
+            auto shown = format.value;
+            if (format.kind == Format::blank) shown = {};
+            else if (format.kind != Format::fixed) shown.text = std::to_string(*value);
+            return styled_literal(shown);
         };
         out.values = [this, &frame](std::string_view kind, std::string_view where, std::string_view path) -> std::optional<std::vector<Tag>> {
             auto steps = nbt_path::parse(path);
@@ -4099,9 +4248,84 @@ struct Plan {
         return {};
     }
 
+    // What the edit makes of the data, or why it fails.
+    view::storage::Result<view::storage::EditedRoot> edited(const protocol::nbt::Tag& root, const StorageOperation& op, CommandSource::DataField input) const {
+        const bool modern = source.bundle.protocol == 772;
+        const auto edit = view::storage::resolved_edit(op.command, modern, std::move(input));
+        if (!edit) return std::unexpected(edit.error());
+        return view::storage::edited_root(root, {op.command.target.token, op.command.target.steps}, *edit, modern);
+    }
+
+    std::expected<void, std::string> change_entity(const StorageOperation& op, const Frame& frame, bool top, bool fork,
+                                                   CommandSource::DataField input) {
+        const DataTest whole{DataTest::Kind::entity, op.entity, {}};
+        DataAnswer answer;
+        const auto root = read_root(whole, {}, frame, &answer);
+        if (std::holds_alternative<PlayerKey>(answer.subject)) {
+            inventory_error = {};
+            // Recorded: a path that finds nothing to remove is the first thing to fail.
+            if (op.command.edit.action == storage_edit::Operation::remove && !op.command.target.steps.empty()) {
+                const auto fields = read_root({DataTest::Kind::entity, op.entity, op.command.target.steps}, {}, frame, nullptr);
+                inventory_error = {};
+                if (fields)
+                    if (auto result = edited(*fields, op, {}); !result && result.error().reason.type() != protocol::nbt::TagType::string)
+                        return refuse_text(std::move(result.error().reason), frame, top);
+            }
+            return refuse({"commands.data.entity.invalid"}, frame, top, fork);
+        }
+        if (!root) {
+            if (inventory_error.key.empty()) return std::unexpected(root.error());
+            const auto key = std::exchange(inventory_error, {}).key;
+            return refuse({std::string(key)}, frame, top, fork);
+        }
+        auto result = edited(*root, op, std::move(input));
+        if (!result) {
+            if (result.error().reason.type() == protocol::nbt::TagType::string) return std::unexpected("Unsupported entity data change.");
+            return refuse_text(std::move(result.error().reason), frame, top);
+        }
+        auto edit = entity_edit(std::get<EntityTarget>(answer.subject), *root, result->data, std::max(result->modified, 1));
+        if (!edit) return std::unexpected(std::move(edit.error()));
+        StoredPlacement job;
+        job.from = job.to = block_of(origin(frame));
+        job.operation = std::move(*edit);
+        return defer_operation(std::move(job), frame, top, fork);
+    }
+
+    // Recorded: 1.21.4 drops a name that is no text. 1.21.8 reads a list as its first part with the others behind it.
+    [[nodiscard]] bool readable_name(const protocol::nbt::Tag& name) const {
+        if (source.bundle.protocol == 772 || !source.components) return true;
+        const auto* codec = protocol::ComponentCodec::for_protocol(source.bundle.protocol);
+        const auto type = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
+        return name.type() == protocol::nbt::TagType::string && type && item_metadata::text_value(*codec, *type, name, *source.components).has_value();
+    }
+    [[nodiscard]] protocol::nbt::Tag with_block_name(const protocol::nbt::Tag& data, const protocol::nbt::Tag& name, bool readable) const {
+        using namespace protocol::nbt;
+        const auto protocol = source.bundle.protocol;
+        std::optional<Tag> read;
+        if (!readable) read = {};
+        else if (name.type() == TagType::string) read = name;
+        else if (protocol == 772 && name.type() == TagType::compound) read = name;
+        else if (protocol == 772 && name.type() == TagType::list && !name.items().empty() &&
+                 (name.element() == TagType::string || name.items().front().find("text"))) {
+            read = name.items().front();
+            if (name.items().size() > 1) {
+                if (read->type() == TagType::string) read = Tag(Tag::compound()).set("text", *read);
+                auto rest = Tag::list(name.element());
+                for (const auto& part : name.items() | std::views::drop(1)) rest.push(part);
+                read->set("extra", std::move(rest));
+            }
+        }
+        auto out = Tag::compound();
+        for (std::size_t i = 0; i < data.keys().size(); ++i)
+            if (data.keys()[i] != "CustomName") out.set(data.keys()[i], data.items()[i]);
+            else if (read) out.set("CustomName", *read);
+        return out;
+    }
+
     std::expected<void, std::string> change_block(const StorageOperation& op, const Frame& frame, bool top, bool fork,
                                                   CommandSource::DataField input) {
         if (!current) current = readable(source, queue);
+        if (source.item_error) source.item_error->pending = !*current;
         if (!*current || report.writes != block_data_writes || report.writes >= max_writes)
             return std::unexpected("Expected a settled block data target.");
         const auto fail = [&](std::string_view key = "commands.data.merge.failed") {
@@ -4122,21 +4346,22 @@ struct Plan {
         auto root = source.read_block(box, *state, at, {});
         if (!root) return std::unexpected("Incomplete block data.");
         const auto version = source.bundle.protocol;
-        auto edit = view::storage::resolved_edit(op.command, version == 772, std::move(input));
-        if (!edit) return fail();
-        auto result = storage_edit::apply(*root, op.command.target.steps, *edit, version == 772);
-        if (!result || !result->modified || !result->write) return fail();
-        const auto& write = *result->write;
-        protocol::Reader reader(write.live ? write.live->bytes() : write.saved.bytes());
-        const auto next = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
-        if (!next || reader.remaining()) return fail();
+        auto result = edited(*root, op, std::move(input));
+        if (!result) {
+            if (!source.spoken || result.error().reason.type() == protocol::nbt::TagType::string) return fail();
+            return refuse_text(std::move(result.error().reason), frame, top);
+        }
+        const auto* next = &result->data;
         if (!editable) {
+            if (const auto* name = next->find("CustomName"); name && (!root->find("CustomName") || *root->find("CustomName") != *name))
+                result->data = with_block_name(result->data, *name, readable_name(*name));
             if (!source.write_contents) {
                 if (source.item_error) source.item_error->live = true;
                 return std::unexpected("This command needs the running world.");
             }
             if (frame.invocation != root_invocation) return std::unexpected("The lines before it are not in the world yet.");
-            if (!source.write_contents(frame.level, at, *next)) return std::unexpected("Unsupported block data change.");
+            // A block that cannot hold the data stays as it is, and the source hears so.
+            if (!source.write_contents(frame.level, at, *next)) return fail();
             if (top || fork) {
                 auto reply = view::command_feedback::statement(action_reply::block_data(at), {}, version == 772);
                 if (!feedback_budget.spend(reply)) return std::unexpected("Data output too large.");
@@ -4188,7 +4413,8 @@ struct Plan {
 
     std::expected<void, std::string> mutate(const StorageOperation& op, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.score_reply_available ||
-            (op.block ? !source.read_block : (!source.read_storage || !source.modify_storage)))
+            (op.block ? !source.read_block : !op.entity.empty() ? !source.read_entity || !source.allow_operations
+                                                                : !source.read_storage || !source.modify_storage))
             return std::unexpected("An authorized command storage source is required.");
         if (placement_pending(true)) return std::unexpected("Placement results are pending. Retry after publication.");
         if (++storage_writes > 64) return std::unexpected("Storage assignment limit exceeded.");
@@ -4208,6 +4434,7 @@ struct Plan {
             input = std::move(*root);
         }
         if (op.block) return change_block(op, frame, top, fork, std::move(input));
+        if (!op.entity.empty()) return change_entity(op, frame, top, fork, std::move(input));
         const auto first = queue.next_admission();
         if (!first || first >= INT64_MAX - report.admissions)
             return std::unexpected("Command admission counter exhausted.");
@@ -4436,6 +4663,7 @@ struct Plan {
         const auto offset = body.stores.size();
         for (auto i = stores; i; i = stored[i - 1].prior) {
             const auto& target = stored[i - 1];
+            if (target.entity) return std::unexpected("An entity cannot take the result of this command.");
             const auto value = target.success ? std::int32_t(result.success) : result.value;
             const bool measured = when == StoreWhen::always;
             const std::size_t count = target.storage || target.block ? 1 : target.keys.size();
@@ -4486,7 +4714,7 @@ struct Plan {
             using Op = storage_edit::Operation;
             const auto& action = (*change)->command;
             if (frame.stores || !authorized_actor() || !source.modify_storage || !source.read_storage ||
-                !source.score_reply_available || action.source || (*change)->input)
+                !source.score_reply_available || action.source || (*change)->input || (*change)->block || !(*change)->entity.empty())
                 return std::unexpected("An authorized literal storage edit is required.");
             if (++storage_writes > 64 || ++deferred_targets > StoredPlacement::max_targets)
                 return std::unexpected("Too many placement assignments.");
@@ -5007,6 +5235,12 @@ struct Plan {
             }
         }
         if (stack.empty()) stack = {};
+        if (modifier && request->changes_copy) {
+            auto value = modified(*modifier, frame, stack);
+            if (!value) return std::unexpected("Cannot modify this copied stack.");
+            stack = std::move(*value);
+            modifier = nullptr;
+        }
         const auto slot = request->destination;
         if (!request->target.empty()) {
             auto dest = projected_slot(frame, request->target, slot.number, true);
@@ -5197,7 +5431,27 @@ struct Plan {
         return defer_operation(std::move(body), frame, top, fork);
     }
 
-    std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top) {
+    bool title_reply(std::string_view text, const Frame& frame, std::int32_t count) {
+        const auto words = command_words(text);
+        if (words.size() < 3) return true;
+        const bool modern = source.bundle.protocol == 772;
+        const auto verb = std::string(words[2]);
+        std::string key = "commands.title.";
+        key += verb == "clear" ? "cleared" : verb == "reset" || verb == "times" ? verb : "show." + verb;
+        auto who = Tag::int_(count);
+        if (count == 1) {
+            const auto players = player_group(frame, words[1]);
+            if (!players || players->empty()) return true;
+            const auto& one = *players->front();
+            who = view::player_label(source.scores, {one.key.hi, one.key.lo}, std::string(one.name), modern);
+        }
+        auto reply = view::command_feedback::typed_arguments(key + (count == 1 ? ".single" : ".multiple"), {std::move(who)}, modern);
+        if (!feedback_budget.spend(reply)) return false;
+        report.feedback.push_back(std::move(reply));
+        return true;
+    }
+
+    std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.summon_wire || !source.open_inventory ||
             source.sender.online.size() > max_source_modifiers - inventory_work)
             return std::unexpected("Inventory changes need a settled player list.");
@@ -5258,6 +5512,17 @@ struct Plan {
                 remaining -= take;
                 if (!remaining) break;
             }
+        }
+        if ((top || fork) && source.spoken && request->give && !players->empty()) {
+            const bool modern = source.bundle.protocol == 772;
+            const auto& first = *players->front();
+            auto reply = view::command_feedback::typed_arguments("commands.give.success.single",
+                {Tag::int_(request->count),
+                 view::stack_label(*request->give, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire),
+                 players->size() == 1 ? view::player_label(source.scores, {first.key.hi, first.key.lo}, std::string(first.name), modern)
+                                      : Tag::int_(static_cast<std::int32_t>(players->size()))}, modern);
+            if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
+            report.feedback.push_back(std::move(reply));
         }
         if (top && source.spoken && !request->give && players->size() == 1) {
             const auto& target = *players->front();
@@ -5698,6 +5963,7 @@ struct Plan {
 
     std::map<std::string, std::int32_t> rule_edits{};
     std::optional<std::uint8_t> new_difficulty{};
+    std::optional<WorldBorder> border{};
 
     std::expected<void, std::string> setting_action(Setting setting, const Frame& frame, bool top) {
         if (!authorized_actor() || !source.settings || report.settings.size() >= max_steps)
@@ -5754,6 +6020,40 @@ struct Plan {
         const auto ok = setting.success;
         report.settings.push_back(std::move(setting));
         return deliver(frame, ok, value);
+    }
+
+    std::expected<void, std::string> border_action(const BorderLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.border || !source.message_wire || frame.uncertain)
+            return std::unexpected("The world border is unavailable.");
+        auto& now = border ? *border : border.emplace(*source.border);
+        auto answer = view::border_answer(line.text, origin(frame), now, source.bundle.protocol >= 770, &source.message_wire());
+        if (!answer) return refuse_text(std::move(answer.error().reason), frame, top);
+        if (answer->next) {
+            if (report.borders.size() >= max_steps || !queue.can_admit(report.admissions + 1))
+                return std::unexpected("Too many world border changes.");
+            now = *answer->next;
+            report.borders.push_back({queue.next_admission() + report.admissions, now, std::move(answer->packet)});
+            changes.emplace_back(Spawn{DimensionId::overworld, std::make_shared<const CommandBody>(WorldBorderChange{0, now})});
+            ++report.admissions;
+        }
+        if (top || fork) {
+            if (!feedback_budget.spend(answer->reply)) return std::unexpected("World border output too large.");
+            report.feedback.push_back(std::move(answer->reply));
+        }
+        if (top) report.reply = Reply::group;
+        return deliver(frame, true, answer->result);
+    }
+
+    // A failure whose reason is at hand as text.
+    std::expected<void, std::string> refuse_text(Tag reason, const Frame& frame, bool top) {
+        // Behind a modifier that can fork the failure stays silent.
+        if (top && report.quiet) report.reply = Reply::failed;
+        else if (top) {
+            if (!feedback_budget.spend(reason)) return std::unexpected("World border output too large.");
+            report.feedback.push_back(view::command_feedback::red_line(std::move(reason)));
+            report.reply = Reply::group;
+        }
+        return deliver(frame, false, 0);
     }
 
     // A known failure answers a direct command with its own text. A branch
@@ -5998,7 +6298,8 @@ struct Plan {
         target_budget -= count;
         CommandQueue writes;
         protocol::nbt::Tag output;
-        const bool ok = view::plan_forceload(*report.forced, writes, source.bundle, frame.level, origin(frame), line.text, output);
+        std::int32_t result{};
+        const bool ok = view::plan_forceload(*report.forced, writes, source.bundle, frame.level, origin(frame), line.text, output, result);
         for (auto& command : writes.drain())
             if (!queue_body(frame.level, std::move(command.body))) return std::unexpected("Too many forced chunk changes.");
         if (top) report.reply = Reply::group;
@@ -6006,7 +6307,7 @@ struct Plan {
             if (!feedback_budget.spend(output)) return std::unexpected("Forced chunk reply too large.");
             report.feedback.push_back(std::move(output));
         }
-        return deliver(frame, ok, 0);
+        return deliver(frame, ok, result);
     }
 
     std::expected<void, std::string> attribute_action(const AttributeLine& line, const Frame& frame, bool top, bool fork) {
@@ -6110,6 +6411,20 @@ struct Plan {
             return deliver(frame, success, success ? value : 0);
         }
         auto change = std::get<BossMutation>(line.command);
+        if (!line.dynamic.empty()) {
+            CommandFailure failure;
+            const auto words = text_source(frame);
+            const view::ResolveText shown = [&](const Tag& text) -> std::expected<Tag, view::command_feedback::CommandError> {
+                auto resolved = text::resolve(text, words, *protocol::ContentTables::for_protocol(source.bundle.protocol));
+                if (resolved) return std::move(*resolved);
+                failure.key = resolved.error();
+                return std::unexpected(view::command_feedback::CommandError{});
+            };
+            auto read = view::boss_write(true, source.bundle.protocol, line.dynamic, {}, {}, nullptr, nullptr, &shown);
+            if (!failure.key.empty()) return refuse(std::move(failure), frame, top, fork);
+            if (!read) return std::unexpected("A boss bar name cannot be read now.");
+            change = std::move(*read);
+        }
         if (!line.target.empty()) {
             if (source.sender.online.size() > max_source_modifiers - inventory_work)
                 return std::unexpected("Too many boss bar selections.");
@@ -6139,9 +6454,16 @@ struct Plan {
         }
         if (visible && !answer(view::boss_success(change, removed ? *removed : *bars->find(change.id), modern, names)))
             return std::unexpected("Boss bar output too large.");
+        // The new number, the new audience or how many bars there are now. The rest of the changes store zero.
+        std::int32_t number{};
+        if (const auto* value = std::get_if<BossMutation::Value>(&change.write)) number = value->amount;
+        else if (const auto* maximum = std::get_if<BossMutation::Maximum>(&change.write)) number = maximum->amount;
+        else if (const auto* players = std::get_if<BossMutation::Players>(&change.write)) number = static_cast<std::int32_t>(players->members.size());
+        else if (std::holds_alternative<BossMutation::Create>(change.write) || std::holds_alternative<BossMutation::Remove>(change.write))
+            number = static_cast<std::int32_t>(bars->entries().size());
         if (++bar_writes > 4096 || !queue_body(DimensionId::overworld, std::move(change)))
             return std::unexpected("Too many boss bar writes.");
-        return deliver(frame, true, 0);
+        return deliver(frame, true, number);
     }
 
     std::expected<void, std::string> effect_action(const EffectLine& line, const Frame& frame, bool top, bool fork) {
@@ -6170,7 +6492,8 @@ struct Plan {
             if (!board) return std::unexpected(board.error());
             effect.scores = *board;
         }
-        auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications);
+        std::int32_t reached{};
+        auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications, reached);
         if (!reply) return std::unexpected("Effect delivery exceeds the command budget.");
         if (reply->type() == protocol::nbt::TagType::end)
             return refuse({effect.kind == view::CommandEffect::Kind::play ? "commands.playsound.failed" :
@@ -6181,7 +6504,7 @@ struct Plan {
             report.feedback.push_back(std::move(*reply));
         }
         if (top) report.reply = Reply::group;
-        return deliver(frame, true, 0);
+        return deliver(frame, true, reached);
     }
 
     std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {
@@ -6199,6 +6522,7 @@ struct Plan {
             return spawnpoint_action(*spawn, frame, top, fork);
         if (const auto* setting = std::get_if<Setting>(&step.action))
             return setting_action(*setting, frame, top && !fork);
+        if (const auto* wall = std::get_if<BorderLine>(&step.action)) return border_action(*wall, frame, top, fork);
         if (const auto* query = std::get_if<AttributeLine>(&step.action))
             return attribute_action(*query, frame, top, fork);
         if (const auto* forced = std::get_if<ForceLine>(&step.action))
@@ -6225,6 +6549,8 @@ struct Plan {
             const auto count = prepare_message(source, recipients, frame.entity, *call->text, report.notifications, &words, &failure);
             if (!count) return std::unexpected("Message capacity exceeded or invalid text.");
             if (!failure.key.empty()) return refuse(std::move(failure), frame, top, fork);
+            if ((top || fork) && source.spoken && *count > 0 && call->text->starts_with("title "))
+                if (!title_reply(*call->text, frame, *count)) return std::unexpected("Title reply too large.");
             if (top) report.reply = Reply::group;
             if (source.block_source && root_invocation == frame.invocation)
                 report.silent_return = !call->text->starts_with("title ");
@@ -6233,7 +6559,7 @@ struct Plan {
         if (const auto* loot = std::get_if<LootLine>(&step.action))
             return loot_action(*loot, frame, top, fork);
         if (const auto* inventory = std::get_if<InventoryLine>(&step.action))
-            return inventory_action(*inventory, frame, top);
+            return inventory_action(*inventory, frame, top, fork);
         if (const auto* summon = std::get_if<SummonLine>(&step.action)) {
             if (!source.sender.allowed || !source.summon_wire || frame.uncertain ||
                 report.writes >= max_writes)
@@ -6343,7 +6669,13 @@ struct Plan {
                 if (!input) {
                     auto selected = arguments(program, std::get<DataRead>(*step.arguments), frame, top);
                     if (!selected) return std::unexpected(selected.error());
-                    if (!*selected) return fail();
+                    if (!*selected) {
+                        if (top && source.spoken && report.function_failure && !frame.forwarding) {
+                            auto reason = *std::exchange(report.function_failure, {});
+                            return refuse({std::move(reason.key), {reason.arguments.begin(), reason.arguments.end()}}, frame, top, fork);
+                        }
+                        return fail();
+                    }
                     loaded = std::move(*selected);
                     input = &*loaded;
                 }
@@ -6376,6 +6708,15 @@ struct Plan {
             if (!box || box->volume > max_writes - report.writes ||
                 (placement->fill && std::cmp_greater(box->volume, fill_limit)))
                 return std::unexpected("Invalid position or block limit exceeded.");
+            // The world changes a large box at once. Here it would take one place of the queue for each block.
+            constexpr std::size_t max_listed = 4096;
+            if (placement->fill && source.block_source && plain && box->volume > max_listed)
+                return defer(*placement, frame, top, fork);
+            if (placement->fill && source.item_error && box->volume > max_listed &&
+                source.bundle.rules && source.bundle.rules->id == portal_rules) {
+                source.item_error->live = true;
+                return std::unexpected("This command needs the running world.");
+            }
             if (top) report.reply = Reply::placement;
             changes.emplace_back(Region{frame.level, *box});
             report.writes += box->volume;
@@ -6646,7 +6987,7 @@ std::expected<CommandReport, std::string> Functions::execute(
                           !(words.front() == "data" && words.size() >= 6 && words[2] == "block" &&
                             words[1] != "get" && source.sender.allowed && source.read_block) &&
                           !(source.sender.allowed && source.read_entity && source.spoken && words.front() == "data" &&
-                            words.size() >= 4 && ((words[1] == "get" && words[2] == "entity") ||
+                            words.size() >= 4 && (words[2] == "entity" ||
                                                   (words[1] == "modify" && words[2] == "storage" && source.modify_storage))) &&
                           !(source.sender.allowed && source.read_entity &&
                             (words.front() == "scoreboard" || (source.allow_kill && words.front() == "kill") ||
@@ -6670,7 +7011,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
                              false, source.permission, source.live || source.item_error,
-                             source.spoken && source.sender.allowed && !source.block_source);
+                             source.spoken && source.sender.allowed && !source.block_source, source.allow_operations);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;

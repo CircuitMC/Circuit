@@ -30,13 +30,18 @@ constexpr struct Attribute {
     {"strikethrough", BossTitle::strikethrough}, {"obfuscated", BossTitle::obfuscated}
 };
 
-std::expected<BossTitle, CommandError> name(std::string_view input, std::size_t offset, bool modern) {
-    const auto tag = command_component(input, offset, modern);
+std::expected<BossTitle, CommandError> name(std::string_view input, std::size_t offset, bool modern, const ResolveText* resolve) {
+    const auto tag = command_component(input, offset, modern, resolve);
     if (!tag) return std::unexpected(tag.error());
     if (tag->type() == TagType::string) return BossTitle{tag->text()};
     const auto* literal = tag->find("text");
-    if (!literal || tag->find("extra"))
+    const auto plain = [](const std::string& key) {
+        return key == "text" || key == "color" || std::ranges::contains(attributes, key, [](const auto& a) { return std::string_view(a.key); });
+    };
+    if (!literal || !std::ranges::all_of(tag->keys(), plain)) {
+        if (auto whole = server::rich::title(*tag)) return std::move(*whole);
         return std::unexpected(CommandError{translated("argument.component.invalid"), offset});
+    }
     BossTitle title{literal->text()};
     if (const auto* color = tag->find("color")) title.color = color->text();
     for (const auto& [key, bit] : attributes) {
@@ -191,7 +196,7 @@ Tag boss_query(const BossRead& read, const gameplay::BossBars& bars, const gamep
 std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std::string_view text, PlayerKey sender,
                                               std::span<const server::CommandPlayer> players,
                                               const gameplay::Scoreboard* scores,
-                                              std::vector<PlayerKey>* recipient_order) {
+                                              std::vector<PlayerKey>* recipient_order, const ResolveText* resolve) {
     if (recipient_order) recipient_order->clear();
     const auto reject = [](std::size_t cursor) {
         return std::unexpected(CommandError{translated("command.unknown.argument"), cursor});
@@ -224,7 +229,7 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
         return command;
     };
     if (option == "name") {
-        auto parsed = name(args, cursor, protocol == 772);
+        auto parsed = name(args, cursor, protocol == 772, resolve);
         if (!parsed) return std::unexpected(parsed.error());
         if (verb == "add") return finish(Write::Create{std::move(*parsed)});
         return finish(Write::Rename{std::move(*parsed)});

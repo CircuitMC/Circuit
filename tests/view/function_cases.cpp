@@ -978,7 +978,7 @@ CIRCUIT_TEST("function loading isolates bad dependencies and refuses invalid cal
     pack.add("macro", "$setblock $(pos) stone");
     pack.add("slash", "/setblock 0 1 3 stone");
     pack.add("invalid", "setblock 0 1 3 piston[unknown=false]");
-    pack.add("wide", "fill 0 0 0 32768 0 0 stone");
+    pack.add("wide", "fill 0 0 0 4194304 0 0 stone");
     pack.add("out", "setblock 0 320 3 stone");
     pack.add("loop", "function probe:other");
     pack.add("other", "function probe:loop");
@@ -2471,14 +2471,15 @@ CIRCUIT_TEST("score stores in functions feed later selectors and reject invalid 
         server::CommandSource source{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
                                      &board, {true, "Alice", online}};
         const auto run = [&](std::string_view cmd) { return data->functions.execute(cmd, source, h.queue); };
-        require(!run("function probe:rollback") && !run("function probe:bad") &&
-                !h.queue.size() && h.queue.next_admission() == 1, "late and static failure leave an empty queue");
+        require(run("function probe:bad").has_value(), "nothing to store into");
+        h.queue.drain();
         const auto ok = run("function probe:record");
         require(ok && ok->admissions == 5 && ok->last_score == 5 && !ok->direct_score &&
                 ok->reads == 1 && ok->last_read.value().value() == -5 && !board.size(), "preview only");
         for (const auto& cmd : h.queue.drain())
             require(board.apply(contracts::get<ScoreMutation>(cmd.body)).has_value(), "each score command is ordinary");
         require(board.get({"Alice", "out"}) == 4, "the stored result was visible to the following line");
+        require(run("function probe:rollback").has_value(), "a line that stores into a missing objective only skips itself");
     }
 }
 

@@ -262,10 +262,13 @@ bool read_rows(const Tag& data, Board& board, bool modern, Plain* plain) {
         if (board.get(ref) || !board.set(ref, value ? static_cast<std::int32_t>(value->integer()) : 0)) return false;
         if (!locked && !board.control({Action::enable, *objective, *name})) return false;
         if (const auto* display = entry.find("display")) {
-            if (const auto label = title(*display, modern)) {
-                if (!board.control({Action::name, *objective, *name, 0, {}, *label})) return false;
-            } else if (const auto profile = read_profile(*display, *name, modern); profile != PlayerKey{} || !plain) {
+            // The name of an online player is a component as well, so it comes first.
+            if (const auto profile = read_profile(*display, *name, modern); profile != PlayerKey{}) {
                 if (!board.bind_display(ref, profile)) return false;
+            } else if (const auto label = title(*display, modern)) {
+                if (!board.control({Action::name, *objective, *name, 0, {}, *label})) return false;
+            } else if (!plain) {
+                return false;
             } else if (const auto words = title(*display, modern, plain);
                        !words || !board.control({Action::name, *objective, *name, 0, {}, *words})) return false;
         }

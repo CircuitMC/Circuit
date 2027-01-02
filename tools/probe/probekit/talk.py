@@ -5,6 +5,7 @@ The lines of a probe are those of tests/fixtures/commands, without the answers:
   > command       run under `execute store`, so that success and result are kept, too
   : command       run as it stands
   ~ command       the same, for commands whose answers nobody compares
+  * ^ @ command   like >, with the looser comparison that tests/view/command_exchange.hpp gives these marks
   . n             wait n ticks
   # text          a comment
   $ pack/path     the content of a file of a data pack changes: the next element of the list is its JSON or text, or
@@ -38,6 +39,9 @@ def snbt(tag):
         return "[" + {"byteArray": "B", "intArray": "I", "longArray": "L"}[kind] + ";" + ",".join(map(str, value)) + "]"
     if kind in ("float", "double"):
         return f"{int(value) if float(value).is_integer() else value}{kind[0]}"
+    if kind == "long" and isinstance(value, list):   # the protocol library reads a long as its two halves
+        value = (value[0] << 32 | value[1] & 0xFFFFFFFF)
+        value = value - (1 << 64) if value >= 1 << 63 else value
     return f"{value}" + {"byte": "b", "short": "s", "int": "", "long": "L"}[kind]
 
 
@@ -74,6 +78,11 @@ def _change(context, target, content):
 
 
 def run(context):
+    converse(context, context.data["cases"])
+
+
+def converse(context, cases):
+    """Records each case of {name, lines, requires}."""
     server = context.server
     client = server.join(PLAYER)
     server.setup(f"op {PLAYER}", "scoreboard objectives add zR dummy", "scoreboard objectives add zS dummy")
@@ -108,7 +117,7 @@ def run(context):
             elif kind == ".":
                 server._reach(server.game_time() + int(text), 60)
                 said += [line, *heard()]
-            elif kind == ">":
+            elif kind in ">*^@":
                 server.setup(f"scoreboard players set r zR {UNTOUCHED}", f"scoreboard players set s zS {UNTOUCHED}")
                 client.rows()
                 client.send("chat_command", command=f"execute store result score r zR store success score s zS run {text}")
@@ -121,5 +130,5 @@ def run(context):
                 said += [("> " if kind == ":" else "~ ") + text, *heard()]
         return said
 
-    for case in context.data["cases"]:
+    for case in cases:
         context.case(case["name"], lambda: talk(case["lines"]), case.get("requires", ()))

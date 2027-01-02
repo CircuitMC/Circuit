@@ -72,6 +72,7 @@ std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState
 [[nodiscard]] Planned clear_schedule(RuleContext&, const contracts::ClearSchedule&);
 [[nodiscard]] Planned ride(RuleContext&, const contracts::RideAction&);
 [[nodiscard]] Planned summon(RuleContext&, const contracts::SummonData&);
+[[nodiscard]] Planned edit_entity(RuleContext&, const contracts::EditEntity&);
 [[nodiscard]] Planned replace_item(RuleContext&, const contracts::SetActorItem&);
 [[nodiscard]] Planned move(RuleContext&, const contracts::MoveActors&);
 [[nodiscard]] Planned damage(RuleContext&, const contracts::DamageAction&);
