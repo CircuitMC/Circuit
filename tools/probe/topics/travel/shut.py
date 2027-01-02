@@ -25,8 +25,8 @@ def run(context):
 
     def one(name):
         kind, extra = KINDS[name]
-        if kind == "splash_potion" and str(s.version) == "1.21.4":
-            kind = "potion"
+        if kind == "splash_potion":
+            kind = s.version.name("entity", "thrown_splash_potion").removeprefix("minecraft:")
         s.setup("?kill @e[type=!player]")
         for tag, x in at.items():
             s.setup(f"summon {kind} {x} 64.3 8.5 {{Tags:[{tag}]{',' + extra if extra else ''}}}")
