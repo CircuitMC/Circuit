@@ -136,7 +136,7 @@ void arrow_impact_sound(RuleContext& ctx, const Entity& arrow, Vec3 at) {
     const auto& shot = *arrow.arrow().shot;
     const bool bolt = shot.weapon.item == items::crossbow && shot.last_impact == BlockState{};
     const auto kind = bolt ? TraceKind::crossbow_hit_sound : TraceKind::arrow_hit_sound;
-    projectile_sound(ctx, kind, arrow.id, at, pitch);
+    if (!arrow.extra(EntityExtras::silent)) projectile_sound(ctx, kind, arrow.id, at, pitch);
 }
 
 namespace {

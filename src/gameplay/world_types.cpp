@@ -695,6 +695,7 @@ std::string text(const Entity& e) {
     if (e.voice) result += std::format(" voice={}", e.voice);
     for (const auto& s : e.aboard.read().seats)
         result += std::format(" aboard={}:{}/{}", s.player.hi, s.player.lo, s.creature.value);
+    if (const auto& more = e.extras.read(); more.active()) result += std::format(" extras={}", more.flags);
     for (const auto* a : {fields.zombie ? &fields.zombie->activity : nullptr, fields.skeleton ? &fields.skeleton->activity : nullptr,
                           fields.endermite ? &fields.endermite->activity : nullptr, fields.spider ? &fields.spider->activity : nullptr,
                           fields.creeper ? &fields.creeper->activity : nullptr})
@@ -2028,6 +2029,10 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(0x5269646572734f6eULL);
                 h.add(riders.size());
                 for (const auto& seat : riders) { h.add(seat.player.hi); h.add(seat.player.lo); h.add(seat.creature.value); }
+            }
+            if (const auto& more = e.extras.read(); more.active()) {
+                h.add(0x4578747261734279ULL);
+                h.add(more.flags);
             }
             if (const auto& walk = e.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
@@ -5645,6 +5650,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         return "invalid locator";
     if (!e.labels.values().empty() && e.own_tag_slot()) return "command tags outside their slot";
     if (!e.aboard.read().valid(e.id)) return "invalid riders";
+    if (e.extras.read().flags & ~EntityExtras::kept(e.kind)) return "flags outside their slot";
     if (!e.footsteps.valid() || (e.footsteps.active() && !e.undead_family() && !equipped_kind(e.kind)))
         return "invalid footstep state";
     if (!e.valid_transit() || (e.gateway_cell && e.kind == EntityKind::item &&

@@ -415,6 +415,25 @@ struct RiderList {
     bool operator==(const RiderList&) const = default;
 };
 
+// Flags of a saved entity that the payload of its kind has no place for.
+struct EntityExtras {
+    enum Flag : std::uint8_t { silent = 1, glowing = 2, invulnerable = 4, weightless = 8 };
+    std::uint8_t flags{};
+    // The flags that this record keeps for a kind.
+    [[nodiscard]] static constexpr std::uint8_t kept(EntityKind kind) noexcept {
+        using enum EntityKind;
+        switch (kind) {
+        case minecart: case primed_tnt: case falling_block: case experience_orb: case arrow: case trident:
+        case snowball: case egg: case ender_pearl: case splash: case experience_bottle:
+            return silent | glowing | invulnerable | weightless;
+        case item: return silent | glowing | invulnerable;
+        default: return 0;
+        }
+    }
+    [[nodiscard]] bool active() const noexcept { return flags != 0; }
+    bool operator==(const EntityExtras&) const = default;
+};
+
 struct EntityHeader {
     EntityId id;
     entity::Uuid uuid{}; // zero only in worlds without persistent identities
@@ -478,6 +497,8 @@ struct EntityHeader {
     // empty for the other kinds: Entity::tags() reads whichever applies.
     EntityTags labels{};
     ActorState<RiderList> aboard{};
+    ActorState<EntityExtras> extras{};
+    [[nodiscard]] bool extra(EntityExtras::Flag flag) const noexcept { return extras.read().flags & flag; }
     bool operator==(const EntityHeader&) const = default;
 };
 

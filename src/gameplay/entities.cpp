@@ -1051,7 +1051,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
         // bubbles, which pushes it once more as it moves (bubble_columns).
         v = {v.x * drag, live(ctx) ? std::min(v.y + rise, static_cast<double>(0.06f)) : v.y + (v.y < 0.06 ? rise : 0.0), v.z * drag};
     } else if (!settling || !inside) {
-        v.y -= orb_gravity;
+        if (!e.extra(EntityExtras::weightless)) v.y -= orb_gravity;
     }
     // Lava in its cell makes it jump: up by 0.2 and sideways by the
     // difference of two of its own random's floats times 0.2, on each axis,

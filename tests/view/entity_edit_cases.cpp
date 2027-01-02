@@ -79,6 +79,60 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
     }
 }
 
+CIRCUIT_TEST("summoned flags hold, float and glow on kinds that are no creatures") {
+    for (const auto* game : games) {
+        const auto data = exchange::content(std::string_view(game) == "java-1.21.8");
+        if (!data) continue;
+        Scene s(game, 4);
+        s.options.load_entity = server::entity_loader(*data);
+        s.options.data = data->game;
+        auto state = s.step();
+        const auto summon = [](std::string kind, Vec3 at, std::string_view fields) {
+            const auto read = server::snbt::read(fields, 0, true);
+            require(read && read->end == fields.size(), "fields of the summon");
+            protocol::Writer out;
+            protocol::nbt::write_network(out, read->tag);
+            const auto bytes = std::as_bytes(std::span(out.bytes()));
+            StoredPlacement job;
+            job.from = job.to = {0, 64, 0};
+            job.return_only = true;
+            job.operation = SummonData{std::move(kind), at, std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size())};
+            return CommandBody{job};
+        };
+        constexpr std::string_view flags = "Silent:1b,Glowing:1b,Invulnerable:1b,NoGravity:1b}";
+        const std::pair<const char*, const char*> kinds[]{
+            {"minecraft:minecart", "{"}, {"minecraft:tnt", "{fuse:400,"}, {"minecraft:falling_block", "{Time:1,BlockState:{Name:\"minecraft:stone\"},"},
+            {"minecraft:experience_orb", "{Value:3,"}, {"minecraft:item", "{Item:{id:\"minecraft:stone\",count:1},"}, {"minecraft:arrow", "{"},
+            {"minecraft:snowball", "{"}};
+        std::vector<CommandBody> jobs;
+        double x = 50.5;
+        for (const auto& [kind, own] : kinds) jobs.push_back(summon(kind, {x, 72., 8.5}, std::string(own) + std::string(flags))), x += 2;
+        const auto before = state.level(level).entities.size();
+        state = s.step(jobs);
+        const auto& born = state.level(level).entities;
+        require(born.size() == before + std::size(kinds), std::format("{} of {} came", born.size() - before, std::size(kinds)));
+        std::vector<EntityId> ids;
+        for (const auto& e : born) {
+            const auto kept = EntityExtras::kept(e.kind);
+            require(kept && e.extras.read().flags == kept && e.position.y == 72., std::format("{} keeps its flags", entity_kind_name(e.kind)));
+            ids.push_back(e.id);
+        }
+        for (int i = 0; i < 10; ++i) state = s.step();
+        for (const auto id : ids) require(find(state, id).position.y == 72., std::format("{} floats", entity_kind_name(find(state, id).kind)));
+        s.save(state);
+        jobs.clear();
+        for (const auto id : ids) jobs.push_back(edit(find(state, id), "{NoGravity:0b,Glowing:0b}"));
+        state = s.step(jobs);
+        for (int i = 0; i < 3; ++i) state = s.step();
+        for (const auto id : ids) {
+            const auto& e = find(state, id);
+            require(e.position.y < 72. && e.extras.read().flags == (EntityExtras::silent | EntityExtras::invulnerable),
+                    std::format("{} falls and keeps the rest", entity_kind_name(e.kind)));
+        }
+        s.save(state);
+    }
+}
+
 CIRCUIT_TEST("data merge, modify and remove change an entity that a player watches") {
     using namespace exchange;
     for (const bool modern : {false, true}) {

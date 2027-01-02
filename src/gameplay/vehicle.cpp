@@ -553,7 +553,7 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
         drive = std::get<contracts::FurnaceCart>(e.minecart().load->device);
     const bool in_water = e.minecart().in_water;
     auto v = e.velocity;
-    v.y -= in_water ? 0.005 : 0.04;
+    if (!e.extra(EntityExtras::weightless)) v.y -= in_water ? 0.005 : 0.04;
     const auto start = e.position;
     auto p = start;
     bool activated = false, collided = false;

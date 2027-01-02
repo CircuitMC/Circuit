@@ -140,7 +140,7 @@ void hit_body(RuleContext& ctx, EntityId id, Entity& e, Contact contact) {
     const Vec3 at{p.x + f * v.x, p.y + f * v.y, p.z + f * v.z};
     if (deflected(ctx, e, contact.animal, e.trident().yaw)) {
         constexpr double drag = .99f;
-        e.velocity = {e.velocity.x * drag, e.velocity.y * drag - arrow_gravity, e.velocity.z * drag};
+        e.velocity = {e.velocity.x * drag, e.velocity.y * drag - arrow_pull(e), e.velocity.z * drag};
         burn(ctx, at, e.trident().fire, true);
         moved(ctx, id, p, at);
         return;
@@ -157,7 +157,7 @@ void hit_body(RuleContext& ctx, EntityId id, Entity& e, Contact contact) {
         const auto action = enderman::projectile(ctx, contact.animal);
         if (action == enderman::Dodge::escaped) {
             auto& live = *ctx.entity(id);
-            live.velocity = {v.x * .99f, v.y * .99f - arrow_gravity, v.z * .99f};
+            live.velocity = {v.x * .99f, v.y * .99f - arrow_pull(live), v.z * .99f};
             burn(ctx, at, live.trident().fire, true);
             moved(ctx, id, p, at);
             return;
@@ -191,8 +191,8 @@ void hit_body(RuleContext& ctx, EntityId id, Entity& e, Contact contact) {
     t.yaw += 180.f + 20.f * random.next_float() - 10.f;
     if (t.yaw > 360.f) t.yaw -= 360.f;
     keep_random(*live, random);
-    live->velocity = {-v.x * .01 * .99f, -v.y * .1 * .99f - arrow_gravity, -v.z * .01 * .99f};
-    projectile_sound(ctx, TraceKind::trident_hit_sound, id, at, 1.f);
+    live->velocity = {-v.x * .01 * .99f, -v.y * .1 * .99f - arrow_pull(*live), -v.z * .01 * .99f};
+    if (!live->extra(EntityExtras::silent)) projectile_sound(ctx, TraceKind::trident_hit_sound, id, at, 1.f);
     burn(ctx, at, t.fire, true);
     moved(ctx, id, p, at);
 }
@@ -263,14 +263,14 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         keep_random(e, random);
         const bool channel = lightning_rod(t.last_impact) &&
                              trident_attributes(t.projectile, ctx.data()).channeling && channeling_sky(ctx, hit->block);
-        const bool burning = t.fire > 0;
+        const bool burning = t.fire > 0, silent = e.extra(EntityExtras::silent);
         const auto thrower = t.mob_owner != entity::Uuid{} ? t.mob_owner : entity::Uuid{t.owner.hi, t.owner.lo};
         if (channel) {
             spawn_lightning(ctx, hit->at, false, false, t.owner);
             projectile_sound(ctx, TraceKind::trident_thunder_sound, id, hit->at, 1.f);
         }
         pottery::shatter(ctx, hit->block, true);
-        projectile_sound(ctx, TraceKind::trident_ground_sound, id, at, pitch);
+        if (!silent) projectile_sound(ctx, TraceKind::trident_ground_sound, id, at, pitch);
         burn(ctx, at, ctx.entity(id)->trident().fire, true);
         moved(ctx, id, start, at);
         if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block, thrower);
@@ -281,7 +281,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
     // The world border throws it back like an arrow.
     const double kept = hit ? -.1 : 1.;
     const auto end = hit ? hit->at : to;
-    if (!travel::leaving(ctx, e, start, end)) e.velocity = {kept * v.x * .99f, kept * v.y * .99f - arrow_gravity, kept * v.z * .99f};
+    if (!travel::leaving(ctx, e, start, end)) e.velocity = {kept * v.x * .99f, kept * v.y * .99f - arrow_pull(e), kept * v.z * .99f};
     burn(ctx, end, t.fire, true);
     moved(ctx, id, start, end);
 }

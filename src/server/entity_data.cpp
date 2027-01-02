@@ -484,6 +484,12 @@ bool take(Body& to, const Body& from, std::string_view key) {
     return true;
 }
 
+std::uint8_t extra_flag(std::string_view key) {
+    using gameplay::EntityExtras;
+    return key == "Silent" ? EntityExtras::silent : key == "Glowing" ? EntityExtras::glowing :
+           key == "Invulnerable" ? EntityExtras::invulnerable : key == "NoGravity" ? EntityExtras::weightless : 0;
+}
+
 // The live entity with the changed fields of `loaded`. What a saved form does not hold, such as the goals of a creature, goes
 // on when every changed field can be taken over by itself.
 gameplay::Entity changed_entity(const gameplay::Entity& live, gameplay::Entity loaded, const Changed& changed) {
@@ -497,7 +503,10 @@ gameplay::Entity changed_entity(const gameplay::Entity& live, gameplay::Entity l
         else if (key == "OnGround") head.on_ground = loaded.on_ground;
         else if (key == "TicksFrozen") head.frozen_ticks = loaded.frozen_ticks;
         else if (key == "FallDistance" || key == "fall_distance") head.fall_distance = loaded.fall_distance;
-        else if (key == "Tags") {
+        else if (const auto flag = extra_flag(key); flag & gameplay::EntityExtras::kept(live.kind)) {
+            auto& flags = head.extras.edit().flags;
+            flags = static_cast<std::uint8_t>((flags & ~flag) | (loaded.extras.read().flags & flag));
+        } else if (key == "Tags") {
             head.labels = loaded.labels;
             whole |= !kept.set_tags(loaded.tags());
         } else if (kept.has_ground_body()) whole |= !take(kept.hostile_mob(), loaded.hostile_mob(), key);
@@ -656,7 +665,7 @@ std::optional<Tag> projected(const gameplay::Entity& body, std::string_view fiel
                                const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
     const auto read = [&](const gameplay::Entity& e) -> std::optional<Tag> {
         const auto own = known(e, field);
-        if (own && (field.empty() || own->find(field))) {
+        if (own && !e.extras.read().active() && (field.empty() || own->find(field))) {
             auto full = own; // the bases and modifiers of commands beside the list of the kind
             if (full->find("attributes") && !e.saved_attributes().entries().empty()) (void)anvil::own_attributes::write(*full, e);
             return full;

@@ -886,7 +886,7 @@ void EntityView::display_trident(Observer& observer, Candidate& c, const Entity&
     }
 
     auto& sent = *c.flight;
-    if (sent.burning != burning) data.flags = burning ? 1 : 0;
+    if (sent.burning != burning) data.flags = (burning ? 1 : 0) | (e.extra(gameplay::EntityExtras::glowing) ? 64 : 0);
     if (sent.stuck != shot.in_ground) data.in_ground = shot.in_ground;
     if (sent.returning != shot.returning) data.returning = shot.returning;
     const bool changed = data.flags || data.in_ground || data.returning;
@@ -944,7 +944,7 @@ void EntityView::display_arrow(Observer& observer, Candidate& c, const Entity& e
 
     auto& sent = *c.flight;
     server::Wire::ArrowData data;
-    if (sent.burning != burning) data.flags = burning ? 1 : 0;
+    if (sent.burning != burning) data.flags = (burning ? 1 : 0) | (e.extra(gameplay::EntityExtras::glowing) ? 64 : 0);
     if (sent.critical != shot.critical) data.critical = shot.critical;
     if (sent.pierce != shot.pierce) data.pierce = shot.pierce;
     if (sent.stuck != arrow.in_ground) data.in_ground = arrow.in_ground;
@@ -1841,6 +1841,21 @@ void EntityView::cart_hit(Target target, float damage, net::Outbox& out, std::si
         out.send(viewer, wire_.entity_motion(c.number, state.velocity));
         if (++staged == 4096) { out.flush(); staged = 0; }
     }
+}
+
+// What a summon or an edit gave a kind without such fields of its own.
+void EntityView::show_extras(ConnId viewer, Candidate& c, const Entity& e, net::Outbox& out) {
+    using gameplay::EntityExtras;
+    const auto flags = e.extras.read().flags;
+    const auto changed = static_cast<std::uint8_t>(std::exchange(c.extras, flags) ^ flags);
+    if (!(changed & ~EntityExtras::invulnerable)) return;
+    auto w = packet(wire_, "set_entity_data");
+    w.varint(c.number);
+    if (changed & EntityExtras::glowing)
+        w.u8(0).varint(0).u8(static_cast<std::uint8_t>((c.flight && c.flight->burning ? 1 : 0) | (flags & EntityExtras::glowing ? 64 : 0)));
+    if (changed & EntityExtras::silent) w.u8(4).varint(8).boolean(flags & EntityExtras::silent);
+    if (changed & EntityExtras::weightless) w.u8(5).varint(8).boolean(flags & EntityExtras::weightless);
+    out.send(viewer, w.u8(0xff).take());
 }
 
 void EntityView::display_boat(Observer& observer, Candidate& c, const Entity& body, net::Outbox& out) {
@@ -3262,6 +3277,8 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
                     mate == mates.end() ? nullptr : &mate->second, nullptr, !paused_after_tick, shooter, {},
                     send_paths && e->kind == EntityKind::minecart ? engine.cart_path(level, e->id) :
                     std::span<const gameplay::CartStep>{});
+            if (!known) candidate.extras = 0;
+            if (candidate.visible && candidate.extras != e->extras.read().flags) show_extras(peer, candidate, *e, out);
             if (portal_view_ && !known && candidate.visible) own_attributes(observer, candidate.number, *e, out, true);
             if (!observer.refused.empty()) observer.refused.erase(e->id);
         } catch (const std::exception& error) {
