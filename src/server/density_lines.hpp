@@ -96,7 +96,7 @@ public:
     // A sample of a layer line stands for all blocks of a column between two
     // heights, and one of a hull line for all corners of its noise cells there.
     // These have bounds only, too, and no noise along Y makes them closer.
-    enum class Kind { tile, point, cell, box, layer, hull };
+    enum class Kind { tile, point, corner, cell, box, layer, hull };
 
     // `cells` has the bounds for the entries of a box line, or those for the
     // corners around a layer line.
@@ -181,7 +181,10 @@ private:
     Arena<int, 4096> lists_;
     Arena<Row, 128> rows_;
     Arena<Limits, 128> limits_;
-    std::vector<Line> tile_lines_, corner_lines_;
+    // A corner line has the values along Y, and goes on to another row of cells
+    // when its own two are done. What is the same at every height stays in a
+    // foot line for each corner.
+    std::vector<Line> tile_lines_, foot_lines_, corner_lines_;
     std::optional<IslandDensity::Window> islands_;
     Precision precision_{};
     const Seams* seams_{};
@@ -200,6 +203,8 @@ private:
     // that does not follow Y.
     [[nodiscard]] std::pair<double, double> hull(int step, int x, int z);
     [[nodiscard]] Line& corner(int x, int z);
+    [[nodiscard]] Line& foot(int x, int z);
+    void leave(const Line& corner) const;
 };
 
 } // namespace circuit::server::density

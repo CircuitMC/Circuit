@@ -121,9 +121,7 @@ void Line::move(int x, int y, int z) {
     if (!rows_) {
         const int size = static_cast<int>(steps.size());
         std::fill_n(rows_ = field_.row_tables_.take(size), size, nullptr);
-        std::fill_n(limits_ = field_.limit_tables_.take(size), size, nullptr);
         used_ = field_.lists_.take(size);
-        limited_ = field_.lists_.take(size);
     }
     for (const int i : std::span(used_, static_cast<std::size_t>(uses_)))
         if (steps[i].op != Op::value && !(turned && steps[i].constant_y)) rows_[i]->done = {};
@@ -178,6 +176,11 @@ const double* Line::need(int i, const Mask& want) {
     auto missing = want.without(done);
     if (!missing.any()) return values;
     done |= missing;
+    if (step.constant_y && kind_ == Kind::corner) {
+        const double value = field_.foot(x_, z_).need(i, Mask::range(0, 1))[0];
+        missing.runs([&](int first, int last) { std::fill(values + first, values + last, value); });
+        return values;
+    }
     if (step.constant_y) {
         // One entry answers for the whole line.
         auto known = done.without(missing);
@@ -431,9 +434,14 @@ Bounds Line::bounds(int i, const Mask& want) {
         return {exact, exact};
     }
     const auto* exact = rows_[i];
-    const bool estimated = step.op == Op::blended && kind_ == Kind::point;
+    const bool estimated = step.op == Op::blended && kind_ == Kind::corner;
     if (exact && !want.without(exact->done).any()) return {exact->values, exact->values};
     if (!composed(step) && !estimated && !level && !(exact && exact->done.any())) return field_.range(i);
+    if (!limits_) {
+        const int size = static_cast<int>(field_.graph().steps.size());
+        std::fill_n(limits_ = field_.limit_tables_.take(size), size, nullptr);
+        limited_ = field_.lists_.take(size);
+    }
     auto*& row = limits_[i];
     if (!row) {
         row = field_.limits_.take(1);
@@ -492,7 +500,7 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
             return Ends{least, most};
         });
     }
-    if (e.op == Op::blended && kind_ == Kind::point) {
+    if (e.op == Op::blended && kind_ == Kind::corner) {
         std::array<double, Mask::capacity> y, least, most;
         std::size_t count{};
         want.each([&](int i) { y[count++] = y_ + i * stride_; });
@@ -573,16 +581,18 @@ Field::Field(const Graph& graph, int extent, int stride)
     tile_lines_.reserve(static_cast<std::size_t>(tiles_ * tiles_));
     for (int i = 0; i < tiles_ * tiles_; ++i) tile_lines_.emplace_back(*this, Line::Kind::tile, 1, 1);
     if (graph.grids.empty() || !extent) return;
-    const int across = corners_ * corners_;
-    corner_lines_.reserve(static_cast<std::size_t>(across));
-    for (int i = 0; i < across; ++i)
-        corner_lines_.emplace_back(*this, Line::Kind::point, graph.shape.height / graph.height + 1, graph.height);
+    const int across = corners_ * corners_, rows = 2 * corners_;
+    foot_lines_.reserve(static_cast<std::size_t>(across));
+    for (int i = 0; i < across; ++i) foot_lines_.emplace_back(*this, Line::Kind::point, 1, 1);
+    corner_lines_.reserve(static_cast<std::size_t>(rows));
+    for (int i = 0; i < rows; ++i)
+        corner_lines_.emplace_back(*this, Line::Kind::corner, graph.shape.height / graph.height + 1, graph.height);
 }
 
 Bounds Field::range(int step) {
     auto& [low, high] = ranges_[static_cast<std::size_t>(step)];
     if (!low) {
-        constexpr int count = Mask::capacity;
+        const int count = graph_.grids.empty() ? Mask::capacity : graph_.shape.height / graph_.height + 1;
         auto *least = samples_.take(count), *most = samples_.take(count);
         std::fill_n(least, count, graph_.steps[static_cast<std::size_t>(step)].least);
         std::fill_n(most, count, graph_.steps[static_cast<std::size_t>(step)].most);
@@ -611,8 +621,9 @@ double Field::island(int x, int z) {
 }
 
 Line& Field::corner(int x, int z) {
-    auto& line = corner_lines_[static_cast<std::size_t>(modulo(z / graph_.width, corners_) * corners_ + modulo(x / graph_.width, corners_))];
+    auto& line = corner_lines_[static_cast<std::size_t>(modulo(z / graph_.width, 2) * corners_ + modulo(x / graph_.width, corners_))];
     if (line.place() == contracts::ChunkPos{x, z}) return line;
+    if (seams_) leave(line);
     line.move(x, graph_.shape.min_y, z);
     if (seams_ && (x % 16 == 0 || z % 16 == 0))
         if (const auto known = seams_->find({x / graph_.width, z / graph_.width})) line.adopt(known);
@@ -622,17 +633,26 @@ Line& Field::corner(int x, int z) {
 std::pair<double, double> Field::hull(int step, int x, int z) {
     double least = std::numeric_limits<double>::infinity(), most = -least;
     for (int dz = 0; dz <= 16; dz += graph_.width) for (int dx = 0; dx <= 16; dx += graph_.width) {
-        const double value = corner(x + dx, z + dz).need(step, Mask::range(0, 1))[0];
+        const double value = foot(x + dx, z + dz).need(step, Mask::range(0, 1))[0];
         least = std::min(least, value);
         most = std::max(most, value);
     }
     return {least, most};
 }
 
+Line& Field::foot(int x, int z) {
+    auto& line = foot_lines_[static_cast<std::size_t>(modulo(z / graph_.width, corners_) * corners_ + modulo(x / graph_.width, corners_))];
+    line.move(x, graph_.shape.min_y, z);
+    return line;
+}
+
+void Field::leave(const Line& corner) const {
+    if (const auto at = corner.place(); at && (at->x % 16 == 0 || at->z % 16 == 0))
+        if (auto values = corner.publish()) seams_->keep({at->x / graph_.width, at->z / graph_.width}, std::move(values));
+}
+
 void Field::leave_corners() const {
-    for (const auto& line : corner_lines_)
-        if (const auto at = line.place(); at && (at->x % 16 == 0 || at->z % 16 == 0))
-            if (auto values = line.publish()) seams_->keep({at->x / graph_.width, at->z / graph_.width}, std::move(values));
+    for (const auto& line : corner_lines_) leave(line);
 }
 
 void Field::enclose(int grid, int x, int z, const Mask& cells, double* low, double* high) {
