@@ -111,8 +111,11 @@ public:
     explicit BlendedNoise(std::int64_t seed, NoiseRandom mode = NoiseRandom::modern);
     // One value for each height above a point.
     void line(int x, std::span<const double> y, int z, const Parameters& scales, double* out) const;
+    // An interval around each of them, from the few octaves with the most weight.
+    void estimate(int x, std::span<const double> y, int z, const Parameters& scales, double* low, double* high) const;
 
 private:
+    void sum(std::size_t start, int first, int last, double x, std::span<const double> y, double z, double spacing, double* value) const;
     std::array<TerrainNoise::Lattice, 40> basis_;
 };
 

@@ -26,7 +26,7 @@ struct Row {
 
 // How much noise the bounds of a cell may cost.
 enum class Precision {
-    selectors, // the values that choose between two fields
+    estimates, // the octaves of the terrain noise with the most weight
     corners    // every interpolated field that still matters
 };
 

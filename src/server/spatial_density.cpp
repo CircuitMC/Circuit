@@ -136,7 +136,7 @@ struct SpatialDensity::Plan : density::Graph {
                 visit(static_cast<std::size_t>(z + x / 4), z * 16 + x);
         };
         using enum density::Precision;
-        for (const auto precision : {selectors, corners}) {
+        for (const auto precision : {estimates, corners}) {
             field.sharpen(precision);
             const auto at = column.bounds(root, rest);
             const auto solid = rest.where([&](int cell) { return at.low[cell] > 0.; });

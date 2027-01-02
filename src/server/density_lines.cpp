@@ -388,15 +388,18 @@ Bounds Line::bounds(int i, const Mask& want) {
         return {exact, exact};
     }
     const auto* exact = rows_[i];
-    if (!composed(step) && !(exact && exact->done.any())) return field_.range(i);
+    const bool estimated = step.op == Op::blended && kind_ == Kind::point;
+    if (!composed(step) && !estimated && !(exact && exact->done.any())) return field_.range(i);
     auto*& row = limits_[i];
     if (!row) {
         row = field_.limits_.take(1);
         *row = {{}, {}, field_.samples_.take(count_), field_.samples_.take(count_)};
         limited_.push_back(i);
     }
-    if (row->precision != field_.precision_) row->done = {};
-    row->precision = field_.precision_;
+    if (kind_ == Kind::cell && row->precision != field_.precision_) {
+        row->done = {};
+        row->precision = field_.precision_;
+    }
     auto missing = want.without(row->done);
     row->done |= missing;
     if (exact) {
@@ -433,6 +436,18 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
             return Ends{std::min(a, b), std::max(a, b)};
         });
     }
+    if (e.op == Op::blended && kind_ == Kind::point) {
+        std::array<double, Mask::capacity> y, least, most;
+        std::size_t count{};
+        want.each([&](int i) { y[count++] = y_ + i * stride_; });
+        field_.graph().terrain->estimate(x_, {y.data(), count}, z_, field_.graph().blends[e.resource], least.data(), most.data());
+        count = 0;
+        want.each([&](int i) {
+            low[i] = least[count];
+            high[i] = most[count++];
+        });
+        return;
+    }
     if (!composed(e)) return set([&](int) { return Ends{e.least, e.most}; });
     if (e.op == Op::grid && kind_ == Kind::cell) return field_.enclose(e.resource, x_, z_, want, low, high);
     const auto a = bounds(e.a, want);
@@ -462,25 +477,6 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
     case Op::choice: {
         auto inside = want.where([&](int i) { return a.high[i] >= e.low && a.low[i] < e.high; });
         auto outside = want.where([&](int i) { return a.low[i] < e.low || a.high[i] >= e.high; });
-        // The selector is worth its price where it spares a dearer side, or
-        // where the side is its minimum or maximum with something else.
-        const auto& steps = field_.graph().steps;
-        if (kind_ == Kind::point && field_.precision_ >= Precision::selectors &&
-            steps[e.b].effort + steps[e.c].effort > steps[e.a].effort) {
-            const auto bounded = [&](int side) { return steps[side].a == e.a || steps[side].b == e.a; };
-            auto both = inside;
-            both &= outside;
-            auto known = both;
-            if (bounded(e.b)) known |= inside;
-            if (bounded(e.c)) known |= outside;
-            if (known.any()) {
-                const auto* value = need(e.a, known);
-                known.each([&](int i) { limits_[e.a]->low[i] = limits_[e.a]->high[i] = value[i]; });
-                const auto chosen = both.where([&](int i) { return value[i] >= e.low && value[i] < e.high; });
-                inside = inside.without(both.without(chosen));
-                outside = outside.without(chosen);
-            }
-        }
         const auto b = bounds(e.b, inside), c = bounds(e.c, outside);
         inside.without(outside).runs([&](int first, int last) {
             std::copy(b.low + first, b.low + last, low + first);

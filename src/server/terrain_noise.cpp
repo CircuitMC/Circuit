@@ -505,32 +505,70 @@ BlendedNoise::BlendedNoise(std::int64_t seed, NoiseRandom mode) {
     for (auto& lattice : basis_) lattice.initialize(field);
 }
 
-void BlendedNoise::line(int x, std::span<const double> y, int z, const Parameters& scales, double* out) const {
-    // The selector varies at a different rate from the two relief fields.
-    // The spacing of vertical gradient steps follows each field's Y scale.
-    const double horizontal = 684.412 * scales.horizontal;
-    const double vertical = 684.412 * scales.vertical;
-    const double step = vertical * scales.smear;
-    const double sx = x * horizontal, sz = z * horizontal;
-    const auto sum = [&](std::size_t start, int count, double px, std::span<const double> py, double pz, double spacing, double* value) {
-        std::ranges::fill(value, value + py.size(), 0.);
-        double frequency = 1.;
-        for (int i = 0; i < count; ++i) {
-            basis_[start + static_cast<std::size_t>(i)].accumulate(px * frequency, py, frequency, pz * frequency,
-                                                                   spacing * frequency, 1. / frequency, value);
-            frequency *= .5;
+namespace {
+// The selector varies at a different rate from the two relief fields.
+// The spacing of vertical gradient steps follows each field's Y scale.
+struct BlendScales {
+    double horizontal, vertical, step;
+    explicit BlendScales(const BlendedNoise::Parameters& scales)
+        : horizontal(684.412 * scales.horizontal), vertical(684.412 * scales.vertical), step(vertical * scales.smear) {}
+};
+} // namespace
+
+// Octave `first + i` of a bank has the frequency and the inverse of the weight
+// 2^-i. The last ones weigh most.
+void BlendedNoise::sum(std::size_t start, int first, int last, double x, std::span<const double> y, double z, double spacing,
+                       double* value) const {
+    std::ranges::fill(value, value + y.size(), 0.);
+    double frequency = std::ldexp(1., -first);
+    for (int i = first; i < last; ++i) {
+        basis_[start + static_cast<std::size_t>(i)].accumulate(x * frequency, y, frequency, z * frequency,
+                                                               spacing * frequency, 1. / frequency, value);
+        frequency *= .5;
+    }
+}
+
+void BlendedNoise::estimate(int x, std::span<const double> y, int z, const Parameters& scales, double* low, double* high) const {
+    const BlendScales scale(scales);
+    const double sx = x * scale.horizontal, sz = z * scale.horizontal;
+    constexpr int octaves = 4;
+    // What the other octaves can add, and room for another order of the sum.
+    constexpr double rest = limit / (1 << octaves) + 1e-9, selector_rest = limit * (256 >> octaves) / 20. + 1e-9;
+    std::vector<double> height(y.size()), slow(y.size()), selector(y.size()), relief(y.size());
+    for (std::size_t i = 0; i < y.size(); ++i) {
+        height[i] = y[i] * scale.vertical;
+        slow[i] = height[i] / scales.vertical_divisor;
+    }
+    sum(32, 8 - octaves, 8, sx / scales.horizontal_divisor, slow, sz / scales.horizontal_divisor,
+        scale.step / scales.vertical_divisor, selector.data());
+    for (auto& t : selector) t = (t / 10. + 1.) * .5;
+    std::ranges::fill_n(low, static_cast<std::ptrdiff_t>(y.size()), std::numeric_limits<double>::infinity());
+    std::ranges::fill_n(high, static_cast<std::ptrdiff_t>(y.size()), -std::numeric_limits<double>::infinity());
+    for (std::size_t bank = 0; bank < 2; ++bank) {
+        const auto reads = [&](double t) { return bank ? t > -selector_rest : t < 1. + selector_rest; };
+        if (std::ranges::none_of(selector, reads)) continue;
+        sum(bank * 16, 16 - octaves, 16, sx, height, sz, scale.step, relief.data());
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            if (!reads(selector[i])) continue;
+            low[i] = std::min(low[i], relief[i] * 0x1p-16 - rest);
+            high[i] = std::max(high[i], relief[i] * 0x1p-16 + rest);
         }
-    };
+    }
+}
+
+void BlendedNoise::line(int x, std::span<const double> y, int z, const Parameters& scales, double* out) const {
+    const BlendScales scale(scales);
+    const double sx = x * scale.horizontal, sz = z * scale.horizontal;
     constexpr std::size_t most = 64;
     for (; !y.empty(); out += std::min(most, y.size()), y = y.subspan(std::min(most, y.size()))) {
         const auto count = std::min(most, y.size());
         std::array<double, most> height, slow, selector;
         for (std::size_t i = 0; i < count; ++i) {
-            height[i] = y[i] * vertical;
+            height[i] = y[i] * scale.vertical;
             slow[i] = height[i] / scales.vertical_divisor;
         }
-        sum(32, 8, sx / scales.horizontal_divisor, {slow.data(), count}, sz / scales.horizontal_divisor,
-            step / scales.vertical_divisor, selector.data());
+        sum(32, 0, 8, sx / scales.horizontal_divisor, {slow.data(), count}, sz / scales.horizontal_divisor,
+            scale.step / scales.vertical_divisor, selector.data());
         for (std::size_t i = 0; i < count; ++i) selector[i] = (selector[i] / 10. + 1.) * .5;
         // Outside the transition, only one bank contributes.
         std::array<std::array<double, most>, 2> relief;
@@ -540,7 +578,7 @@ void BlendedNoise::line(int x, std::span<const double> y, int z, const Parameter
             const auto reads = [&](std::size_t i) { return bank ? selector[i] > 0. : selector[i] < 1.; };
             for (std::size_t i = 0; i < count; ++i) if (reads(i)) wanted[used++] = height[i];
             if (!used) continue;
-            sum(bank * 16, 16, sx, {wanted.data(), used}, sz, step, value.data());
+            sum(bank * 16, 0, 16, sx, {wanted.data(), used}, sz, scale.step, value.data());
             used = 0;
             for (std::size_t i = 0; i < count; ++i) if (reads(i)) relief[bank][i] = value[used++] * 0x1p-16;
         }
