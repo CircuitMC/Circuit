@@ -25,9 +25,9 @@ struct Pinned {
     std::uint64_t recipes, sequences, menus, bare;
 };
 constexpr std::array pinned{
-    Pinned{first_rules, 0xb05962a2fbf50438ULL, 0x39fae2ceba21ac98ULL, 0x1, 0x1},
-    Pinned{identity_rules, 0x676e30d58f71ec05ULL, 0x68ea81cd891fb341ULL, 0x1, 0x1},
-    Pinned{player_rules, 0x676e30d58f71ec05ULL, 0xc855dd3c28779896ULL, 0x1, 0x1},
+    Pinned{first_rules, 0xb05962a2fbf50438ULL, 0x39fae2ceba21ac98ULL, 0x70e3210add8bd241ULL, 0x2c8bdd4779527553ULL},
+    Pinned{identity_rules, 0x676e30d58f71ec05ULL, 0x68ea81cd891fb341ULL, 0xd0062307d1cc8374ULL, 0x82ed31425a32e76cULL},
+    Pinned{player_rules, 0x676e30d58f71ec05ULL, 0xc855dd3c28779896ULL, 0xd7837c2dde1f3598ULL, 0x5e90cf8267400ecaULL},
 };
 // All rule sets that gave another value, together.
 struct Changes {
@@ -83,7 +83,6 @@ struct Pair {
 };
 
 // What the smithing table and the recipe book were not asked before.
-constexpr bool newer = true;
 std::shared_ptr<const GameData> workshop() {
     auto data = std::make_shared<GameData>();
     const auto one = [](std::string_view name) { return recipes::Ingredient{{item(name)}}; };
@@ -101,11 +100,9 @@ std::shared_ptr<const GameData> workshop() {
     data->smithing_base = {item("minecraft:iron_boots")};
     data->smithing_addition = {item("minecraft:sugar")};
     data->trimmed = [](const ComponentPatch&, std::string_view material, std::string_view) { return std::optional(named(1, 1, material).components); };
-    if constexpr (newer) {
-        data->crafting.push_back({recipes::Recipe::Kind::shapeless, "test:a", 0, 0, {one("minecraft:stick")}, {item("minecraft:stone"), 1}});
-        data->late_crafting = 1;
-        data->trim_material = [](const ComponentPatch&) { return std::optional<std::string>("minecraft:iron"); };
-    }
+    data->crafting.push_back({recipes::Recipe::Kind::shapeless, "test:a", 0, 0, {one("minecraft:stick")}, {item("minecraft:stone"), 1}});
+    data->late_crafting = 1;
+    data->trim_material = [](const ComponentPatch&) { return std::optional<std::string>("minecraft:iron"); };
     return data;
 }
 
@@ -179,7 +176,7 @@ CIRCUIT_TEST("only the current rules changed what the menus do with the packs") 
         step({SetPlayerSlot{user, 1, {item("minecraft:stick"), 1}}});
         tell(!self().slots[0].empty(), "the later recipe is made");
         step({SetPlayerSlot{user, 1, {}}, SetPlayerSlot{user, 40, {item("minecraft:stick"), 1}}});
-        if constexpr (newer) if (now) step({PlaceRecipe{user, std::nullopt, 0, 2}});
+        if (now) step({PlaceRecipe{user, std::nullopt, 0, 2}});
         step({SetPlayerSlot{user, 1, {}}, SetPlayerSlot{user, 40, {}}});
         // What lies in the grid comes back beside the slot that the request names first.
         if (!now) step({SetPlayerSlot{user, 20, {sugar, 3}}, SetPlayerSlot{user, 37, {sugar, 3}}, SetPlayerSlot{user, 1, {sugar, 1}},
@@ -195,7 +192,7 @@ CIRCUIT_TEST("only the current rules changed what the menus do with the packs") 
         step({click(std::nullopt, 9, 1, 5)});
         tell(!self().drag_stage, "a drag ends in another window");
         step({click(chest, 51, 1, 5), click(chest, -999, 2, 5)});
-        if (has_player_rules(p.bundle.rules->id)) {
+        if (now) {
             step({click(chest, -999, 0, 5), click(chest, 50, 1, 5)});
             step({PlayerUse{.player = user, .slot = 44, .pos = chest, .reach = 255}});
             tell(!self().drag_stage, "a drag ends as a window opens");

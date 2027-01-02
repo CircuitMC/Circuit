@@ -116,7 +116,7 @@ bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
     // Plates stand where floor torches do, and on a rim.
     case BlockType::pressure_plate: case BlockType::weighted_plate:
-        if (supports_diode(ctx, bearing(ctx, pos.relative(Direction::down)))) return true;
+        if (ctx.bundle().rules->id == contracts::portal_rules && supports_diode(ctx, bearing(ctx, pos.relative(Direction::down)))) return true;
         [[fallthrough]];
     case BlockType::redstone_torch:
         return supports_torch(ctx, bearing(ctx, pos.relative(Direction::down)));

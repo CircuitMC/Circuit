@@ -58,10 +58,12 @@ void count_changed(RuleContext& ctx, BlockPos pos, std::size_t before, std::size
 }
 
 // A half can miss the close while its column is unloaded. Being in the
-// level alone does not make the player a viewer when it loads again.
+// level alone does not make the player a viewer when it loads again, but
+// before v15 it was enough.
 bool still_viewing(RuleContext& ctx, BlockPos pos, contracts::PlayerKey player) {
     const auto presence = ctx.presence_of(player);
     if (!presence || presence->spectator) return false;
+    if (ctx.bundle().rules->id != contracts::portal_rules) return true;
     const auto* inv = ctx.peek_player(player);
     if (!inv || !inv->viewing) return false;
     if (*inv->viewing == pos) return true;
@@ -99,7 +101,7 @@ void stop_viewing(RuleContext& ctx, PlayerInventory& inv) {
     auto parts = viewed_parts(ctx, pos);
     // If the clicked half was removed, the surviving half is now a
     // single chest. Its viewer list still identifies the closing player.
-    if (parts.empty()) {
+    if (parts.empty() && ctx.bundle().rules->id == contracts::portal_rules) {
         for (auto dir : contracts::horizontal_directions) {
             const auto other = pos.relative(dir);
             if (!ctx.block(other).is(BlockType::chest)) continue;

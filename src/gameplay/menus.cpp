@@ -1447,7 +1447,9 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
         if (c.slot >= 0 && menu.result(static_cast<std::size_t>(c.slot))) {
             // A direct restore without the packs can still have a preview.
             // Discard it before any take, including a repeated throw or clone.
-            if (!seller.value && !ctx.data() && growth::live(ctx)) {
+            // Before v15 it can be taken, but throwing all of it would never end.
+            const bool endless = c.mode == 4 && c.button == 1 && menu.cursor().empty();
+            if (!seller.value && !ctx.data() && (growth::live(ctx) || endless)) {
                 if (menu.table()) inv.table_recipe = -1;
                 if (menu.cutter()) inv.cutter_recipe = -1;
                 if (menu.loom()) inv.loom_pattern = -1;

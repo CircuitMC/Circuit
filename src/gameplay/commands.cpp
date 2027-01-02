@@ -1111,7 +1111,7 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     const auto state = *projected;
     if (c.place_item && !plain_placement_matches(c.place_item, state))
         return std::unexpected(ErrorCode::not_usable);
-    const bool fan = state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan);
+    const bool fan = detail::growth::live(ctx) && (state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan));
     if (detail::has_collision(state) && !fan && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
     if (detail::body_in_way(ctx, target, state)) return std::unexpected(ErrorCode::occupied);
     if ((c.barred || (c.survival && detail::growth::live(ctx))) &&
@@ -1144,9 +1144,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     // (written out as its type's defaults).
     const auto with_entity = [&ctx, c](BlockPos pos, BlockState s) {
         detail::place_by_player(ctx, pos, s, c.player);
-        // A creature may have come of it at once.
-        if (s.is(BlockType::other) && ctx.block(pos).is(BlockType::other) && !registry::block_entity_type(s.registry_state()).empty() &&
-            !ctx.peek_block_entity(pos))
+        // A creature may have come of it at once. Before v15 a block that broke
+        // at once still took a number for its block entity.
+        if (s.is(BlockType::other) && (!detail::growth::live(ctx) || ctx.block(pos).is(BlockType::other)) &&
+            !registry::block_entity_type(s.registry_state()).empty() && !ctx.peek_block_entity(pos))
             ctx.create_block_entity(pos, BlockType::other);
     };
     return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, keeps, food = std::move(food),
