@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/storage/live_writer.hpp>
+#include <algorithm>
 #include <iostream>
 #include <utility>
 
@@ -128,11 +129,12 @@ Status LiveWriter::prepare(Snapshot snapshot, std::optional<FlatColumns> flat) {
     return dir_.prepare_snapshot(std::move(snapshot), std::move(flat), true);
 }
 
-Status LiveWriter::start(Snapshot snapshot, std::optional<FlatColumns> flat) {
+Status LiveWriter::start(Snapshot snapshot, std::optional<FlatColumns> flat, std::optional<std::uint64_t> first) {
     if (busy() || failed_ || log_failed_) return std::unexpected("world writer busy or stopped");
     if (!dir_.column_layout_ || dir_.segment_.empty() || dir_.broken_ || dir_.progress_.commands)
         return std::unexpected("a live save requires a closed tick and a column log");
     rotation_ = std::make_unique<Rotation>(dir_);
+    if (!framed_) rotation_->first = first;
     auto publish = [this, snapshot = std::move(snapshot), flat = std::move(flat)]() mutable {
         Result result;
         try {
@@ -174,7 +176,8 @@ std::optional<LiveWriter::Result> LiveWriter::poll(std::chrono::nanoseconds wait
     } else {
         durable_ = std::max(durable_, saved->cut);
         dir_.last_tick_ = saved->tick;
-        if (dir_.mode_ == WalMode::prefixes) dir_.progress_ = saved->next;
+        framed_ = framed_ || saved->switched;
+        if (dir_.mode_ == WalMode::prefixes) dir_.progress_ = framed_ ? saved->next : saved->old;
         if (dir_.tracked_through_) {
             dir_.tracked_through_ = saved->tracked;
             dir_.dirty_ = std::move(saved->dirty);
@@ -252,7 +255,22 @@ Status LiveWriter::write_record(const contracts::TickInput& input, bool sync, bo
     if (auto ok = dir_.encode_record(input, prefix, framed_, r.tick, r.old, record); !ok) return ok;
     if (framed_) {
         if (auto ok = dir_.encode_record(input, prefix, true, r.tick, r.next, rebased); !ok) return ok;
-    } else r.next = r.old;
+    } else {
+        const bool wanted = [&] {
+            std::lock_guard lock(r.handoff);
+            if (r.settled && !r.switched) r.first.reset();
+            return r.first.has_value();
+        }();
+        if (wanted) {
+            if (auto ok = encode_switched(input, rebased); !ok) {
+                std::lock_guard lock(r.handoff);
+                if (r.switched) return ok;
+                r.first.reset();
+                r.framed.clear();
+                r.arrived.notify_one();
+            }
+        }
+    }
 
     // Until poll(), even after rename, the old manifest may win a crash.
     {
@@ -262,13 +280,21 @@ Status LiveWriter::write_record(const contracts::TickInput& input, bool sync, bo
         if (sync) r.synced = true;
     }
     if (!prefix) r.tick = input.tick;
-    const auto& next = framed_ ? rebased : record;
+    const auto keep = [](std::vector<std::byte>& buffer, const std::vector<std::byte>& more) {
+        buffer.insert(buffer.end(), more.begin(), more.end());
+    };
     {
         std::unique_lock lock(r.handoff);
         if (!r.mirror) {
             constexpr std::size_t limit = 64u << 20;
-            if (next.size() <= limit - r.suffix.size()) {
-                r.suffix.insert(r.suffix.end(), next.begin(), next.end());
+            const auto& next = framed_ || r.switched ? rebased : record;
+            const bool both = r.first && !r.settled;
+            if (next.size() <= limit - r.suffix.size() && (!both || rebased.size() <= limit - r.framed.size())) {
+                keep(r.suffix, next);
+                if (both) {
+                    keep(r.framed, rebased);
+                    r.arrived.notify_one();
+                }
                 return {};
             }
             // The old file already has this input. Let the publisher
@@ -279,9 +305,37 @@ Status LiveWriter::write_record(const contracts::TickInput& input, bool sync, bo
             if (const auto& result = save_.get(); !result.status) return result.status;
         }
     }
+    const bool switched = [&] {
+        std::lock_guard lock(r.handoff);
+        return r.switched;
+    }();
     std::unique_lock lock(sync_, std::defer_lock);
     if (sync) lock.lock();
-    return write_log(r.successor, next, sync);
+    return write_log(r.successor, framed_ || switched ? rebased : record, sync);
+}
+
+// The new log must begin with a command prefix. The tick after the cut ran as
+// a whole, so its first group and the rest follow each other at once.
+Status LiveWriter::encode_switched(const contracts::TickInput& input, std::vector<std::byte>& out) {
+    auto& r = *rotation_;
+    if (r.next.ordinal) return dir_.encode_record(input, false, true, r.tick, r.next, out);
+    const auto end = std::ranges::find_if(input.commands, [&](const auto& c) { return c.admission > *r.first; });
+    if (end == input.commands.begin()) return std::unexpected("no command group after the cut");
+    if (auto ok = dir_.encode_record({input.tick, {input.commands.begin(), end}}, true, true, r.tick, r.next, out); !ok) return ok;
+    return dir_.encode_record({input.tick, {end, input.commands.end()}}, false, true, r.tick, r.next, out);
+}
+
+// Publisher only, before it writes the header of the successor. A clock that
+// stands still never brings the first tick, so there is a limit.
+bool LiveWriter::settle_format(bool possible) {
+    auto& r = *rotation_;
+    std::unique_lock lock(r.handoff);
+    if (possible) r.arrived.wait_for(lock, std::chrono::seconds(2), [&] { return !r.first || !r.framed.empty(); });
+    r.settled = true;
+    r.switched = possible && r.first && !r.framed.empty();
+    if (r.switched) r.suffix = std::move(r.framed);
+    r.framed = {};
+    return r.switched;
 }
 
 // Publisher only. The new header is durable and nobody else writes the

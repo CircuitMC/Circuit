@@ -1663,7 +1663,7 @@ void World::remember_forced(ForcedSaves selection) {
         select_forced(selection, runtime::saved_tickets(*engine_));
 }
 
-void World::request_save(std::uint64_t next_ticket, ForcedSaves selection) {
+void World::request_save(std::uint64_t next_ticket, ForcedSaves selection, bool switch_log) {
     if (!writer_ || stopped_ || prepared_ || has_open_tick()) throw std::logic_error("no completed tick to save");
     remember_forced(selection);
     if (!poll_save()) {
@@ -1673,7 +1673,8 @@ void World::request_save(std::uint64_t next_ticket, ForcedSaves selection) {
     update_metadata(next_ticket);
     saving_tick_ = engine_->time();
     try {
-        require(writer_->start(snapshot(), column_template()));
+        require(writer_->start(snapshot(), column_template(),
+                                switch_log && commands_.size() ? std::optional(commands_.next_admission() - 1) : std::nullopt));
     } catch (const std::bad_alloc&) {
         throw std::runtime_error("world save failed: out of memory taking the snapshot");
     } catch (const std::system_error& error) {
@@ -1994,16 +1995,17 @@ bool World::activation_waits() {
     return writer_ && !writer_->framed() && !poll_save();
 }
 
-// That checkpoint writes every column that no save holds yet. After an
-// exploration these are many seconds of work, so an ordinary save beside the
-// ticks takes them first. Only once: a world that changes many columns all
-// the time must still get its first group.
-bool World::saves_first(std::uint64_t next_ticket) {
+// That checkpoint writes every column that no save holds yet, which can take
+// many seconds on a slow disk. If the clock runs, a save beside the ticks
+// changes the log format instead, and the next tick executes the group. A
+// stopped clock brings no tick: there an ordinary save takes the columns first,
+// but only once.
+bool World::saves_first(std::uint64_t next_ticket, bool running) {
     // A flat column costs far less than generated terrain.
-    const std::size_t few = terrain_ ? 16 : 128;
-    if (!writer_ || writer_->framed() || saved_first_ || writer_->unsaved() <= few) return false;
-    saved_first_ = true;
-    request_save(next_ticket, {});
+    const std::size_t few = !terrain_ ? 128 : running ? 0 : 16;
+    if (!writer_ || writer_->framed() || writer_->unsaved() <= few || (!running && saved_first_)) return false;
+    saved_first_ = saved_first_ || !running;
+    request_save(next_ticket, {}, running);
     return true;
 }
 
@@ -2012,7 +2014,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
     if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_) || activation_waits()) return {};
 
     const auto batch = frozen_batch();
-    if (batch == FrozenBatch::apply && saves_first(next_ticket)) return {};
+    if (batch == FrozenBatch::apply && saves_first(next_ticket, false)) return {};
     deferred_ = batch == FrozenBatch::defer;
     auto incoming = commands_.drain();
     if (staged_.empty()) staged_ = std::move(incoming);
@@ -2045,7 +2047,7 @@ std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_
             return !add->lifetime && (add->type == TicketType::player_loading || add->type == TicketType::player_simulation);
         return contracts::holds_alternative<RemoveTicket>(body);
     });
-    if (!supported || !relocation || saves_first(next_ticket)) return {};
+    if (!supported || !relocation || saves_first(next_ticket, true)) return {};
     staged_ = commands_.drain();
     commands_ = CommandQueue(command_capacity - staged_.size(), commands_.next_admission());
     return apply_staged(next_ticket, false);

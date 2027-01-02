@@ -347,7 +347,9 @@ CIRCUIT_TEST("a live save keeps a change to the same column after the cut") {
 }
 
 CIRCUIT_TEST("a crash or full disk at each live publication operation preserves every confirmed tick") {
-    for (const auto id : versions) for (bool framed : {false, true}) for (bool crash : {false, true}) {
+    enum class Log { ordinary, framed, switching };
+    for (const auto id : versions) for (const auto log : {Log::ordinary, Log::framed, Log::switching}) for (bool crash : {false, true}) {
+        const bool framed = log == Log::framed;
         for (std::size_t step = 0;; ++step) {
             require(step < 32, "bounded publication");
             MemoryFilesystem disk;
@@ -364,7 +366,7 @@ CIRCUIT_TEST("a crash or full disk at each live publication operation preserves 
                 auto c = state(id, 1);
                 c.state.level(DimensionId::overworld).chunks.push_back({{}, 1, ChunkLevel::unloaded, 34, 34});
                 return c;
-            }).value();
+            }, {}, log == Log::switching ? std::optional<std::uint64_t>(20) : std::nullopt).value();
             gate.wait();
             writer.append(input(2), true).value();
             const auto at = disk.operations() + step;
@@ -381,13 +383,48 @@ CIRCUIT_TEST("a crash or full disk at each live publication operation preserves 
                 const auto base = (**recovered).checkpoint.state.time;
                 if (base == 1) expect(disk.crashed(nullptr, visible), id, 0, 2, true);
                 else require(!result.status && base == 0, "no false success");
+                require(log == Log::ordinary || base != 1 || reader.uses_prefix_wal(), "the log that belongs to the new checkpoint");
             }
+            require(!result.status || writer.framed() == (log != Log::ordinary), "the format of the log");
             if (!result.status) {
                 require(!writer.append(input(3), true) && !dir.logging(), "stop after a failed publication");
                 if (!crash) require(result.status.error().contains("no space"), "full disk reported");
             }
             if (disk.operations() <= at) break;
         }
+    }
+}
+
+CIRCUIT_TEST("a live save changes the log format with the first group of the next tick, and not without one") {
+    for (const auto id : versions) for (const int group : {0, 1, 2, 3}) {
+        MemoryFilesystem disk;
+        auto dir = open_world(disk, id);
+        dir.checkpoint_columns(state(id, 0)).value();
+        LiveWriter writer(dir);
+        writer.append(input(1), true).value();
+        Gate gate;
+        writer.start([&] { gate.stop(); return state(id, 1); }, {}, std::uint64_t{20} + group - 1).value();
+        gate.wait();
+        // Group 0: nothing of this tick belongs to it. Group 3: no tick comes.
+        const TickInput second{2, {{20, SetDayTime{2}}, {21, SetDayTime{3}}, {22, SetDayTime{4}}}}, third{3, {{30, SetDayTime{5}}}};
+        if (group != 3) {
+            writer.append(second, true).value();
+            writer.append(third, false).value();
+        }
+        gate.release.release();
+        writer.poll(15s).value().status.value();
+        const bool changed = group == 1 || group == 2;
+        require(writer.framed() == changed, "a group of its own begins the new log");
+        const Tick last = group == 3 ? 1 : 3;
+        const TickInput open{last + 1, {{40, SetDayTime{6}}}};
+        require(writer.append(open, true, true).has_value() == changed, "a prefix at once");
+        auto image = disk.crashed();
+        auto reader = open_world(image, id);
+        const auto read = reader.recover().value().value();
+        require(read.checkpoint.state.time == 1 && reader.uses_prefix_wal() == changed, "the new checkpoint and its log");
+        auto expected = group == 3 ? std::vector<TickInput>{} : std::vector{second, third};
+        if (changed) expected.push_back(open);
+        require(read.inputs == expected && reader.last_tick() == last + changed, "every input once and in order");
     }
 }
 

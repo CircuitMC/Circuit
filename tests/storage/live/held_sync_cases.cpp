@@ -178,9 +178,17 @@ CIRCUIT_TEST("a first command group after an exploration leaves the columns to a
         while (!live.poll_save()) std::this_thread::sleep_for(1ms);
         killed(reference, "between the save and the switch");
 
+        const auto manifest = [&] {
+            std::ifstream in(disk.world / "manifest");
+            return std::string(std::istreambuf_iterator<char>(in), {});
+        };
+        const auto switched = manifest();
+        require(switched.contains("wal19 "), "the save has changed the log format");
+
         // The reference closes this tick, as a recovery does.
         both(PlayerPresence{alex, {5.5, 1., 5.5}});
         require(live.apply_teleports(1100).has_value() && live.has_open_tick(), "the next group is applied at once");
+        require(manifest() == switched, "and writes no checkpoint");
         reference.advance();
         killed(reference, "right after the switch");
         live.advance();

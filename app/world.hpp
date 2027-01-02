@@ -114,7 +114,9 @@ public:
     // The serving loop never waits for a previous save. A manual request
     // waits in the console until poll_save reports that the writer is idle.
     void remember_forced(ForcedSaves selection);
-    void request_save(std::uint64_t next_ticket, ForcedSaves selection);
+    // With `switch_log` the commands in the queue become the first group of
+    // the new log format if the next tick begins with them.
+    void request_save(std::uint64_t next_ticket, ForcedSaves selection, bool switch_log = false);
     [[nodiscard]] bool poll_save();
     // A shutdown checkpoint is terminal. Its ticket list can differ from the live one.
     enum class SavePoint { checkpoint, shutdown };
@@ -190,7 +192,7 @@ private:
     void report_checks();
     void finish_save();
     [[nodiscard]] bool activation_waits();
-    [[nodiscard]] bool saves_first(std::uint64_t next_ticket);
+    [[nodiscard]] bool saves_first(std::uint64_t next_ticket, bool running);
     void saved(storage::LiveWriter::Result result);
     storage::LiveWriter::Snapshot snapshot() const;
     void select_forced(ForcedSaves selection, std::span<const gameplay::Ticket> tickets);

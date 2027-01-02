@@ -1006,13 +1006,13 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         next.has_activation = manifest_->has_activation;
     }
     const bool framed = next.prefix_from.has_value();
-    auto header = segment_header(tick, contracts::has_player_rules(rules_id_),
-                                 framed ? WalMode::prefixes : WalMode::ordinary);
+    auto header = segment_header(tick, contracts::has_player_rules(rules_id_), WalMode::ordinary);
     auto position = progress_;
-    if (framed) {
+    const auto frame = [&](bool first_prefix) -> Status {
+        header = segment_header(tick, contracts::has_player_rules(rules_id_), WalMode::prefixes);
         // This is the last logged admission before the new segment.
         // Zero is reserved for activation without a known predecessor.
-        if ((!first && !position.admission) || position.admission >= INT64_MAX)
+        if ((!first_prefix && !position.admission) || position.admission >= INT64_MAX)
             return std::unexpected("unrepresentable WAL admission");
         put64(header, serial);
         put64(header, expected_namespace_->high);
@@ -1022,6 +1022,10 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         position.base = tick;
         position.generation = serial;
         position.ordinal = 0;
+        return {};
+    };
+    if (framed) {
+        if (auto ok = frame(first); !ok) return ok;
         // Encode before writing anything. The synced segment, including
         // this first prefix, must precede durable manifest publication.
         if (first) {
@@ -1061,6 +1065,13 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     if (auto ok = fs_.rename(tmp, root_ / next.checkpoint); !ok) return ok;
     const auto segment = segment_name(tick, serial);
     next.segments.push_back(segment);
+    // Beside the ticks the first group comes from the log, which has it by now.
+    if (live && !framed &&
+        live->settle_format(mode_ == WalMode::prefixes && manifest_ && expected_namespace_ && next.previous.starts_with("gen-"))) {
+        next.prefix_from = serial;
+        next.has_activation = true;
+        if (auto ok = frame(true); !ok) return ok;
+    }
     if (auto ok = fs_.write_file(root_ / segment, header); !ok) return ok;
     if (live) {
         if (auto ok = live->catch_up(); !ok) return ok;
