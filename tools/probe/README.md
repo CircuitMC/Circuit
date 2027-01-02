@@ -134,6 +134,7 @@ estimates per release, including the planned restarts.
 | Chamber registration, vaults, conversion, arena combat, spawners and farm variants | `trials/chamber`, `trials/omens`, `trials/combat`, `trials/cages` |
 | Heart and guardian, resin, harvests, flowers and growth | `creatures/creaking`, `blocks/pale_garden` |
 | Explosions, credit, transformations and storms | `creatures/blast_drops`, `creatures/blast_credit`, `creatures/lightning`, `worlds/storms` |
+| Attribute sums beyond the numbers, displays and hanging bodies aboard, rails in place of rails | `commands/overflow`, `vehicles/things_aboard`, `blocks/setting_rails` |
 | Which of the neighboring columns was loaded during an action | `worlds/borders` |
 
 From the repository root with the jar and client variables above, this records one scene on

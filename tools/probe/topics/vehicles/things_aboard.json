@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Paintings, frames, knots, displays and other things as riders: who may sit, where, what is saved and what comes back",
+  "families": ["V21"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-32, -32, 63, 63]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "mob_loot": false}
+}

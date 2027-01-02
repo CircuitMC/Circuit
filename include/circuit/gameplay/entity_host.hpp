@@ -23,6 +23,11 @@ struct HostScope {
 // Why no engine can start with the entity.
 [[nodiscard]] std::optional<std::string_view> opened_fault(const Entity&, const HostScope&);
 
+// Why neither a checkpoint nor an engine takes the record of a player. What
+// one record cannot show, such as a second customer, is not in here.
+[[nodiscard]] std::optional<std::string_view> restored_player_fault(const PlayerInventory&, const contracts::VersionBundle&); // an engine
+[[nodiscard]] std::optional<std::string_view> player_fault(const PlayerInventory&, const contracts::VersionBundle&);
+
 [[nodiscard]] bool valid_portal_item(const Entity&, contracts::DimensionId);
 [[nodiscard]] bool valid_gravity_item(const Entity&);
 [[nodiscard]] bool moving_record(const Entity&);

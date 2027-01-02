@@ -40,6 +40,7 @@ OperationFault admission(RuleContext& ctx, std::span<const LoadedEntity> party) 
         if (const auto fault = admission(ctx, body); fault != OperationFault::none) return fault;
         if (!ctx.can_refer(body)) return OperationFault::unsupported;
         if (!i) continue;
+        if (body.hanging()) return OperationFault::unsupported; // as in `ride`
         // Seats are taken in the order of the data.
         const auto hull = party[i].vehicle;
         std::size_t before{};

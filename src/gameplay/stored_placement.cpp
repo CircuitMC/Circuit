@@ -4,6 +4,7 @@
 #include "loot_grant.hpp"
 #include "command_tick.hpp"
 #include "internal.hpp"
+#include "state_ward.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/block_result.hpp>
 #include <circuit/gameplay/placement.hpp>
@@ -197,6 +198,18 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
                         throw std::logic_error("score assignment preflight changed");
         }
     };
+    // Runs the changes of a plan, and takes them back if they leave a body or
+    // a player that could not be saved. The stores then see a failure.
+    const auto judged = [&](auto&& apply) {
+        StateWard ward(ctx);
+        apply();
+        return ward.settle();
+    };
+    const auto refuse = [&] {
+        if (auto updates = assign(body, writer, ctx.bundle().protocol == 772, store, 0, budget.bytes, false))
+            commit(std::move(*updates), false);
+        return finish(PlacementStatus::unchanged);
+    };
     if (body.effect) {
         auto plan = detail::plan_effect(ctx, body.actors, *body.effect);
         const auto n = plan ? plan->changed : 0;
@@ -204,7 +217,7 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         if (!updates) return reject(PlacementStatus::capacity);
         budget.cells -= body.work();
         ctx.record(TraceKind::command_applied, {}, admission);
-        if (plan) plan->apply();
+        if (plan && !judged(plan->apply)) return refuse();
         result.changed = n;
         commit(std::move(*updates), n != 0);
         return finish(n ? PlacementStatus::placed : PlacementStatus::unchanged);
@@ -217,7 +230,7 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         budget.cells -= body.work();
         ctx.record(TraceKind::command_applied, {}, admission);
         if (plan) {
-            (*plan)();
+            if (!judged(*plan)) return refuse();
             result.changed = n;
         }
         commit(std::move(*updates), plan.has_value());
@@ -233,7 +246,10 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         if (!updates) return reject(PlacementStatus::capacity);
         budget.cells -= plan->work;
         ctx.record(TraceKind::command_applied, {}, admission);
-        if ((plan->success || plan->always) && plan->apply) plan->apply();
+        if ((plan->success || plan->always) && plan->apply && !judged(plan->apply)) {
+            result.operation = {static_cast<std::uint8_t>(OperationFault::unsupported), {}};
+            return refuse();
+        }
         result.changed = std::bit_cast<std::uint32_t>(value);
         result.operation = std::move(plan->reply);
         const bool ok = plan->success;
@@ -251,7 +267,7 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         budget.cells -= body.work();
         ctx.record(TraceKind::command_applied, {}, admission);
         if (plan) {
-            (*plan)();
+            if (!judged(*plan)) return refuse();
             result.changed = 1;
         }
         commit(std::move(*updates), plan.has_value());
@@ -269,7 +285,7 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         budget.cells -= plan ? plan->work : body.work();
         ctx.record(TraceKind::command_applied, {}, admission);
         if (plan) {
-            plan->apply();
+            if (!judged(plan->apply)) return refuse();
             result.changed = count;
             result.single = std::move(plan->single);
         }

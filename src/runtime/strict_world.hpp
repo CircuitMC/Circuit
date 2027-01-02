@@ -380,10 +380,13 @@ private:
     bool can_refer(const Entity& e) const override { return identities && identities->can_refer(e); }
     EntityId claim_entity(const Entity& prototype) override {
         identities->claim(prototype.uuid);
-        return enter_entity(prototype, true);
+        const auto id = enter_entity(prototype, true);
+        born(id);
+        return id;
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return structure_host.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &structure_library; }
+    void state_refused(const std::string& why) override { block_effects.refuse(why); }
     void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
         block_effects.structures.push_back({name, std::move(value)});
     }

@@ -287,6 +287,10 @@ The files in `tests/fixtures/commands` hold conversations with the official serv
 
 Official servers accept commands on a dead player who has not respawned. Here such a player has left the world, so selectors do not find them. `/ride` refuses spectators, who can ride on official servers after the command, and gets a sleeping player out of bed first. In 1.21.8, SNBT operations such as `bool(...)` nest at most 512 levels deep; official servers accept 600. A command block keeps a short text when its output would exceed 262,144 bytes.
 
+With v15, the state that a command or a player's action leaves is checked before the next one runs. If an entity or a player could not be saved afterwards, its changes to entities and players are undone, a command reports failure, and the server log names what was wrong. Block changes stay. Paintings, item frames and leash knots do not board a vehicle: official servers let them, and drop or remove them within a few seconds.
+
+Attribute modifiers can add up to more than a number holds. As on official servers, the value is then the end of the attribute's range, and its lower end when the sum is undefined.
+
 ### Conditions in local commands and functions
 
 With local commands and v15 enabled, a player can test the contents of personal slots. For example, `/execute as @a if items entity @s hotbar.* minecraft:stick[count=4] run scoreboard players add @s wins 1` adds one win per player carrying a stack of exactly four sticks in their hotbar. Use `unless` to require no match. A single terminal test counts matching items across all selected players. A selector that finds no players cannot pass either condition. Use `execute as @a` to test each player separately and receive counts for successful branches.

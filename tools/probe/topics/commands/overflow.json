@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Attribute modifiers whose sum leaves the numbers: the value read, the body a few ticks later and after a restart",
+  "families": ["V23"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 47]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

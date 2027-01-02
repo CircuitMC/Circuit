@@ -171,8 +171,7 @@ std::optional<AttributeReading> read_attribute(const Entity& body, AttributeKey 
         else if (equipped_kind(body.kind) && !equine(body.kind)) wear(body.mob().equipped().profile.gear);
         for (auto& m : living::worn_modifiers(gear, *attribute, data)) add({whole(m.id), m.amount, m.operation});
     }
-    const auto range = contracts::attribute_range(key);
-    out.value = std::clamp(contracts::combine_attribute(out.base, out.modifiers), range.minimum, range.maximum);
+    out.value = contracts::attribute_range(key).hold(contracts::combine_attribute(out.base, out.modifiers));
     return out;
 }
 

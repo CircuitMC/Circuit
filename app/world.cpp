@@ -2147,6 +2147,8 @@ void World::advance(std::vector<contracts::Command>* admitted) {
     }
     if (admitted) *admitted = std::move(input.commands);
     execute([&] { engine_->advance(admitted ? *admitted : input.commands); });
+    for (const auto& why : engine_->block_effects().refusals)
+        std::cerr << std::format("tick {}: undid a command that left a state which cannot be saved: {}", engine_->time(), why) << '\n';
     keep_templates(engine_->block_effects().structures);
     baseline_.reset();
     committed_ = 0;

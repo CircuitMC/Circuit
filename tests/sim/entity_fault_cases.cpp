@@ -5,6 +5,7 @@
 #include "transit.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -1459,6 +1460,109 @@ CIRCUIT_TEST("an animal heals between the hits of the void") {
             require(now && now->animal().injury.damage == std::max(0, 3 - n % 10) &&
                     now->animal().injury.hurt_time == 9 - n % 10, "the loss and the window of the hit");
         }
+    }
+}
+
+// Each amount is a number and passes. The first two together are none. If the
+// third takes that away again, no number is left, and the official servers
+// fall back to the minimum (commands/overflow).
+enum class Excess { cancelled, above, below };
+constexpr std::array excesses{Excess::cancelled, Excess::above, Excess::below};
+std::vector<CommandBody> overflow(const BoundActor& who, AttributeKey key, Excess excess) {
+    const double most = excess == Excess::below ? -1.7e308 : 1.7e308;
+    std::vector<CommandBody> out;
+    for (const auto& [id, amount, operation] : {std::tuple{"t:a", most, AttributeOperation::add_value},
+                                                std::tuple{"t:b", most, AttributeOperation::add_value},
+                                                std::tuple{"t:c", excess == Excess::cancelled ? -1. : 0., AttributeOperation::add_multiplied_total}})
+        out.push_back(order(SetAttribute{who, key, SetAttribute::Write::modifier_add, amount, id, operation}));
+    return out;
+}
+std::vector<AttributeKey> attribute_keys(const VersionBundle& bundle) {
+    std::vector<AttributeKey> out;
+    for (unsigned i = 0; attribute_name(static_cast<AttributeKey>(i)) != std::string_view{}; ++i)
+        if (const auto key = static_cast<AttributeKey>(i); attribute_exists(key, bundle.protocol)) out.push_back(key);
+    return out;
+}
+
+CIRCUIT_TEST("no list of attribute modifiers leaves a creature that cannot be saved") {
+    for (auto game : games) for (const auto excess : excesses)
+        for (const auto kind : {EntityKind::cow, EntityKind::zombie, EntityKind::horse, EntityKind::bee}) {
+        Field f(game);
+        auto state = f.step();
+        const auto keys = attribute_keys(f.bundle);
+        std::vector<EntityId> bodies;
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            // The body that grows to sixteen times its size stays away from the crowd.
+            const Vec3 at{50.5 + 2. * static_cast<double>(i % 6), keys[i] == AttributeKey::scale ? 200. : 70., 2.5 + 2. * static_cast<double>(i / 6)};
+            auto& e = put(state, kind, at);
+            if (kind == EntityKind::cow) {
+                e.animal().activity.origin = animal::CowOrigin::walking_born;
+                e.animal().timers.no_ai = false;
+                e.animal().no_gravity = false;
+            }
+            bodies.push_back(e.id);
+        }
+        f.open(state);
+        std::vector<CommandBody> batch;
+        for (std::size_t i = 0; i < keys.size(); ++i)
+            for (auto& body : overflow(actor(*find(state, bodies[i])), keys[i], excess)) batch.push_back(std::move(body));
+        state = f.saved_step(std::move(batch));
+        unsigned known{};
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            const auto read = read_attribute(*find(state, bodies[i]), keys[i], f.bundle.protocol, nullptr);
+            if (!read) continue;
+            ++known;
+            const auto range = attribute_range(keys[i]);
+            require(read->value == (excess == Excess::above ? range.maximum : range.minimum),
+                    std::format("{} of a {}: {}", attribute_name(keys[i]), entity_kind_name(kind), read->value));
+        }
+        require(known >= 15, std::format("{} attributes", known));
+        for (int n = 0; n < 30; ++n) state = f.saved_step();
+    }
+}
+
+CIRCUIT_TEST("no list of attribute modifiers leaves a player who cannot be saved") {
+    for (auto game : games) for (const auto excess : excesses) for (const bool floating : {false, true}) {
+        Yard yard(game, {56.5, floating ? 90. : 64., 10.5});
+        for (const auto key : attribute_keys(yard.f.bundle)) {
+            yard.f.saved_step(overflow(person(), key, excess));
+            for (int n = 0; n < 3; ++n) yard.f.saved_step();
+            std::vector<CommandBody> back;
+            for (const auto* id : {"t:a", "t:b", "t:c"})
+                back.push_back(order(SetAttribute{person(), key, SetAttribute::Write::modifier_remove, 0, id}));
+            yard.f.saved_step(std::move(back));
+        }
+    }
+}
+
+CIRCUIT_TEST("what shows something rides with its ground flag, and what hangs does not ride") {
+    // vehicles/things_aboard: nothing takes the flag of a display that a
+    // command moved. A frame would drop from its seat; Circuit refuses it.
+    for (auto game : games)
+        for (const auto kind : {EntityKind::text_display, EntityKind::item_display, EntityKind::block_display, EntityKind::interaction,
+                                EntityKind::marker, EntityKind::end_crystal, EntityKind::painting, EntityKind::item_frame, EntityKind::glow_item_frame})
+            for (const bool moved : {false, true}) for (const auto hull : {EntityKind::cow, EntityKind::minecart, EntityKind::armor_stand}) {
+        Yard yard(game);
+        auto state = yard.f.step({place({60, 64, 7}, blocks::stone())});
+        auto& thing = put(state, kind, {60.5, 64., 8.5});
+        const auto id = thing.id;
+        const bool hangs = thing.hanging();
+        if (hangs) {
+            thing.wall().object.cell = {60, 64, 8};
+            thing.wall().object.face = Direction::south;
+            thing.position = thing.wall().object.center(kind == EntityKind::painting);
+        }
+        const auto before = thing;
+        const auto low = seatless(state, hull, {55.5, 64., 8.5});
+        yard.f.open(state);
+        const auto what = std::format("{} on {}{}", entity_kind_name(kind), entity_kind_name(hull), moved ? ", moved" : "");
+        if (moved && !hangs) yard.f.saved_step({order(MoveActors{Vec3{58.5, 64., 8.5}, {actor(before)}})});
+        state = yard.f.saved_step({order(RideAction{actor(before), actor(*find(state, low))})});
+        for (int n = 0; n < 5; ++n) state = yard.f.saved_step();
+        const auto& now = *find(state, id);
+        const auto& below = *find(state, low);
+        if (hangs) require(now.position == before.position && below.aboard.read().seats.empty(), what);
+        else require(now.position.x == below.position.x && now.position.z == below.position.z && now.on_ground == moved, what);
     }
 }
 } // namespace

@@ -42,6 +42,7 @@
 #include <bit>
 #include <cmath>
 #include <format>
+#include <iostream>
 #include <stdexcept>
 
 namespace circuit::oracle {
@@ -159,10 +160,17 @@ public:
     bool can_refer(const Entity& e) const override { return o_.identities_ && o_.identities_->can_refer(e); }
     EntityId claim_entity(const Entity& prototype) override {
         o_.identities_->claim(prototype.uuid);
-        return enter_entity(prototype, true);
+        const auto id = enter_entity(prototype, true);
+        born(id);
+        return id;
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return o_.template_host_.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &o_.templates_; }
+    void state_refused(const std::string& why) override {
+        // A command that no test meant to be undone must not go unnoticed.
+        std::cerr << "oracle: undone: " << why << '\n';
+        o_.block_effects_.refuse(why);
+    }
     void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
         o_.block_effects_.structures.push_back({name, std::move(value)});
     }
@@ -412,7 +420,11 @@ public:
             if (gameplay::indexed_actor(e) && e.uuid == owner) return id;
         return {};
     }
-    Entity* entity(EntityId id) override { return find_entity(id); }
+    Entity* entity(EntityId id) override {
+        auto* e = find_entity(id);
+        if (e) touching(*e);
+        return e;
+    }
     bool can_spawn_linked(unsigned count) const override {
         return o_.identities_ && o_.identities_->can_birth({o_.next_entity_id_}, count);
     }
@@ -424,7 +436,11 @@ public:
         lv().entities.erase(id);
     }
     EntityId resume_entity(const Entity& prototype) override { return enter_entity(prototype, true); }
-    EntityId spawn_entity(const Entity& prototype) override { return enter_entity(prototype, false); }
+    EntityId spawn_entity(const Entity& prototype) override {
+        const auto id = enter_entity(prototype, false);
+        born(id);
+        return id;
+    }
     EntityId enter_entity(const Entity& prototype, bool returning) {
         // Entity ids are counted over all levels.
         if (o_.next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
@@ -442,6 +458,7 @@ public:
         if (lv().level(contracts::chunk_of(contracts::block_of(position))) == ChunkLevel::unloaded)
             throw std::logic_error("oracle: relocation into an unloaded chunk");
         auto& e = lv().entities.at(id);
+        touching(e);
         position.y = gameplay::entity_height(world(), position.y, e.rocket_ascent());
         gameplay::detail::order_mob(lv().presences, lv().section_occupants(), e, position);
         const auto section = [](contracts::Vec3 p) {
@@ -465,6 +482,7 @@ public:
         return it == o_.players_.end() ? nullptr : &it->second;
     }
     PlayerInventory& player(contracts::PlayerKey player) override {
+        touching(player, peek_player(player));
         auto [it, fresh] = o_.players_.try_emplace(player);
         if (fresh) it->second.player = player;
         return it->second;
