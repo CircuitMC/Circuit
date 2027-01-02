@@ -2104,7 +2104,9 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
     if (self.last_tick <= started || !eligible) animal.food_follow = {};
     const auto& brain = self.animal().activity;
     const auto v = self.velocity;
-    if (self.animal().timers.in_love || brain.target != entity::Uuid{}) {
+    // A fright comes before courtship and food (creatures/alarms).
+    const bool flees = ctx.bundle().rules->id == contracts::portal_rules && detail::leisure::fleeing(animal);
+    if (!flees && (animal.timers.in_love || brain.target != entity::Uuid{})) {
         // Without a mate in sight it strolls on.
         const auto before = animal.leisure;
         animal.leisure.stop();
@@ -2129,7 +2131,7 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
     const auto finished = finish_turn(idle, {}, Pairing{}, ctx.data());
     if (!finished) return std::unexpected(finished.error());
     const auto start = self.position;
-    const bool current = ctx.bundle().rules->id == contracts::portal_rules, flees = detail::leisure::fleeing(idle.after);
+    const bool current = ctx.bundle().rules->id == contracts::portal_rules;
     if (!flees && ((eligible && approach_food(ctx, self, idle.after, decision)) || finish_way(ctx, self, idle.after.activity.yaw)))
         idle.after.leisure.stop();
     else if (current && detail::leisure::advance(ctx, self, idle.after, decision)) drift(ctx, self);
