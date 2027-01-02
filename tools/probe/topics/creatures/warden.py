@@ -95,7 +95,7 @@ def run(context):
         server.setup("tp bob 400 -50 8.5", f"summon warden 8.5 -60 8.5 {data}")
         return [brief(watch.take(1100)), brief(watch.take(400))]
     context.case("calm", lambda: calm("{}"))
-    context.case("calm and named", lambda: calm('{CustomName:\'"Deep"\'}' if str(context.version) == "1.21.4" else '{CustomName:"Deep"}'))
+    context.case("calm and named", lambda: calm(context.version.fill("{CustomName:${text:Deep}}")))
 
     def death():
         reset()

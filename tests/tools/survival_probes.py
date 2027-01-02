@@ -242,6 +242,12 @@ class Dry(server.Server):
                 player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": kinds[command.split()[1]]}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
+        body = "{Pos:[0d,-60d,0d],Motion:[0d,0d,0d],Rotation:[0f,0f],Health:10f,OnGround:1b,UUID:[I;1,2,3,4],Tags:[probe,other],"
+        body += 'pickup:1b,Dimension:"minecraft:the_end"}'
+        if re.fullmatch(r"data get storage film:t\d+_\d+ e", command):
+            return [f"Storage film has the following contents: [{body}]"]
+        if re.fullmatch(r"data get storage film:t\d+_p", command):
+            return ["Storage film has the following contents: {" + ",".join(f"{player.name}:{body}" for player in self.clients) + "}"]
         if command == "data get storage draw:log turns":
             return ["Found no elements matching turns"]
         if command == "data get storage stage:log e":

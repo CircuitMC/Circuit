@@ -144,7 +144,7 @@ def run(context):
                 time.sleep(.2)
             return heard(lambda: alice.send("use_entity", target=target, mouse=mouse, **({"hand": 0} if mouse == 0 else {}), sneaking=False), wait)
         context.case(name, body)
-    saddle = "Saddle:1b" if str(version) == "1.21.4" else 'equipment:{saddle:{id:"minecraft:saddle",count:1}}'
+    saddle = 'equipment:{saddle:{id:"minecraft:saddle",count:1}}' if version.can("saddle_slot") else "Saddle:1b"
     on_entity("mount a minecart", "minecart")
     on_entity("mount a boat", "oak_boat")
     on_entity("mount a pig", "pig", tags=saddle)
@@ -153,7 +153,7 @@ def run(context):
     on_entity("dye a sheep", "sheep", "red_dye")
     on_entity("milk a cow", "cow", "bucket")
     on_entity("feed a cow", "cow", "wheat")
-    on_entity("name a cow", "cow", 'name_tag[custom_name="\\"Ann\\""]' if str(version) == "1.21.4" else 'name_tag[custom_name="Ann"]')
+    on_entity("name a cow", "cow", f"name_tag[custom_name={version.text('Ann')}]")
     on_entity("leash a cow", "cow", "lead")
     on_entity("shear a snow golem", "snow_golem", "shears")
     on_entity("shear a mooshroom", "mooshroom", "shears")
