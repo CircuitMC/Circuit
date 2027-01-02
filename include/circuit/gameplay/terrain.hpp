@@ -30,6 +30,7 @@ struct TreeSelector;
 struct TreeLayer;
 class PackedColumn;
 struct PreparedColumn;
+struct CachePool;
 
 // Evaluated against the undecorated column, before the simulation can
 // alter the site. A survival check precedes the tree's shape draws.
@@ -191,12 +192,20 @@ public:
     // Share the immutable initial columns between first installation and
     // later comparisons for sparse saves. A zero budget disables reuse.
     [[nodiscard]] static Handle cache_columns(Handle source, std::size_t bytes = 16 * 1024 * 1024);
+    // Every pass remembers its output for some sources. All passes that follow
+    // keep it within this pool, which the levels of a generator can share, and
+    // which another generator must not. Without a pool each has one of its own.
+    using Pool = std::shared_ptr<CachePool>;
+    [[nodiscard]] static Handle with_pool(Handle source, Pool pool);
+    [[nodiscard]] const Pool& pool() const noexcept { return pool_; }
     // Only first installation consumes the queue. Regeneration for a
     // saved column uses its persisted queue, even when that queue is empty.
     [[nodiscard]] Cells column(contracts::ChunkPos pos, FluidUpdates* pending = nullptr) const;
     // The same column for a reader of a few cells, shared with the cache.
     [[nodiscard]] std::shared_ptr<const PackedColumn> packed(contracts::ChunkPos pos) const;
-    // The cells, the queue and the objects of a new column, to be installed later.
+    // The cells, the queue and the objects of a new column. Any thread may ask,
+    // and a terrain of its own shares no state with another one. An exception
+    // leaves the terrain as usable as before.
     [[nodiscard]] std::shared_ptr<const PreparedColumn> prepare(contracts::ChunkPos pos) const;
 
 private:
@@ -227,6 +236,7 @@ private:
     PopulationTable population_;
     bool has_spawn_costs_{};
     std::array<Handle, contracts::dimension_count - 1> others_;
+    Pool pool_;
 };
 
 } // namespace circuit::gameplay

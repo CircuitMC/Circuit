@@ -80,7 +80,7 @@ CIRCUIT_TEST("the proposals of feature passes stay within a common budget of byt
     require(pool.used == 0, "a pass that ends returns its bytes");
 }
 
-CIRCUIT_TEST("a prepared column equals the one that is generated in the tick") {
+CIRCUIT_TEST("a prepared column equals the one that is generated in the tick, and two generators share no state") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
         Features pack;
@@ -98,6 +98,7 @@ CIRCUIT_TEST("a prepared column equals the one that is generated in the tick") {
             R"([{"type":"minecraft:fixed_placement","positions":[[6,67,6]]}])");
         pack.finish();
         const auto live = pack.make(b).value(), ahead = Source::cache_columns(pack.make(b).value());
+        require(live->pool() && ahead->pool() && live->pool() != ahead->pool(), "a budget for each generator");
         std::size_t fluids{}, objects{};
         for (const Chunk at : {Chunk{0, 0}, Chunk{1, 0}, Chunk{0, 0}}) {
             Source::FluidUpdates updates;

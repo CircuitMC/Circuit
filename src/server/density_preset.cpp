@@ -322,7 +322,7 @@ namespace {
 std::expected<gameplay::Terrain::Handle, std::string> read_profile(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const Json& dimensions,
     contracts::DimensionId level, std::uint64_t seed, bool allow_biomes, gameplay::ClimateTies ties, bool structures,
-    GeneratorRevision revision) {
+    GeneratorRevision revision, const gameplay::Terrain::Pool& pool) {
     try {
         Json source;
         Decoration decoration;
@@ -499,6 +499,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                                       std::move(decoration.weather), std::move(decoration.populations),
                                       biomes.initial_spawn_chunk, std::move(survey));
         if (!ground) return ground;
+        ground = Terrain::with_pool(std::move(*ground), pool);
         StructureStages phases{};
         if (staged) {
             // Count every possible feature read window on each side of a
@@ -580,14 +581,15 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
             (!allow_biomes || !bundle.rules || bundle.rules->id != contracts::portal_rules))
             unsupported("multiple dimensions require spatial biomes and dimension rules");
         using contracts::DimensionId;
+        const auto pool = features::proposal_pool();
         auto root = read_profile(bundle, packs, dimensions, DimensionId::overworld, seed, allow_biomes, ties, structures,
-                                 revision);
+                                 revision, pool);
         if (!root) return root;
         for (const auto level : {DimensionId::the_nether, DimensionId::the_end}) {
             if (!dimensions.find(contracts::dimension_name(level))) continue;
             auto projected = bundle;
             projected.world = bundle.shape(level);
-            auto other = read_profile(projected, packs, dimensions, level, seed, true, ties, structures, revision);
+            auto other = read_profile(projected, packs, dimensions, level, seed, true, ties, structures, revision, pool);
             if (!other) return std::unexpected(other.error());
             root = gameplay::Terrain::with_dimension(bundle, std::move(*root), level, std::move(*other));
             if (!root) return root;

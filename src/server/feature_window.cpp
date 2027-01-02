@@ -375,9 +375,9 @@ class Pass {
     // proposal that has to be made again makes the stages below it again.
     // The pool holds what the official packs write for all slots of a pass;
     // the ores are by far the largest with some 100 KiB per column.
-    static inline CachePool pool_{std::size_t{256} << 20};
-    WeighedCache<const Edits, 32> cache_{pool_, std::size_t{8} << 20};
     Program plan_;
+    std::shared_ptr<CachePool> pool_;
+    WeighedCache<const Edits, 32> cache_{*pool_, std::size_t{8} << 20};
     std::vector<StateMask> guards_;
     SkipLog log_;
 
@@ -413,7 +413,7 @@ class Pass {
         return result;
     }
 public:
-    explicit Pass(Program plan) : plan_(std::move(plan)) {
+    explicit Pass(Program plan) : plan_(std::move(plan)), pool_(plan_.ground->pool() ? plan_.ground->pool() : proposal_pool()) {
         for (const auto& accepts : plan_.guards) {
             auto& mask = guards_.emplace_back();
             for (std::size_t slot = 0; slot < plan_.materials.slots.size(); ++slot)
@@ -627,6 +627,8 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
     }
     return plan;
 }
+
+std::shared_ptr<gameplay::CachePool> proposal_pool() { return std::make_shared<CachePool>(std::size_t{256} << 20); }
 
 Undecorated undecorated(Terrain::Handle source) {
     auto cached = Terrain::cache_columns(source, base_budget);

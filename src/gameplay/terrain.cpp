@@ -396,6 +396,12 @@ Terrain::Handle Terrain::cache_columns(Handle source, std::size_t bytes) {
     return result;
 }
 
+Terrain::Handle Terrain::with_pool(Handle source, Pool pool) {
+    std::shared_ptr<Terrain> result(new Terrain(*source));
+    result->pool_ = std::move(pool);
+    return result;
+}
+
 namespace {
 // A plain loop, which the compiler turns into a vector one.
 Terrain::MaterialId highest(const Terrain::Cells& cells) {

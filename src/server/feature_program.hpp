@@ -294,6 +294,9 @@ using LiveFeature = std::function<gameplay::WorldGenerator::Result(
 [[nodiscard]] LiveFeature compile_live_feature(const contracts::VersionBundle&, const data::DataPacks&, const std::string& id,
                                                contracts::WorldShape shape, contracts::WorldShape generated, const BiomeMap&);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
+// What the passes of one generator, in all its levels, remember of their output.
+[[nodiscard]] std::shared_ptr<gameplay::CachePool> proposal_pool();
+
 // `cached` is `source`, the undecorated terrain, with a column cache.
 struct Undecorated {
     Terrain::Handle source, cached;

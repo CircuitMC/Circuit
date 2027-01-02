@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <circuit/gameplay/cache_pool.hpp>
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <deque>
 #include <memory>
@@ -48,11 +48,7 @@ public:
     }
 };
 
-// The bytes that several caches keep between them.
-struct CachePool {
-    std::size_t limit;
-    std::atomic<std::size_t> used{};
-};
+using gameplay::CachePool;
 
 // One immutable value per tile. Each cache may keep `share` bytes of its own
 // and more while the pool has room; then its value that came first gives way.
