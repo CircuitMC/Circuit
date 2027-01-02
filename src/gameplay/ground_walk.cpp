@@ -206,6 +206,29 @@ bool can_approach(RuleContext& ctx, const Entity& e, BlockPos start, BlockPos go
     return !way.cells.empty() && near(way.cells.back());
 }
 
+namespace {
+// One push toward the middle of a cell, with a jump where it is too high.
+void step_to(RuleContext& ctx, Entity& e, GroundWalker profile, const PathBody& body, BlockPos step, double floor, bool wet, float& yaw, Vec3& speed) {
+    const double dx = path_middle(step.x, body.wide) - e.position.x, dz = path_middle(step.z, body.wide) - e.position.z;
+    constexpr double degrees = 180.f / std::numbers::pi_v<float>;
+    const auto desired = static_cast<float>(entity_bearing(dx, dz) * degrees) - 90.f;
+    auto delta = std::fmod(desired - yaw, 360.f);
+    if (delta >= 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    yaw = std::fmod(yaw + std::clamp(delta, -90.f, 90.f), 360.f);
+    if (yaw < 0) yaw += 360;
+    const auto effects = thrust(ctx, e, profile, yaw, speed, wet);
+    // It jumps for a cell that is higher than it can climb. A creature that
+    // climbs a whole block does not jump for the little more that a carpet on
+    // a block needs, and stays below (nav_shapes_tall). From the bottom of
+    // water it rises more slowly (nav_water).
+    // A rabbit only moves by jumps, and takes the high one from farther off.
+    if (e.on_ground && step.y - e.position.y > body.step && floor - e.position.y > body.step &&
+        (dx * dx + dz * dz < 1. || e.kind == EntityKind::rabbit))
+        speed.y = wet ? speed.y + .3 : std::max(e.kind == EntityKind::rabbit ? .45 : 0., static_cast<double>(effects.jump_velocity()));
+}
+} // namespace
+
 bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos goal,
                   std::uint8_t& heading, float& yaw, Vec3& speed, bool wall_pursuit) {
     const auto body = path_body(ctx, e, profile);
@@ -244,24 +267,55 @@ bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos go
         }
         floor = foothold(ctx, body, step).value_or(step.y);
     }
-    const double dx = path_middle(step.x, body.wide) - e.position.x, dz = path_middle(step.z, body.wide) - e.position.z;
-    constexpr double degrees = 180.f / std::numbers::pi_v<float>;
-    const auto desired = static_cast<float>(entity_bearing(dx, dz) * degrees) - 90.f;
-    auto delta = std::fmod(desired - yaw, 360.f);
-    if (delta >= 180) delta -= 360;
-    if (delta < -180) delta += 360;
-    yaw = std::fmod(yaw + std::clamp(delta, -90.f, 90.f), 360.f);
-    if (yaw < 0) yaw += 360;
-    const auto effects = thrust(ctx, e, profile, yaw, speed, wet);
-    // It jumps for a cell that is higher than it can climb. A creature that
-    // climbs a whole block does not jump for the little more that a carpet on
-    // a block needs, and stays below (nav_shapes_tall). From the bottom of
-    // water it rises more slowly (nav_water).
-    // A rabbit only moves by jumps, and takes the high one from farther off.
-    if (e.on_ground && step.y - e.position.y > body.step && floor - e.position.y > body.step &&
-        (dx * dx + dz * dz < 1. || e.kind == EntityKind::rabbit))
-        speed.y = wet ? speed.y + .3 : std::max(e.kind == EntityKind::rabbit ? .45 : 0., static_cast<double>(effects.jump_velocity()));
+    step_to(ctx, e, profile, body, step, floor, wet, yaw, speed);
     return true;
+}
+
+bool walk_cells(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, std::optional<BlockPos>& next, bool beside,
+                float& yaw, Vec3& speed) {
+    const auto body = path_body(ctx, e, walker);
+    const bool wet = submerged(ctx, e);
+    const bool walking = next.has_value();
+    if (!e.on_ground && !wet && (walking || e.tick_count > 1)) {
+        if (walking) thrust(ctx, e, walker, yaw, speed);
+        return walking;
+    }
+    // A way goes on to the next cell a little before the middle of one: from
+    // .45 blocks for a zombie, from .6 for a baby (creatures/egg_hunt: .46 and
+    // .73 are not there yet, .41 and .59 are), from .45 for a cow
+    // (creatures/flights).
+    const double near = walker.width > .75f ? walker.width / 2. : .75 - walker.width / 2.;
+    const auto there = [&](BlockPos cell) {
+        return std::abs(path_middle(cell.x, body.wide) - e.position.x) < near && std::abs(cell.y - e.position.y) < 1. &&
+               std::abs(path_middle(cell.z, body.wide) - e.position.z) < near;
+    };
+    const auto ended = [&](BlockPos cell) {
+        return beside && std::abs(cell.x - goal.x) + std::abs(cell.y - goal.y) + std::abs(cell.z - goal.z) <= 1;
+    };
+    auto step = walking ? *next : standing(ctx, body, e, walker.width);
+    if (!walking || there(step)) {
+        const auto way = ended(step) ? Way{} : find_way(ctx, body, step, goal);
+        if (way.cells.size() > 1) step = way.cells[1];
+        else if (ended(step) || there(step)) {
+            next.reset();
+            return false;
+        }
+    }
+    step_to(ctx, e, walker, body, step, foothold(ctx, body, step).value_or(step.y), wet, yaw, speed);
+    next = step;
+    return true;
+}
+
+bool walk_middles(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, float& yaw, Vec3& speed) {
+    // The trip holds the cell it walks to.
+    const auto trip = e.ground_roam();
+    const auto before = trip && trip->heading ? std::optional(trip->goal) : std::nullopt;
+    auto next = before;
+    const bool on = walk_cells(ctx, e, walker, goal, next, false, yaw, speed);
+    if (!next && (before || e.on_ground || submerged(ctx, e))) cancel_roam(e);
+    else if (!next) return on;
+    else if (e.on_ground || next != before || submerged(ctx, e)) set_trip(e, GroundRoam{*next, e.tick_count, 1});
+    return on;
 }
 
 void pursue_ground(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, float& yaw, Vec3& speed, bool wall_pursuit) {

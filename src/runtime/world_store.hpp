@@ -86,6 +86,13 @@ public:
         return false;
     }
 
+    [[nodiscard]] bool holds(std::uint32_t first, std::uint32_t last) const noexcept {
+        if (!bits_) return air.raw() >= first && air.raw() <= last;
+        for (std::uint16_t i = 0; i < size_; ++i)
+            if (uses_[i] && palette_[i].raw() >= first && palette_[i].raw() <= last) return true;
+        return false;
+    }
+
     // index is section_local_index(pos). States come from validated commands
     // and rules. As in the oracle, all three kinds of air read back as air.
     template <class DropCursor>
@@ -195,6 +202,8 @@ public:
     [[nodiscard]] std::optional<gameplay::SectionView> section(contracts::BlockPos pos) const;
     [[nodiscard]] std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) const;
     [[nodiscard]] bool ticks_randomly(contracts::BlockPos pos) const;
+    // Whether the section of a position has a state between two raw values.
+    [[nodiscard]] bool holds(contracts::BlockPos pos, std::uint32_t first, std::uint32_t last) const;
     [[nodiscard]] std::int32_t next_random_section(contracts::ChunkPos pos, std::int32_t first) const;
     [[nodiscard]] std::optional<contracts::Generation> generation(contracts::ChunkPos pos) const;
     [[nodiscard]] std::optional<std::uint32_t> light_coverage(contracts::ChunkPos pos) const;

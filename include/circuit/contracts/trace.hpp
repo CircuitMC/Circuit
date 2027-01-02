@@ -1556,6 +1556,7 @@ enum class SoundEvent : std::uint8_t {
     turtle_egg_break = 27,
     piston_extend = 28,
     piston_contract = 29,
+    zombie_destroy_egg = 30,
 };
 
 struct TraceRecord {

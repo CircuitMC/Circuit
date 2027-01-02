@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Recorded with tools/probe creatures/egg_hunt on 1.21.8: the nest that each creature tramples first and the turn in which it is gone.
+# place|kind and baby|blocks x1,y1,z1,x2,y2,z2,block|nests|nest:turn, or none:last turn without a change. Places count from its first cell.
+distances east 0|zombie||6,0,1|0:153
+distances east 1|zombie||11,0,0|0:194
+distances east 2|zombie||16,0,0|0:236
+distances east 3|zombie||20,0,1|0:273
+distances east 4|zombie||22,0,0|0:288
+distances east 5|zombie||23,0,0|0:297
+distances east 6|zombie||24,0,1|none:230
+distances east 7|zombie||25,0,0|none:230
+distances east 8|zombie||28,0,0|none:230
+distances south 0|zombie||1,0,6|0:153
+distances south 1|zombie||1,0,10|0:187
+distances south 2|zombie||1,0,15|0:230
+distances south 3|zombie||0,0,21|0:279
+distances south 4|zombie||0,0,22|0:288
+distances south 5|zombie||0,0,23|0:297
+distances south 6|zombie||0,0,25|none:230
+distances south 8|zombie||0,0,28|none:230
+distances west 0|zombie||-4,0,1|0:136
+distances west 1|zombie||-9,0,0|0:176
+distances west 2|zombie||-14,0,0|0:219
+distances west 3|zombie||-20,0,1|0:273
+distances west 4|zombie||-22,0,0|0:288
+distances west 5|zombie||-23,0,0|0:297
+distances west 6|zombie||-24,0,1|none:230
+distances west 7|zombie||-25,0,0|none:230
+distances west 8|zombie||-28,0,0|none:230
+diagonals 0|zombie||11,0,11|none:400
+diagonals 1|zombie||17,0,16|0:301
+diagonals 2|zombie||18,0,17|0:313
+diagonals 3|zombie||20,0,21|0:350
+diagonals 4|zombie||23,0,23|none:400
+diagonals 5|zombie||24,0,24|none:230
+diagonals 6|zombie||23,0,11|0:330
+diagonals 7|zombie||24,0,10|none:230
+diagonals 8|zombie||25,0,10|none:230
+heights 0|zombie|9,0,0,10,0,2,stone|9,1,1|0:224
+heights 1|zombie|9,0,-1,10,1,1,stone;8,0,-1,10,0,1,stone|9,2,0|0:224
+heights 2|zombie|9,0,-1,10,2,1,stone;8,0,-1,10,1,1,stone;7,0,-1,10,0,1,stone|9,3,0|none:230
+heights 3|zombie|8,0,0,9,3,2,stone;7,0,0,9,2,2,stone;6,0,0,9,1,2,stone;5,0,0,9,0,2,stone|8,4,1|none:230
+heights 4|zombie|8,0,-1,9,4,1,stone;7,0,-1,9,3,1,stone;6,0,-1,9,2,1,stone;5,0,-1,9,1,1,stone;4,0,-1,9,0,1,stone|8,5,0|none:230
+heights 5|zombie|8,-1,-1,9,-1,1,air|8,-1,0|none:400
+heights 6|zombie|7,-1,0,9,-1,2,air;8,-2,0,9,-2,2,air|8,-2,1|none:400
+heights 7|zombie|6,-1,-1,9,-1,1,air;7,-2,-1,9,-2,1,air;8,-3,-1,9,-3,1,air|8,-3,0|none:400
+heights 8|zombie||8,0,0|0:168
+depths 0|zombie|6,-1,0,10,-1,2,air;7,-2,0,10,-2,2,air;8,-3,0,10,-3,2,air;9,-4,0,10,-4,2,air|9,-4,1|none:400
+depths 1|zombie|7,-1,-1,10,-1,1,air;8,-2,-1,10,-2,1,air;9,-3,-1,10,-3,1,air|9,-3,0|none:400
+depths 2|zombie|6,-1,-1,10,-1,1,air;7,-2,-1,10,-2,1,air;8,-3,-1,10,-3,1,air;9,-4,-1,10,-4,1,air|9,-4,0|none:400
+depths 3|zombie|5,-1,0,9,-1,2,air;6,-2,0,9,-2,2,air;7,-3,0,9,-3,2,air;8,-4,0,9,-4,2,air|8,-4,1|none:400
+depths 5|zombie|5,-1,-1,9,-1,1,air;6,-2,-1,9,-2,1,air;7,-3,-1,9,-3,1,air;8,-4,-1,9,-4,1,air|8,-4,0|none:400
+depths 8|zombie|8,0,-1,9,1,1,stone;7,0,-1,9,0,1,stone|8,2,0|0:183
+order 0|zombie||4,0,1 1,0,4|1:136
+order 1|zombie||-2,0,0 1,0,3|0:116
+order 2|zombie||4,0,3 4,0,0|1:133
+order 3|zombie||3,0,-2 3,0,4|0:132
+order 4|zombie||0,0,-3 0,0,3|1:125
+order 5|zombie||-3,0,3 3,0,0|1:125
+order 6|zombie||3,0,2 3,0,-1|1:127
+order 7|zombie||1,0,3 -2,0,3|0:127
+order 8|zombie||3,0,2 2,0,-3|1:132
+order of heights 0|zombie|3,0,1,3,0,1,stone|3,1,1 -7,0,1|1:162
+order of heights 1|zombie|3,0,0,3,0,0,stone|3,1,0 -1,0,0|1:108
+order of heights 2|zombie|9,0,0,9,0,0,stone|9,1,0 -1,0,0|1:108
+order of heights 3|zombie|2,0,1,2,1,1,stone;1,0,1,1,0,1,stone|2,2,1 -8,0,1|1:170
+order of heights 4|zombie|2,-1,0,3,-1,0,air|3,-1,0 -8,0,0|0:127
+order of heights 5|zombie|2,-1,0,3,-1,0,air;-8,0,0,-8,0,0,stone|3,-1,0 -8,1,0|0:127
+order of heights 6|zombie|7,-1,1,8,-1,1,air;-2,0,1,-2,0,1,stone|8,-1,1 -2,1,1|none:400
+order of heights 7|zombie|2,-1,0,3,-1,0,air;-3,0,0,-3,0,0,stone|3,-1,0 -3,1,0|0:127
+order of heights 8|zombie|1,-1,0,3,-1,0,air;2,-2,0,3,-2,0,air;-3,0,0,-3,1,0,stone;-2,0,0,-2,0,0,stone|3,-2,0 -3,2,0|0:129
+out of reach 0|zombie|5,0,1,5,1,1,oak_fence|5,2,1|none:400
+out of reach 1|zombie|5,0,0,5,0,0,oak_fence|5,1,0|none:400
+out of reach 2|zombie|5,0,-2,9,2,2,glass;6,0,-1,8,2,1,air|7,0,0|none:400
+out of reach 3|zombie|4,0,-1,8,2,3,glass;5,0,0,7,2,2,air|6,0,1 -12,0,1|none:400
+out of reach 4|zombie|4,-1,0,4,-1,0,magma_block|4,0,0|0:133
+out of reach 5|zombie|2,-1,-4,3,-1,4,air|4,0,0|0:143
+out of reach 6|zombie|-2,0,-1,2,2,3,glass;-1,0,0,1,2,2,air|4,0,1|none:400
+out of reach 7|zombie||1,0,0|0:108
+out of reach 8|zombie||0,0,0|none:230
+single eggs 0|zombie||5,0,1|0:145
+single eggs 1|zombie||5,0,0|0:142
+single eggs 3|zombie||4,0,1|0:136
+single eggs 4|zombie||4,0,0|0:133
+two nests 0|zombie||5,0,1 -5,0,1|0:145
+two nests 1|zombie||7,0,0 -3,0,0|1:125
+two nests 2|zombie||6,0,0 -4,0,0|1:133
+two nests 3|zombie||3,0,1 -12,0,1|0:127
+two nests 4|zombie||12,0,0 -3,0,0|1:125
+two nests 5|zombie||8,0,0 -9,0,0|0:168
+two nests 6|zombie||9,0,1 -8,0,1|1:170
+two nests 7|zombie||2,0,0 -20,0,0|0:116
+two nests 8|zombie||20,0,0 -2,0,0|1:116
+covered 0|zombie|7,1,1,7,1,1,stone|7,0,1|none:230
+covered 1|zombie|7,1,0,7,1,0,glass|7,0,0|none:230
+covered 2|zombie|7,1,0,7,1,0,oak_slab[type=top]|7,0,0|none:230
+covered 3|zombie|6,2,1,6,2,1,stone|6,0,1|none:230
+covered 4|zombie|6,1,0,6,1,0,cobweb|6,0,0|none:230
+covered 5|zombie|5,0,-1,7,2,1,stone|6,0,0|none:230
+covered 6|zombie|5,0,0,7,0,2,oak_fence|6,0,1|none:400
+covered 7|zombie|6,-1,0,6,-1,0,sand|6,0,0|0:151
+covered 8|zombie|4,0,-4,4,2,4,stone|6,0,0|0:214
+baby zombie near 0|baby zombie||5,0,1|0:122
+baby zombie near 1|baby zombie||5,0,0|0:121
+baby zombie near 3|baby zombie||4,0,1|0:117
+baby zombie near 4|baby zombie||4,0,0|0:116
+husk near 0|husk||5,0,1|0:145
+husk near 1|husk||5,0,0|0:142
+husk near 3|husk||4,0,1|0:136
+husk near 4|husk||4,0,0|0:133
+baby husk near 0|baby husk||5,0,1|0:122
+baby husk near 1|baby husk||5,0,0|0:121
+baby husk near 3|baby husk||4,0,1|0:117
+baby husk near 4|baby husk||4,0,0|0:116
+drowned near 0|drowned||5,0,1|0:106
+drowned near 1|drowned||5,0,0|0:104
+drowned near 3|drowned||4,0,1|0:98
+drowned near 4|drowned||4,0,0|0:95
+baby drowned near 0|baby drowned||5,0,1|0:84
+baby drowned near 1|baby drowned||5,0,0|0:83
+baby drowned near 3|baby drowned||4,0,1|0:79
+baby drowned near 4|baby drowned||4,0,0|0:78
+zombified_piglin near 0|zombified_piglin||5,0,1|0:145
+zombified_piglin near 1|zombified_piglin||5,0,0|0:142
+zombified_piglin near 3|zombified_piglin||4,0,1|0:136
+zombified_piglin near 4|zombified_piglin||4,0,0|0:133
+baby zombified_piglin near 0|baby zombified_piglin||5,0,1|0:122
+baby zombified_piglin near 1|baby zombified_piglin||5,0,0|0:121
+baby zombified_piglin near 3|baby zombified_piglin||4,0,1|0:117
+baby zombified_piglin near 4|baby zombified_piglin||4,0,0|0:116
+zombie_villager near 0|zombie_villager||5,0,1|0:145
+zombie_villager near 1|zombie_villager||5,0,0|0:142
+zombie_villager near 3|zombie_villager||4,0,1|0:136
+zombie_villager near 4|zombie_villager||4,0,0|0:133
+baby zombie_villager near 0|baby zombie_villager||5,0,1|0:122
+baby zombie_villager near 1|baby zombie_villager||5,0,0|0:121
+baby zombie_villager near 3|baby zombie_villager||4,0,1|0:117
+baby zombie_villager near 4|baby zombie_villager||4,0,0|0:116
+skeleton near 0|skeleton||5,0,1|none:400
+skeleton near 1|skeleton||5,0,0|none:400
+skeleton near 3|skeleton||4,0,1|none:400
+skeleton near 4|skeleton||4,0,0|none:400

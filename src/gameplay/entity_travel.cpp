@@ -327,6 +327,7 @@ void forget_way(Entity& e) {
     a.activity.cancel();
     a.food_follow.active = false;
     a.food_follow.waypoint = 0;
+    a.leisure.stop();
 }
 
 void enter_level(Entity& e, DimensionId to) {

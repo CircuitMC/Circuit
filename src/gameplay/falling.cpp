@@ -238,7 +238,7 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     const auto start = e.position;
     auto v = e.velocity;
     auto p = e.position;
-    v.y -= gravity;
+    if (!e.extra(EntityExtras::weightless)) v.y -= gravity;
     Vec3 moved{};
     e.on_ground = move_entity(ctx, p, v, size, size, &e, &moved);
     // Landing after a fall of more than a block, an anvil wears one stage

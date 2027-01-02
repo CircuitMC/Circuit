@@ -695,6 +695,9 @@ std::string text(const Entity& e) {
     if (e.voice) result += std::format(" voice={}", e.voice);
     for (const auto& s : e.aboard.read().seats)
         result += std::format(" aboard={}:{}/{}", s.player.hi, s.player.lo, s.creature.value);
+    if (const auto& visit = e.egg_visit; visit.stage != EggVisit::Stage::none)
+        result += std::format(" eggs={}:{} {} {} turns={} steps={}", std::to_underlying(visit.stage), visit.nest.x, visit.nest.y, visit.nest.z, visit.turns, visit.steps);
+    if (const auto& more = e.extras.read(); more.active()) result += std::format(" extras={}", more.flags);
     for (const auto* a : {fields.zombie ? &fields.zombie->activity : nullptr, fields.skeleton ? &fields.skeleton->activity : nullptr,
                           fields.endermite ? &fields.endermite->activity : nullptr, fields.spider ? &fields.spider->activity : nullptr,
                           fields.creeper ? &fields.creeper->activity : nullptr})
@@ -1047,6 +1050,9 @@ std::string text(const Entity& e) {
                                   r.rider.hi, r.rider.lo, r.remaining, r.boost, r.drop, r.silent);
         }
         if (fields.animal->timers.grazing) result += std::format(" grazing={}", fields.animal->timers.grazing);
+        if (const auto& l = fields.animal->leisure; l.present())
+            result += std::format(" leisure={} goal={} {} {} step={}:{} {} {} company={} left={} panic={}", std::to_underlying(l.way), l.goal.x, l.goal.y, l.goal.z,
+                                  l.under_way, l.step.x, l.step.y, l.step.z, l.company, l.left, l.panic);
         if (const auto f = fields.animal->food_follow; f.present())
             result += std::format(" food_follow={} cooldown={} route={}", f.active, f.cooldown, f.waypoint);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
@@ -2030,6 +2036,10 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(riders.size());
                 for (const auto& seat : riders) { h.add(seat.player.hi); h.add(seat.player.lo); h.add(seat.creature.value); }
             }
+            if (const auto& more = e.extras.read(); more.active()) {
+                h.add(0x4578747261734279ULL);
+                h.add(more.flags);
+            }
             if (const auto& walk = e.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -2710,6 +2720,9 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.variant); h.add(fields.status); h.add(contracts::double_bits(fields.last_dy)); h.add(fields.in_water);
             h.add(e.piston_tick); h.add(e.piston_push);
             if (e.voice) { h.add(0x766f696365ULL); h.add(e.voice); }
+            if (const auto& visit = e.egg_visit; visit.stage != EggVisit::Stage::none) {
+                h.add(0x65676773ULL); h.add(visit.nest); h.add(visit.turns); h.add(visit.steps); h.add(std::to_underlying(visit.stage));
+            }
             if (e.in_transit()) {
                 h.add(UINT64_MAX); h.add(0x47415454); h.add(e.gateway_wait);
                 if (e.gateway_cell) h.add(*e.gateway_cell);
@@ -2853,6 +2866,10 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(injury.death_time | (std::uint64_t{injury.landed} << 8) |
                           (std::uint64_t{injury.arrow_damage} << 9) |
                           (std::uint64_t{fields.animal->timers.arrow_fire} << 16));
+                }
+                if (const auto& l = fields.animal->leisure; l.present()) {
+                    h.add(UINT64_MAX); h.add(0x6c656973U); h.add(l.goal); h.add(l.step);
+                    h.add(l.company); h.add(l.left); h.add(l.under_way); h.add(l.panic); h.add(std::to_underlying(l.way));
                 }
                 if (const auto f = fields.animal->food_follow; f.present()) {
                     // Feeding has one sentinel, injury two. A third cannot
@@ -3931,6 +3948,8 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
     if (payload.wool_color && (kind != EntityKind::sheep || payload.wool_color > 15)) return false;
     if (payload.sheared && (kind != EntityKind::sheep || payload.timers.age < 0)) return false;
     if (payload.food_follow.present() && !payload.activity.walking()) return false;
+    if (const auto& l = payload.leisure; l.present() &&
+        (!l.valid() || (!payload.activity.walking() && (payload.activity.origin != animal::BreedOrigin::born || l.way != AnimalLeisure::Way::none)))) return false;
     if (payload.activity != animal::BreedActivity{}) {
         e.kind = kind; // During decode the header still has the old variant.
         return animal::valid_breeding_activity(e, payload, traits.floating);
@@ -5650,6 +5669,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         return "invalid locator";
     if (!e.labels.values().empty() && e.own_tag_slot()) return "command tags outside their slot";
     if (!e.aboard.read().valid(e.id)) return "invalid riders";
+    if (e.extras.read().flags & ~EntityExtras::kept(e.kind)) return "flags outside their slot";
     if (!e.footsteps.valid() || (e.footsteps.active() && !e.undead_family() && !equipped_kind(e.kind)))
         return "invalid footstep state";
     if (!e.valid_transit() || (e.gateway_cell && e.kind == EntityKind::item &&
@@ -5659,6 +5679,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         (!e.leash_body() || !link->valid() || (e.uuid != entity::Uuid{} && e.uuid == link->holder)))
         return "invalid leash";
     if (!e.saved_attributes().empty() && !e.living_body()) return "attributes on a lifeless entity";
+    if (e.egg_visit.stage != EggVisit::Stage::none && (!e.zombie_family() || !e.egg_visit.valid())) return "a visit to turtle eggs out of range";
     if (!e.valid_raised_health(e.raised_health())) return "health above the limit";
     const auto raised = e.saved_attributes().find(contracts::AttributeKey::max_health) ? e.maximum_health() : 0.f;
     if (e.has_ground_body()) {

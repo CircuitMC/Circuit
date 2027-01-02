@@ -69,7 +69,7 @@ bool damage(RuleContext& ctx, EntityId id, float amount, Impact cause, const Ent
     const auto* target = ctx.peek_entity(id);
     if (!target || !(amount >= 0.f) || !std::isfinite(amount)) return false;
     const bool boat = target->kind == EntityKind::boat;
-    if (boat ? target->boat().fittings.invulnerable : target->kind != EntityKind::minecart) return false;
+    if (boat ? target->boat().fittings.invulnerable : target->kind != EntityKind::minecart || target->extra(EntityExtras::invulnerable)) return false;
     const auto& load = target->vehicle_load();
     auto data = load ? *load : CartData{};
     const bool bomb = data.type == CartType::tnt;

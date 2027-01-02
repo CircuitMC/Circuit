@@ -165,11 +165,11 @@ struct Spires {
     }
 };
 
-// The column that the rules paint. `density` and `local` hold all levels of its
+// The column that the rules paint. `ground` and `local` hold all levels of its
 // stacks, 256 or a single one, bottom first.
 struct Scene {
     contracts::BlockPos origin;
-    std::span<const double> density;
+    std::span<const std::uint8_t> ground;
     std::span<const AquiferCell> local;
     Signals signals;
     ZoomedBiomes* biomes{};
@@ -311,15 +311,15 @@ struct Rules {
     [[nodiscard]] bool solid(const Scene& scene, int level, int xz) const {
         const auto at = static_cast<std::size_t>(xz);
         if (level >= scene.exposed[at] && level < scene.raised[at]) return true;
-        const auto index = static_cast<std::size_t>(level) * (scene.density.size() / static_cast<std::size_t>(shape.height)) + at;
-        return scene.local.empty() ? scene.density[index] > 0. : scene.local[index] == AquiferCell::solid;
+        const auto index = static_cast<std::size_t>(level) * (scene.ground.size() / static_cast<std::size_t>(shape.height)) + at;
+        return scene.local.empty() ? scene.ground[index] != 0 : scene.local[index] == AquiferCell::solid;
     }
 
     // Measure uninterrupted solid runs after raising any exposed spire.
     // Pass the vertical profile or a complete column.
     template<class Emit>
     void visit(const Scene& scene, Emit emit) const {
-        const auto stacks = static_cast<int>(scene.density.size() / static_cast<std::size_t>(shape.height));
+        const auto stacks = static_cast<int>(scene.ground.size() / static_cast<std::size_t>(shape.height));
         struct Stack {
             int above{}, water{no_water}, surface{}, limit{std::numeric_limits<int>::max()};
         };
@@ -333,7 +333,8 @@ struct Rules {
             limit = std::min(limit, stack.limit);
         }
         // Below this the stacks need not be followed any more.
-        const int quiet = scene.local.empty() || top ? 0 : std::min(still, limit - shape.min_y);
+        const int quiet = scene.local.empty() || top ? 0
+                          : limit == std::numeric_limits<int>::max() ? still : std::min(still, limit - shape.min_y);
         // Air clears the water line and the depth from above. Fluid
         // occupies a cavity without counting as another stone block.
         for (int level = (stacks == 256 && !scene.local.empty() ? std::max(top, highest(scene.local)) : shape.height) - 1; level >= 0; --level) {
@@ -353,7 +354,7 @@ struct Rules {
                 auto& stack = state[at];
                 const bool spire = level < top && level >= scene.exposed[at] && level < scene.raised[at];
                 const auto material = spire ? AquiferCell::solid : !layer.empty() ? layer[at]
-                                      : scene.density[first + at] > 0. ? AquiferCell::solid : open;
+                                      : scene.ground[first + at] ? AquiferCell::solid : open;
                 if (material == AquiferCell::air) {
                     stack.above = 0;
                     stack.water = no_water;
@@ -657,9 +658,6 @@ private:
     }
 };
 
-void validate(std::span<const double> density) {
-    if (!finite(density)) unsupported("non-finite density");
-}
 } // namespace
 
 std::expected<gameplay::FlatLayers, std::string> surface_column(
@@ -668,12 +666,12 @@ std::expected<gameplay::FlatLayers, std::string> surface_column(
     if (density.size() != static_cast<std::size_t>(bundle.world.height) || density.empty() || density.size() > max_height)
         return std::unexpected("wrong density column height");
     try {
-        validate(density);
+        const Solids ground(density);
         Rules rules;
         Compiler(bundle, rules).compile(rule, fill);
         std::vector<std::string_view> blocks(density.size(), "minecraft:air");
         rules.find_deep();
-        rules.visit({{}, density, {}, Signals({}, {})}, [&](std::size_t i, int id) { blocks[i] = rules.blocks[id - 1]; });
+        rules.visit({{}, ground.solid, {}, Signals({}, {})}, [&](std::size_t i, int id) { blocks[i] = rules.blocks[id - 1]; });
         gameplay::FlatLayers runs;
         for (auto block : blocks) {
             if (runs.empty() || runs.back().block != block) runs.push_back({std::string(block), 1});
@@ -731,18 +729,18 @@ bool SpatialSurface::uses_noise() const noexcept { return plan_->badlands || pla
 bool SpatialSurface::needs_preliminary_surface() const noexcept { return plan_->estimate; }
 
 std::array<int, 256> density_heights(contracts::WorldShape shape, int sea_level,
-    std::span<const double> samples, std::span<const AquiferCell> local) {
+    std::span<const std::uint8_t> solid, std::span<const AquiferCell> local) {
     const auto sea = sea_level - shape.min_y;
     if (shape.height <= 0 || sea < 0 || sea > shape.height ||
-        samples.size() != 256 * static_cast<std::size_t>(shape.height) ||
-        (!local.empty() && local.size() != samples.size()))
+        solid.size() != 256 * static_cast<std::size_t>(shape.height) ||
+        (!local.empty() && local.size() != solid.size()))
         throw std::invalid_argument("invalid density column for the world surface");
     std::array<int, 256> top{};
     int level = local.empty() ? shape.height : highest(local);
     for (int missing = 256; missing && level > (local.empty() ? sea : 0); --level)
         for (std::size_t i = 0; i < 256; ++i) {
             const auto at = static_cast<std::size_t>(level - 1) * 256 + i;
-            if (top[i] || (local.empty() ? samples[at] <= 0. : local[at] == AquiferCell::air)) continue;
+            if (top[i] || (local.empty() ? !solid[at] : local[at] == AquiferCell::air)) continue;
             top[i] = level;
             --missing;
         }
@@ -750,9 +748,10 @@ std::array<int, 256> density_heights(contracts::WorldShape shape, int sea_level,
     return top;
 }
 
-gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::span<const double> samples,
+gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, const Solids& ground,
                                                std::optional<PreliminarySurface> corners,
                                                std::span<const AquiferCell> local) const {
+    const std::span<const std::uint8_t> samples(ground.solid);
     if (plan_->aquifer ? local.size() != samples.size() : !local.empty())
         throw std::invalid_argument("local fluid input mismatch");
     if (corners.has_value() != plan_->estimate ||
@@ -767,13 +766,9 @@ gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::spa
         throw std::invalid_argument("wrong spatial density sample count");
     gameplay::Terrain::Cells result(samples.size());
     if (local.empty() && !plan_->badlands && !plan_->ocean && plan_->steps.empty() && plan_->sea == plan_->shape.min_y) {
-        std::ranges::transform(samples, result.begin(), [](double value) {
-            if (!std::isfinite(value)) unsupported("non-finite density");
-            return value > 0.;
-        });
+        std::ranges::copy(samples, result.begin());
         return result;
     }
-    validate(samples);
     std::optional<ZoomedBiomes> biomes;
     std::bitset<256> present{1};
     if (plan_->window) {
@@ -813,7 +808,8 @@ gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::spa
         if (!badlands || !exposed || !plan_->solid(scene, exposed - 1, xz) || !plan_->badlands->enabled[slot(xz)]) continue;
         if (const auto peak = plan_->badlands->plateau(origin.x + xz % 16, origin.z + xz / 16)) {
             scene.exposed[at] = exposed;
-            scene.raised[at] = *peak - plan_->shape.min_y + 1;
+            // A pack can raise it above the world.
+            scene.raised[at] = std::min(*peak - plan_->shape.min_y + 1, plan_->shape.height);
         }
     }
     plan_->visit(scene, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); });

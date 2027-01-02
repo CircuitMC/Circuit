@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include "farm_heads.hpp"
 #include "footsteps.hpp"
 #include "trail.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
@@ -268,7 +269,7 @@ private:
         std::int32_t value{};
         bool visible{}, grounded{}, cloud_waiting{};
         std::int32_t air{gameplay::damage::max_air};
-        std::uint8_t coat{};
+        std::uint8_t coat{}, extras{};
         AnimalState animal{};
         std::unique_ptr<gameplay::AnimalName> name{};
         std::unique_ptr<Wound> wound{};
@@ -350,6 +351,7 @@ private:
     void wither_bar(Observer&, const gameplay::Entity&, net::Outbox&);
     void display_living(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*,
                          std::optional<Conversion> = {}, const Shooter& = {});
+    void show_extras(net::ConnId, Candidate&, const gameplay::Entity&, net::Outbox&);
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                  net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
                  std::vector<BirthUpdate>* family = nullptr, bool defer_updates = false,
@@ -488,6 +490,9 @@ private:
     // Also track out-of-range candidates in sent columns. A camera change
     // can reveal them even with no engine changes and no new chunk data.
     std::map<Target, std::set<net::ConnId>> subscribers_;
+    // The heads of farm animals with nothing to do, the same for all viewers.
+    std::map<Target, FarmHead> heads_;
+    const FarmHead& farm_head(Target, const gameplay::Entity&);
     std::map<Target, std::pair<contracts::BlockPos, contracts::Direction>> frames_;
     std::map<Target, std::int32_t> pending_orb_values_;
     struct Embedded {

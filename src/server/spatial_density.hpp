@@ -19,6 +19,20 @@
 
 namespace circuit::server {
 
+// Which blocks of a column are solid, by level from the bottom and z * 16 + x in
+// each, and the density of some of them.
+struct Solids {
+    Solids() = default;
+    explicit Solids(std::size_t blocks) : solid(blocks) {}
+    // All of a column whose density is known. Refuses a value that is not finite.
+    Solids(std::span<const double> column);
+    Solids(const std::vector<double>& column) : Solids(std::span(column)) {}
+
+    std::vector<std::uint8_t> solid;
+    std::unique_ptr<double[]> density;
+    std::size_t measured{}; // blocks that needed a value of their own
+};
+
 // One immutable, fully resolved expression graph per preset. Sampling a
 // chunk allocates scratch storage local to that call (density_lines.hpp). There is no mutable
 // random stream or dependency on the state of any neighbouring chunk.
@@ -51,15 +65,14 @@ public:
 
     // Y-major, bottom first. The horizontal index is z * 16 + x.
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
-    // The same column for a reader that only tells solid from open. Every
-    // value has the right sign. It is the density itself where a level marked
-    // in `exact` is open, and elsewhere where its sign was not clear at once.
-    [[nodiscard]] std::vector<double> ground(contracts::ChunkPos pos, const TileLevels& exact) const;
-    // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
+    // The same column for a reader that only tells solid from open. It has the
+    // density of the open blocks at the levels marked in `exact` and nowhere else.
+    [[nodiscard]] Solids ground(contracts::ChunkPos pos, const TileLevels& exact) const;
     // The density at the wanted levels of each block, in Z,X order. A noise
     // cell whose values all lie from `low` to `high` may be left out, and has
-    // zeros. Elsewhere a value is zero or the density.
-    [[nodiscard]] std::vector<double> sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const;
+    // zeros. Levels that nobody wants have no value, and must not be read.
+    [[nodiscard]] std::unique_ptr<double[]> sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const;
+    // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
     [[nodiscard]] std::vector<double> quart_column(contracts::ChunkPos pos) const;
     // Include one cell from each adjoining column, keeping the same
     // vertical extent. A row is six cells wide and starts at x = -4.

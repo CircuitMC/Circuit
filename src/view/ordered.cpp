@@ -422,7 +422,7 @@ std::pair<std::vector<net::ConnId>, net::Bytes> Sessions::block_sound(const Trac
     if (const auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
     if (ids.empty()) return {};
     using Category = server::Wire::SoundCategory;
-    return {std::move(ids), wire_.named_sound(heard->name, at, heard->volume, heard->pitch, seed, heard->player ? Category::player : Category::block)};
+    return {std::move(ids), wire_.named_sound(heard->name, at, heard->volume, heard->pitch, seed, heard->player ? Category::player : heard->hostile ? Category::hostile : Category::block)};
 }
 
 void Sessions::play_note(DimensionId level, BlockPos pos, gameplay::BlockState state, net::Outbox& out) {

@@ -16,6 +16,7 @@
 #include "gifts.hpp"
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
+#include "egg_raid.hpp"
 #include "hostile.hpp"
 #include "wither.hpp"
 #include "airborne.hpp"
@@ -711,7 +712,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         profile.speed = std::max(0.f, profile.speed - .25f);
     const bool watching = e.kind == EntityKind::enderman &&
                           (e.mob().enderman.gaze_ticks || m.activity.search_delay);
-    const bool occupied = e.kind == EntityKind::giant || creaking::still(e) ||
+    const bool occupied = e.kind == EntityKind::giant || egg_raid::trampling(e) || creaking::still(e) ||
                           e.kind == EntityKind::armor_stand || armadillos::curled(e) || woodland::still(e) || sniffers::still(e) ||
                           raiders::occupied(e) || (e.ground_roam() && e.ground_roam()->at_door()) ||
                           (mounts::mount(e.kind) && (e.mob().equipped().graze || e.mob().equipped().rear ||
@@ -821,9 +822,10 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     } else if (walking && prey && !water.inside && leap_at_creature(ctx, e, *prey, v)) {
     } else if (walking && prey) {
         const auto trip = e.ground_roam();
-        if (e.on_ground || water.inside || (trip && trip->heading)) {
+        if (e.on_ground || water.inside || (trip && trip->heading) || egg_raid::going(e)) {
             const GroundWalker walker{profile.width, profile.height, profile.speed, profile.follow};
-            if (ctx.bundle().rules->id == contracts::portal_rules)
+            if (egg_raid::going(e)) egg_raid::walk(ctx, e, walker, m.yaw, v);
+            else if (ctx.bundle().rules->id == contracts::portal_rules)
                 pursue_ground(ctx, e, walker, contracts::block_of(*prey), m.yaw, v);
             else if (std::uint8_t heading{}; e.on_ground)
                 (void)steer_ground(ctx, e, walker, contracts::block_of(*prey), heading, m.yaw, v);
@@ -963,7 +965,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const bool entered = path_anchor(p, wide) != path_anchor(e.position, wide);
     if ((water.inside && entered) || (e.on_ground && (!grounded || entered))) {
         m.activity.waypoint = 0;
-        if (!glided) advance_roam(e);
+        if (!glided && !egg_raid::going(e)) advance_roam(e);
     }
     const bool single = e.has_ground_body() && !climbing && moved.y < 0 &&
                         ctx.bundle().rules->falls == contracts::FallDistance::with_landing;

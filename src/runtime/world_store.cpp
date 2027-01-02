@@ -513,6 +513,11 @@ bool ColumnStore::ticks_randomly(BlockPos pos) const {
     return s && s->ticks_randomly();
 }
 
+bool ColumnStore::holds(BlockPos pos, std::uint32_t first, std::uint32_t last) const {
+    const auto* s = readable(pos);
+    return s && s->holds(first, last);
+}
+
 std::int32_t ColumnStore::next_random_section(ChunkPos pos, std::int32_t first) const {
     const auto end = shape_.sections();
     if (first >= end || !contracts::within_border(contracts::chunk_origin(pos))) return end;

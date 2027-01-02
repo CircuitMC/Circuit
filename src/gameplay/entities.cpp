@@ -1051,7 +1051,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
         // bubbles, which pushes it once more as it moves (bubble_columns).
         v = {v.x * drag, live(ctx) ? std::min(v.y + rise, static_cast<double>(0.06f)) : v.y + (v.y < 0.06 ? rise : 0.0), v.z * drag};
     } else if (!settling || !inside) {
-        v.y -= orb_gravity;
+        if (!e.extra(EntityExtras::weightless)) v.y -= orb_gravity;
     }
     // Lava in its cell makes it jump: up by 0.2 and sideways by the
     // difference of two of its own random's floats times 0.2, on each axis,
@@ -1247,6 +1247,16 @@ std::pair<BlockPos, BlockPos> body_cells(const physics::Aabb& area) {
             {cell(area.max_x) + 1, cell(area.max_y + .15), cell(area.max_z) + 1}};
 }
 
+// The same for kinds of one size, unless a creature is larger than its kind.
+std::pair<BlockPos, BlockPos> fixed_cells(RuleContext& ctx, const physics::Aabb& area) {
+    auto [low, high] = body_cells(area);
+    if (ctx.has_scaled_bodies()) {
+        low = {low.x - widest_reach, low.y - widest_height, low.z - widest_reach};
+        high = {high.x + widest_reach, high.y, high.z + widest_reach};
+    }
+    return {low, high};
+}
+
 std::vector<EntityId> touching(RuleContext& ctx, std::vector<EntityId> ids, const physics::Aabb& area) {
     std::erase_if(ids, [&](EntityId id) {
         const auto* e = ctx.peek_entity(id);
@@ -1262,12 +1272,12 @@ std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aab
 }
 
 std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area) {
-    const auto [low, high] = body_cells(area);
+    const auto [low, high] = fixed_cells(ctx, area);
     return touching(ctx, ctx.entities_in_cells(low, high), area);
 }
 
 std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area, const std::function<bool(const Entity&)>& wanted) {
-    const auto [low, high] = body_cells(area);
+    const auto [low, high] = fixed_cells(ctx, area);
     std::vector<EntityId> ids;
     const auto collect = [&](const Entity& e) {
         if (wanted(e) && entity_box(e).intersects(area)) ids.push_back(e.id);
@@ -1279,7 +1289,7 @@ std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics:
 }
 
 std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aabb& area) {
-    const auto [low, high] = body_cells(area);
+    const auto [low, high] = fixed_cells(ctx, area);
     return touching(ctx, ctx.villagers_in_cells(low, high), area);
 }
 } // namespace detail

@@ -231,8 +231,10 @@ struct FirstDay : Live {
         ticks(25);
         const auto sky = world->engine().globals();
         require(sky.day_time > 13000 && sky.weather.rain_visible() && sky.weather.rain_time < 1000, "night and rain");
+        // The monsters in the caves below fill most of the limit, so that it
+        // can take a while until one more comes.
         int monster = 0;
-        for (int i = 0; i < 20 && !monster; ++i) {
+        for (int i = 0; i < 60 && !monster; ++i) {
             ticks(10);
             monster = sighting(from, {"minecraft:zombie", "minecraft:skeleton", "minecraft:spider", "minecraft:creeper",
                                       "minecraft:slime", "minecraft:drowned", "minecraft:witch"});

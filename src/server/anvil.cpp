@@ -1845,6 +1845,22 @@ bool plain_tag_kind(std::string_view id) {
     return false;
 }
 
+constexpr std::pair<std::string_view, gameplay::EntityExtras::Flag> extra_fields[]{
+    {"Silent", gameplay::EntityExtras::silent}, {"Glowing", gameplay::EntityExtras::glowing},
+    {"Invulnerable", gameplay::EntityExtras::invulnerable}, {"NoGravity", gameplay::EntityExtras::weightless}};
+
+// The flags that the header keeps for a kind, by its name in a save.
+std::uint8_t extra_flags(std::string_view id) {
+    using gameplay::EntityExtras, gameplay::EntityKind;
+    if (id.ends_with("minecart")) return EntityExtras::kept(EntityKind::minecart);
+    if (id == "minecraft:spectral_arrow") return EntityExtras::kept(EntityKind::arrow);
+    if (id.ends_with("potion")) return EntityExtras::kept(EntityKind::splash);
+    for (std::uint8_t kind = 0; kind < gameplay::entity_kind_count; ++kind)
+        if (const auto type = static_cast<EntityKind>(kind); EntityExtras::kept(type) && gameplay::entity_kind_name(type) == id)
+            return EntityExtras::kept(type);
+    return 0;
+}
+
 Tag end_actor_tag(const gameplay::Entity& e, const contracts::VersionBundle& bundle, std::string name,
                   float yaw, float pitch, bool invulnerable) {
     const auto vec = [](contracts::Vec3 v) {
@@ -4601,6 +4617,27 @@ private:
                     if (source.keys()[field] != "Tags") bare.set(source.keys()[field], source.items()[field]);
                 normalized = std::move(bare);
             }
+            struct Extras {
+                std::vector<gameplay::Entity>& entities;
+                std::size_t before{entities.size()};
+                std::uint8_t flags{};
+                ~Extras() {
+                    if (flags && entities.size() > before) entities[before].extras.edit().flags = flags;
+                }
+            } extras{entities_};
+            if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+                if (const auto kept = extra_flags(id))
+                    for (const auto& [name, flag] : extra_fields) {
+                        const auto* value = (kept & flag) ? raw.find(name) : nullptr;
+                        if (!value || value->type() != TagType::byte_ || (!value->integer() && name == "Invulnerable")) continue;
+                        if (value->integer()) extras.flags |= flag;
+                        auto bare = Tag::compound();
+                        const auto& source = normalized ? *normalized : raw;
+                        for (std::size_t field = 0; field < source.keys().size(); ++field)
+                            if (source.keys()[field] != name) bare.set(source.keys()[field], source.items()[field]);
+                            else if (name == "Invulnerable") bare.set(source.keys()[field], Tag::boolean(false));
+                        normalized = std::move(bare);
+                    }
             const auto& e = normalized ? *normalized : raw;
             if (id == "minecraft:ender_dragon") {
                 const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
@@ -6773,6 +6810,8 @@ private:
                 if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));
                 // The other kinds write their own list.
                 if (!e->own_tag_slot()) write_entity_tags(data, e->labels);
+                if (e->extras.read().active())
+                    for (const auto& [name, flag] : extra_fields) if (e->extra(flag)) data.set(std::string(name), Tag::boolean(true));
                 list.push(std::move(data));
             };
             if (e->kind == gameplay::EntityKind::ender_dragon) {

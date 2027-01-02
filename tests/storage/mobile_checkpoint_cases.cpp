@@ -231,7 +231,12 @@ CIRCUIT_TEST("walking adults retain birth provenance across a checkpoint and col
         --brain.waypoint_code;
         cow.animal().timers = {.age = -1};
         brain.cancel();
-        require(!saving_format(c), "a calf cannot enter the walking profile");
+        // Young ones stroll after the turn that gives them a facing. One of
+        // another origin was summoned as an adult.
+        require(saving_format(c) && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "a born calf walks");
+        brain.origin = CowOrigin::mobile;
+        require(!saving_format(c), "a summoned adult is no calf");
+        brain.origin = CowOrigin::walking_born;
         cow.animal().timers = {};
         cow.animal().no_gravity = true;
         require(!saving_format(c), "a walking adult has gravity");

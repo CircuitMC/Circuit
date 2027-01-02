@@ -39,7 +39,7 @@ std::optional<int> scan(const SpatialDensity& field, const std::optional<Aquifer
     const auto cell = [&](int y) {
         const auto i = (y - shape.min_y) * 256 + index;
         if (!local.empty()) return local.at(i);
-        return samples.at(i) > 0. ? AquiferCell::solid : AquiferCell::air;
+        return samples.solid.at(i) ? AquiferCell::solid : AquiferCell::air;
     };
     for (int y = from.y; y - 1 > sea && y > shape.min_y; --y) {
         if (cell(y) == AquiferCell::air && cell(y - 1) == AquiferCell::solid)
@@ -101,7 +101,7 @@ StructureFloor structure_floor(SpatialDensity field, contracts::WorldShape shape
                     result.flags[i] = state == AquiferCell::solid ? 3 : state == AquiferCell::air ? 0 : 2;
                 } else {
                     const int y = shape.min_y + static_cast<int>(i / 256);
-                    result.flags[i] = samples.at(i) > 0. ? 3 : y < sea ? 2 : 0;
+                    result.flags[i] = samples.solid.at(i) ? 3 : y < sea ? 2 : 0;
                 }
             }
             const auto value = visit(result);
@@ -127,7 +127,7 @@ StructureFloor structure_floor(SpatialDensity field, contracts::WorldShape shape
                 int y = shape.height;
                 while (y > 0) {
                     const auto i = (y - 1) * 256 + cell;
-                    if (local.empty() ? samples.at(i) > 0. : local.at(i) == AquiferCell::solid) break;
+                    if (local.empty() ? samples.solid.at(i) != 0 : local.at(i) == AquiferCell::solid) break;
                     --y;
                 }
                 // Biome eligibility uses the last occupied block.

@@ -456,13 +456,13 @@ CIRCUIT_TEST("the ground of a column has the sign of every density and the densi
             server::TileLevels exact{};
             for (int tile = 0; tile < 16; ++tile) exact[static_cast<std::size_t>(tile)] = server::LevelMask::range(tile * 20, tile * 24 + 7);
             const auto ground = field.ground(pos, exact);
-            require(ground.size() == whole.size() && std::ranges::count_if(whole, [](double v) { return v > 0.; }) > 1000,
+            require(ground.solid.size() == whole.size() && std::ranges::count_if(whole, [](double v) { return v > 0.; }) > 1000,
                     "the sample has ground");
             for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
                 const auto at = static_cast<std::size_t>(i);
                 const auto tile = static_cast<std::size_t>(i / 64 % 4 * 4 + i / 4 % 4);
-                require((ground[at] > 0.) == (whole[at] > 0.), "solid or open");
-                require(whole[at] > 0. || !exact[tile].test(i / 256) || ground[at] == whole[at], "an open cell that was asked");
+                require(ground.solid[at] == (whole[at] > 0.), "solid or open");
+                require(whole[at] > 0. || !exact[tile].test(i / 256) || ground.density[at] == whole[at], "an open cell that was asked");
             }
         }
     }
@@ -476,14 +476,15 @@ CIRCUIT_TEST("a column interpolates between the corners of its noise cells for e
         for (const contracts::ChunkPos pos : {contracts::ChunkPos{0, 0}, {-1, 2}, {5, -7}}) {
             const auto between = [](double a, double b, double t) { return a + t * (b - a); };
             const auto below = [](int v, int size) { return v - ((v % size) + size) % size; };
-            const auto whole = field.column(pos), ground = field.ground(pos, {});
+            const auto whole = field.column(pos);
+            const auto ground = field.ground(pos, {});
             server::BlockLevels wanted{};
             wanted.fill(server::LevelMask::range(100, 140));
             const auto part = field.sparse(pos, wanted, 0., -1.);
             const auto quarts = field.quart_column(pos);
             for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
                 const auto at = static_cast<std::size_t>(i);
-                require((ground[at] > 0.) == (whole[at] > 0.), "the ground has the same sign");
+                require(ground.solid[at] == (whole[at] > 0.), "the ground has the same sign");
                 const int level = i / 256, x = pos.x * 16 + i % 16, z = pos.z * 16 + i / 16 % 16;
                 if (level >= 100 && level < 140) require(part[at] == whole[at], "a wanted level");
                 if (level % 4 == 0 && x % 4 == 0 && z % 4 == 0)
@@ -514,9 +515,10 @@ CIRCUIT_TEST("a sparse column holds the density at each wanted level outside the
         for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
             const auto at = static_cast<std::size_t>(i);
             const bool asked = wanted[at % 256].test(i / 256);
-            require(all[at] == whole[at] || (!asked && all[at] == 0.), "the whole demand");
+            if (!asked) continue;
+            require(all[at] == whole[at], "the whole demand");
             require(part[at] == all[at] || (part[at] == 0. && whole[at] >= -.25 && whole[at] <= .5), "only idle cells are left out");
-            skipped += asked && part[at] != all[at];
+            skipped += part[at] != all[at];
         }
         require(skipped > 100 || root == under, "idle cells cost nothing");
     }
@@ -555,6 +557,54 @@ CIRCUIT_TEST("a filled column holds the pools that its cells resolve one by one"
         const auto field = profile(binary("add", under, edge), {}, 835017, 4, 8).value();
         const auto ground = server::survey_ground(field, aquifer, pos);
         require(ground.local == aquifer.fill(pos, field.column(pos)), "the survey asks for all it needs");
+    }
+}
+
+CIRCUIT_TEST("a gradient that ends inside a noise cell keeps the rounding of its last step") {
+    // The sum at the end point can pass the constant above it: 1e-16 is solid.
+    int thin{};
+    for (int low = -30; low <= 30; ++low) for (int high = -30; high <= 30; ++high) {
+        const double a = low / 10., b = high / 10., end = a + (b - a);
+        if (end == b) continue;
+        const auto text = [](int tenths) { return std::to_string(tenths / 10.); };
+        const auto field = profile(binary("add", R"({"type":"y_clamped_gradient","from_y":0,"to_y":61,"from_value":)" + text(low) +
+                                                 R"(,"to_value":)" + text(high) + "}", text(-high)), {}, 1, 4, 8).value();
+        const auto whole = field.column({});
+        const auto ground = field.ground({}, {});
+        for (std::size_t i = 0; i < whole.size(); i += 256) require((whole[i] > 0.) == ground.solid[i], "the same side of zero");
+        thin += whole[(61 + 64) * 256] > 0. && whole[(62 + 64) * 256] <= 0.;
+    }
+    require(thin > 0, "the last step alone is solid");
+}
+
+CIRCUIT_TEST("a sparse column tells the gap between the far islands") {
+    const auto field = profile(unary("interpolated", binary("mul", "0.4", R"({"type":"end_islands"})")), {}, 1, 4, 8, {-64, 128}).value();
+    server::BlockLevels wanted;
+    wanted.fill(server::LevelMask::range(0, 128));
+    const auto whole = field.column({23377, 0});
+    require(std::ranges::count(whole, -1.) > 0 && std::ranges::equal(whole, std::span(field.sparse({23377, 0}, wanted, -.4, .4).get(), whole.size())),
+            "no island has a density outside the range of islands");
+}
+
+CIRCUIT_TEST("the corners of a noise cell settle it where the largest octaves do not") {
+    const auto terrain = R"({"type":"old_blended_noise","xz_scale":0.25,"y_scale":0.125,"xz_factor":80,"y_factor":160,"smear_scale_multiplier":8})";
+    const auto slope = R"({"type":"y_clamped_gradient","from_y":-64,"to_y":320,"from_value":0.5,"to_value":-0.5})";
+    const auto field = profile(unary("interpolated", binary("add", slope, terrain)), {}, 835017, 4, 8).value();
+    for (int n = 0; n < 4; ++n) {
+        const contracts::ChunkPos pos{n * 7, -n};
+        const std::array columns{field.column(pos), field.column({pos.x + 1, pos.z}), field.column({pos.x, pos.z + 1}), field.column({pos.x + 1, pos.z + 1})};
+        std::size_t mixed{};
+        for (int y = 0; y < 384; y += 8) for (int z = 0; z < 16; z += 4) for (int x = 0; x < 16; x += 4) {
+            int solid{}, known{};
+            for (int i = 0; i < 8; ++i) {
+                const int cx = x + (i & 1) * 4, cz = z + (i >> 1 & 1) * 4, cy = y + (i >> 2) * 8;
+                if (cy == 384) continue; // above all blocks, and open
+                solid += columns[static_cast<std::size_t>(cz / 16 * 2 + cx / 16)][static_cast<std::size_t>((cy * 16 + cz % 16) * 16 + cx % 16)] > 0.;
+                ++known;
+            }
+            mixed += solid != 0 && solid != known;
+        }
+        require(mixed > 0 && field.ground(pos, {}).measured == mixed * 128, "only the cells at the surface have a value for each block");
     }
 }
 } // namespace

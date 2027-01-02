@@ -102,6 +102,10 @@ struct Aquifer::Field {
         const Field& field;
         const int first_x, first_y, first_z;
         std::vector<std::optional<Site>> sites;
+        // The blocks over which `fill` found a cell that may hold a pool,
+        // between the heights that begin at this one.
+        std::optional<int> layer;
+        std::array<std::uint8_t, 256> any{};
         struct Scratch {
             SpatialDensity::Work initial, barrier, wetness, spread, heat, erosion, depth;
         } scratch;
@@ -249,21 +253,28 @@ struct Aquifer::Field {
             return liquid;
         }
 
-        // Resolve the cells of one box in this column. `density` and `out`
-        // hold the whole column, bottom first with X varying fastest.
-        void fill(Position low, Position high, std::span<const double> density, std::span<Cell> out) {
+        // Resolve the cells of one box in this column. `ground` and `out`
+        // hold the whole column, bottom first with X varying fastest. The boxes
+        // come layer by layer.
+        void fill(Position low, Position high, const Solids& ground, std::span<Cell> out) {
             const auto index = [&](int x, int y, int z) {
                 return static_cast<std::size_t>(((y - field.shape.min_y) * 16 + (z & 15)) * 16 + (x & 15));
             };
             const auto open = [&](int y) { return field.global(y).at(y) != Cell::lava; };
-            std::array<bool, 256> any{};
-            for (int y = low.y; y < high.y; ++y) for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) {
-                const auto i = index(x, y, z);
-                const bool solid = density[i] > 0.;
-                out[i] = solid ? Cell::solid : Cell::lava;
-                any[i % 256] |= !solid && open(y);
+            if (!layer || *layer != low.y) {
+                // Four boxes side by side share their levels.
+                layer = low.y;
+                any = {};
+                for (int y = low.y; y < high.y; ++y) {
+                    const auto* solid = ground.solid.data() + index(0, y, 0);
+                    auto* cells = out.data() + index(0, y, 0);
+                    for (std::size_t i = 0; i < any.size(); ++i) cells[i] = solid[i] ? Cell::solid : Cell::lava;
+                    if (open(y)) for (std::size_t i = 0; i < any.size(); ++i) any[i] |= static_cast<std::uint8_t>(solid[i] == 0);
+                }
             }
-            if (std::ranges::none_of(any, std::identity{})) return;
+            bool some = false;
+            for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) some |= any[index(x, field.shape.min_y, z)] != 0;
+            if (!some) return;
             const auto sites = around(Box(low));
             if (calm(sites)) {
                 // No pressure between equal pools, whichever sites are close.
@@ -310,7 +321,7 @@ struct Aquifer::Field {
                         const int rank = ranks[static_cast<std::size_t>(y - low.y)];
                         return Near{&sites[sites.size() - 1 - static_cast<std::size_t>(rank % 16)]->pool, rank / 16};
                     };
-                    out[i] = resolve({x, y, z}, density[i], {near(first), near(second), near(third)});
+                    out[i] = resolve({x, y, z}, ground.density[i], {near(first), near(second), near(third)});
                 }
             }
         }
@@ -347,17 +358,15 @@ std::function<AquiferCell(contracts::BlockPos)> Aquifer::cavity_probe(contracts:
     };
 }
 
-Aquifer::Cells Aquifer::fill(contracts::ChunkPos pos, std::span<const double> density) const {
+Aquifer::Cells Aquifer::fill(contracts::ChunkPos pos, const Solids& ground) const {
     constexpr int limit = contracts::world_border / 16;
     if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
         throw std::out_of_range("aquifer outside the overworld border");
-    if (density.size() != static_cast<std::size_t>(field_->shape.height) * 256)
+    if (ground.solid.size() != static_cast<std::size_t>(field_->shape.height) * 256)
         throw std::invalid_argument("wrong aquifer density sample count");
     Field::Column samples(*field_, pos);
-    Cells result(density.size());
-    if (!finite(density))
-        throw std::invalid_argument("non-finite aquifer density");
-    field_->boxes(pos, [&](Position low, Position high) { samples.fill(low, high, density, result); });
+    Cells result(ground.solid.size());
+    field_->boxes(pos, [&](Position low, Position high) { samples.fill(low, high, ground, result); });
     return result;
 }
 
@@ -378,7 +387,7 @@ TileLevels Aquifer::pressure(contracts::ChunkPos pos) const {
 
 Ground survey_ground(const SpatialDensity& field, const std::optional<Aquifer>& aquifer, contracts::ChunkPos pos) {
     Ground result{field.ground(pos, aquifer ? aquifer->pressure(pos) : TileLevels{}), {}};
-    if (aquifer) result.local = aquifer->fill(pos, result.density);
+    if (aquifer) result.local = aquifer->fill(pos, result.solids);
     return result;
 }
 

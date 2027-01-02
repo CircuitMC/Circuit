@@ -19,7 +19,7 @@ public:
     OreVeins(const auth::Json& router, const Definitions& functions, const Definitions& noises,
              std::int64_t seed, contracts::WorldShape shape, int width, int height,
              std::vector<std::string>& materials, NoiseRandom mode = NoiseRandom::modern);
-    void apply(contracts::ChunkPos pos, std::span<const double> density, std::span<const AquiferCell> local,
+    void apply(contracts::ChunkPos pos, std::span<const std::uint8_t> ground, std::span<const AquiferCell> local,
                std::span<gameplay::Terrain::MaterialId> result) const;
 
 private:
