@@ -272,9 +272,11 @@ struct Listed : circuit::gameplay::ColumnBlocks {
 CIRCUIT_TEST("a save of packed blocks finds the block under every sealed chest, spawner and waiting hopper") {
     using namespace circuit::gameplay;
     for (const auto id : versions) {
-        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
         const auto cage = BlockState::registered(registry::block(registry::find_block(bundle.schema.content_release, "spawner").value()).default_state);
         auto c = state(id, 0);
+        c.rules_id = portal_rules;
+        const auto open = [&](storage::Filesystem& disk) { return WorldDirectory{disk, root, id, portal_rules, space, storage::WalMode::prefixes}; };
         auto& level = c.state.level(DimensionId::overworld);
         level.chunks.clear();
         const auto add = [&](BlockPos at, BlockState block) -> BlockEntity& {
@@ -291,7 +293,7 @@ CIRCUIT_TEST("a save of packed blocks finds the block under every sealed chest, 
         add({34, 32, 2}, blocks::hopper()).cooldown = -1;
 
         MemoryFilesystem complete;
-        auto whole = open_world(complete, id);
+        auto whole = open(complete);
         whole.checkpoint_columns(c).value();
         for (std::size_t missing = 0; missing <= level.blocks.size(); ++missing) {
             auto listed = std::make_shared<Listed>();
@@ -302,7 +304,7 @@ CIRCUIT_TEST("a save of packed blocks finds the block under every sealed chest, 
             if (!all) listed->blocks.erase(listed->blocks.begin() + static_cast<std::ptrdiff_t>(missing));
             cut.packed[std::to_underlying(DimensionId::overworld)] = std::move(listed);
             MemoryFilesystem packed;
-            auto dir = open_world(packed, id);
+            auto dir = open(packed);
             const auto saved = dir.checkpoint_columns(std::move(cut));
             require(saved.has_value() == all, saved ? "a host is missing" : saved.error());
             if (!all) continue;

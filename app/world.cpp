@@ -1996,7 +1996,8 @@ bool World::activation_waits() {
 // ticks takes them first. Only once: a world that changes many columns all
 // the time must still get its first group.
 bool World::saves_first(std::uint64_t next_ticket) {
-    constexpr std::size_t few = 16;
+    // A flat column costs far less than generated terrain.
+    const std::size_t few = terrain_ ? 16 : 128;
     if (!writer_ || writer_->framed() || saved_first_ || writer_->unsaved() <= few) return false;
     saved_first_ = true;
     request_save(next_ticket, {});
