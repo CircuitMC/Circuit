@@ -2,7 +2,7 @@
 """Compares two recordings of one probe and names the result of every case."""
 import math
 
-from . import recording
+from . import UNREAD, recording
 
 SAME, DIFFERS, UNSUPPORTED, NOT_APPLICABLE, FAILED = "same", "differs", "unsupported", "not-applicable", "failed"
 RESULTS = (SAME, DIFFERS, UNSUPPORTED, NOT_APPLICABLE, FAILED)
@@ -26,11 +26,23 @@ def first_difference(a, b, tolerance=0.0, where=""):
                 return found
         return None
     if isinstance(a, list):
+        if len(b) > 1 and b[0] == [0, UNREAD]:
+            a, b = read_later(a, b[1:], tolerance)
         for index, (x, y) in enumerate(zip(a, b)):
             if (found := first_difference(x, y, tolerance, f"{where}[{index}]")):
                 return found
         return None if len(a) == len(b) else (f"{where}.length", len(a), len(b))
     return None if a == b else (where, a, b)
+
+
+def read_later(a, b, tolerance):
+    """Samples from the first tick on, for a side that could not read the state before it. Equal
+    successors are left out of a recording, so the other side then repeats the first state."""
+    if a and isinstance(a[0], list) and a[0][:1] == [0]:
+        before, a = a[0][1], a[1:]
+        if b and b[0][0] == 1 and (not a or a[0][0] != 1) and not first_difference(before, b[0][1], tolerance):
+            b = b[1:]
+    return a, b
 
 
 def short(value, limit=80):

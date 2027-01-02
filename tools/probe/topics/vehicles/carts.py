@@ -9,7 +9,8 @@ These observations cannot recover intra-tick writes or the level RNG stream.
 from itertools import permutations
 from pathlib import Path
 
-from probekit.scene import HEARD, RIDING, entities, load, packets, passed, portal, restart, samples
+from probekit.film import Film
+from probekit.scene import HEARD, RIDING, load, packets, passed, portal, restart
 
 FIXTURES = Path(__file__).resolve().parents[4] / "tests/fixtures"
 KEYS = "Tags Pos Motion Rotation Fire fuse Fuel PushX PushZ PortalCooldown Passengers".split()
@@ -41,6 +42,10 @@ def machine(name):
     return build, summons
 
 
+def prepare(context):
+    context.film = Film(context.server, "@e[tag=probe]")
+
+
 def run(context):
     s = context.server
     s.setup("tick rate 200")
@@ -48,10 +53,9 @@ def run(context):
     s.setup("gamemode spectator bob", "tp bob 42.5 6 15.5")
     s.step(3)
 
-    def watch(t):
-        seen = packets(context, viewer.rows(), RIDING + HEARD + ("explosion",))
-        found = entities(s.ask("execute as @e[tag=probe] run data get entity @s"))
-        return {"entities": [identity(row) for row in found], "seen": seen}
+    def watch(ticks):
+        return context.film.follow(ticks, lambda t: {"seen": packets(context, viewer.rows(), RIDING + HEARD + ("explosion",))},
+                                   lambda rows: [identity(row) for row in rows])
 
     def clear():
         s.setup("?kill @e[type=!player]", "?fill 0 1 0 101 6 45 air")
@@ -67,7 +71,7 @@ def run(context):
         s.step(2)
         viewer.rows()
         s.setup(*summons)
-        return samples(s, 120 if name == "tnt_carts" else 40, watch)
+        return watch(120 if name == "tnt_carts" else 40)
 
     for name in ("own_kinds_in_carts", "own_kinds_stop_carts", "tnt_carts"):
         context.case(name, lambda: [replay(name) for _ in range(8 if name == "tnt_carts" else 1)])
@@ -78,7 +82,7 @@ def run(context):
         for index in order:
             s.setup(f'summon minecart {9.5 + index} 1.0625 8.5 {{Tags:["probe","n{index}"],'
                     f'Rotation:[{angle if index == 1 else 0}f,0f],Motion:[{(.3, 0, -.3)[index]}d,0d,0d]}}')
-        return samples(s, 10, watch)
+        return watch(10)
     for order in permutations(range(3)):
         for angle in (36.8, 36.9):
             context.case(f"{order} yaw {angle}", lambda: meet(order, angle))
@@ -87,9 +91,9 @@ def run(context):
         clear()
         s.setup("fill 3 0 2 9 0 2 netherrack", "fill 3 1 2 9 1 2 fire",
                 "summon minecart 3.5 1 2.5 {Tags:[probe],Motion:[0.3d,0d,0d]}")
-        result = samples(s, 6, watch)
+        result = watch(6)
         s.setup("?fill 3 1 2 9 1 2 air")
-        return [result, samples(s, 24, watch)]
+        return [result, watch(24)]
     context.case("consecutive fire contacts", fire)
 
     def nested():
@@ -100,9 +104,10 @@ def run(context):
             s.setup(f"fill 0 1 {z} 12 1 {z} rail[shape=east_west]", f"setblock 13 1 {z} obsidian",
                     f"summon minecart 2.5 1.0625 {z}.5 {{Tags:[probe,cart{i}],Motion:[0.39d,0d,0d]}}",
                     f"summon oak_boat 7.5 1 {z}.5 {{Tags:[probe,boat{i}]}}")
-        s.setup("summon chicken 9.5 1 11.5 {NoAI:1b,Tags:[probe,bird]}",
-                "ride @e[tag=bird,limit=1] mount @e[tag=boat1,limit=1]")
-        result = {"pickup": samples(s, 42, watch)}
+        s.setup("summon chicken 9.5 1 11.5 {NoAI:1b,Tags:[probe,bird]}")
+        s.step(1)   # Circuit finds a body one tick after it was summoned
+        s.setup("ride @e[tag=bird,limit=1] mount @e[tag=boat1,limit=1]")
+        result = {"pickup": watch(42)}
         s.setup("forceload remove all", "tp bob 512.5 -60 0.5")
         viewer.look(0, 0)
         s.step(400)
@@ -110,19 +115,19 @@ def run(context):
         s.load(0, 0, 31, 31)
         s.setup("tp bob 10.5 6 7.5")
         s.step(10)
-        result["back"] = watch(0)
+        result["back"] = watch(0)[0][1]
         s.setup("summon oak_boat 18.5 300 2.5 {Tags:[probe,fast],Motion:[0d,-64d,0d]}",
                 "fill 16 1 9 28 1 9 rail[shape=east_west]",
                 "summon furnace_minecart 18.5 1.0625 9.5 {Tags:[probe,hot],Fuel:200s,PushX:128d,PushZ:0d}")
-        result["extremes"] = samples(s, 1, watch)
+        result["extremes"] = watch(1)
         restart(s)
         viewer = s.join("bob")
         s.step(3)
-        result["restart"] = watch(0)
+        result["restart"] = watch(0)[0][1]
         load(s, "the_nether", -16, -16, 15, 15)
         s.setup("execute in minecraft:the_nether run fill -5 63 -4 10 73 6 air", *portal(0, 64, 0, "the_nether"))
         for i in range(2):
             s.setup(*portal(19, 1, 14 + 5*i), f"?tp @e[tag=cart{i}] 20.5 1.1 {14 + 5*i}.5")
-        result["portal"] = samples(s, 6, watch)
+        result["portal"] = watch(6)
         return result
     context.case("boats, extreme motion and restart", nested)

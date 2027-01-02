@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "level_mask.hpp"
 #include "terrain_noise.hpp"
 #include "preliminary_surface.hpp"
 #include <circuit/auth/json.hpp>
@@ -11,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -18,7 +20,7 @@
 namespace circuit::server {
 
 // One immutable, fully resolved expression graph per preset. Sampling a
-// chunk allocates scratch storage local to that call. There is no mutable
+// chunk allocates scratch storage local to that call (density_lines.hpp). There is no mutable
 // random stream or dependency on the state of any neighbouring chunk.
 class SpatialDensity {
 public:
@@ -35,10 +37,13 @@ public:
     // Whether one point answers for every height above and below it.
     [[nodiscard]] bool constant_y() const noexcept;
 
-    // Direct point queries use the caller's reusable work area. They
-    // never sample a mutable neighbour or retain data across calls.
-    [[nodiscard]] double point(int x, int y, int z, std::vector<double>& work) const;
-    [[nodiscard]] std::optional<int> preliminary_height(int x, int z, std::vector<double>& work) const;
+    // The reusable scratch of direct queries, for one caller at a time. It
+    // remembers the last position of the last function that used it.
+    class Work;
+
+    // Direct point queries never sample a mutable neighbour.
+    [[nodiscard]] double point(int x, int y, int z, Work& work) const;
+    [[nodiscard]] std::optional<int> preliminary_height(int x, int z, Work& work) const;
 
     // Scan the initial density at each chunk corner, west to east
     // on the north side followed by west to east on the south side.
@@ -46,7 +51,15 @@ public:
 
     // Y-major, bottom first. The horizontal index is z * 16 + x.
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
+    // The same column for a reader that only tells solid from open. Every
+    // value has the right sign. It is the density itself where a level marked
+    // in `exact` is open, and elsewhere where its sign was not clear at once.
+    [[nodiscard]] std::vector<double> ground(contracts::ChunkPos pos, const TileLevels& exact) const;
     // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
+    // The density at the wanted levels of each block, in Z,X order. A noise
+    // cell whose values all lie from `low` to `high` may be left out, and has
+    // zeros. Elsewhere a value is zero or the density.
+    [[nodiscard]] std::vector<double> sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const;
     [[nodiscard]] std::vector<double> quart_column(contracts::ChunkPos pos) const;
     // Include one cell from each adjoining column, keeping the same
     // vertical extent. A row is six cells wide and starts at x = -4.
@@ -56,5 +69,24 @@ private:
     struct Plan;
     std::shared_ptr<const Plan> plan_;
     explicit SpatialDensity(std::shared_ptr<const Plan> plan) : plan_(std::move(plan)) {}
+};
+
+// Whether no sample is infinite or missing.
+[[nodiscard]] bool finite(std::span<const double> samples) noexcept;
+
+class SpatialDensity::Work {
+public:
+    Work();
+    ~Work();
+    Work(const Work&);
+    Work(Work&&) noexcept;
+    Work& operator=(const Work&);
+    Work& operator=(Work&&) noexcept;
+
+private:
+    friend class SpatialDensity;
+    struct Lines;
+    std::unique_ptr<Lines> lines_;
+    Lines& of(const std::shared_ptr<const Plan>& plan);
 };
 } // namespace circuit::server

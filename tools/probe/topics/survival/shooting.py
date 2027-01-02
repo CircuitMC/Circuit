@@ -13,6 +13,7 @@ If they appear only at release, keep manual loading. A bolt, wear and used score
 the second use distinguish firing from a new draw. Inventory retains the outer slots.
 """
 from probekit import ProbeError
+from probekit.film import Film
 from probekit.survival import Trial, action, dig, move, use, value
 
 BOLT = ("Pos", "Motion", "Rotation", "crit", "weapon", "item")
@@ -27,6 +28,7 @@ def prepare(context):
         fields.append("equipment")
     log = "data modify storage draw:log turns"
     store = "execute store result storage draw:log turns[-1]"
+    context.film = Film(context.server, players={"alice": "Pos OnGround Inventory"})
     context.server.pack("draw", {
         "advancement:draw/pull.json": {
             "criteria": {"use": {"trigger": "minecraft:using_item",
@@ -60,20 +62,21 @@ def run(context):
             server.step(23)
         if sprint:
             alice.batch(action(alice, "start_sprinting"))
-        before = trial.data("alice", ("Pos", "OnGround"))
         x = {"left": .22, "right": .78}.get(movement, .5)
         y, z = (-59.58 if movement == "jump" else -60), (.78 if sprint else .5)
-        alice.batch(move(x, y, z, y == -60), dig() if bow else use(alice))
-        alice.rows()
-        after = trial.data("alice", ("Pos", "OnGround", "Inventory"))
-        born = trial.entities("arrow", BOLT)
-        if sprint:
-            alice.batch(action(alice, "stop_sprinting"))
-        if len(born) != 1:
-            raise ProbeError(f"expected one launch, got {born}")
-        server.step()
-        return {"before": before, "after": after, "launch": born[0], "next": trial.entities("arrow", BOLT),
-                "observer": trial.events("watch")}
+        trial.events()
+
+        def act(t):
+            if t == 0:
+                alice.batch(move(x, y, z, y == -60), dig() if bow else use(alice))
+                alice.request(op="settle")
+            if t == 2 and sprint:
+                alice.batch(action(alice, "stop_sprinting"))
+            return trial.events("watch")
+        frames = context.film.follow(4, act, lambda rows: [{key: row[key] for key in BOLT if key in row} for row in rows if "pickup" in row])
+        if len(frames[-1][1]["bodies"]) != 1:
+            raise ProbeError("expected one launch")
+        return frames
 
     for weapon in ("bow", "crossbow"):
         for way in ("still", "sprint", "left", "right", "jump"):

@@ -2,6 +2,7 @@
 #include "nether_travel.hpp"
 #include "entity_travel.hpp"
 #include "internal.hpp"
+#include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -49,7 +50,7 @@ std::optional<NetherOpening> nether_opening(BlockPos at, const PortalReader& rea
     return best;
 }
 
-bool nether_closed(RuleContext& ctx) {
+bool nether_closed(const RuleContext& ctx) {
     return ctx.dimension() == contracts::DimensionId::overworld && !ctx.host_rules().nether;
 }
 
@@ -84,9 +85,21 @@ BlockPos offset_in_gate(BlockPos base, Direction along, int side, int height, in
     return base.relative(along, side).relative(Direction::up, height)
                .relative(along == Direction::east ? Direction::south : Direction::east, depth);
 }
+
+// A new frame stands on any solid state but a cobweb, whatever its shape, and takes the
+// place of plants, snow and fire but not of a fluid (both official servers, travel/ground).
+bool carries_gate(BlockState s) {
+    const auto state = physics::registry_state_of(s);
+    if (!state || !registry::solid(*state)) return false;
+    const auto name = registry::game_name(*registry::block_of(*state));
+    return name != "cobweb" && name != "bamboo_sapling";
+}
+bool yields_to_gate(BlockState s) {
+    return s.is_air() || (block_replaceable(s) && !holds_water_fluid(s) && !is_lava(s));
+}
 } // namespace
 
-NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction along) {
+NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction along, std::vector<contracts::ChunkPos> unread) {
     const auto shape = ctx.world();
     const int ceiling = ctx.dimension() == contracts::DimensionId::the_nether ? 127 : shape.min_y + shape.height - 1;
     // A free standing frame needs four columns of support. Prefer
@@ -94,9 +107,9 @@ NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction alo
     const auto clear = [&](BlockPos origin, int depth) {
         for (int u = -1; u <= 2; ++u) {
             const auto floor = offset_in_gate(origin, along, u, -1, depth);
-            if (!contracts::within_border(floor) || !is_solid(ctx.block(floor))) return false;
+            if (!contracts::within_border(floor) || !carries_gate(ctx.block(floor))) return false;
             for (int v = 1; v <= 4; ++v)
-                if (!ctx.block(floor.relative(Direction::up, v)).is_air()) return false;
+                if (!yields_to_gate(ctx.block(floor.relative(Direction::up, v)))) return false;
         }
         return true;
     };
@@ -114,22 +127,23 @@ NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, Direction alo
     // Visit concentric rings. Once the next ring cannot beat an open
     // site there is no need to read any more columns.
     const auto inspect = [&](int dx, int dz) {
-        if (open && dx * dx + dz * dz >= distance(*open)) return;
         const int x = target.x + dx, z = target.z + dz;
         // Both columns of the opening lie inside the border (observed: 88 and
         // not 89 for an edge at 90, while the frame stands on the edge).
         const BlockPos column{x, 0, z};
         if (!inside(column) || !inside(column.relative(along)) || !border.contains(column) || !border.contains(column.relative(along))) return;
+        if (std::erase(unread, contracts::chunk_of(column)) || (open && dx * dx + dz * dz >= distance(*open))) return;
         int clearance{};
-        for (int y = ceiling; y >= shape.min_y; --y) {
+        // The topmost cell stays free: ground at 122 carries a frame in the Nether, at 123 not.
+        for (int y = ceiling - 1; y >= shape.min_y; --y) {
             const BlockPos base{x, y + 1, z};
             if (open && base.y < target.y && distance(base) >= distance(*open)) break;
             const auto block = ctx.block({x, y, z});
-            if (block.is_air()) {
+            if (yields_to_gate(block)) {
                 ++clearance;
                 continue;
             }
-            if (clearance >= 4 && is_solid(block) && (!open || distance(base) < distance(*open)) && clear(base, 0)) {
+            if (clearance >= 4 && carries_gate(block) && (!open || distance(base) < distance(*open)) && clear(base, 0)) {
                 if (clear(base, -1) && clear(base, 1)) open = base;
                 else if (!narrow || distance(base) < distance(*narrow)) narrow = base;
             }
@@ -178,8 +192,9 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
         if (from->height > height) above = std::clamp((p.y - corner.y) / (from->height - height), 0., 1.);
         // A fast body can be past the opening, and both official servers keep
         // that distance. One moved further away since it touched the portal
-        // has to land in the columns the arrival ticket loads.
-        constexpr double reach = 32.;
+        // has to land in the three columns beside its own that the arrival
+        // ticket loads (probe travel/nether: 40 blocks).
+        constexpr double reach = 48.;
         depth = std::clamp(along == Direction::east ? z : x, -reach, reach);
     }
     const auto u = across * (to.width - width) + width / 2;

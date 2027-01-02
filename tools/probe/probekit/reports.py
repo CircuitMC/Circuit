@@ -50,6 +50,10 @@ class Reports:
         return {entry["protocol_id"]: name.removeprefix("minecraft:")
                 for name, entry in self.tables[f"minecraft:{registry}"]["entries"].items()}
 
+    def commands(self):
+        """The command tree of the report: nodes with type, children, executable, parser, properties and redirect."""
+        return self._report("commands")
+
     def resources(self, directory):
         """The ids of the built-in data pack files below `directory`, e.g. loot_table."""
         if not self.jar or file_hash(self.jar, "sha1") != self.version.server_sha1:

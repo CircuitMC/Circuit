@@ -1,0 +1,634 @@
+# commands/talk_limits, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# fill of 9216 blocks
+~ gamerule sendCommandFeedback true
+~ tp @s 40.5 -60 40.5
+~ gamemode creative
+~ gamerule commandModificationBlockLimit 32768
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air
+> fill 0 -60 0 15 -52 15 stone
+= 1 2304
+< {translate:"commands.fill.success",with:[I;2304]}
+> fill 0 -60 0 15 -52 15 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 0 15 -52 15 air
+= 1 2304
+< {translate:"commands.fill.success",with:[I;2304]}
+> fill 0 -60 0 31 -52 31 stone
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone replace
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone keep
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone hollow
+= 1 2916
+< {translate:"commands.fill.success",with:[I;2916]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone outline
+= 1 2916
+< {translate:"commands.fill.success",with:[I;2916]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone destroy
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone replace air
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 31 -52 31 air
+> fill 0 -60 0 31 -52 31 stone
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> fill 0 -60 0 31 -52 31 dirt keep
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 0 31 -52 31 dirt outline
+= 1 2916
+< {translate:"commands.fill.success",with:[I;2916]}
+> fill 0 -60 0 31 -52 31 glass hollow
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> fill 0 -60 0 31 -52 31 dirt replace glass
+= 1 2916
+< {translate:"commands.fill.success",with:[I;2916]}
+> fill 0 -60 0 31 -52 31 air destroy
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+~ kill @e[type=item]
+# fill at the usual limit
+~ gamerule commandModificationBlockLimit 32768
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air
+> fill 0 -60 0 31 -29 31 stone
+= 1 32768
+< {translate:"commands.fill.success",with:[I;32768]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+> fill 0 -60 0 31 -29 31 stone keep
+= 1 32768
+< {translate:"commands.fill.success",with:[I;32768]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+> fill 0 -60 0 31 -29 31 stone hollow
+= 1 5768
+< {translate:"commands.fill.success",with:[I;5768]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+> fill 0 -60 0 31 -29 31 stone outline
+= 1 5768
+< {translate:"commands.fill.success",with:[I;5768]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+> fill 0 -60 0 31 -29 31 stone replace air
+= 1 32768
+< {translate:"commands.fill.success",with:[I;32768]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+> fill 0 -60 0 31 -29 31 oak_stairs[facing=east]
+= 1 32768
+< {translate:"commands.fill.success",with:[I;32768]}
+> fill 0 -60 0 31 -29 31 glass replace stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+> fill 0 -60 0 31 -29 31 glass replace oak_stairs
+= 1 32768
+< {translate:"commands.fill.success",with:[I;32768]}
+> fill 0 -60 0 31 -29 31 air
+= 1 32768
+< {translate:"commands.fill.success",with:[I;32768]}
+> fill 0 -60 0 32 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;32768,33792]}],text:""}
+> execute if block 0 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 32 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ forceload add 0 0 330 10
+> fill 0 -60 0 330 -50 8 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;32768,32769]}],text:""}
+> execute if block 0 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 330 -50 8 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ forceload remove 48 0 330 10
+# fill with another limit
+~ gamerule commandModificationBlockLimit 32768
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air
+> gamerule commandModificationBlockLimit 9215
+= 1 9215
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","9215"]}
+> fill 0 -60 0 31 -52 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;9215,9216]}],text:""}
+> execute if block 0 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 31 -52 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 15 -56 15 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 31 -29 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> gamerule commandModificationBlockLimit 9216
+= 1 9216
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","9216"]}
+> fill 0 -60 0 31 -52 31 stone
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> fill 0 -60 0 31 -52 31 air
+= 1 9216
+< {translate:"commands.fill.success",with:[I;9216]}
+> gamerule commandModificationBlockLimit 1
+= 1 1
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","1"]}
+> fill 0 -60 0 0 -60 0 stone
+= 1 1
+< {translate:"commands.fill.success",with:[I;1]}
+> fill 0 -60 0 1 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;1,2]}],text:""}
+> setblock 0 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;0,-60,0]}
+> gamerule commandModificationBlockLimit 0
+= 1 0
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","0"]}
+> fill 0 -60 0 0 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;0,1]}],text:""}
+> setblock 0 -60 0 stone
+= 1 1
+< {translate:"commands.setblock.success",with:[I;0,-60,0]}
+> setblock 0 -60 0 air
+= 1 1
+< {translate:"commands.setblock.success",with:[I;0,-60,0]}
+> gamerule commandModificationBlockLimit -5
+= 1 -5
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","-5"]}
+> fill 0 -60 0 0 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;-5,1]}],text:""}
+> gamerule commandModificationBlockLimit 33792
+= 1 33792
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","33792"]}
+> fill 0 -60 0 32 -29 31 stone
+= 1 33792
+< {translate:"commands.fill.success",with:[I;33792]}
+> fill 0 -60 0 32 -29 31 air
+= 1 33792
+< {translate:"commands.fill.success",with:[I;33792]}
+> gamerule commandModificationBlockLimit 65536
+= 1 65536
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","65536"]}
+> fill 0 -60 0 31 3 31 stone
+= 1 65536
+< {translate:"commands.fill.success",with:[I;65536]}
+> execute if block 0 -60 0 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -52 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 15 -56 15 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 3 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fill 0 -60 0 31 3 31 glass hollow
+= 1 65536
+< {translate:"commands.fill.success",with:[I;65536]}
+> fill 0 -60 0 31 3 31 air
+= 1 9736
+< {translate:"commands.fill.success",with:[I;9736]}
+> gamerule commandModificationBlockLimit 200000
+= 1 200000
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","200000"]}
+> fill 0 -60 0 47 24 47 stone
+= 1 195840
+< {translate:"commands.fill.success",with:[I;195840]}
+> execute if block 47 24 47 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fill 0 -60 0 47 24 47 air replace stone
+= 1 195840
+< {translate:"commands.fill.success",with:[I;195840]}
+> fill 0 -60 0 47 26 47 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.toobig",with:[I;200000,200448]}],text:""}
+> execute if block 0 -60 0 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -60 0 47 24 47 air
+> fill 0 -60 0 47 24 47 air
+= 0 0
+< {color:"red",extra:[{translate:"commands.fill.failed"}],text:""}
+# clone
+~ gamerule commandModificationBlockLimit 32768
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0
+= 1 9216
+< {translate:"commands.clone.success",with:[I;9216]}
+> execute if block 31 -42 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0 replace
+= 1 9216
+< {translate:"commands.clone.success",with:[I;9216]}
+> execute if block 31 -42 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0 masked
+= 1 9216
+< {translate:"commands.clone.success",with:[I;9216]}
+> execute if block 31 -42 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0 replace force
+= 1 9216
+< {translate:"commands.clone.success",with:[I;9216]}
+> execute if block 31 -42 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0 replace move
+= 1 9216
+< {translate:"commands.clone.success",with:[I;9216]}
+> execute if block 31 -42 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0 filtered dirt
+= 1 100
+< {translate:"commands.clone.success",with:[I;100]}
+> execute if block 31 -42 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -50 0 filtered dirt move
+= 1 100
+< {translate:"commands.clone.success",with:[I;100]}
+> execute if block 31 -42 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if block 7 -47 7 dirt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 7 -57 7 dirt
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ fill 0 -50 0 31 -42 31 air
+~ fill 0 -60 0 31 -52 31 stone
+~ fill 5 -58 5 9 -55 9 dirt
+> clone 0 -60 0 31 -52 31 0 -56 0
+= 0 0
+< {color:"red",extra:[{translate:"commands.clone.overlap"}],text:""}
+> clone 0 -60 0 31 -52 31 0 -56 0 replace force
+= 1 9216
+< {translate:"commands.clone.success",with:[I;9216]}
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -60 0 31 -29 31 stone
+> clone 0 -60 0 31 -29 31 0 -28 0
+= 1 32768
+< {translate:"commands.clone.success",with:[I;32768]}
+> execute if block 31 3 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if blocks 0 -60 0 31 -29 31 0 -28 0 all
+= 1 32768
+< {translate:"commands.execute.conditional.pass_count",with:[I;32768]}
+> clone 0 -60 0 31 -29 31 0 -28 0
+= 1 32768
+< {translate:"commands.clone.success",with:[I;32768]}
+> clone 0 -60 0 31 -29 31 0 -28 0 replace move
+= 1 32768
+< {translate:"commands.clone.success",with:[I;32768]}
+> clone 0 -60 0 32 -29 31 0 0 0
+= 0 0
+< {color:"red",extra:[{translate:"commands.clone.toobig",with:[I;32768,33792]}],text:""}
+> execute if blocks 0 -60 0 32 -29 31 0 -28 0 all
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.blocks.toobig",with:[I;32768,33792]}],text:""}
+> gamerule commandModificationBlockLimit 9215
+= 1 9215
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","9215"]}
+> clone 0 -60 0 31 -52 31 0 -28 0
+= 0 0
+< {color:"red",extra:[{translate:"commands.clone.toobig",with:[I;9215,9216]}],text:""}
+> gamerule commandModificationBlockLimit 40000
+= 1 40000
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","40000"]}
+~ fill 0 -60 0 32 -29 31 stone
+> clone 0 -60 0 32 -29 31 0 0 0
+= 1 33792
+< {translate:"commands.clone.success",with:[I;33792]}
+> execute if block 32 31 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 0 0 32 31 31 air
+~ fill 0 -60 0 32 -29 31 air
+# fillbiome
+~ gamerule commandModificationBlockLimit 32768
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air
+> fillbiome 0 -60 0 31 -52 31 desert
+= 1 192
+< {translate:"commands.fillbiome.success.count",with:[I;192,0,-60,0,28,-52,28]}
+> fillbiome 0 -60 0 31 -52 31 desert
+= 1 192
+< {translate:"commands.fillbiome.success.count",with:[I;192,0,-60,0,28,-52,28]}
+> fillbiome 0 -60 0 31 -29 31 desert
+= 1 512
+< {translate:"commands.fillbiome.success.count",with:[I;512,0,-60,0,28,-32,28]}
+> fillbiome 0 -60 0 31 -29 31 plains
+= 1 512
+< {translate:"commands.fillbiome.success.count",with:[I;512,0,-60,0,28,-32,28]}
+> fillbiome 0 -60 0 31 -29 31 desert replace plains
+= 1 512
+< {translate:"commands.fillbiome.success.count",with:[I;512,0,-60,0,28,-32,28]}
+> fillbiome 0 -60 0 31 -29 31 plains replace savanna
+= 1 0
+< {translate:"commands.fillbiome.success.count",with:[I;0,0,-60,0,28,-32,28]}
+> fillbiome 0 -60 0 32 -29 31 plains
+= 1 576
+< {translate:"commands.fillbiome.success.count",with:[I;576,0,-60,0,32,-32,28]}
+> execute if biome 0 -60 0 desert
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> gamerule commandModificationBlockLimit 9215
+= 1 9215
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","9215"]}
+> fillbiome 0 -60 0 31 -52 31 plains
+= 1 192
+< {translate:"commands.fillbiome.success.count",with:[I;192,0,-60,0,28,-52,28]}
+> gamerule commandModificationBlockLimit 9216
+= 1 9216
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","9216"]}
+> fillbiome 0 -60 0 31 -52 31 plains
+= 1 192
+< {translate:"commands.fillbiome.success.count",with:[I;192,0,-60,0,28,-52,28]}
+> gamerule commandModificationBlockLimit 200000
+= 1 200000
+< {translate:"commands.gamerule.set",with:["commandModificationBlockLimit","200000"]}
+> fillbiome 0 -60 0 47 24 47 savanna
+= 1 3168
+< {translate:"commands.fillbiome.success.count",with:[I;3168,0,-60,0,44,24,44]}
+> execute if biome 47 24 47 savanna
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> fillbiome 0 -60 0 47 24 47 plains
+= 1 3168
+< {translate:"commands.fillbiome.success.count",with:[I;3168,0,-60,0,44,24,44]}
+# several in one tick
+~ gamerule commandModificationBlockLimit 32768
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air
+> function t:four
+= -
+< {translate:"commands.function.scheduled.single",with:["t:four"]}
+> execute if block 31 -29 31 stone
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> function t:four
+= -
+< {translate:"commands.function.scheduled.single",with:["t:four"]}
+> function t:back
+= 1 9216
+< {translate:"commands.function.scheduled.single",with:["t:back"]}
+< {translate:"commands.function.result",with:[{"":"t:back"},{"":9216}]}
+> execute if block 31 -29 31 air
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+> function t:full
+= 1 32768
+< {translate:"commands.function.scheduled.single",with:["t:full"]}
+< {translate:"commands.function.result",with:[{"":"t:full"},{"":32768}]}
+> execute if block 31 3 31 stone
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ gamerule commandModificationBlockLimit 32768
+> function t:full
+= 1 32768
+< {translate:"commands.function.scheduled.single",with:["t:full"]}
+< {translate:"commands.function.result",with:[{"":"t:full"},{"":32768}]}
+> execute if block 31 -29 31 glass
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 31 3 31 glass
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+~ fill 0 -60 0 31 -29 31 air
+~ fill 0 -28 0 31 3 31 air

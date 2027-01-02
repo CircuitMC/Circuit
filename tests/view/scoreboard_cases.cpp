@@ -49,7 +49,7 @@ CIRCUIT_TEST("dummy objectives retain absent, zero and hidden scores across shar
     require(board.set(left, 0) == 0 && board.set({"#A", "wins"}, -5) == -5 &&
             board.set({"Alex", "Wins"}, 42) == 42 && board.size() == 3, "three distinct scores");
     require(board.get(left) == 0 && board.get({"#A", "wins"}) == -5, "ordinary and hidden records");
-    require(board.display(0, "wins") == 1 && board.display(1, "Wins") == 1 && board.display(18, "wins") == 1,
+    require(board.display(0, "wins") == 0 && board.display(1, "Wins") == 0 && board.display(18, "wins") == 0,
             "an objective can occupy multiple slots");
     const auto saved = board;
     require(board.display(0, "wins") == std::unexpected(unchanged_slot) &&

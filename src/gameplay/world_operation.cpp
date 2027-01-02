@@ -69,6 +69,7 @@ struct Dispatch {
     Planned operator()(const ScheduleFunction& a) const { return schedule(ctx, a, source); }
     Planned operator()(const ClearSchedule& a) const { return clear_schedule(ctx, a); }
     Planned operator()(const RunCommand& a) const { return run_command(ctx, a); }
+    Planned operator()(const ClientLoading& a) const { return client_loading(ctx, a); }
     Planned operator()(const DifficultyLock& a) const { return lock_difficulty(ctx, a); }
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
@@ -78,6 +79,7 @@ struct Dispatch {
     Planned operator()(const DamageAction& a) const { return damage(ctx, a); }
     Planned operator()(const SummonData& a) const { return summon(ctx, a); }
     Planned operator()(const SetActorItem& a) const { return replace_item(ctx, a); }
+    Planned operator()(const EditEntity& a) const { return edit_entity(ctx, a); }
     Planned operator()(const MoveActors& a) const { return move(ctx, a); }
     Planned operator()(const SetAttribute& a) const { return set_attribute(ctx, a); }
     Planned operator()(const FillBlocks& a) const { return fill_blocks(ctx, a, budget); }
@@ -190,6 +192,15 @@ Planned run_command(RuleContext& ctx, const RunCommand& op) {
     if (list->size() >= max_running_commands) return refused(OperationFault::full);
     Plan plan{true, 1};
     plan.apply = [list, op] { list->push_back(op); };
+    return plan;
+}
+
+Planned client_loading(RuleContext& ctx, const ClientLoading& op) {
+    const auto* user = ctx.peek_player(op.player);
+    if (!user || !user->avatar || !ctx.presence_of(op.player)) return refused(OperationFault::missing);
+    if (user->avatar->loading == op.turns) return refused(OperationFault::unchanged);
+    Plan plan{true, 1};
+    plan.apply = [&ctx, op] { ctx.player(op.player).avatar->loading = op.turns; };
     return plan;
 }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "title.hpp"
 #include "calendar_feedback.hpp"
+#include "operation_feedback.hpp"
+#include "../server/snbt.hpp"
 #include "../server/text_component.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/content.hpp>
@@ -144,6 +146,9 @@ CommandError json_failure(std::string_view input, std::size_t offset, std::size_
     std::size_t column = 1;
     for (const unsigned char c : before.substr(start == before.npos ? 0 : start + 1))
         if (!command_feedback::continuation(c)) column += c >= 0xf0 ? 2 : 1;
+    // The reader gives up at the end before it looks for an unknown form.
+    if (!unterminated && position == input.size())
+        return component_failure(offset + position, std::format("End of input at line {} column {} path {}", line, column, path));
     const auto reason = unterminated ? "Unterminated string" :
         "Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON";
     return component_failure(offset + position, std::format(
@@ -171,6 +176,7 @@ std::expected<std::size_t, CommandError> component_end(std::string_view text, st
             if (depth == stack.size()) return bad(begin);
             stack[depth++] = c;
             key = c == '{';
+            if (!modern && depth == 1 && key && pos == text.size()) return std::unexpected(json_failure(text, offset, pos, "$."));
             continue;
         }
         if (c == '}' || c == ']') {
@@ -204,6 +210,7 @@ std::expected<std::size_t, CommandError> component_end(std::string_view text, st
                     return std::unexpected(json_failure(text, offset, begin, "$"));
             }
         } else {
+            if (!modern && !depth) return std::unexpected(json_failure(text, offset, begin, "$"));
             return bad(begin);
         }
         if (!depth) return pos;
@@ -240,6 +247,10 @@ CommandError invalid_literal(const Json& value, std::string_view input, std::siz
     const auto cursor = modern ? start : start + input.size();
     if (const auto* color = value.string("color"); color && !color_name(*color))
         return component_failure(cursor, "Invalid color name: " + *color);
+    if (value.kind() == Json::Kind::array && value.items().empty())
+        return component_failure(cursor, modern ?
+            "Failed to parse either. First: Failed to parse either. First: Not a string; Second: List must have contents; Second: Not a map: []" :
+            "Failed to parse either. First: Failed to parse either. First: Not a string: []; Second: List must have contents; Second: Not a JSON object: []");
     if (value.kind() == Json::Kind::array || value.find("text"))
         return {command_feedback::translated("argument.component.invalid"), cursor};
     const auto raw = component_input(value, input, modern);
@@ -251,6 +262,27 @@ CommandError invalid_literal(const Json& value, std::string_view input, std::siz
         "First: {}; Second: {}; Second: {}", first, second, last));
 }
 } // namespace
+
+std::expected<Tag, command_feedback::CommandError> written_component(std::string_view args, std::size_t cursor, bool modern) {
+    const ResolveText same = [](const Tag& text) -> std::expected<Tag, command_feedback::CommandError> { return text; };
+    return command_component(args, cursor, modern, &same);
+}
+
+std::expected<std::size_t, command_feedback::CommandError>
+component_length(std::string_view text, std::size_t offset, bool modern) {
+    if (modern) {
+        auto value = server::snbt::read(text, 0, true);
+        if (value) {
+            // A bare word gives back the blanks behind it.
+            while (value->end > 1 && text[value->end - 1] == ' ') --value->end;
+            return value->end;
+        }
+        auto& reason = value.error();
+        if (reason.cursor) *reason.cursor += offset;
+        return std::unexpected(command_feedback::command_failure(reason, true));
+    }
+    return component_end(text, offset, false);
+}
 
 std::expected<protocol::Bytes, command_feedback::CommandError>
 title_update(const server::Wire& wire, std::string_view payload, std::size_t offset, const ResolveText* resolve) {

@@ -1,0 +1,271 @@
+{"probe": "travel/bedside", "revision": "d339981852dc2622", "version": "1.21.8"}
+{"case": "in water", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in water[level=1]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in water[level=7]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test failed"]]}
+{"case": "in lava[level=7]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in fire", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in soul_fire", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test failed"]]}
+{"case": "in campfire", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in campfire[lit=false]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5625, 7.5]}, ["Test passed"]]}
+{"case": "in cactus", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test failed"]]}
+{"case": "in sweet_berry_bush[age=3]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in wither_rose", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in powder_snow", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in cobweb", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in honey_block", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.0625, 7.5]}, ["Test passed"]]}
+{"case": "in soul_sand", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.125, 7.5]}, ["Test passed"]]}
+{"case": "in slime_block", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in hopper", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in cauldron", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in lava_cauldron", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in scaffolding[distance=0]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in snow[layers=1]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in snow[layers=2]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.875, 7.5]}, ["Test passed"]]}
+{"case": "in snow[layers=7]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.25, 7.5]}, ["Test passed"]]}
+{"case": "in snow[layers=8]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.125, 7.5]}, ["Test passed"]]}
+{"case": "in white_carpet", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9375, 7.5]}, ["Test passed"]]}
+{"case": "in stone_pressure_plate", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in oak_trapdoor[open=false]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.8125, 7.5]}, ["Test passed"]]}
+{"case": "in oak_trapdoor[open=true]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in oak_fence_gate[open=true]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in oak_fence_gate", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in ladder[facing=north]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in nether_portal", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in end_portal", "value": [{"Dimension": "minecraft:the_end", "Health": 20.0, "Pos": [100.5, 49.0, 0.5]}, ["Test passed"]]}
+{"case": "in chest", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.125, 7.5]}, ["Test passed"]]}
+{"case": "in white_bed[part=foot]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.4375, 7.5]}, ["Test passed"]]}
+{"case": "in seagrass", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in stone_slab[type=bottom,waterlogged=true]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5, 7.5]}, ["Test passed"]]}
+{"case": "in stone_slab[type=bottom]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5, 7.5]}, ["Test passed"]]}
+{"case": "in stone_slab[type=top]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in farmland", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.0625, 7.5]}, ["Test passed"]]}
+{"case": "in dirt_path", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.0625, 7.5]}, ["Test passed"]]}
+{"case": "in azalea", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in sculk_sensor", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5, 7.5]}, ["Test passed"]]}
+{"case": "in daylight_detector", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.625, 7.5]}, ["Test passed"]]}
+{"case": "in oak_fence", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in iron_bars", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in glass_pane", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in flower_pot", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.625, 7.5]}, ["Test passed"]]}
+{"case": "in lantern", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.4375, 7.5]}, ["Test passed"]]}
+{"case": "in end_rod", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in candle", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.625, 7.5]}, ["Test passed"]]}
+{"case": "in sea_pickle", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.625, 7.5]}, ["Test passed"]]}
+{"case": "in turtle_egg", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5625, 7.5]}, ["Test passed"]]}
+{"case": "in pointed_dripstone", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.3125, 7.5]}, ["Test passed"]]}
+{"case": "in lily_pad", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.90625, 7.5]}, ["Test passed"]]}
+{"case": "in short_grass", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in magma_block", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in glass", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in oak_leaves", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in stone_button[face=floor]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in oak_door", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in cake", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5, 7.5]}, ["Test passed"]]}
+{"case": "in enchanting_table", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.25, 7.5]}, ["Test passed"]]}
+{"case": "in anvil", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in bell", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in brewing_stand", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.125, 7.5]}, ["Test passed"]]}
+{"case": "in light", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in barrier", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in structure_void", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in bubble_column", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in big_dripleaf", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.0625, 7.5]}, ["Test passed"]]}
+{"case": "in scaffolding[distance=7,bottom=true]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in tripwire", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in conduit", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.3125, 7.5]}, ["Test passed"]]}
+{"case": "in chain", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "in decorated_pot", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on air", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on water", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on lava", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on magma_block", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on cactus", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test failed"]]}
+{"case": "on campfire", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on fire", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on powder_snow", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on cobweb", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on honey_block", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on soul_sand", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on oak_leaves", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on glass", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on stone_slab[type=bottom]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on stone_slab[type=top]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on stone_stairs[facing=north]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on oak_trapdoor[open=false,half=top]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on oak_fence", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.5, 7.5]}, ["Test passed"]]}
+{"case": "on ice", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on barrier", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on hopper", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on cauldron", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on scaffolding[distance=0]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on chest", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on farmland", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on slime_block", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on ladder", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on snow[layers=5]", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on end_portal", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on azalea", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "on sweet_berry_bush", "value": [{"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}, ["Test passed"]]}
+{"case": "below stone at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}}
+{"case": "below stone at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below stone_slab[type=top] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}}
+{"case": "below stone_slab[type=top] at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below stone_slab[type=bottom] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}}
+{"case": "below stone_slab[type=bottom] at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below water at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below water at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below lava at 1", "value": {"Dimension": "minecraft:overworld", "Health": 16.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below lava at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below fire at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below fire at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below cobweb at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below cobweb at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below white_carpet at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [15.5, -60.0, 7.5]}}
+{"case": "below white_carpet at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below oak_trapdoor[half=top] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below oak_trapdoor[half=top] at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below powder_snow at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below powder_snow at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below sweet_berry_bush at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "below sweet_berry_bush at 2", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -60.0, 7.5]}}
+{"case": "anchor in water", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [16.5, 100.0, 7.5]}}
+{"case": "anchor on water", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in lava[level=7]", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on lava[level=7]", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in fire", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on fire", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in campfire", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on campfire", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in cactus", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [16.5, 100.0, 7.5]}}
+{"case": "anchor on cactus", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in sweet_berry_bush[age=3]", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on sweet_berry_bush[age=3]", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in wither_rose", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on wither_rose", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in powder_snow", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on powder_snow", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in magma_block", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor on magma_block", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "anchor in soul_sand", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [16.5, 100.875, 7.5]}}
+{"case": "anchor on soul_sand", "value": {"Dimension": "minecraft:the_nether", "Health": 20.0, "Pos": [15.5, 100.0, 8.5]}}
+{"case": "walled with 0 above", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-1.5, -60.0, 8.5]}}
+{"case": "walled with 1 above", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [8.5, -60.0, 9.5]}}
+{"case": "walled with 2 above", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.4375, 8.5]}}
+{"case": "walled with 3 above", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.4375, 8.5]}}
+{"case": "bed without ground", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.4375, 8.5]}}
+{"case": "forced water at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-2.5, -60.0, -5.5]}}
+{"case": "forced water at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-2.5, -60.0, 4.5]}}
+{"case": "forced lava at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [2.5, -60.0, 7.5]}}
+{"case": "forced lava at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [4.5, -60.0, 0.5]}}
+{"case": "forced fire at 0", "value": {"Dimension": "minecraft:overworld", "Health": 19.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced fire at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced stone at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [9.5, -60.0, 1.5]}}
+{"case": "forced stone at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [7.5, -60.0, -7.5]}}
+{"case": "forced glass at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [8.5, -60.0, -3.5]}}
+{"case": "forced glass at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [9.5, -60.0, 1.5]}}
+{"case": "forced stone_slab[type=bottom] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [3.5, -60.0, 4.5]}}
+{"case": "forced stone_slab[type=bottom] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [6.5, -60.0, -7.5]}}
+{"case": "forced white_carpet at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced white_carpet at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_trapdoor[open=true] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [0.5, -60.0, -6.5]}}
+{"case": "forced oak_trapdoor[open=true] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-2.5, -60.0, 0.5]}}
+{"case": "forced ladder[facing=north] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced ladder[facing=north] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_fence_gate[open=true] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [12.5, -60.0, 4.5]}}
+{"case": "forced oak_fence_gate[open=true] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-3.5, -60.0, 3.5]}}
+{"case": "forced stone_pressure_plate at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced stone_pressure_plate at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced torch at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced torch at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced short_grass at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced short_grass at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced cobweb at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [10.5, -60.0, -2.5]}}
+{"case": "forced cobweb at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [10.5, -60.0, 10.5]}}
+{"case": "forced powder_snow at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced powder_snow at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced sweet_berry_bush at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced sweet_berry_bush at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced wither_rose at 0", "value": {"Dimension": "minecraft:overworld", "Health": 19.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced wither_rose at 1", "value": {"Dimension": "minecraft:overworld", "Health": 19.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced snow[layers=1] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced snow[layers=1] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced snow[layers=5] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced snow[layers=5] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_sign at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_sign at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced white_banner at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced white_banner at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced nether_portal at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced nether_portal at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced end_portal at 0", "value": {"Dimension": "minecraft:the_end", "Health": 20.0, "Pos": [100.5, 49.0, 0.5]}}
+{"case": "forced end_portal at 1", "value": {"Dimension": "minecraft:the_end", "Health": 20.0, "Pos": [100.5, 49.0, 0.5]}}
+{"case": "forced seagrass at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced seagrass at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced lily_pad at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced lily_pad at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced light at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced light at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_door at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [4.5, -60.0, 12.5]}}
+{"case": "forced oak_door at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [8.5, -60.0, 6.5]}}
+{"case": "forced bamboo_sapling at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-5.5, -60.0, 4.5]}}
+{"case": "forced bamboo_sapling at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-6.5, -60.0, 2.5]}}
+{"case": "forced scaffolding[distance=0] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced scaffolding[distance=0] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced tripwire at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced tripwire at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced vine[south=true] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced vine[south=true] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced lever[face=floor] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced lever[face=floor] at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced redstone_wire at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced redstone_wire at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced rail at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced rail at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced flower_pot at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced flower_pot at 1", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced water[level=7] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-3.5, -60.0, -2.5]}}
+{"case": "forced lava[level=7] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [6.5, -60.0, 11.5]}}
+{"case": "forced bubble_column at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-6.5, -60.0, 4.5]}}
+{"case": "forced kelp at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_wall_sign at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_hanging_sign at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced oak_wall_hanging_sign at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced white_wall_banner at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced light_weighted_pressure_plate at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced stone_slab[type=bottom,waterlogged=true] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-1.5, -60.0, 9.5]}}
+{"case": "forced ladder[waterlogged=true] at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced cactus at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced campfire at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [9.5, -60.0, -0.5]}}
+{"case": "forced lantern at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [12.5, -60.0, -2.5]}}
+{"case": "forced chain at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [4.5, -60.0, 7.5]}}
+{"case": "forced oak_leaves at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-2.5, -60.0, 4.5]}}
+{"case": "forced soul_fire at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced moving_piston at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [11.5, -60.0, 8.5]}}
+{"case": "forced big_dripleaf at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced small_dripleaf at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced pointed_dripstone at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [3.5, -60.0, 10.5]}}
+{"case": "forced turtle_egg at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [9.5, -60.0, 4.5]}}
+{"case": "forced sea_pickle at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced cake at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-4.5, -60.0, 11.5]}}
+{"case": "forced conduit at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-3.5, -60.0, 11.5]}}
+{"case": "forced candle at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced end_rod at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced lightning_rod at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [9.5, -60.0, -3.5]}}
+{"case": "forced iron_bars at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-7.5, -60.0, -2.5]}}
+{"case": "forced chorus_flower at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced bell at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-7.5, -60.0, -0.5]}}
+{"case": "forced sculk_sensor at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-0.5, -60.0, -5.5]}}
+{"case": "forced sculk_vein at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [3.5, -60.0, 2.5]}}
+{"case": "forced cocoa at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced decorated_pot at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [11.5, -60.0, 2.5]}}
+{"case": "forced skeleton_skull at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced azalea at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced heavy_core at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced tripwire_hook at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced amethyst_cluster at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [8.5, -60.0, 5.5]}}
+{"case": "forced honey_block at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [-1.5, -60.0, -0.5]}}
+{"case": "forced structure_void at 0", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced over air", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced over lava", "value": {"Dimension": "minecraft:overworld", "Health": 16.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced over water", "value": {"Dimension": "minecraft:overworld", "Health": 20.0, "Pos": [16.5, -59.9, 8.5]}}
+{"case": "forced over magma_block", "value": {"Dimension": "minecraft:overworld", "Health": 19.0, "Pos": [16.5, -59.9, 8.5]}}

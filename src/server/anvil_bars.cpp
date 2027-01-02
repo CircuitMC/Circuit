@@ -2,7 +2,9 @@
 #include "anvil_scores.hpp"
 #include "anvil_losses.hpp"
 #include "styled_literal.hpp"
+#include "text_component.hpp"
 #include <circuit/auth/json.hpp>
+#include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <array>
 #include <format>
@@ -135,7 +137,16 @@ static std::optional<BossTitle> literal(const Tag& raw, bool modern) {
 }
 
 std::optional<BossTitle> title(const Tag& raw, bool modern, Plain* plain) {
-    if (auto exact = literal(raw, modern); exact || !plain) return exact;
+    if (auto exact = literal(raw, modern)) return exact;
+    if (modern) {
+        if (auto whole = rich::title(raw)) return whole;
+    } else if (raw.type() == TagType::string && raw.text().size() <= 8192) {
+        const auto json = Json::parse(raw.text(), 16);
+        const auto* tables = protocol::ContentTables::for_protocol(769);
+        const auto read = json && tables ? text::read(*json, *tables) : std::nullopt;
+        if (auto whole = read ? rich::title(*read) : std::nullopt) return whole;
+    }
+    if (!plain) return {};
     BossTitle words{};
     words.text = plain_text(raw);
     if (!words.valid()) return {};
@@ -145,6 +156,10 @@ std::optional<BossTitle> title(const Tag& raw, bool modern, Plain* plain) {
 
 Tag component(const BossTitle& text, bool modern) {
     if (text.color.empty() && !text.present) return Tag::string(modern ? text.text : quote(text.text));
+    if (text.color == BossTitle::whole) {
+        auto whole = rich::component(text);
+        return modern ? std::move(whole) : Tag::string(rich::json(whole));
+    }
     if (!modern) {
         auto json = "{\"text\":" + quote(text.text);
         if (!text.color.empty()) json += ",\"color\":" + quote(text.color);

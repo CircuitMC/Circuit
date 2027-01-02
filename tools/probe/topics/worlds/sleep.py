@@ -5,6 +5,7 @@ when the vote locks in. Log actual SleepTimer values before the intervention, ra
 assuming packet arrival on a particular tick. The first light tick and weather packets date
 the wake. A missing intervention marker means the requested boundary was never reached.
 """
+from probekit.scene import load
 from probekit.views import BODY, CHAT, View, check
 
 RESIDENTS = ("alice", "bob", "cara")
@@ -37,6 +38,7 @@ def run(context):
     server.setup("tick rate 30", "scoreboard objectives add night dummy", "gamemode spectator watch",
                  "tp watch 0.5 -60 6.5", "gamemode creative away", "execute in the_nether run tp away 0.5 150 0.5")
     server.step(4)
+    load(server, "the_nether", 0, 0)
     server.setup("execute in the_nether run setblock 0 149 0 stone", "gamemode survival away")
     server.step(3)
 

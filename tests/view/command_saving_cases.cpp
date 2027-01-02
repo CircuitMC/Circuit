@@ -173,14 +173,12 @@ CIRCUIT_TEST("every kind that a summon creates can be saved in every dimension t
     });
 }
 
-CIRCUIT_TEST("fields of a summon are used or refused, never lost") {
+CIRCUIT_TEST("a summon leaves out the fields that its kind cannot keep") {
     on_both([](World& w, bool) {
         const auto drops = [&](std::string_view kind, EntityKind type, std::string_view data) {
             const auto before = w.count(DimensionId::overworld, type);
-            const auto state = w(std::format("summon {} 5.5 100 5.5 {{{}}}", kind, data));
-            if (w.count(DimensionId::overworld, type) == before) return; // refused
-            const auto& body = *std::ranges::find_last(state.overworld().entities, type, &Entity::kind).begin();
-            require(body.position.y == 100., std::format("{} with {} stays in the air", kind, data));
+            w(std::format("summon {} 5.5 100 5.5 {{{}}}", kind, data));
+            require(w.count(DimensionId::overworld, type) == before + 1, std::format("{} with {} appears", kind, data));
         };
         drops("tnt", EntityKind::primed_tnt, "NoGravity:1b,fuse:80");
         drops("falling_block", EntityKind::falling_block, "NoGravity:1b,Time:1");

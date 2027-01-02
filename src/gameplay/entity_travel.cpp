@@ -92,12 +92,21 @@ bool departs(RuleContext& ctx, EntityId id, bool after_turn) {
     if (!eligible(*e, ctx.bundle().protocol) || ctx.vehicle_of(id).value) return false;
     for (const auto rider : riders(*e))
         if (const auto* body = ctx.peek_entity(rider); !body || controlled_animal(*body)) return false;
-    return route(ctx, *e) != Route::none;
+    const auto way = route(ctx, *e);
+    return way != Route::none && !(way == Route::nether && nether_closed(ctx));
 }
 
 void open_turn(RuleContext& ctx, EntityId id) {
     const auto* e = ctx.peek_entity(id);
     if (!e || !e->in_transit() || e->returns || e->last_tick == ctx.now()) return;
+    // Nobody leaves for a closed Nether, but the attempt starts the cooldown
+    // (both official servers, travel/shut).
+    if (route(ctx, *e) == Route::nether && nether_closed(ctx)) {
+        auto& live = *ctx.entity(id);
+        live.gateway_cell.reset();
+        live.contact_kind = PortalContactKind::unrecorded;
+        return start_cooldown(live);
+    }
     if (!e->gateway_wait) return gates::visit(ctx, id);
     if (!leaves_at_once(e->kind) || e->kind == EntityKind::shulker_bullet) --ctx.entity(id)->gateway_wait;
 }
@@ -107,10 +116,14 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start) {
     if (!e || e->kind == EntityKind::item || e->returns || e->last_tick != ctx.now()) return;
     const bool at_once = leaves_at_once(e->kind);
     if (eligible(*e, ctx.bundle().protocol) && !e->gateway_cell && !ctx.vehicle_of(id).value)
-        if (const auto contact = touched(ctx, *e, start, e->position, at_once);
-            contact && !(contact->nether && nether_closed(ctx))) {
+        if (const auto contact = touched(ctx, *e, start, e->position, at_once)) {
             auto& live = *ctx.entity(id);
             if (live.gateway_wait) live.gateway_wait = cooldown(live.kind);
+            else if (at_once && contact->nether && nether_closed(ctx)) {
+                live.gateway_wait = cooldown(live.kind);
+                if (live.kind == EntityKind::arrow || live.kind == EntityKind::trident) --live.gateway_wait;
+                return;
+            }
             else {
                 live.gateway_cell = contact->cell;
                 live.contact_kind = contact->gateway ? PortalContactKind::gateway :
@@ -131,7 +144,8 @@ void close_turn(RuleContext& ctx, EntityId id, contracts::Vec3 start) {
 bool leaving(RuleContext& ctx, const Entity& e, contracts::Vec3 start, contracts::Vec3 end) {
     if (ctx.bundle().rules->id != contracts::portal_rules || e.in_transit() ||
         !eligible(e, ctx.bundle().protocol) || ctx.vehicle_of(e.id).value) return false;
-    return touched(ctx, e, start, end).has_value();
+    const auto contact = touched(ctx, e, start, end);
+    return contact && !(contact->nether && nether_closed(ctx));
 }
 
 std::vector<EntityId> riders(const Entity& e) {
@@ -176,30 +190,60 @@ std::vector<contracts::PlayerKey> seated_players(const Entity& e) {
     return out;
 }
 
-float yaw(const Entity& e) noexcept {
+namespace {
+template <class Number> struct Angles { Number *yaw{}, *pitch{}; };
+// The direction that a body keeps which is neither a creature nor a vehicle.
+// Null: it is not part of the entity's state.
+template <class Number = float, class Body> Angles<Number> angles(Body& e) {
     using enum EntityKind;
-    if (animal_species(e.kind)) return e.animal_traits().body_yaw(e.animal().activity.yaw);
-    if (e.has_ground_body()) return e.hostile_mob().yaw;
-    if (e.undead_family()) return e.undead().yaw;
-    if (e.fish_family()) return e.fish().yaw;
-    if (e.directional_projectile()) return e.fireball().yaw;
-    const auto thrown = [](const auto& shot) { return shot ? shot->yaw : 0.f; };
+    const auto both = [](auto& body) { return Angles<Number>{&body.yaw, &body.pitch}; };
+    const auto thrown = [&](auto& shot) { return shot ? both(*shot) : Angles<Number>{}; };
+    if (e.directional_projectile()) return both(e.fireball());
+    if (e.exhibition()) return both(e.exhibit().object);
     switch (e.kind) {
-    case item: return e.item().rotation.yaw;
-    case boat: return e.boat().yaw;
-    case minecart: return e.minecart().yaw;
-    case endermite: return e.endermite().yaw;
-    case trident: return e.trident().yaw;
-    case firework_rocket: return e.rocket().yaw;
+    case item: return both(e.item().rotation);
+    case trident: return both(e.trident());
+    case firework_rocket: return both(e.rocket());
     case arrow: return thrown(e.arrow().shot);
     case snowball: return thrown(e.snowball().thrown);
     case egg: return thrown(e.egg().thrown);
     case experience_bottle: return thrown(e.experience_bottle().thrown);
     case splash: return thrown(e.splash().thrown);
     case ender_pearl: return thrown(e.ender_pearl().thrown);
-    case end_crystal: return e.crystal().yaw;
-    default: return 0.f; // Not part of the entity's state.
+    case eye_of_ender: return both(e.eye());
+    case ender_dragon: return both(e.dragon());
+    case evoker_fangs: return both(e.fangs());
+    case ominous_item_spawner: return both(e.ominous_item());
+    case end_crystal: return {&e.crystal().yaw, nullptr};
+    default: return {};
     }
+}
+} // namespace
+
+float yaw(const Entity& e) noexcept {
+    using enum EntityKind;
+    if (animal_species(e.kind)) return e.animal_traits().body_yaw(e.animal().activity.yaw);
+    if (e.has_ground_body()) return e.hostile_mob().yaw;
+    if (e.undead_family()) return e.undead().yaw;
+    if (e.fish_family()) return e.fish().yaw;
+    if (e.kind == boat) return e.boat().yaw;
+    if (e.kind == minecart) return e.minecart().yaw;
+    if (e.kind == endermite) return e.endermite().yaw;
+    const auto at = angles<const float>(e).yaw;
+    return at ? *at : 0.f;
+}
+
+float pitch(const Entity& e) noexcept {
+    using enum EntityKind;
+    if (animal_species(e.kind)) return e.animal_traits().pitch;
+    if (e.has_ground_body()) return e.hostile_mob().pitch;
+    if (e.undead_family()) return e.undead().pitch;
+    if (e.fish_family()) return e.fish().pitch;
+    if (e.kind == boat) return e.boat().fittings.pitch;
+    if (e.kind == minecart) return e.minecart().pitch;
+    if (e.kind == endermite) return e.endermite().pitch;
+    const auto at = angles<const float>(e).pitch;
+    return at ? *at : 0.f;
 }
 
 void face(Entity& e, float angle) {
@@ -224,32 +268,48 @@ void face(Entity& e, float angle) {
     if (e.has_ground_body()) return both(e.hostile_mob());
     if (e.undead_family()) return both(e.undead());
     if (e.fish_family()) return both(e.fish());
-    if (e.directional_projectile()) { e.fireball().yaw = angle; return; }
     // The angle of these stays within one revolution.
     const auto wrapped = std::abs(angle) < 360.f ? angle : std::fmod(angle, 360.f);
-    const auto thrown = [&](auto& shot) { if (shot) shot->yaw = wrapped; };
-    switch (e.kind) {
-    case item: e.item().rotation.yaw = angle; break;
-    case boat:
+    if (e.kind == boat) {
         e.boat().yaw = std::remainder(angle, 360.f);
         if (e.boat().yaw >= 180.f) e.boat().yaw -= 360.f;
-        break;
-    case minecart:
+    } else if (e.kind == minecart) {
         e.minecart().yaw = wrapped < 0.f ? wrapped + 360.f : wrapped;
         if (e.minecart().yaw >= 360.f) e.minecart().yaw = 0.f;
-        break;
-    case endermite: both(e.endermite()); break;
-    case trident: e.trident().yaw = wrapped; break;
-    case firework_rocket: e.rocket().yaw = wrapped; break;
-    case arrow: thrown(e.arrow().shot); break;
-    case snowball: thrown(e.snowball().thrown); break;
-    case egg: thrown(e.egg().thrown); break;
-    case experience_bottle: thrown(e.experience_bottle().thrown); break;
-    case splash: thrown(e.splash().thrown); break;
-    case ender_pearl: thrown(e.ender_pearl().thrown); break;
-    case end_crystal: e.crystal().yaw = wrapped; break;
-    default: break;
+    } else if (e.kind == endermite) both(e.endermite());
+    else if (const auto to = angles(e).yaw) *to = e.kind == item || e.directional_projectile() ? angle : wrapped;
+}
+
+bool look(Entity& e, float yaw, float pitch) {
+    using enum EntityKind;
+    const auto body = [&](auto& m) {
+        m.yaw = m.head_yaw = yaw;
+        m.pitch = pitch;
+    };
+    if (animal_species(e.kind)) {
+        auto traits = e.animal_traits();
+        traits.yaw = yaw;
+        traits.pitch = pitch;
+        // A walking animal keeps the same direction in its movement state.
+        if (e.animal().activity.walking()) e.animal().activity.yaw = traits.steering_yaw();
+        return e.set_animal_traits(traits);
     }
+    if (e.has_ground_body()) body(e.hostile_mob());
+    else if (e.fish_family()) body(e.fish());
+    else if (e.undead_family()) body(e.undead());
+    else if (e.kind == endermite) body(e.endermite());
+    else if (e.kind == minecart) {
+        e.minecart().yaw = yaw;
+        e.minecart().pitch = pitch;
+    } else if (e.kind == boat) {
+        e.boat().yaw = yaw;
+        e.boat().fittings.pitch = pitch;
+    } else {
+        const auto to = angles(e);
+        if (to.yaw) *to.yaw = yaw;
+        if (to.pitch) *to.pitch = pitch;
+    }
+    return true;
 }
 
 void turn(Entity& e, float degrees) {

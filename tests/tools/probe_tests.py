@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools/probe"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(TOOL))
-from probekit import ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
+from probekit import UNREAD, ProbeError, Unsupported, compare, detect, nbt, probes, recording, runner, server, table, versions
 from probekit.rcon import Rcon
 from probe_scenes import SceneTests
 from probekit import encounter, snbt
@@ -281,10 +281,14 @@ class Encounters(Work):
         known = probes.load()
         for version in versions.load().values():
             tree = Commands(version)
-            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0}], "area_effect_cloud": [{}],
+            frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0, "Pos": [0, 70, 0]}], "area_effect_cloud": [{}],
                      "end_crystal": [{"beam_target": [40, 70, 0]}] * 4}
+
+            def dying(t, ticks):
+                # Selectors pass over the dragon at the end of the interval of 32 ticks in which its death begins.
+                return {k: v for k, v in frame.items() if k != "ender_dragon"} if ticks == t == 32 else frame
             for topic, cases in (("fight", 4), ("ritual", 6)):
-                self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
+                self.assertEqual(len(dry(known["end/" + topic], version, tree, dying, spawns=["ender_dragon"])), cases)
 
     def test_garden(self):
         known = probes.load()
@@ -374,7 +378,7 @@ class Encounters(Work):
         class Map:
             steps = 0
 
-            def answers(self, commands, asking):
+            def answers(self, commands, asking=False):
                 self.commands = commands
                 return [["Test failed" if " 0 64 0" in cmd and not self.steps else "Test passed"] for cmd in commands]
 
@@ -445,6 +449,16 @@ class Recordings(Work):
         for a, b in ((1, True), ([1], [1, 1]), ({"a": 1}, {}), ("a", "b"), (None, 0), (float("nan"), 1.0), (1, "1")):
             self.assertIsNotNone(compare.first_difference(a, b, 5.0), (a, b))
         self.assertIsNone(compare.first_difference({"a": [1, None, "x"]}, {"a": [1.0, None, "x"]}))
+
+    def test_state_before_the_first_tick(self):
+        gap = [0, UNREAD]
+        for official, circuit, same in (
+                ([[0, "a"], [1, "b"]], [gap, [1, "b"]], True), ([[0, "a"], [3, "b"]], [gap, [1, "a"], [3, "b"]], True),
+                ([[0, "a"]], [gap, [1, "a"]], True), ([[0, "a"]], [gap, [1, "b"]], False),
+                ([[0, "a"], [1, "b"]], [gap, [1, "a"]], False), ([[0, "a"], [2, "b"]], [gap, [1, "b"]], False),
+                ([[0, "a"]], [gap], False), ([[0, "a"]], [[0, "b"]], False)):
+            found = compare.first_difference({"x": official}, {"x": circuit})
+            self.assertEqual(found is None, same, (official, circuit, found))
 
     def test_table(self):
         probe = self.probe({"ask": ["seed"], "cases": [{"name": "a"}], "requires": ["happy_ghast"]})

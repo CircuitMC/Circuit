@@ -96,7 +96,7 @@ struct FossilFilter {
             view.consume();
             if (integrity && rng.unit() > *integrity) continue;
             const auto q = shift(base, cell.delta.x, cell.delta.y, cell.delta.z);
-            if (protected_blocks.contains(view.at(q).name)) continue;
+            if (protected_blocks.contains(view.at(q))) continue;
             const auto change = substitutions.find(view.plan.materials[cell.state].name);
             view.put(q, change == substitutions.end() ? cell.state : change->second);
         }

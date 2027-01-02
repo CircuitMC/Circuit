@@ -24,3 +24,8 @@ inline bool delta_valid(contracts::Vec3 delta) {
 [[nodiscard]] std::optional<std::int32_t> particle(std::int32_t protocol, std::string_view name);
 
 } // namespace circuit::server::effect_data
+
+namespace circuit::view {
+// Whether a particle exists, with or without options.
+[[nodiscard]] bool known_particle(std::int32_t protocol, std::string_view name);
+} // namespace circuit::view

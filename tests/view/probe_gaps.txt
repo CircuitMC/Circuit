@@ -10,67 +10,24 @@ water/lava_lake/9 strider
 steps/step_1500_stone_slab/11 spider
 
 [progress/interaction_items]
-air on chest_minecart
-air on hopper_minecart
 air on leash_knot
-air on minecart
-air on tnt_minecart
-boarding a cart twice
-bucket on cow
-carrot on cow
-coal on furnace_minecart
 cookie on own hurt parrot
 cookie on own parrot
 cookie on wild parrot
-cow_spawn_egg on cow
-empty hand on cow
-empty hand on minecart
-feed chicken
-feed cow
-feed sheep
-feed young chicken
-feed young cow
-feed young sheep
-flint_and_steel on tnt_minecart
-lead on cow
 lead on frog
-lead on minecart
-name tag on cow
-name tag on minecart
-one lead on cow
 one lead on frog
-one lead on minecart
-pig_spawn_egg on cow
-plain name tag on cow
-plain name tag on minecart
-red_dye on sheep
-scute on wolf armor with damage 0
-shears on sheep
-shears on sheep {Sheared:1b}
 shears on wolf armor with damage 0
-stick on cow
-stick on end_crystal
-stick on furnace_minecart
-stick on interaction {width:1f,height:1f,response:1b}
-stick on interaction {width:1f,height:1f}
-stick on minecart
-wheat in the other hand on cow
-wheat on cow {Age:6000}
-wheat on cow {InLove:600}
-white_dye on sheep
 
 [progress/interaction_items-1.21.4]
+stick on end_crystal
 bone on wild wolf
 cod on wild cat
-scute on wolf armor with damage 12
-scute on wolf armor with damage 4
 shears on wolf armor with damage 12
 shears on wolf armor with damage 4
 
 [progress/statistics]
 dig cobweb with iron_sword
 hit a cow with absorption
-hit a cow with air
 hit a cow with iron_axe
 hit a cow with iron_pickaxe
 hit a cow with iron_sword
@@ -79,25 +36,14 @@ hit a cow with mace
 hit a cow with resistance
 hit a cow with stick
 hit a cow with trident
-kill a chicken with air
-kill a chicken with iron_axe
-kill a chicken with iron_pickaxe
-kill a chicken with iron_sword
-kill a chicken with iron_sword[damage=249]
-kill a chicken with mace
-kill a chicken with stick
-kill a chicken with trident
-use bucket on cow
-use lead 2 on cow
-use name_tag on cow
-use red_dye 2 on sheep
-use shears nearly broken on sheep
-use shears on sheep
-use wheat 3 on cow
 
 [progress/statistics-1.21.4]
+kill a chicken with iron_pickaxe
+kill a chicken with iron_sword[damage=249]
 
 [progress/statistics-1.21.8]
+kill a chicken with air
+kill a chicken with iron_axe
 
 [progress/told]
 a challenge, unannounced
@@ -126,9 +72,9 @@ a hero 12 blocks away for 900 ticks
 column away after 300 ticks, run 2
 column away after 300 ticks, run 3
 column away after a gift, run 2
-
 # Rows without a packet of one player: broken frames, samples of the tick
 # and the end of the recording. net_tests sends the frames.
+
 [join/inputs]
 alice samples
 bob samples
@@ -151,7 +97,7 @@ frame plain of 30000
 frame unknown packet
 frame without packet
 still online
-
 # The strip still held the water of the scene before it.
+
 [seen/steps]
 in powder_snow over stone

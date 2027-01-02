@@ -70,6 +70,10 @@ std::expected<std::size_t, CommandError> read_particle(CommandEffect& e, std::st
 }
 } // namespace
 
+bool known_particle(std::int32_t protocol, std::string_view name) {
+    return server::effect_data::particle(protocol, name) || server::particle_options::type(protocol, name);
+}
+
 std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text, Fields args, std::int32_t protocol,
                                          float yaw, float pitch, std::optional<Vec3> local_origin,
                                          const protocol::ComponentContext& components) {
@@ -263,7 +267,8 @@ Tag stop_reply(const CommandEffect& effect, std::int32_t protocol) {
 } // namespace
 
 std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire& wire,
-                                std::span<const server::CommandPlayer* const> players, runtime::BlockEffects& effects) {
+                                std::span<const server::CommandPlayer* const> players, runtime::BlockEffects& effects,
+                                std::int32_t& reached) {
     runtime::BlockMessage message;
     if (effect.kind == CommandEffect::Kind::play) {
         const server::CommandPlayer* last{};
@@ -284,6 +289,7 @@ std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire&
             if (!effects.send(std::move(distant))) return {};
         }
         if (!last) return Tag{};
+        reached = static_cast<std::int32_t>(delivered);
         if (!message.audience.empty()) {
             message.packet = wire.play_named_sound(effect.name, *effect.source, effect.position, effect.volume,
                                                     effect.pitch, effect.seed);
@@ -299,12 +305,14 @@ std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire&
             if (sees_particle(effect, player->position)) message.audience.push_back(player->key);
         }
         if (message.audience.empty()) return Tag{};
+        reached = static_cast<std::int32_t>(message.audience.size());
         message.packet = wire.simple_particle(effect.name, effect.position, effect.delta, effect.speed,
                                                effect.count, effect.force, effect.options);
         if (!effects.send(std::move(message))) return {};
         return feedback("commands.particle.success", strings({effect.name}));
     }
     for (const auto* player : players) message.audience.push_back(player->key);
+    reached = static_cast<std::int32_t>(message.audience.size());
     message.packet = wire.stop_sound(effect.source, effect.name);
     if (!effects.send(std::move(message))) return {};
     return stop_reply(effect, wire.protocol());

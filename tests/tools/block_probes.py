@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import struct
 import unittest
+from unittest.mock import patch
 
 from probekit import ProbeError, clicking, probes, runner, snbt, versions
 from probekit.client import Client
@@ -106,7 +107,7 @@ class Commands:
             return int(not match[3] or isinstance(snbt.read(match[3]), dict))
         if parser in ("14", "15"):
             match = re.fullmatch(r"(?:minecraft:)?([a-z_]+)(?:\[(.*)\])?", word)
-            return int(bool(match and match[1] in self.items))
+            return int(bool(match and (match[1] in self.items or match[1] == "air")))
         return 1
 
     @lru_cache(maxsize=16000)
@@ -152,6 +153,9 @@ class Player(Client):
         if getattr(self, "opened", False):
             self.opened = False
             return [["rx", "open_window", {"windowId": 7}]]
+        if self.server.born:
+            self.server.born = False
+            return [["rx", "spawn_entity", dict(entityId=12, type=0, x=0, y=0, z=0)]]
         if self.server.frames:
             return [["rx", "system_chat", {"content": "lab.tick"}]] * count
         if getattr(self, "chunks", False):
@@ -164,7 +168,7 @@ class DryServer(Server):
     """Feed synthetic answers through the real scripts, pack generation and setup checks."""
     def __init__(self, version, tree):
         self.version, self.tree, self.now = version, tree, 0
-        self.kind, self.frames = "official", False
+        self.kind, self.frames, self.born = "official", False, False
 
     def stop(self):
         self.tree.check("stop")
@@ -204,6 +208,8 @@ class DryServer(Server):
 
     def reply(self, command):
         self.tree.check(command)
+        if command.startswith("summon "):
+            self.born = True
         if command.startswith("scoreboard players get"):
             return ["alice has 1 [done]"]
         if command.startswith("forceload remove 480") or (
@@ -268,7 +274,8 @@ class SurvivalProbes(unittest.TestCase):
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(context)
-                    runner.execute(module, context)
+                    with patch("time.sleep"):   # nothing happens here that a scene could wait for
+                        runner.execute(module, context)
                     self.assertTrue(rows)
                     if probe.id == "survival/copper":
                         self.assertIn(("wooden_axe on copper_door: carried", 0), rows)

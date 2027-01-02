@@ -1,0 +1,49 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The answers to every argument and every end of a command that the official command tree refuses",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      32,
+      32
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "syntax": {
+        "function:t/one.mcfunction": "return 3\n",
+        "function:t/macro.mcfunction": "$return $(a)\n",
+        "predicate:t/yes.json": {
+          "condition": "minecraft:random_chance",
+          "chance": 1.0
+        },
+        "item_modifier:t/five.json": {
+          "function": "minecraft:set_count",
+          "count": 5
+        }
+      }
+    }
+  },
+  "cases": [],
+  "sources": [
+    "../../probekit/syntax.py"
+  ]
+}

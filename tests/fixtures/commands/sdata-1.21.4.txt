@@ -134,9 +134,9 @@
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.block_display"},type:"minecraft:block_display"}},insertion:U,translate:"entity.minecraft.block_display"}]}
 > data get entity @e[tag=a26,limit=1] block_state.Name
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.block_display"},type:"minecraft:block_display"}},insertion:U,translate:"entity.minecraft.block_display"},{extra:[{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""}],text:""}]}
-- summon text_display 8 -50 8 {Tags:["a27"],text:"hello",background:255}
+> summon text_display 8 -50 8 {Tags:["a27"],text:"hello",background:255}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.text_display"},type:"minecraft:text_display"}},insertion:U,translate:"entity.minecraft.text_display"}]}
-- data get entity @e[tag=a27,limit=1] background
+> data get entity @e[tag=a27,limit=1] background
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.text_display"},type:"minecraft:text_display"}},insertion:U,translate:"entity.minecraft.text_display"},{extra:[{color:"gold",text:"255"}],text:""}]}
 - summon area_effect_cloud 8 -50 8 {Tags:["a28"],Duration:200,Radius:2f}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.area_effect_cloud"},type:"minecraft:area_effect_cloud"}},insertion:U,translate:"entity.minecraft.area_effect_cloud"}]}
@@ -210,7 +210,7 @@
 > summon chicken 8 -50 8 {Tags:["a42"],EggLayTime:77}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chicken"},type:"minecraft:chicken"}},insertion:U,translate:"entity.minecraft.chicken"}]}
 ~ data get entity @e[tag=a42,limit=1] EggLayTime
-- summon cow 8 -50 8 {Tags:["a43"],CustomName:{text:"y",color:"red"},Silent:1b}
+> summon cow 8 -50 8 {Tags:["a43"],CustomName:{text:"y",color:"red"},Silent:1b}
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
 - data get entity @e[tag=a43,limit=1] Silent
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
@@ -253,7 +253,7 @@
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.marker"},type:"minecraft:marker"}},insertion:U,translate:"entity.minecraft.marker"}]}
 > summon interaction 8 -50 8
 < {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.interaction"},type:"minecraft:interaction"}},insertion:U,translate:"entity.minecraft.interaction"}]}
-- summon splash_potion 8 -50 8
+> summon splash_potion 8 -50 8
 < {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:splash_potion","minecraft:entity_type"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/summon splash_potion 8 -50 8"},color:"gray",extra:[{"":"..."},{"":"ash_potion"},{color:"red",text:" 8 -50 8",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > summon ominous_item_spawner 8 -50 8

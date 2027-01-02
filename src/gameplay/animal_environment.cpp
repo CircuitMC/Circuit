@@ -127,6 +127,8 @@ bool hot_floor(RuleContext& ctx, const Entity& body, const physics::Aabb& box, V
     return named(ctx.block({support->x, under.y, support->z}), "magma_block");
 }
 
+} // namespace
+
 bool suffocating(BlockState state) {
     const auto id = physics::registry_state_of(state);
     if (!id) return false;
@@ -139,6 +141,7 @@ bool suffocating(BlockState state) {
            name == "farmland" || name == "dirt_path" || name == "mud";
 }
 
+namespace {
 bool in_wall(RuleContext& ctx, const Entity& e, Vec3 eye) {
     const float size = creature_size(e);
     const float width = e.zombie_family() ? (e.zombie().baby ? .3f : .6f) * size :

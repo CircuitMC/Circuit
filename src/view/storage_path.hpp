@@ -24,6 +24,13 @@ using server::storage_edit::Edit;
 [[nodiscard]] Result<Values> select(Tag root, const Path& path);
 [[nodiscard]] Result<StorageAnswer> change(const Tag& root, std::string id, const Path& path,
                                             const Edit&, bool modern, bool silent = false);
+// What a block or an entity holds after an edit, and the result of the command. Unlike a storage they keep nothing of an edit
+// that fails.
+struct EditedRoot {
+    Tag data;
+    std::int32_t modified{};
+};
+[[nodiscard]] Result<EditedRoot> edited_root(const Tag& root, const Path& path, const Edit&, bool modern);
 [[nodiscard]] Result<Edit> resolved_edit(const server::storage_syntax::Instruction&, bool modern,
                                            std::optional<Tag> input);
 [[nodiscard]] Result<StorageAnswer> evaluate(const server::storage_syntax::Instruction&, bool modern,

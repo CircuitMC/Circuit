@@ -168,13 +168,13 @@
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tellraw @a true"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"true",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a "plain"
 < "plain"
-- tellraw @a []
+> tellraw @a []
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: List must have contents; Second: Not a map: []"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tellraw @a []"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"[]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {}
 < {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {}; Second: No matching codec found"]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tellraw @a {}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- tellraw @a {"text":"a"
+> tellraw @a {"text":"a"
 < {color:"red",extra:[{translate:"argument.literal.incorrect",with:[","]}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/tellraw @a {\"text\":\"a\""},color:"gray",extra:[{"":"..."},{"":"\"text\":\"a\""},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > tellraw @a {text:"a"}
