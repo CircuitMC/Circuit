@@ -38,14 +38,26 @@ struct Lab {
     }
     void run(std::initializer_list<std::string> lines) { for (const auto& line : lines) (void)server.command(line); }
     // The numbers of `data get`, or none without such a value.
-    std::vector<double> read(const std::string& target, const std::string& path) {
+    std::vector<double> read(const std::string& target, const std::string& path) { return values(server.command("data get entity " + target + " " + path)); }
+    // Several of them in one tick, as the recorder asks.
+    std::vector<std::vector<double>> read(std::initializer_list<std::pair<std::string, std::string>> asked, int strike_next = 0) {
+        (void)server.messages();
+        for (const auto& [target, path] : asked)
+            server.network.receive(server.id, server.play("chat_command").string("data get entity " + target + " " + path).take());
+        if (strike_next) hit(strike_next);
+        server.tick();
+        std::vector<std::vector<double>> out;
+        for (const auto& line : server.messages())
+            if (line.contains("commands.data.entity.query") || line.contains("arguments.nbtpath.nothing_found")) out.push_back(values({line}));
+        require(out.size() == asked.size(), "an answer to each question");
+        return out;
+    }
+    static std::vector<double> values(const std::vector<std::string>& lines) {
         std::vector<double> out;
         static const std::regex form(R"rx(text:"(-?\d+(\.\d+)?(E-?\d+)?)")rx");
-        for (const auto& line : server.command("data get entity " + target + " " + path)) {
+        for (const auto& line : lines) {
             if (!line.contains("commands.data.entity.query")) continue;
-            const auto value = line.substr(line.rfind("commands.data.entity.query"));
             for (std::sregex_iterator it(line.begin(), line.end(), form), end; it != end; ++it) out.push_back(std::stod((*it)[1]));
-            (void)value;
         }
         return out;
     }
@@ -78,7 +90,8 @@ struct Lab {
         run({std::format("summon {} 0.5 -60 2.5 {{NoAI:1b,Silent:1b,Health:500f,Tags:[\"t\"],PersistenceRequired:1b,"
                          "attributes:[{{id:\"minecraft:max_health\",base:500d}}]{}}}", kind, more)});
     }
-    void attack() {
+    void hit(int number) { server.network.receive(server.id, server.play("interact").varint(number).varint(1).boolean(false).take()); }
+    int attack() {
         const auto& frames = server.network.delivered(server.id).frames;
         // The last entity that alice saw appear.
         int number{};
@@ -90,8 +103,9 @@ struct Lab {
             protocol::Reader in(body);
             if (in.varint().value() == server.wire.ids().id(protocol::State::play, protocol::Bound::clientbound, "add_entity")) number = in.varint().value();
         }
-        server.network.receive(server.id, server.play("interact").varint(number).varint(1).boolean(false).take());
+        hit(number);
         server.tick();
+        return number;
     }
     // Who bears the enchantment, apart from the one struck.
     void self(const Json& theirs, bool timed = false) {
@@ -109,17 +123,22 @@ struct Lab {
         target(kind, more);
         run({std::format("item replace entity alice weapon.mainhand with iron_sword[enchantments={{\"lab:{}\":{}}}]", name, level)});
         server.tick(30);
+        // The recorder reads between two ticks: the next blow falls in the tick
+        // that answers about the one before it.
+        const auto number = attack();
+        auto left = theirs.find("blows")->items().size();
         for (const auto& blow : theirs.find("blows")->items()) {
-            attack();
             const std::string struck = "@e[tag=t,limit=1]";
-            differ("health", read(struck, "Health"), numbers(blow.find("health")));
-            differ("motion", read(struck, "Motion"), numbers(blow.find("motion")));
-            differ("effect", !read(struck, "active_effects[0].amplifier").empty(), blow.find("effects")->kind() == Json::Kind::string);
-            differ("fire", burns(struck), numbers(blow.find("fire")).at(0) > 0);
+            const auto now = read({{struck, "Health"}, {struck, "Motion"}, {struck, "active_effects[0].amplifier"}, {struck, "Fire"},
+                                   {"alice", "SelectedItem.components.minecraft:damage"}}, --left ? number : 0);
+            differ("health", now[0], numbers(blow.find("health")));
+            differ("motion", now[1], numbers(blow.find("motion")));
+            differ("effect", !now[2].empty(), blow.find("effects")->kind() == Json::Kind::string);
+            differ("fire", !now[3].empty() && now[3].front() > 0, numbers(blow.find("fire")).at(0) > 0);
             static const std::regex form(R"rx("minecraft:damage": (\d+))rx");
             std::smatch damage;
             const auto sword = blow.string("sword") ? *blow.string("sword") : "";
-            differ("wear", read("alice", "SelectedItem.components.minecraft:damage"),
+            differ("wear", now[4],
                    std::regex_search(sword, damage, form) ? std::vector{std::stod(damage[1])} : std::vector<double>{});
         }
         differ("calls", calls(), static_cast<std::size_t>(std::ranges::count(*theirs.string("calls"), '{')));
