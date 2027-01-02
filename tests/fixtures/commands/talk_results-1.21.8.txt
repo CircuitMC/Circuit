@@ -157,7 +157,7 @@
 > attribute @s max_health base set 20
 = 1 1
 < {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
-- attribute @s flying_speed get
+> attribute @s flying_speed get
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.no_attribute",with:[{"":"alice"},{translate:"attribute.name.flying_speed"}]}],text:""}
 ~ summon cow 8 -60 8 {Tags:["c"],NoAI:1b}
