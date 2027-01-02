@@ -5,6 +5,7 @@
 #include <circuit/gameplay/tree_selector.hpp>
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
+#include <circuit/runtime/strict.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -922,6 +923,90 @@ CIRCUIT_TEST("mixed canopy overlays authenticate the restored leaf and tick afte
             at->second = material.raw();
             require(stage().columns.size() == 1, "unlisted, persistent or water-altered leaves retain a file");
         }
+    }
+}
+
+CIRCUIT_TEST("a save generates only changed columns again to compare them, and writes the same files") {
+    constexpr auto end = DimensionId::the_end;
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        std::vector<ChunkKey> asked;
+        const auto ground = [&](DimensionId level, std::string rock) {
+            auto layout = b;
+            layout.world = b.shape(level);
+            const std::array materials{std::move(rock)};
+            return Terrain::create(layout, 49, materials, [&asked, level, height = static_cast<std::size_t>(layout.world.height)](ChunkPos at) {
+                asked.push_back({level, at});
+                Terrain::Cells cells(height * 256);
+                std::fill_n(cells.begin() + 70 * 256, 256, 1);
+                return cells;
+            }).value();
+        };
+        FlatColumns policy;
+        policy.terrain = Terrain::with_dimension(b, ground(primary, "minecraft:stone"), end, ground(end, "minecraft:end_stone")).value();
+        circuit::runtime::EngineOptions options;
+        options.terrain = policy.terrain;
+        circuit::gameplay::WorldDump fresh;
+        fresh.entity_namespace = space_id;
+        fresh.next_entity_id = 1;
+        auto engine = circuit::runtime::strict_engine_factory()(b, 49, options, &fresh);
+        // The second one is never told what changed.
+        MemoryFilesystem one, two;
+        const std::string rules(portal_rules);
+        WorldDirectory told(one, root, id, rules, space_id, WalMode::prefixes), untold(two, root, id, rules, space_id, WalMode::prefixes);
+        Admissions admit;
+        const auto state = [&](bool packed) {
+            if (!packed) return Checkpoint{id, rules, 49, engine->dump(), {}};
+            auto taken = circuit::runtime::packed_snapshot(*engine);
+            return Checkpoint{id, rules, 49, taken.state(), {}, std::move(taken.blocks)};
+        };
+        const auto same = [&] {
+            const auto names = two.list(root).value();
+            require(one.list(root).value() == names, "the same files");
+            for (const auto& name : names)
+                require(one.read_file(root / name).value() == two.read_file(root / name).value(), "the bytes of " + name);
+        };
+        const auto save = [&](bool packed) {
+            untold.checkpoint_columns(state(false), nullptr, policy).value();
+            asked.clear();
+            told.checkpoint_columns(state(packed), nullptr, policy).value();
+            same();
+            return asked;
+        };
+        const auto advance = [&](std::vector<Command> commands) {
+            const TickInput in{engine->time() + 1, std::move(commands)};
+            told.append(in, true).value();
+            untold.append(in, true).value();
+            engine->advance(in.commands);
+            told.mark_dirty(in.tick, engine->persistence().columns);
+        };
+        (void)save(false);
+        auto commands = admit({ticket(1, {}, 1), ticket(2, {4, 4}, 0)});
+        commands.back().dimension = end;
+        advance(commands);
+        require(save(true).size() == 49 + 25, "every new column once");
+        for (const bool packed : {true, false}) {
+            advance(admit({place({1, 50, 1}, packed ? blocks::stone() : blocks::glass())}));
+            const auto columns = save(packed);
+            require(columns.size() <= 1 && std::ranges::all_of(columns, [](const auto& key) { return key == ChunkKey{primary, {}}; }),
+                    "only the column with the new block, not " + std::to_string(columns.size()));
+        }
+        // An edit that is taken back leaves the terrain.
+        advance(admit({place({1, 50, 1}, blocks::air())}));
+        (void)save(true);
+        advance({});
+        require(save(true).empty(), "nothing changed");
+
+        // The first command group of a world follows a save, even of its own tick.
+        const TickInput group{engine->time() + 1, admit({SetDayTime{4}})};
+        untold.checkpoint_with_prefix(state(false), group, nullptr, policy).value();
+        asked.clear();
+        told.checkpoint_with_prefix(state(true), group, nullptr, policy).value();
+        require(asked.empty(), "the switch of the log format generates nothing");
+        same();
+        WorldDirectory reader(one, root, id, rules, space_id, WalMode::prefixes);
+        const auto read = reader.recover([&](const auto&) { return policy.terrain; }).value().value();
+        require(read.checkpoint == state(false), "what was saved opens again");
     }
 }
 

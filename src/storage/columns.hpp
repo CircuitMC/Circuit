@@ -29,12 +29,16 @@ std::expected<gameplay::LevelDump, std::string> decode_column(std::span<const st
 
 struct Generation {
     ColumnIndex columns;
+    ColumnIndex pristine; // the digests of columns that equal their terrain and need no file
     std::vector<std::byte> bytes;
 };
 
 // Stages payloads only. Never publish an index or repair a damaged slot.
+// Like `previous`, `pristine` comes from the last save under the same policy.
+// Its columns are generated and compared again only if they are dirty.
 Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint checkpoint, ColumnIndex previous,
-                            std::optional<std::set<contracts::ChunkKey>> dirty, const std::optional<FlatColumns>& flat = {});
+                            std::optional<std::set<contracts::ChunkKey>> dirty, const std::optional<FlatColumns>& flat = {},
+                            const ColumnIndex* pristine = nullptr);
 
 // Stage immutable columns. The caller syncs the new directory entries and
 // publishes the index with the next segment in a single manifest switch. With
@@ -43,7 +47,8 @@ Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint checkpo
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation,
                                                     Checkpoint checkpoint, const ColumnIndex& previous,
                                                     const std::set<contracts::ChunkKey>* dirty, std::set<std::string>& damaged,
-                                                    const std::optional<FlatColumns>& flat = {}, bool repair = false);
+                                                    const std::optional<FlatColumns>& flat = {}, bool repair = false,
+                                                    const ColumnIndex* pristine = nullptr);
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,

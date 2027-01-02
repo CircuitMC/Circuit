@@ -585,6 +585,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     tracked_through_.reset();
     dirty_.clear();
     last_flat_.reset();
+    pristine_ = std::make_shared<detail::ColumnIndex>();
     auto manifest = read_manifest();
     if (!manifest) return std::unexpected(manifest.error());
     if (!*manifest) {
@@ -930,11 +931,11 @@ Status WorldDirectory::prepare_snapshot(std::move_only_function<Checkpoint()> sn
     try {
         auto write = [&fs = fs_, root = root_, snapshot = std::move(snapshot),
                       previous = tracked ? columns_ : std::make_shared<detail::ColumnIndex>(),
-                      dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
+                      pristine = pristine_, dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
             auto state = snapshot();
             // The result may wait long for the next save, and this with it.
             snapshot = nullptr;
-            return detail::prepare_column_files(fs, root, std::move(state), *previous, std::move(dirty), flat);
+            return detail::prepare_column_files(fs, root, std::move(state), *previous, std::move(dirty), flat, pristine.get());
         };
         if (dynamic_cast<PosixFilesystem*>(&fs_)) {
             preparation_ = std::async(std::launch::async, std::move(write));
@@ -1047,9 +1048,12 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     }
     // A policy change requires a fresh comparison, including previously
     // unmodified columns which may now use a different representation.
-    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(manifest_->checkpoint)->tick;
+    // So does a second save of one tick, which repairs files. The first group
+    // of a stopped clock follows a save of its own tick and does not wait.
+    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ &&
+                         (first || tick > parse_checkpoint(manifest_->checkpoint)->tick);
     auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), *columns_, tracked ? &dirty_ : nullptr, damaged_, flat,
-                                         static_cast<bool>(make_check_));
+                                         static_cast<bool>(make_check_), pristine_.get());
     if (!staged) return std::unexpected(staged.error());
     next.checkpoint_sha = sha256_hex(staged->bytes);
     const auto tmp = root_ / (next.checkpoint + ".tmp");
@@ -1079,6 +1083,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     tracked_through_ = tick;
     dirty_.clear();
     columns_ = std::make_shared<detail::ColumnIndex>(std::move(staged->columns));
+    pristine_ = std::make_shared<detail::ColumnIndex>(std::move(staged->pristine));
     last_flat_ = std::move(flat);
     Generation written{next.checkpoint, next.checkpoint_sha, columns_};
     if (!fallback_) fallback_ = written;
