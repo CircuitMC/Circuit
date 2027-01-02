@@ -5,12 +5,15 @@
 // threads, no encryption. MemoryNetwork keeps, per connection, the frames
 // that were flushed to it, in the order the network side would write them.
 #include <circuit/net/link.hpp>
+#include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/framing.hpp>
+#include <circuit/protocol/packets.hpp>
 #include <cstdint>
 #include <limits>
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -66,7 +69,11 @@ public:
         if (peer == peers_.end() || peer->second != request.peer || peer->second->admitted_) return;
         publish(id, std::move(request));
         peer->second->admitted_ = true;
+        if (ready_clients) say_loaded(id, peer->second->protocol_);
     }
+    // Like the game on a fast machine, every client says at once that it has
+    // loaded the surroundings of a new body. Until then its hands are ignored.
+    bool ready_clients{true};
     void receive(net::ConnId from, net::Bytes packet) override {
         const auto peer = peers_.find(from);
         if (peer == peers_.end() || !peer->second->admitted_) return;
@@ -101,10 +108,35 @@ public:
                 continue;
             }
             d.frames.push_back(*item.frames);
+            if (ready_clients && new_body(*item.frames, peer->second->protocol_)) say_loaded(item.to, peer->second->protocol_);
         }
     }
 
 private:
+    static int play_packet(std::int32_t protocol, protocol::Bound bound, std::string_view name) {
+        const auto ids = protocol::PacketIds::for_protocol(protocol);
+        return ids ? ids->find(protocol::State::play, bound, name).value_or(-1) : -1;
+    }
+    void say_loaded(net::ConnId id, std::int32_t protocol) {
+        const auto packet = play_packet(protocol, protocol::Bound::serverbound, "player_loaded");
+        if (packet >= 0) publish(id, net::Bytes{static_cast<std::byte>(packet)});
+    }
+    // A login or respawn packet is small enough to travel uncompressed.
+    bool new_body(const net::Bytes& frames, std::int32_t protocol) const {
+        const auto login = play_packet(protocol, protocol::Bound::clientbound, "login");
+        const auto respawn = play_packet(protocol, protocol::Bound::clientbound, "respawn");
+        for (std::span<const std::byte> rest(frames); !rest.empty();) {
+            protocol::Reader head(rest);
+            const auto size = head.varint();
+            if (!size || *size < 1 || static_cast<std::size_t>(*size) > head.remaining()) return false;
+            rest = rest.subspan(rest.size() - head.remaining());
+            protocol::Reader body(rest.first(static_cast<std::size_t>(*size)));
+            rest = rest.subspan(static_cast<std::size_t>(*size));
+            if (threshold_ >= 0 && body.varint().value_or(1) != 0) continue;
+            if (const auto id = body.varint().value_or(-1); id == login || id == respawn) return true;
+        }
+        return false;
+    }
     void publish(net::ConnId from, auto payload) {
         events_.push_back({cutoff_ + 1, from, std::move(payload)});
         ++cutoff_;

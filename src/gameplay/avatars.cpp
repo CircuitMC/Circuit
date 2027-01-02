@@ -49,12 +49,14 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
         }
         if (inv && inv->avatar && inv->avatar->dimension == ctx.dimension() && inv->avatar->has_motion_data())
             clear_step(*ctx.player(p.player).avatar);
+        if (inv && inv->avatar && inv->avatar->loading) ctx.player(p.player).avatar->loading = 0;
         return p;
     }
     PlayerAvatar a;
     if (inv && inv->avatar) {
         a = *inv->avatar;
         if (a.living.dead || a.awaiting_credits) return std::unexpected(ErrorCode::not_usable);
+        if (!ctx.presence_of(p.player)) a.loading = 0; // of a session that is gone
     }
     const bool leaving = a.sleeping_at && (a.position != p.position || p.spectator || a.dimension != ctx.dimension());
     if (leaving) {
@@ -418,6 +420,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         // change must not move the tick's collision snapshot forward.
         if (!ctx.presence_of(p->player)) {
             inventory.profile.enter();
+            a.loading = 0;
             hands.erase(p->player);
             poses.sample(ctx, p->player, a.position, a.game_mode == 3);
         } else if (a.game_mode != 3 && a.held != p->held) {

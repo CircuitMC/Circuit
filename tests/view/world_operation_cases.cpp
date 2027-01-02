@@ -441,6 +441,20 @@ CIRCUIT_TEST("a blank writable book loaded on a lectern keeps page -1 across a c
     }
 }
 
+CIRCUIT_TEST("a gateway placed by command keeps its exit, its precision and its age") {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
+        (void)server.command("setblock 0 -60 2 end_gateway{exit_portal:[I;300,80,-4],ExactTeleport:1b,Age:300L}");
+        const auto cell = server.engine->block_entity(DimensionId::overworld, {0, -60, 2});
+        require(cell && *cell && (**cell).gateway, "a gateway");
+        const auto& gate = *(**cell).gateway;
+        require(gate.exit == BlockPos{300, 80, -4} && gate.exact && gate.age >= 300 && gate.age < 310, "with what the command says");
+        reopen(server, 1);
+    }
+}
+
 CIRCUIT_TEST("strict placement creates the block entity of every block that has one") {
     constexpr std::array names{
         "chest", "trapped_chest", "hopper", "oak_sign", "oak_wall_sign", "oak_hanging_sign", "campfire", "soul_campfire", "jukebox", "furnace",

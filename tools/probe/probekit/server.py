@@ -349,7 +349,7 @@ class CircuitServer(Server):
     kind = "circuit"
     CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
     # Refusals that only say 'not in this tick'.
-    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source|Wait for the current")
+    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source|Placement result capacity exceeded|Wait for the current")
 
     EACH = re.compile(r"execute as (@e(?:\[\S*\])?) ")
 

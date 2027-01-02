@@ -332,6 +332,12 @@ bool read(Reader& r, SetAttribute& op) {
     return true;
 }
 
+void write(Writer& w, const ClientLoading& op) {
+    w.put(op.player.hi);
+    w.put(op.player.lo);
+    w.put(op.turns);
+}
+bool read(Reader& r, ClientLoading& op) { return r.get(op.player.hi) && r.get(op.player.lo) && r.get(op.turns); }
 void write(Writer& w, const DifficultyLock& op) { w.flag(op.locked); }
 bool read(Reader& r, DifficultyLock& op) { return r.flag(op.locked); }
 
@@ -441,6 +447,7 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
+        [](const ClientLoading& o) { return o.player != PlayerKey{} && o.turns <= ClientLoading::longest; },
         [](const DifficultyLock&) { return true; },
         [](const MoveActors& o) {
             return (o.to || !o.looks.empty()) && valid_actors(o.targets) &&
@@ -481,9 +488,7 @@ std::optional<WorldOperation> read_operation(std::span<const std::byte> in, std:
     std::uint8_t id{};
     std::optional<WorldOperation> result;
     if (!r.get(id) || !id) return {};
-    constexpr auto last = static_cast<std::uint8_t>(WorldOperationId::set_attribute);
-    constexpr auto lock = static_cast<std::uint8_t>(WorldOperationId::difficulty_lock);
-    if ((id > last && id != lock) || !read_as(r, id == lock ? last : id - 1u, result) || !valid_operation(*result)) return {};
+    if (!read_as(r, id - 1u, result) || !valid_operation(*result)) return {};
     used = r.at;
     return result;
 }

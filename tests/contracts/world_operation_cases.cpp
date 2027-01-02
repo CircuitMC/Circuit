@@ -30,7 +30,7 @@ std::vector<WorldOperation> samples() {
             SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
             SetAttribute{user(), AttributeKey::scale, SetAttribute::Write::modifier_add, -0.5, "ev:x",
                          AttributeOperation::add_multiplied_total},
-            DifficultyLock{true},
+            ClientLoading{{7, 8}, 60}, DifficultyLock{true}, // up to the eighteenth
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
@@ -45,11 +45,11 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 18, "one sample per published id, and a second MoveActors");
+    require(all.size() == 19, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 16 ? i + 1 : i == 16 ? std::size_t{18} : std::size_t{11};
+        const auto id = i < 18 ? i + 1 : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
@@ -59,7 +59,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
         for (std::size_t n = 0; n < size; ++n)
             require(!read_operation(std::span(bytes).first(n), used), "truncated payload");
     }
-    for (const auto id : {0, 11, 16, 17, 18, 19, 200, 255}) {
+    for (const auto id : {0, 11, 16, 19, 200, 255}) {
         const std::vector<std::byte> bytes(64, static_cast<std::byte>(id));
         std::size_t used{};
         require(!read_operation(bytes, used), "unknown operation id");
@@ -158,6 +158,9 @@ CIRCUIT_TEST("an operation at each limit is admitted and readable, one past it i
     check(SetActorItem{{pig(1)}, 601, {}}, false);
     check(SetActorItem{{user()}, 98, {}}, false);
     check(MoveActors{Vec3{}, {pig(1)}, {{0, 90}, {0, 90}}}, false);
+    check(ClientLoading{{1, 2}, 0}, true);
+    check(ClientLoading{{1, 2}, 61}, false);
+    check(ClientLoading{{}, 60}, false);
     check(FillBlocks{{}, {}, 0, FillBlocks::Mode::keep, true}, true);
     check(FillBlocks{{}, {1, 0, 0}, 0, FillBlocks::Mode::keep, true}, false);
     check(FillBlocks{{}, {}, 0, FillBlocks::Mode::destroy, false, true}, false);

@@ -14,12 +14,23 @@
       "carts"
     ],
     "travel": [
+      "bedside",
+      "carried",
+      "gateways",
       "shelter",
       "spawn",
       "nether",
       "contact",
       "end",
-      "closed"
+      "closed",
+      "ground",
+      "links",
+      "back",
+      "shut",
+      "loading",
+      "neighbors",
+      "passage",
+      "landing"
     ],
     "chunks": [
       "waking",

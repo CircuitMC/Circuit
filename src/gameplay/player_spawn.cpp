@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "animal_environment.hpp"
 #include "boat.hpp"
 #include "door_keeping.hpp"
 #include "player_spawn.hpp"
@@ -6,6 +7,8 @@
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/maps.hpp>
+#include <circuit/gameplay/sign.hpp>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -150,6 +153,31 @@ void begin_sleep(RuleContext& ctx, PlayerKey key, BlockPos head, BlockPos foot) 
     report_sleep(ctx, key, head, true, true);
 }
 
+// Which creatures keep a player out of bed (both official servers, travel/neighbors).
+// Slimes, ghasts, hoglins, phantoms and shulkers do not, and a zombified
+// piglin does only while it is angry with that player.
+bool keeps_awake(const Entity& e, PlayerKey key) {
+    using enum EntityKind;
+    switch (e.kind) {
+    case zombified_piglin: return e.piglin().angry_at == key;
+    case blaze: case bogged: case breeze: case cave_spider: case creaking: case creeper: case drowned:
+    case elder_guardian: case enderman: case endermite: case evoker: case giant: case guardian: case husk:
+    case illusioner: case piglin: case piglin_brute: case pillager: case ravager: case silverfish:
+    case skeleton: case spider: case stray: case vex: case vindicator: case warden: case witch: case wither:
+    case wither_skeleton: case zoglin: case zombie: case zombie_villager: return true;
+    default: return false;
+    }
+}
+
+// Their bodies count within eight blocks to the sides of the pillow's middle
+// and five above and below its floor, through walls and while they die.
+bool guarded(RuleContext& ctx, PlayerKey key, BlockPos head) {
+    const double x = head.x + .5, y = head.y, z = head.z + .5;
+    for (const auto id : entities_intersecting(ctx, {x - 8, y - 5, z - 8, x + 8, y + 5, z + 8}))
+        if (const auto* e = ctx.peek_entity(id); e && keeps_awake(*e, key)) return true;
+    return false;
+}
+
 bool near_bed(Vec3 at, BlockPos p) {
     return std::abs(at.x - (p.x + 0.5)) <= 3 && std::abs(at.y - (p.y + 0.5)) <= 2 &&
            std::abs(at.z - (p.z + 0.5)) <= 3;
@@ -203,14 +231,16 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
         else {
             for (const auto p : {foot, head}) {
                 const auto above = ctx.block(p.relative(Direction::up));
-                if (is_solid(above)) warning = spawn_feedback::obstructed;
+                if (animal::suffocating(above)) warning = spawn_feedback::obstructed;
             }
         }
         if (warning) return SpawnPlan{[&ctx, key, head, warning] { signal(ctx, key, head, warning); }};
         auto yaw = std::fmod(a.yaw, 360.f);
         if (yaw >= 180) yaw -= 360;
         if (yaw < -180) yaw += 360;
-        const auto flags = ctx.sky().darken < 4 ? spawn_feedback::daylight : 0;
+        // The point is bound even if the player does not get to sleep.
+        const auto flags = ctx.sky().darken < 4 ? spawn_feedback::daylight :
+            a.game_mode != 1 && guarded(ctx, key, head) ? spawn_feedback::unsafe : 0;
         return SpawnPlan{[&ctx, key, head, foot, yaw, flags] {
             bind_point(ctx, key, head, yaw == 0 ? 0 : yaw, flags);
             if (!flags) begin_sleep(ctx, key, head, foot);
@@ -259,6 +289,29 @@ float facing_origin(int dx, int dz) {
     return static_cast<float>(angle < -180 ? angle + 360 : angle);
 }
 
+// Nobody is put into these or onto them (both official servers, probe
+// travel/bedside). Blocks around the head are not asked. An End portal keeps
+// them out only on 1.21.4; on 1.21.8 it takes them on.
+bool unwelcome(BlockState s, std::int32_t protocol) {
+    if (is_lava(s)) return true;
+    const auto state = physics::registry_state_of(s);
+    const auto id = state ? registry::block_of(*state) : std::nullopt;
+    if (!id) return false;
+    const auto name = registry::game_name(*id);
+    if (name == "campfire" || name == "soul_campfire") return registry::property_value(*state, "lit") == "true";
+    return name == "fire" || name == "soul_fire" || name == "sweet_berry_bush" || name == "wither_rose" || name == "powder_snow" ||
+           name == "magma_block" || name == "cactus" || (name == "end_portal" && protocol == 769);
+}
+
+// A ladder and an open trapdoor carry nobody, whatever height they have.
+bool carries_nobody(BlockState s) {
+    const auto state = physics::registry_state_of(s);
+    const auto id = state ? registry::block_of(*state) : std::nullopt;
+    if (!id) return false;
+    const auto name = registry::game_name(*id);
+    return name == "ladder" || (name.ends_with("trapdoor") && registry::property_value(*state, "open") == "true");
+}
+
 // Evaluate the player's actual footprint in the target column. A slab
 // or a bed may supply the floor within the selected block.
 struct SpawnSearch {
@@ -269,6 +322,7 @@ struct SpawnSearch {
     std::optional<SpawnLanding> stand(BlockPos pos) {
         if (missing || !within_border(pos) || !ctx.world().contains_y(pos.y)) return {};
         const auto release = ctx.bundle().schema.content_release;
+        const auto protocol = ctx.bundle().protocol;
         const auto read = [&](int dy) {
             const BlockPos p{pos.x, pos.y + dy, pos.z};
             if (!ctx.world().contains_y(p.y)) return blocks::air();
@@ -280,21 +334,20 @@ struct SpawnSearch {
             return b.max_x > .2 && b.min_x < .8 && b.max_z > .2 && b.min_z < .8;
         };
         const auto here = read(0);
-        if (missing || here.type() == BlockType::water || is_lava(here)) return {};
+        if (missing || unwelcome(here, protocol)) return {};
         double height = -1.;
-        for (auto b : physics::collision_boxes(here, release))
-            if (covers(b)) height = std::max(height, b.max_y);
+        if (!carries_nobody(here))
+            for (auto b : physics::collision_boxes(here, release)) height = std::max(height, b.max_y);
         if (height >= 1.) return {};
         if (height < 0.) {
             const auto base = read(-1);
-            if (missing || is_lava(base)) return {};
-            for (auto b : physics::collision_boxes(base, release))
-                if (covers(b)) height = std::max(height, b.max_y - 1.);
-            if (height <= -1. || height >= 1.) return {};
+            if (missing || unwelcome(base, protocol) || carries_nobody(base)) return {};
+            for (auto b : physics::collision_boxes(base, release)) height = std::max(height, b.max_y - 1.);
+            if (height < 0. || height >= 1.) return {}; // full ground, or a fence
         }
         for (int i = 1; i < height + 1.8; ++i) {
             const auto above = read(i);
-            if (missing || is_lava(above)) return {};
+            if (missing) return {};
             for (auto b : physics::collision_boxes(above, release))
                 if (covers(b) && i + b.min_y < height + 1.8) return {};
         }
@@ -448,6 +501,17 @@ bool spawn_uses_neighbors(DimensionId dimension, BlockState s) {
            (dimension == DimensionId::overworld && bed(s).has_value());
 }
 
+// Whether a body may return into the cell at a point that the command chose
+// (travel/bedside): a cobweb or an open gate is refused, a fire is not.
+static bool leaves_room(BlockState s) {
+    const auto type = s.type();
+    if (type == BlockType::water || type == BlockType::moving_piston || is_lava(s)) return false;
+    const auto state = physics::registry_state_of(s);
+    if (state && registry::block_of(*state) == registry::find_block("1.21.8", "moving_piston")) return false;
+    return type == BlockType::pressure_plate || type == BlockType::weighted_plate || is_sign(s) || is_banner(s) ||
+           !state || (!registry::solid(*state) && registry::block_of(*state) != registry::find_block("1.21.8", "bubble_column"));
+}
+
 Result<std::optional<SpawnLanding>> personal_spawn(RuleContext& ctx, const PlayerAvatar& avatar) {
     if (!avatar.respawn) return std::nullopt;
     const auto& point = *avatar.respawn;
@@ -477,8 +541,7 @@ Result<std::optional<SpawnLanding>> personal_spawn(RuleContext& ctx, const Playe
         if (!ctx.world().contains_y(pos.y)) continue;
         const auto cell = ctx.block(pos);
         if (cell.is_unloaded()) return std::unexpected(ErrorCode::unloaded_chunk);
-        if (!physics::collision_boxes(cell, ctx.bundle().schema.content_release).empty() ||
-            cell.type() == BlockType::water || is_lava(cell)) return std::nullopt;
+        if (!leaves_room(cell)) return std::nullopt;
     }
     return SpawnLanding{{at.x + 0.5, at.y + 0.1, at.z + 0.5}, point.angle};
 }

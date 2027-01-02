@@ -79,15 +79,20 @@ bool transferring_item(const RuleContext& ctx, const Entity& e) {
     if (ctx.bundle().rules->id != contracts::portal_rules || e.kind != EntityKind::item || e.last_tick == ctx.now())
         return false;
     const auto& visit = e.item().portal;
-    return visit.waiting() && visit.accepts(ctx.dimension());
+    return visit.waiting() && visit.accepts(ctx.dimension()) && !(visit.nether_entry && nether_closed(ctx));
 }
 
 void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
     auto& state = item.item().portal;
     if (state.cooldown) --state.cooldown;
+    // The attempt at a closed Nether costs the cooldown of a trip (travel/shut).
+    if (state.nether_entry && nether_closed(ctx)) {
+        state.nether_entry.reset();
+        state.cooldown = cooldown;
+    }
     const auto path = ctx.bundle().protocol == 769 ? ItemPath::straight : ItemPath::separate_axes;
     const auto contact = portal_contact(ctx, {}, start, item.position, path);
-    if (!contact || (contact->nether && nether_closed(ctx))) return;
+    if (!contact) return;
     if (state.cooldown) state.cooldown = cooldown;
     else if (contact->nether) state.nether_entry = contact->cell;
     else if (ctx.dimension() == DimensionId::the_end) state.returning = true;
@@ -139,7 +144,20 @@ NetherTrip plan_trip(RuleContext& ctx, const Entity& e) {
 }
 
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
-                         DimensionId target, const PortalSearch& search) {
+                         DimensionId target, PortalSearch& search) {
+    if (!search.nearest()) {
+        std::vector<contracts::ChunkPos> unread;
+        const auto held = tickets.list();
+        const auto center = contracts::chunk_of(search.target());
+        for (int x = -1; x <= 1; ++x)
+            for (int z = -1; z <= 1; ++z) {
+                const contracts::ChunkPos at{center.x + x, center.z + z};
+                if (std::ranges::none_of(held, [&](const auto& t) {
+                        return t.dimension == target && t.loads() && contracts::chebyshev_distance(at, t.center) <= t.reach();
+                    })) unread.push_back(at);
+            }
+        search.unread(std::move(unread));
+    }
     hold_arrival(tickets, now, limits, target, search.nearest().value_or(search.target()));
 }
 
@@ -148,7 +166,7 @@ NetherOpening gate_exit(RuleContext& ctx, const NetherTrip& trip) {
     if (const auto p = trip.search.nearest()) to = nether_opening(*p, [&](BlockPos cell) { return ctx.block(cell); });
     if (!to) {
         const auto along = trip.source ? trip.source->along : Direction::east;
-        to = build_nether_gate(ctx, trip.search.target(), along);
+        to = build_nether_gate(ctx, trip.search.target(), along, trip.search.unread());
     }
     return *to;
 }

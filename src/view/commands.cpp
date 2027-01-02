@@ -665,7 +665,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const auto roster = (scores_ || reward) ? command_roster() : std::vector<server::CommandPlayer>{};
         server::CommandSource source{
             block_of(sender.position), bundle_, fingerprint, game_rules_, engine, day_time_.value_or(sky.day_time),
-            !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
+            published_ == engine.time() ? settled() : std::nullopt,
             peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, sender.dimension,
             scores_ ? &scores_->board() : nullptr, {reward.has_value() || permission(sender) >= 2, sender.profile.name, roster},
             !score_requests_.empty(), score_requests_.size() < score_reply_limit};
@@ -855,7 +855,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 if (found == online_.end()) return {};
                 const auto& target = players_.at(found->second);
                 if (!current_roster(target)) return {};
-                const auto inventory = command_inventory(target, engine);
+                const auto inventory = command_inventory(target, engine, true);
                 if (!inventory) return {};
                 return range.count(*inventory, target.held, filter);
             };
@@ -928,7 +928,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     const auto& client = clients_.at(target.id);
                     if (!current_roster(target) || client.moving || client.correction ||
                         client.awaiting_resume || target.awaiting_position) return {};
-                    const auto inventory = command_inventory(target, engine);
+                    const auto inventory = command_inventory(target, engine, true);
                     if (!inventory) return {};
                     return player_data_source(*inventory, target.held, true, field, tables_, wire_);
                 };
@@ -1573,11 +1573,23 @@ const gameplay::Scoreboard* Sessions::selector_scores(std::string_view text) con
     return &scores_->board();
 }
 
+std::optional<std::uint64_t> Sessions::settled() const {
+    if (!prefix_) return settled_admission_;
+    if (prefix_->pending || !prefix_->own_turns) return {};
+    return prefix_->admission + 1;
+}
+
+bool Sessions::prefix_current() const {
+    return prefix_ && !prefix_->pending && commands_.next_admission() - (prefix_->admission + 1) == commands_.size();
+}
+
 bool Sessions::experience_settled() const {
     // Read only published levels. Some inventory commands spend or grant
     // experience without an explicit ChangeExperience admission. A frozen
     // prefix may already have left the queue ahead of its final publication.
-    return !prefix_ &&
+    // The turns of the players in it spend and grant none.
+    const auto first = settled();
+    return (!prefix_ || (first && commands_.next_admission() - *first == commands_.size())) &&
         commands_.all_pending([](auto, const CommandBody& body, auto) {
             return !contracts::holds_alternative<ChangeExperience>(body) && !contracts::holds_alternative<LoseExperience>(body) &&
                    !contracts::holds_alternative<PickUp>(body) && !contracts::holds_alternative<ContainerClick>(body) &&
