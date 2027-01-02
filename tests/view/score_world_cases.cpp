@@ -120,6 +120,8 @@ CIRCUIT_TEST("frozen console scores replay exactly once across open groups and a
                         require(host.replies.size() == 5, "no replay on idle");
                     }
                     next = running.commands().next_admission();
+                    // The check of the last save ends in the background and lets go of old files.
+                    running.finish_check();
                     const auto before = dir.files();
                     host.issue("scoreboard players get Alice A");
                     require(host.replies.back() == (cut ? "Alice has 7 [A]" : "Alice has 3 [A]") &&
