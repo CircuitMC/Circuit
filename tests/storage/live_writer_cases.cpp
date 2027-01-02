@@ -276,7 +276,7 @@ CIRCUIT_TEST("a save of packed blocks finds the block under every sealed chest, 
         const auto cage = BlockState::registered(registry::block(registry::find_block(bundle.schema.content_release, "spawner").value()).default_state);
         auto c = state(id, 0);
         c.rules_id = portal_rules;
-        const auto open = [&](storage::Filesystem& disk) { return WorldDirectory{disk, root, id, portal_rules, space, storage::WalMode::prefixes}; };
+        const auto open = [&](storage::Filesystem& disk) { return WorldDirectory{disk, root, std::string(id), std::string(portal_rules), space, storage::WalMode::prefixes}; };
         auto& level = c.state.level(DimensionId::overworld);
         level.chunks.clear();
         const auto add = [&](BlockPos at, BlockState block) -> BlockEntity& {
