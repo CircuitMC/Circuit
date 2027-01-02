@@ -15,7 +15,7 @@ using protocol::nbt::Tag;
 // Compiled functions can outlive the original command text. Each step owns
 // its key and records the byte offset for a missing-path diagnostic.
 struct Step {
-    enum Kind { field, index, all, filter } kind;
+    enum Kind { field, index, all, filter, test } kind; // test: the value itself must match
     std::size_t prefix;
     std::string key{};
     int position{};
@@ -26,7 +26,7 @@ using Values = std::vector<Tag>;
 
 // Parse one path up to the first space outside a quoted key or filter.
 // On success the last step gives the number of bytes consumed.
-[[nodiscard]] std::optional<Path> parse(std::string_view text);
+[[nodiscard]] std::optional<Path> parse(std::string_view text, bool tests = false); // tests: with {...} at the root and behind a key
 // Whether a value has everything the pattern names. The items of a list are
 // found in any order, and only an empty list has nothing.
 [[nodiscard]] bool matches(const Tag& value, const Tag& pattern);

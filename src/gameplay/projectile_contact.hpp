@@ -8,6 +8,7 @@
 namespace circuit::gameplay::detail::projectile {
 using contracts::Vec3;
 inline constexpr double arrow_gravity = 0.05;
+[[nodiscard]] inline double arrow_pull(const Entity& e) noexcept { return e.extra(EntityExtras::weightless) ? 0. : arrow_gravity; }
 inline constexpr std::int32_t arrow_despawn_life = 1200;
 
 Vec3 embedded_point(Vec3 at, Vec3 velocity);

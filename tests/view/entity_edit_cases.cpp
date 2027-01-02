@@ -79,6 +79,74 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
     }
 }
 
+CIRCUIT_TEST("summoned flags hold, float and glow on kinds that are no creatures") {
+    for (const auto* game : games) {
+        const auto data = exchange::content(std::string_view(game) == "java-1.21.8");
+        if (!data) continue;
+        Scene s(game, 4);
+        s.options.load_entity = server::entity_loader(*data);
+        s.options.data = data->game;
+        auto state = s.step();
+        s.open(state);
+        const auto summon = [](std::string kind, Vec3 at, std::string_view fields) {
+            const auto read = server::snbt::read(fields, 0, true);
+            require(read && read->end == fields.size(), "fields of the summon");
+            protocol::Writer out;
+            protocol::nbt::write_network(out, read->tag);
+            const auto bytes = std::as_bytes(std::span(out.bytes()));
+            StoredPlacement job;
+            job.from = job.to = {0, 64, 0};
+            job.return_only = true;
+            job.operation = SummonData{std::move(kind), at, std::string(reinterpret_cast<const char*>(bytes.data()), bytes.size())};
+            return CommandBody{job};
+        };
+        constexpr std::string_view flags = "Silent:1b,Glowing:1b,Invulnerable:1b,NoGravity:1b}";
+        const std::pair<const char*, const char*> kinds[]{
+            {"minecraft:minecart", "{"}, {"minecraft:tnt", "{fuse:400,"}, {"minecraft:falling_block", "{Time:1,BlockState:{Name:\"minecraft:stone\"},"},
+            {"minecraft:experience_orb", "{Value:3,"}, {"minecraft:item", "{Item:{id:\"minecraft:stone\",count:1},"}, {"minecraft:arrow", "{"},
+            {"minecraft:snowball", "{"}};
+        std::vector<CommandBody> jobs;
+        double x = 50.5;
+        for (const auto& [kind, own] : kinds) jobs.push_back(summon(kind, {x, 72., 8.5}, std::string(own) + std::string(flags))), x += 2;
+        const auto before = state.level(level).entities.size();
+        state = s.step(jobs);
+        const auto& born = state.level(level).entities;
+        require(born.size() == before + std::size(kinds), std::format("{} of {} came", born.size() - before, std::size(kinds)));
+        std::vector<EntityId> ids;
+        for (const auto& e : born) {
+            const auto kept = EntityExtras::kept(e.kind);
+            require(kept && e.extras.read().flags == kept && e.position.y == 72., std::format("{} keeps its flags", entity_kind_name(e.kind)));
+            ids.push_back(e.id);
+        }
+        for (int i = 0; i < 10; ++i) state = s.step();
+        for (const auto id : ids) require(find(state, id).position.y == 72., std::format("{} floats", entity_kind_name(find(state, id).kind)));
+        s.save(state);
+        jobs.clear();
+        for (const auto id : ids) jobs.push_back(edit(find(state, id), "{NoGravity:0b,Glowing:0b}"));
+        state = s.step(jobs);
+        for (int i = 0; i < 3; ++i) state = s.step();
+        for (const auto id : ids) {
+            const auto& e = find(state, id);
+            require(e.position.y < 72. && e.extras.read().flags == (EntityExtras::silent | EntityExtras::invulnerable),
+                    std::format("{} falls and keeps the rest", entity_kind_name(e.kind)));
+        }
+        s.save(state);
+    }
+}
+
+// The bodies of the packets that the first player got so far.
+std::vector<std::vector<std::byte>> network_frames(exchange::Server& server) {
+    std::vector<std::vector<std::byte>> out;
+    for (const auto& frame : server.network.delivered(server.id).frames) {
+        protocol::FrameDecoder decoder;
+        decoder.set_compression(server.network.threshold());
+        decoder.feed(frame).value();
+        const auto body = decoder.next().value().value();
+        out.emplace_back(body.begin(), body.end());
+    }
+    return out;
+}
+
 CIRCUIT_TEST("data merge, modify and remove change an entity that a player watches") {
     using namespace exchange;
     for (const bool modern : {false, true}) {
@@ -104,6 +172,18 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         says("data modify entity @e[tag=z,limit=1] Health set value 0f", "commands.data.entity.modified");
         says("data get entity @e[tag=z,limit=1] Health", "argument.entity.notfound.entity");
         says("data merge entity @s {Silent:1b}", "commands.data.entity.invalid");
+        // Who watches sees the flags of a kind without fields for them, when it comes and when an edit changes them.
+        const auto shown = [&](const std::vector<std::uint8_t>& fields) {
+            const auto frames = network_frames(server);
+            return std::ranges::any_of(frames, [&](const auto& body) {
+                return !std::ranges::search(body, fields, {}, [](std::byte b) { return std::to_integer<std::uint8_t>(b); }).empty();
+            });
+        };
+        (void)server.command("summon tnt 7 -50 7 {Tags:[\"f\"],NoGravity:1b,Glowing:1b,fuse:9999}");
+        require(shown({0, 0, 64, 5, 8, 1, 0xff}), "a glowing thing that floats");
+        says("data merge entity @e[tag=f,limit=1] {Silent:1b,Glowing:0b}", "commands.data.entity.modified");
+        require(shown({0, 0, 0, 4, 8, 1, 0xff}), "silent, and without the glow");
+        says("data get entity @e[tag=f,limit=1] NoGravity", "commands.data.entity.query");
         // A UUID names an entity as a selector does, and its lead is a field like the others.
         (void)server.command("summon pig 11 -60 5 {Tags:[\"p\"],NoAI:1b,UUID:[I;7,0,0,2]}");
         (void)server.command("summon cow 12 -60 5 {Tags:[\"l\"],NoAI:1b,UUID:[I;7,0,0,1],leash:{UUID:[I;7,0,0,2]}}");

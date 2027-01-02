@@ -544,7 +544,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
             lift_in_columns(ctx, start, to, live.velocity, .5, .5, false);
             (void)slide_on_honey(ctx, live, start, to, live.velocity, .5, .5, false);
         }
-        live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
+        live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_pull(live), live.velocity.z * drag};
     }
     burn(to);
     // Water it ends the tick in puts it out.
@@ -659,7 +659,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
                           splash ? e.splash().in_water :
                           bottle ? e.experience_bottle().in_water : water_at(ctx, entity_box(e)).inside;
     const double drag = in_water ? static_cast<double>(0.8f) : static_cast<double>(0.99f);
-    const double gravity = splash ? 0.05 : bottle ? bottle_gravity : snowball_gravity;
+    const double gravity = e.extra(EntityExtras::weightless) ? 0. : splash ? 0.05 : bottle ? bottle_gravity : snowball_gravity;
     e.velocity = {e.velocity.x * drag, (e.velocity.y - gravity) * drag, e.velocity.z * drag};
     const auto start = e.position;
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
