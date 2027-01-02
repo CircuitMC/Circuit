@@ -257,7 +257,11 @@ void landings(const std::string& version, int protocol) {
         if (!floor || floor->name != "block.wood.fall" || std::abs(floor->volume - .5) > 1e-4 || std::abs(floor->pitch - .75) > 1e-4) return "the floor";
         const auto small = footsteps::fall(*kind, false), big = footsteps::fall(*kind, true);
         if (!small || !big) return heard.size() == 1 ? "" : "unheard";
-        return heard.contains(small->name) || heard.contains(big->name) ? "" : "official " + *heard.rbegin() + ", own " + small->name;
+        // The soft landing of frogs is known, but not by how much they are spared.
+        if (*kind == gameplay::EntityKind::frog) return heard.contains(small->name) ? "" : "not soft";
+        const auto share = gameplay::own_attribute(body, contracts::AttributeKey::fall_damage_multiplier, protocol).value_or(1);
+        const auto& own_name = footsteps::heavy(fallen, std::stod(scene.substr(end + 7)) - fallen, safe, share, protocol) ? big->name : small->name;
+        return heard.contains(own_name) ? "" : "official " + *heard.rbegin() + ", own " + own_name;
     });
     require(compared > 40, "the recording has landings");
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "footsteps.hpp"
 #include "sessions.hpp"
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/gameplay/fireball_direction.hpp>
 #include "bulb_event.hpp"
 #include <circuit/contracts/conduit_event.hpp>
@@ -2115,8 +2117,16 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                                                       impact ? "minecraft:fall" : "minecraft:out_of_world");
             const EntityView::Target target{level, {e.a}};
             const auto fallen = impact ? engine.entity(level, target.second) : std::nullopt;
-            // Before the cry, as for players. A fatal fall is as loud as the health it took.
-            if (fallen) fall_sounds(engine, *fallen, level, *before - *after > 4, out);
+            // Before the cry, as for players.
+            if (fallen) {
+                const auto attribute = [&](contracts::AttributeKey key, double usual) {
+                    return fallen->attribute(key, gameplay::own_attribute(*fallen, key, wire_.protocol()).value_or(usual));
+                };
+                const auto* gait = view_.gait(target);
+                fall_sounds(engine, *fallen, level, gait && footsteps::heavy(gait->fallen(), gait->at().y - fallen->position.y,
+                            attribute(contracts::AttributeKey::safe_fall_distance, 3), attribute(contracts::AttributeKey::fall_damage_multiplier, 1),
+                            wire_.protocol()), out);
+            }
             view_.animal_event(target, out, animal_frames, !impact && *after == 0 ? 3 : 0, type);
             if (const auto species = fallen ? gameplay::animal_species(fallen->kind) : std::nullopt; species && !zombie)
                 if (fallen->kind != gameplay::EntityKind::pig || !fallen->animal().pig.read().silent)

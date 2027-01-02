@@ -181,6 +181,10 @@ std::int32_t dust(double fallen, double safe, std::int32_t protocol) noexcept {
     return beyond < 1 ? 0 : static_cast<std::int32_t>(std::min(30 + 10 * beyond, 375.));
 }
 
+bool heavy(double fallen, double last, double safe, double share, std::int32_t protocol) noexcept {
+    return (protocol == 769 ? std::ceil((fallen - safe) * share) : std::floor((fallen + last - safe) * share)) > 4;
+}
+
 bool falls(gameplay::EntityKind kind) noexcept {
     using enum gameplay::EntityKind;
     switch (kind) {

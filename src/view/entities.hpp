@@ -128,6 +128,11 @@ public:
     using Hear = std::function<bool(const runtime::Engine&, contracts::DimensionId, const gameplay::Entity&,
                                     const footsteps::Gait::Turn&, net::Outbox&)>;
     void hear(Hear hear) { hear_ = std::move(hear); }
+    // How a body fell until the turn before, if anybody watches it.
+    [[nodiscard]] const footsteps::Gait* gait(Target target) const {
+        const auto it = gaits_.find(target);
+        return it == gaits_.end() ? nullptr : &it->second;
+    }
     void finish_births(std::vector<BirthUpdate>& updates, net::Outbox& out);
     // Conversion inherits one frame of the old burn flag. The new
     // entity starts with a clear fire timer, including on disk.

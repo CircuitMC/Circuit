@@ -37,6 +37,7 @@ public:
     void stepped(gameplay::EntityKind) noexcept;
     // The fall that ended since the last call, if any.
     double land(const gameplay::Entity&) noexcept;
+    [[nodiscard]] double fallen() const noexcept { return fallen_; }
     [[nodiscard]] contracts::Vec3 at() const noexcept { return at_; }
 
 private:
@@ -58,6 +59,8 @@ private:
 // Recorded with tools/probe/topics/seen/landings and wakes. How much dust a fall raises: the older release rounds the
 // blocks beyond the safe distance up, the newer one down.
 [[nodiscard]] std::int32_t dust(double fallen, double safe, std::int32_t protocol) noexcept;
+// Whether a fall hurts by more than two hearts before any protection. The older release leaves out the last move.
+[[nodiscard]] bool heavy(double fallen, double last, double safe, double share, std::int32_t protocol) noexcept;
 // Whether a creature falls at all; what flies does not.
 [[nodiscard]] bool falls(gameplay::EntityKind) noexcept;
 // What a fall that hurts sounds like. Nothing for llamas.
