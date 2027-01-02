@@ -80,6 +80,7 @@ struct Dispatch {
     Planned operator()(const SetActorItem& a) const { return replace_item(ctx, a); }
     Planned operator()(const EditEntity& a) const { return edit_entity(ctx, a); }
     Planned operator()(const MoveActors& a) const { return move(ctx, a); }
+    Planned operator()(const SetAttribute& a) const { return set_attribute(ctx, a); }
     Planned operator()(const FillBlocks& a) const { return fill_blocks(ctx, a, budget); }
 };
 } // namespace

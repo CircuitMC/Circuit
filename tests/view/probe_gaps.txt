@@ -14,7 +14,6 @@ air on leash_knot
 cookie on own hurt parrot
 cookie on own parrot
 cookie on wild parrot
-golden_apple on zombie_villager {active_effects:[{id:"minecraft:weakness",duration:900}]}
 lead on frog
 one lead on frog
 shears on wolf armor with damage 0
@@ -27,14 +26,7 @@ shears on wolf armor with damage 12
 shears on wolf armor with damage 4
 
 [progress/statistics]
-dig chest with air
 dig cobweb with iron_sword
-dig diamond_ore with wooden_pickaxe
-dig stone with air
-dig stone with iron_sword
-dig stone with stick
-forty ticks
-forty ticks of sneaking
 hit a cow with absorption
 hit a cow with iron_axe
 hit a cow with iron_pickaxe
@@ -44,19 +36,14 @@ hit a cow with mace
 hit a cow with resistance
 hit a cow with stick
 hit a cow with trident
-pick up part of ten
-use armor_stand 2 on stone
-use crossbow for 40 ticks
 
 [progress/statistics-1.21.4]
 kill a chicken with iron_pickaxe
 kill a chicken with iron_sword[damage=249]
-dig oak_leaves with shears
 
 [progress/statistics-1.21.8]
 kill a chicken with air
 kill a chicken with iron_axe
-dig torch with iron_pickaxe
 
 [progress/told]
 a challenge, unannounced
@@ -85,9 +72,9 @@ a hero 12 blocks away for 900 ticks
 column away after 300 ticks, run 2
 column away after 300 ticks, run 3
 column away after a gift, run 2
-
 # Rows without a packet of one player: broken frames, samples of the tick
 # and the end of the recording. net_tests sends the frames.
+
 [join/inputs]
 alice samples
 bob samples
@@ -110,7 +97,7 @@ frame plain of 30000
 frame unknown packet
 frame without packet
 still online
-
 # The strip still held the water of the scene before it.
+
 [seen/steps]
 in powder_snow over stone

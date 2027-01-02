@@ -130,7 +130,7 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         (void)server.command("execute store result entity @e[type=armor_stand,tag=t,limit=1] Rotation[0] float 0.5 run scoreboard players get #a n");
         bool turned{};
         for (const auto& e : server.engine->dump().overworld().entities)
-            if (e.kind == EntityKind::armor_stand) turned = e.mob().yaw == 45.f && e.position.y == -58. && e.mob().glowing;
+            if (e.kind == EntityKind::armor_stand) turned |= e.mob().yaw == 45.f && e.position.y == -58. && e.mob().glowing;
         require(turned, "the stored result turns the stand, and the edits before it stay");
     }
 }

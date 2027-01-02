@@ -31,6 +31,18 @@ std::string held(const Host& h) {
     return std::format("{} {}", std::string_view(items::info(stack.item)->name).substr(10), stack.count);
 }
 
+// The readable part of what the player was told last, to explain a refusal.
+std::string told(Host& h) {
+    std::string text;
+    for (const auto& packet : h.selected({h.packet("system_chat")})) {
+        text += " [";
+        for (const auto byte : packet)
+            if (const auto c = static_cast<char>(byte); c >= ' ' && c < 127) text += c;
+        text += "]";
+    }
+    return text;
+}
+
 struct Click {
     std::string kind, item, fields;
     int count{4};
@@ -126,7 +138,7 @@ void interaction(const std::string& version) {
         h.selected({spawn});
         t.run("summon " + setup.kind + " 0.5 0 2.2 {NoAI:1b,NoGravity:1b,Silent:1b" + setup.fields + "}");
         const auto seen = h.selected({spawn});
-        if (seen.empty()) return "summon unavailable";
+        if (seen.empty()) return "summon unavailable" + told(h);
         const auto id = protocol::open_packet(seen.front())->fields.varint().value();
         if (setup.item != "air") {
             t.run(std::format("item replace entity @s weapon.{} with {} {}", setup.other ? "offhand" : "mainhand", setup.item, setup.count));
@@ -231,6 +243,8 @@ struct Action {
             const bool creative = name.ends_with(" in creative");
             if (creative) t.run("gamemode creative");
             else hold(name.substr(name.find(" with ") + 6));
+            // Nobody digs well before the client says that it stands.
+            t.move(.5, 0, .5, true);
             start();
             block(name.substr(4, name.find(' ', 4) - 4));
             dig(0);
@@ -279,6 +293,11 @@ struct Action {
                 if (target == kind) return meet(target, item, "", false);
             block(target);
             hold(item);
+            if (item == "armor_stand 2") {
+                // The cow of the scene before is still dying in the way.
+                t.run("summon cow 0.5 1 2.5");
+                t.run("kill @e[type=cow]");
+            }
             start();
             if (item == "bucket") use(40);
             t.use(0, 0, 2, target == "oak_sign" || target == "pumpkin" ? 2 : 1, .5f);
@@ -341,7 +360,9 @@ struct Action {
         } else if (name.starts_with("forty ticks")) {
             start();
             if (name.ends_with("sneaking")) t.sneak(true);
-            t.ticks(40);
+            // The scene steps 40 turns, or 42 with the sneaking. Asking for
+            // the counters lets 7 more pass.
+            t.ticks(name.ends_with("sneaking") ? 46 : 47);
             if (name.ends_with("sneaking")) { t.sneak(false); h.tick(); }
         } else if (name == "a jump") {
             start();
@@ -419,11 +440,22 @@ struct Action {
         }
         for (const auto& [key, count] : value.find("grew")->members()) expected[key] = static_cast<int>(count.as_number());
         std::string differences;
+        if (name.starts_with("dig ")) {
+            // Whether the drop rolls to the player's feet is left to chance.
+            const auto rolled = [](const auto& entry) { return entry.first.starts_with("picked_up/"); };
+            std::erase_if(actual, rolled);
+            std::erase_if(expected, rolled);
+        }
         if (actual != expected) {
             differences = "statistics";
             for (const auto& [key, count] : actual) differences += std::format(" {}={}", key, count);
         }
-        if (auto* want = value.string("held"); want && *want != held(h)) differences += " held " + held(h);
+        if (auto* want = value.string("held"); want && *want != held(h)) {
+            // The scene read the first id in the answer, which is that of
+            // the arrow in a loaded crossbow.
+            const auto& hand = h.engine->player(player)->slots[hotbar_first];
+            if (*want != "arrow 1" || held(h) != "crossbow 1" || hand.components.empty()) differences += " held " + held(h);
+        }
         if (auto* want = value.string("left"); want && (*want == "gone") != h.engine->block(level, {0,0,2})->is_air())
             differences += " block";
         if (const auto* at = value.string("at")) {
@@ -466,6 +498,37 @@ void statistics(const std::string& version) {
         return ongoing ? ongoing->compare(scene, value) : Action(release, data).compare(scene, value);
     });
 }
+
+// progress/pickup, "four spaces then a free slot at tick four": a player with
+// room for four of ten stones takes them in silence. Only who takes the last
+// ones is seen collecting, and counts what was left then.
+void share(const std::string& version) {
+    const auto* jar = official_jar(version == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!jar) return;
+    const auto release = "java-" + version;
+    const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+    Trial t{action_host(release, std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value()))};
+    auto& h = *t.h;
+    h.join();
+    t.ticks(3);
+    for (int slot = 0; slot < 36; ++slot)
+        t.run(std::format("item replace entity @s container.{} with {}", slot, slot ? "dirt 64" : "stone 60"));
+    const auto counted = [&] { return h.engine->player(player)->statistics.get(StatisticKind::picked_up, "minecraft:stone"); };
+    const std::vector<int> told{h.packet("take_item_entity"), h.packet("set_entity_data")};
+    t.run(R"(summon item 0.5 0 0.5 {Item:{id:"minecraft:stone",count:10},PickupDelay:5s,Motion:[0d,0d,0d]})");
+    t.ticks(2);
+    h.selected({});
+    t.ticks(12);
+    require(h.engine->player(player)->slots[hotbar_first].count == 64, "four stones fit");
+    require(!counted() && h.selected(told).empty(), "nobody hears of a part");
+    t.run("item replace entity @s container.1 with air");
+    t.ticks(3);
+    require(h.engine->player(player)->slots[hotbar_first + 1].count == 6 && counted() == 6, "the last six are counted");
+    require(h.selected({told[0]}).size() == 1, "one collection is shown");
+}
+
+CIRCUIT_TEST("a stack taken in part counts for who takes the rest (1.21.4)") { share("1.21.4"); }
+CIRCUIT_TEST("a stack taken in part counts for who takes the rest (1.21.8)") { share("1.21.8"); }
 
 CIRCUIT_TEST("statistics probe counts the changes of each action (1.21.4)") { statistics("1.21.4"); }
 CIRCUIT_TEST("statistics probe counts the changes of each action (1.21.8)") { statistics("1.21.8"); }

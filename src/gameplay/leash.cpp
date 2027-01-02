@@ -304,7 +304,7 @@ Plan knot(RuleContext& ctx, const PlayerUseAnimal& c) {
         a.held > 8 || a.living.dead || a.living.health <= 0 || a.game_mode == 3 ||
         a.sleeping_at || a.awaiting_credits) return reject();
     const bool creative = a.game_mode == 1;
-    const Vec3 eye{a.position.x, a.position.y + (ctx.player_pose(c.player) == 5 ? 1.27f : 1.62f), a.position.z};
+    const Vec3 eye{a.position.x, a.position.y + player::eyes(ctx.player_pose(c.player)), a.position.z};
     const auto p = anchor(*c.knot);
     const auto clamp = [](double d, double r) { return std::clamp(d, -r, r); };
     if (square(subtract(eye, {p.x + clamp(eye.x - p.x, .1875), p.y + clamp(eye.y - p.y, .25),

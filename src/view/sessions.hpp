@@ -15,6 +15,7 @@
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <array>
@@ -248,6 +249,8 @@ public:
     using Observe = std::function<void(const contracts::TraceRecord&)>;
     void publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe = {});
     // The rules decide whether the attempted pickup succeeds.
+    // The `scale` attribute of this player, as last published.
+    [[nodiscard]] float scale(const Player&) const;
     bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
@@ -278,7 +281,7 @@ private:
         std::uint64_t admission;
         net::ConnId id;
         contracts::Vec3 destination;
-        std::int32_t pose;
+        gameplay::player::Stance pose;
         bool flight; // counts toward the hovering check
     };
     // A client's own position report. Only the first refused report of a
@@ -852,8 +855,7 @@ private:
         const Player&, const runtime::Engine&, bool reading = false) const;
     // No admitted step of this player waits, in a frozen world as well.
     [[nodiscard]] bool standing_still(const Player&, const runtime::Engine&) const;
-    [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
-        const Player&, gameplay::attributes::Attribute, const runtime::Engine&) const;
+    [[nodiscard]] std::optional<gameplay::player::Attributes> player_attributes(const Player&, const runtime::Engine&) const;
     void transfer_command(Player*, std::string_view, net::Outbox&);
     void admin_command(Player*, std::string_view, net::Outbox&);
     [[nodiscard]] std::uint8_t permission(const Player&) const;

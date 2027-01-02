@@ -22,6 +22,15 @@ EffectTick tick(LivingState& state) {
     return result;
 }
 
+CIRCUIT_TEST("living: a blocked hit starts the clock that later hits meet") {
+    // survival/guards: four points of magic in the same turn hurt without a
+    // new wound, and a second block in the same turn stays unnoticed.
+    LivingState s;
+    require(living::block(s) && !living::block(s), "the first block alone is noticed");
+    const auto next = hurt(s, Harm::magic, 4);
+    require(s.health == 16 && !next.fresh && s.hurt_cooldown == 20, "the hit after the block");
+}
+
 CIRCUIT_TEST("living: instant damage, regeneration, poison and a single death in the observed order") {
     // client/effects_heal, both target versions. Only the rule-visible state.
     LivingState s;

@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The vibration frequency a sculk sensor keeps after each act of a player beside it",
+  "families": ["V14"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "sources": ["scene.py"],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

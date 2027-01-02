@@ -1,0 +1,109 @@
+circuit-trace 2
+title A piston head passes the updates it hears on to its base
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms redstone_torch
+area 0 0 0 31 15 31
+ticks 24
+changes ordered
+entities observed
+rng observed
+
+at 0 set 5 6 5 minecraft:sticky_piston[extended=false,facing=south]
+at 0 set 5 7 6 minecraft:redstone_block
+at 0 set 5 6 4 minecraft:stone
+at 0 set 10 6 5 minecraft:piston[extended=false,facing=south]
+at 0 set 10 7 6 minecraft:redstone_block
+at 0 set 10 6 4 minecraft:stone
+at 0 set 10 7 8 minecraft:sticky_piston[extended=false,facing=north]
+at 0 set 15 6 5 minecraft:piston[extended=false,facing=up]
+at 0 set 16 7 5 minecraft:redstone_block
+at 0 set 15 6 6 minecraft:piston_head[facing=south,short=false,type=normal]
+at 0 set 20 6 5 minecraft:piston[extended=false,facing=south]
+at 0 set 21 7 5 minecraft:redstone_block
+at 0 set 20 6 6 minecraft:piston_head[facing=south,short=false,type=normal]
+at 0 set 25 6 5 minecraft:sticky_piston[extended=false,facing=south]
+at 0 set 25 7 6 minecraft:redstone_block
+at 0 set 5 6 20 minecraft:sticky_piston[extended=false,facing=east]
+at 0 set 5 6 21 minecraft:redstone_block
+at 0 set 10 6 20 minecraft:sticky_piston[extended=false,facing=south]
+at 0 set 10 6 22 minecraft:slime_block
+at 0 set 10 7 21 minecraft:redstone_block
+at 0 set 10 6 19 minecraft:stone
+draws 0 block_events level 5
+
+change 2 block_entities 5 6 6 minecraft:moving_piston[facing=south,type=sticky] minecraft:piston_head[facing=south,short=false,type=sticky]
+change 2 block_entities 10 6 6 minecraft:moving_piston[facing=south,type=normal] minecraft:piston_head[facing=south,short=false,type=normal]
+change 2 block_entities 15 7 5 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 2 block_entities 6 6 20 minecraft:moving_piston[facing=east,type=sticky] minecraft:piston_head[facing=east,short=false,type=sticky]
+change 2 block_entities 10 6 21 minecraft:moving_piston[facing=south,type=sticky] minecraft:piston_head[facing=south,short=false,type=sticky]
+
+at 5 set 5 7 6 minecraft:air
+change 5 commands 5 7 6 minecraft:redstone_block minecraft:air
+at 5 set 10 8 8 minecraft:redstone_block
+change 5 commands 10 8 8 minecraft:air minecraft:redstone_block
+at 5 set 15 7 6 minecraft:stone
+change 5 commands 15 7 6 minecraft:air minecraft:stone
+at 5 set 20 7 6 minecraft:stone
+change 5 commands 20 7 6 minecraft:air minecraft:stone
+at 5 set 25 6 4 minecraft:stone
+change 5 commands 25 6 4 minecraft:air minecraft:stone
+change 5 block_events 5 6 5 minecraft:sticky_piston[extended=true,facing=south] minecraft:moving_piston[facing=south,type=sticky]
+change 5 block_events 5 6 6 minecraft:piston_head[facing=south,short=false,type=sticky] minecraft:air
+change 5 block_events 10 7 7 minecraft:air minecraft:moving_piston[facing=north,type=sticky]
+change 5 block_events 10 7 8 minecraft:sticky_piston[extended=false,facing=north] minecraft:sticky_piston[extended=true,facing=north]
+change 5 block_events 25 6 6 minecraft:air minecraft:moving_piston[facing=south,type=sticky]
+change 5 block_events 25 6 5 minecraft:sticky_piston[extended=false,facing=south] minecraft:sticky_piston[extended=true,facing=south]
+draws 5 block_events level 3
+
+at 6 set 25 7 6 minecraft:air
+change 6 commands 25 7 6 minecraft:redstone_block minecraft:air
+at 6 set 6 7 20 minecraft:redstone_block
+change 6 commands 6 7 20 minecraft:air minecraft:redstone_block
+
+change 7 block_entities 5 6 5 minecraft:moving_piston[facing=south,type=sticky] minecraft:sticky_piston[extended=false,facing=south]
+change 7 block_entities 10 7 7 minecraft:moving_piston[facing=north,type=sticky] minecraft:piston_head[facing=north,short=false,type=sticky]
+change 7 block_entities 25 6 6 minecraft:moving_piston[facing=south,type=sticky] minecraft:piston_head[facing=south,short=false,type=sticky]
+
+at 8 set 5 6 21 minecraft:air
+change 8 commands 5 6 21 minecraft:redstone_block minecraft:air
+change 8 block_events 25 6 5 minecraft:sticky_piston[extended=true,facing=south] minecraft:moving_piston[facing=south,type=sticky]
+change 8 block_events 25 6 6 minecraft:piston_head[facing=south,short=false,type=sticky] minecraft:air
+draws 8 block_events level 1
+
+at 10 set 10 8 8 minecraft:air
+change 10 commands 10 8 8 minecraft:redstone_block minecraft:air
+change 10 block_events 10 7 8 minecraft:sticky_piston[extended=true,facing=north] minecraft:moving_piston[facing=north,type=sticky]
+change 10 block_events 10 7 7 minecraft:piston_head[facing=north,short=false,type=sticky] minecraft:air
+change 10 block_events 10 7 7 minecraft:air minecraft:moving_piston[facing=north,type=normal]
+change 10 block_events 10 7 6 minecraft:redstone_block minecraft:air
+change 10 block_events 10 6 5 minecraft:piston[extended=true,facing=south] minecraft:moving_piston[facing=south,type=normal]
+change 10 block_events 10 6 6 minecraft:piston_head[facing=south,short=false,type=normal] minecraft:air
+change 10 block_entities 25 6 5 minecraft:moving_piston[facing=south,type=sticky] minecraft:sticky_piston[extended=false,facing=south]
+draws 10 block_events level 2
+
+at 11 set 6 7 20 minecraft:air
+change 11 commands 6 7 20 minecraft:redstone_block minecraft:air
+change 11 block_events 5 6 20 minecraft:sticky_piston[extended=true,facing=east] minecraft:moving_piston[facing=east,type=sticky]
+change 11 block_events 6 6 20 minecraft:piston_head[facing=east,short=false,type=sticky] minecraft:air
+draws 11 block_events level 1
+
+at 12 set 10 7 21 minecraft:air
+change 12 commands 10 7 21 minecraft:redstone_block minecraft:air
+change 12 block_events 10 6 20 minecraft:sticky_piston[extended=true,facing=south] minecraft:moving_piston[facing=south,type=sticky]
+change 12 block_events 10 6 21 minecraft:piston_head[facing=south,short=false,type=sticky] minecraft:air
+change 12 block_events 10 6 21 minecraft:air minecraft:moving_piston[facing=south,type=normal]
+change 12 block_events 10 6 22 minecraft:slime_block minecraft:air
+change 12 block_entities 10 7 8 minecraft:moving_piston[facing=north,type=sticky] minecraft:sticky_piston[extended=false,facing=north]
+change 12 block_entities 10 7 7 minecraft:moving_piston[facing=north,type=normal] minecraft:redstone_block
+change 12 block_entities 10 6 5 minecraft:moving_piston[facing=south,type=normal] minecraft:piston[extended=false,facing=south]
+draws 12 block_events level 1
+
+change 13 block_entities 5 6 20 minecraft:moving_piston[facing=east,type=sticky] minecraft:sticky_piston[extended=false,facing=east]
+
+change 14 block_entities 10 6 20 minecraft:moving_piston[facing=south,type=sticky] minecraft:sticky_piston[extended=false,facing=south]
+change 14 block_entities 10 6 21 minecraft:moving_piston[facing=south,type=normal] minecraft:slime_block
+
+at 16 set 25 6 7 minecraft:stone
+change 16 commands 25 6 7 minecraft:air minecraft:stone

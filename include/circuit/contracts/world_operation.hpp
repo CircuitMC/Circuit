@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/bound_actor.hpp>
 #include <circuit/contracts/ids.hpp>
+#include <circuit/contracts/saved_attributes.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -12,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-// Replay tag 303: a deferred command leaf whose payload starts with one of
+// Replay tag 303, and tag 326 for set_attribute: a deferred command leaf whose payload starts with one of
 // these ids. This is the only list of them. A new operation takes the next
 // free id. Ids are never reused or renumbered, and a reader rejects any id
 // that is not listed here. A record holds the request, never its outcome:
@@ -35,7 +36,8 @@ enum class WorldOperationId : std::uint8_t {
     run_command = 13,
     summon_data = 14,
     set_actor_item = 15,
-    // 16 and 17 belong to operations that this list does not have yet.
+    set_attribute = 16,
+    // 17 belongs to an operation that this list does not have yet.
     difficulty_lock = 18,
     edit_entity = 19,
 };
@@ -212,6 +214,19 @@ struct SetActorItem {
     bool operator==(const SetActorItem&) const = default;
 };
 
+// The writes of `/attribute`. Only `base_set` and `modifier_add` have an
+// amount, and only the modifier's two name one, by its whole resource id.
+struct SetAttribute {
+    enum class Write : std::uint8_t { base_set, base_reset, modifier_add, modifier_remove };
+    BoundActor target;
+    AttributeKey attribute{};
+    Write write{};
+    double amount{};
+    std::string modifier{};
+    AttributeOperation operation{};
+    bool operator==(const SetAttribute&) const = default;
+};
+
 // The lock that an operator puts on the difficulty of the world. It binds the
 // menu of the clients, never the command.
 struct DifficultyLock {
@@ -231,7 +246,7 @@ struct EditEntity {
 
 // In the order of operation_ids below.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem,
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem, SetAttribute,
                                     DifficultyLock, EditEntity>;
 
 // Ids between these belong to operations of other branches or are free.
@@ -239,7 +254,7 @@ inline constexpr WorldOperationId operation_ids[]{
     WorldOperationId::edit_tags, WorldOperationId::ride, WorldOperationId::damage, WorldOperationId::enchant,
     WorldOperationId::clone, WorldOperationId::fill_biome, WorldOperationId::spread_players, WorldOperationId::random,
     WorldOperationId::schedule, WorldOperationId::clear_schedule, WorldOperationId::move_actors, WorldOperationId::fill_blocks,
-    WorldOperationId::run_command, WorldOperationId::summon_data, WorldOperationId::set_actor_item,
+    WorldOperationId::run_command, WorldOperationId::summon_data, WorldOperationId::set_actor_item, WorldOperationId::set_attribute,
     WorldOperationId::difficulty_lock, WorldOperationId::edit_entity};
 static_assert(std::variant_size_v<WorldOperation> == std::size(operation_ids));
 

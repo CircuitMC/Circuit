@@ -224,28 +224,28 @@
 > attribute @s max_health base get 1
 = 1 20
 < {translate:"commands.attribute.base_value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
-- attribute @s max_health base reset
+> attribute @s max_health base reset
 = 1 1
 < {translate:"commands.attribute.base_value.reset.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":20d}]}
-- attribute @s max_health base set 2
+> attribute @s max_health base set 2
 = 1 1
 < {translate:"commands.attribute.base_value.set.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
-- attribute @s max_health get
+> attribute @s max_health get
 = 1 2
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
-- attribute @s max_health get 1
+> attribute @s max_health get 1
 = 1 2
 < {translate:"commands.attribute.value.get.success",with:[{translate:"attribute.name.max_health"},{"":"alice"},{"":2d}]}
-- attribute @s max_health modifier add t:a 2 add_multiplied_base
+> attribute @s max_health modifier add t:a 2 add_multiplied_base
 = 1 1
 < {translate:"commands.attribute.modifier.add.success",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}
-- attribute @s max_health modifier add t:a 2 add_multiplied_total
+> attribute @s max_health modifier add t:a 2 add_multiplied_total
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}],text:""}
-- attribute @s max_health modifier add t:a 2 add_value
+> attribute @s max_health modifier add t:a 2 add_value
 = 0 0
 < {color:"red",extra:[{translate:"commands.attribute.failed.modifier_already_present",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}],text:""}
-- attribute @s max_health modifier remove t:a
+> attribute @s max_health modifier remove t:a
 = 1 1
 < {translate:"commands.attribute.modifier.remove.success",with:[{"":"t:a"},{translate:"attribute.name.max_health"},{"":"alice"}]}
 > attribute @s max_health modifier value get t:a
@@ -2245,7 +2245,7 @@
 - locate biome plains
 = 1 0
 < {translate:"commands.locate.biome.success",with:[{"":"minecraft:plains"},{click_event:{action:"suggest_command",command:"/tp @s 0 -60 0"},color:"green",hover_event:{action:"show_text",value:{translate:"chat.coordinates.tooltip"}},translate:"chat.square_brackets",with:[{translate:"chat.coordinates",with:[{"":0},{"":"-60"},{"":0}]}]},{"":0}]}
-- locate poi meeting
+> locate poi meeting
 = 0 0
 < {color:"red",extra:[{translate:"commands.locate.poi.not_found",with:["minecraft:meeting"]}],text:""}
 * locate structure stronghold

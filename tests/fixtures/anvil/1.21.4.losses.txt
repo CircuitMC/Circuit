@@ -32,9 +32,6 @@ minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field Fire 
 minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field HandDropChances
 minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field ArmorDropChances
 player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player.ender_pearls (saved projectiles omitted)
-player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player minecraft:max_health (30 read as 20)
-player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player minecraft:movement_speed modifier ev:x
-player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player Health (30 limited to 20)
 minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing

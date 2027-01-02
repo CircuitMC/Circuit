@@ -4,6 +4,7 @@
 #include "animal_impact.hpp"
 #include "arrow_target.hpp"
 #include "zombie_loot.hpp"
+#include "sensor.hpp"
 #include <circuit/contracts/animal_health.hpp>
 #include <algorithm>
 #include <cmath>
@@ -96,6 +97,7 @@ bool hit_fish(RuleContext& ctx, const Entity& target, const Entity& projectile,
 }
 
 void expose_fish(RuleContext& ctx, EntityId id, TraceKind type, float amount, std::uint32_t source) {
+    const vibration::HarmWatch watch(ctx, id);
     const auto& target = *ctx.peek_entity(id);
     const auto& f = target.fish();
     if (!f.health || f.invulnerable || (f.hurt_time && amount <= f.last_hit)) return;

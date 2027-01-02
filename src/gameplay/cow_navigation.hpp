@@ -34,7 +34,7 @@ struct CowMotion {
     // target change or when a new approach starts.
     std::optional<contracts::BlockPos> waypoint{};
     AnimalMotionEffects effects{};
-    bool no_gravity{};
+    double gravity{.08};
     CreatureDrag contact{};
     std::optional<float> speed{}; // where a saved attribute changes that of the kind
     bool operator==(const CowMotion&) const = default;

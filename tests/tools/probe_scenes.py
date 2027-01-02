@@ -136,7 +136,7 @@ def argument(kind, props, word, names):
         return word.removeprefix("minecraft:") in names[table]
     if kind in (35, 36, 46):
         return re.fullmatch(r"[a-z0-9_:/.-]+", word)
-    forms = {0: "true|false", 5: r"\w+", 17: r".+", 22: r"[\w.:\[\]\"-]+", 23: r"\w+", 24: r"[\w:.]+",
+    forms = {0: "true|false", 5: r"\w+", 17: r".+", 22: r"(?:[\w.:\[\]\"-]|\[\{id:\"[\w:]+\"\}\])+", 23: r"\w+", 24: r"[\w:.]+",
              25: r"\+=", 30: r"[#@\w]+",
              33: r"weapon\.(?:mainhand|offhand)|armor\.(?:head|body)|container\.(?:[0-9]|[12]\d|3[0-5])|"
                  r"hotbar\.[0-8]|horse\.(?:chest|[0-9]|1[0-4])",
@@ -314,6 +314,9 @@ class Dry(server.Server):
             return ["Storage scene:log has the following contents: " + contents]
         if command in ("data get entity @e[type=villager,limit=1] UUID", "data get entity @e[type=iron_golem,limit=1] UUID"):
             return ["Villager has the following entity data: [I;7,0,0,1]"]
+        if command.startswith("data get entity alice active_effects["):
+            return ['alice has the following entity data: {id:"minecraft:raid_omen",duration:595}'] if "raid_omen" in command \
+                else ["Found no elements matching " + command.split(" ", 4)[4]]
         if command == "data get entity alice active_effects":
             return ['alice has the following entity data: [{id:"minecraft:raid_omen",duration:595}]']
         if command.startswith("execute as @e[type=husk]"):

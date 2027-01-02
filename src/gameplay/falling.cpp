@@ -114,8 +114,11 @@ std::optional<BlockState> growth::wet_concrete(RuleContext& ctx, BlockPos pos, B
     // The cell it goes into counts too, whatever water it holds
     // (concrete_columns).
     if (holds_water_fluid(growth::at(ctx, pos))) return concrete_of(ctx, s);
+    // Water behind a full face does not reach it (left_cells).
     for (const auto d : contracts::all_directions)
-        if (d != Direction::down && holds_water_fluid(growth::at(ctx, pos.relative(d)))) return concrete_of(ctx, s);
+        if (const auto n = growth::at(ctx, pos.relative(d)); d != Direction::down && holds_water_fluid(n) &&
+            !(growth::live(ctx) && face_sturdy(ctx, n, contracts::opposite(d))))
+            return concrete_of(ctx, s);
     return std::nullopt;
 }
 
@@ -178,7 +181,9 @@ void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
 
 void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockState replacement) {
     // The entity exists before the block goes (its id comes first); the
-    // official servers report the block change, then the new entity.
+    // official servers report the block change, then the new entity. What
+    // breaks over it enters the level before it there, with the next id; here
+    // the order of entities is that of their ids.
     Entity e{EntityKind::falling_block};
     e.position = {static_cast<double>(pos.x) + 0.5, static_cast<double>(pos.y), static_cast<double>(pos.z) + 0.5};
     e.falling().carried = s;
@@ -342,7 +347,9 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         // landing: concrete powder in water becomes concrete.
         set_block(ctx, cell, carried);
         remove(RemovalReason::despawned);
+        // Water at a side does the same (random machines).
         if (in_water) set_block(ctx, cell, concrete_of(ctx, carried));
+        else if (const auto wet = growth::live(ctx) ? growth::wet_concrete(ctx, cell, carried) : std::nullopt) set_block(ctx, cell, *wet);
         return;
     }
     const auto copy = *self;
