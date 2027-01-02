@@ -62,7 +62,9 @@ class Field;
 // The interpolated fields at the corners of noise cells that lie on the border
 // of a chunk. Up to four columns read each of them, so an evaluation starts with
 // what the ones before it found there. At 384 blocks of height and five fields
-// a corner takes 2 KiB, and the whole store 4 MiB.
+// a corner takes 2 KiB, and the store of a graph 4 MiB with cells 4 blocks wide.
+// The most that a pack can ask for, 16 fields in cells 16 wide and 4 high, makes
+// it 54 MiB for each graph.
 class Seams {
 public:
     struct Corner {
