@@ -5094,7 +5094,7 @@
 - data get entity @e[tag=a_armor_stand,limit=1] FallFlying
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"Bob",type:"minecraft:armor_stand"}},insertion:U,text:""},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_armor_stand,limit=1] NoAI
+> data get entity @e[tag=a_armor_stand,limit=1] NoAI
 = 0 0
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["NoAI"]}],text:""}
 > data get entity @e[tag=a_armor_stand,limit=1] PersistenceRequired
@@ -5269,7 +5269,7 @@
 - data get entity @e[tag=m_armor_stand,limit=1] FallFlying
 = 1 1
 < {translate:"commands.data.entity.query",with:[{extra:["","Bob",""],hoverEvent:{action:"show_entity",contents:{id:U,name:"Bob",type:"minecraft:armor_stand"}},insertion:U,text:""},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_armor_stand,limit=1] NoAI
+> data get entity @e[tag=m_armor_stand,limit=1] NoAI
 = 0 0
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["NoAI"]}],text:""}
 > data get entity @e[tag=m_armor_stand,limit=1] PersistenceRequired
