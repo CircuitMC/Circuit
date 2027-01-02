@@ -48,7 +48,7 @@ def run(context):
             s.alice.use_on(9, -60, 9, cursor=(.5, .1, .5))
             s.alice.request(op="settle")
             s.require(f"block 9 -60 9 {button}[powered=true]")
-            s.setup(*(f"summon armor_stand {x}.5 -60 10.5 {{NoGravity:1b}}" for x in range(12, 15)))
+            s.setup(*(f"summon armor_stand {x}.5 -59.97 10.5" for x in range(12, 15)))
 
         def observe(t, reopening=False):
             if t in (0, 1, 99, 100, 101, 199, 200, 201, 399, 400) or reopening:

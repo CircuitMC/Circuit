@@ -65,7 +65,7 @@ using Format = contracts::ScoreFormat;
 using Label = contracts::BossTitle;
 
 std::optional<Label> component(Text text, bool modern) {
-    const auto parsed = view::command_component(text, 0, modern);
+    const auto parsed = view::written_component(text, 0, modern);
     if (!parsed) return {};
     return anvil::score_data::title(*parsed, true);
 }

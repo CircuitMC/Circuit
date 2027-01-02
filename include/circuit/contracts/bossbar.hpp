@@ -47,18 +47,25 @@ struct BossTitle {
     std::string color{};
     enum Style : std::uint8_t { bold = 1, italic = 2, underlined = 4, strikethrough = 8, obfuscated = 16 };
     std::uint8_t present{}, enabled{};
+    // This color says that the text is a whole component in the text form of NBT, with parts, translations or events.
+    static constexpr std::string_view whole = "component";
     bool operator==(const BossTitle&) const = default;
 
     [[nodiscard]] bool valid() const noexcept {
         if (text.size() > max_boss_text_bytes || !utf16_length(text) || present > 31 || (enabled & ~present))
             return false;
         if (color.empty()) return true;
+        if (color == whole) return !present && !text.empty();
         if (color.size() > 12) return false;
         if (color.front() == '#')
             return color.size() == 7 && color.find_first_not_of("0123456789ABCDEF", 1) == color.npos;
         constexpr std::string_view colors[]{"black", "dark_blue", "dark_green", "dark_aqua", "dark_red",
             "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white"};
         return std::ranges::contains(colors, color);
+    }
+    // For a text that is kept apart from its style, as the scoreboard does.
+    [[nodiscard]] bool styles(std::string_view other) const noexcept {
+        return text.empty() && (color == whole ? !present && !other.empty() : valid());
     }
 };
 

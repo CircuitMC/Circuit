@@ -6,11 +6,16 @@ before tying eligibility to the item id. Compare saddle command acceptance
 on a horse, fox and zombie to the resulting equipment and packets. Seed 1729,
 one copy per fixed input.
 """
-from probekit.scene import HEARD, RIDING, body, check, data, drops, packets
+from probekit.film import Film, tagged
+from probekit.scene import HEARD, RIDING, check, packets
 from probekit.stage import Stage
 
 GEAR = "Pos equipment Saddle SaddleItem body_armor_item"
 SEEN = HEARD + RIDING
+
+
+def prepare(context):
+    context.film = Film(context.server, "@e[type=!player]", "@e[type=item]", players={"alice": "Inventory"})
 
 
 def run(context):
@@ -19,11 +24,20 @@ def run(context):
     stage = Stage(context, "alice", "bob")
     alice, bob = stage.players.values()
 
+    def now():
+        """The mount, the loose items, the hands of alice and the dispenser."""
+        def read(rows):
+            return {**tagged([row for row in rows if row.get("id") != "item"], GEAR),
+                    "drops": [row["Item"] for row in rows if row.get("id") == "item"]}
+        return context.film.follow(0, read=read)[0][1]
+
     def one(kind, gear, occupied, dispenser, mode):
         stage.clear((.5, -2.5), (3.5, -2.5))
-        who = stage.summon(kind, .5, -60, .5, "NoAI:1b,NoGravity:1b,Tame:1b")
+        who = "@e[tag=mount,limit=1]"
+        alice.rows()
+        s.setup(f"summon {kind} .5 -60 .5 {{Tags:[mount],NoAI:1b,NoGravity:1b,Tame:1b}}")
         s.step(2)
-        target = stage.id(who)
+        target = next(row[1] for row in packets(context, alice.rows(), ("spawn_entity",)) if row[2].endswith(kind))
         if occupied:
             s.setup(f"ride bob mount {who}")
         if mode in ("creative", "spectator"):
@@ -33,7 +47,7 @@ def run(context):
         if dispenser:
             s.setup("setblock 0 -60 1 dispenser[facing=north]")
         s.step()
-        result = {"before": body(s, who, GEAR)}
+        result = {"before": now()}
         for action, stack in (("equip", gear), ("shear", "shears[damage=237]" if mode == "last" else "shears")):
             if dispenser:
                 s.setup(f"item replace block 0 -60 1 container.0 with {stack}")
@@ -49,10 +63,11 @@ def run(context):
                 alice.send("use_entity", target=target, mouse=0, hand=0, sneaking=False)
                 alice.request(op="settle")
             s.step(2)
-            result[action] = {"mount": body(s, who, GEAR), "players": body(s, "alice", "Inventory"),
-                              "drops": drops(s), "seen": [packets(context, c.rows(), SEEN) for c in (alice, bob)]}
+            seen = [packets(context, c.rows(), SEEN) for c in (alice, bob)]
+            result[action] = {**now(), "seen": seen}
             if dispenser:
-                result[action]["dispenser"] = data(s.ask("data get block 0 -60 1 Items"))
+                result[action]["left"] = [s.ask(f"execute if items block 0 -60 1 container.0 {item}")
+                                          for item in (stack.partition("[")[0], "*")]
         return result
 
     for kind, gear in (("pig", "saddle"), ("horse", "saddle"), ("horse", "iron_horse_armor"), ("happy_ghast", "white_harness")):
@@ -74,7 +89,8 @@ def run(context):
 
         def replace(kind):
             stage.clear((.5, -2.5), (3.5, -2.5))
-            who = stage.summon(kind, .5, -60, .5, "NoAI:1b,Tame:1b")
+            who = "@e[tag=mount,limit=1]"
+            s.setup(f"summon {kind} .5 -60 .5 {{Tags:[mount],NoAI:1b,Tame:1b}}")
             s.step(2)
             result = []
             for item in ("saddle", "saddle", "dirt", "air"):
@@ -83,7 +99,8 @@ def run(context):
                 reply = check(s.ask("execute store result score result outcome store success score success outcome run " + command))
                 s.step()
                 scores = s.answers([f"scoreboard players get {key} outcome" for key in ("success", "result")], asking=True)
-                result.append([item, reply, scores, body(s, who, GEAR), packets(context, bob.rows(), SEEN)])
+                seen = packets(context, bob.rows(), SEEN)
+                result.append([item, reply, scores, now(), seen])
             return result
         for kind in ("horse", "zombie", "fox"):
             context.case(f"saddle slot on {kind}", lambda: replace(kind))

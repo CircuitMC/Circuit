@@ -27,13 +27,13 @@
 < {color:"red",extra:[{translate:"entity.not_summonable",with:["minecraft:player"]}],text:""}
 > execute summon fishing_bobber run say a
 < {color:"red",extra:[{translate:"entity.not_summonable",with:["minecraft:fishing_bobber"]}],text:""}
-- execute summon
+> execute summon
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute summon"},color:"gray",extra:[{"":"..."},{"":"ute summon"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- execute summon pig
+> execute summon pig
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute summon pig"},color:"gray",extra:[{"":"..."},{"":"summon pig"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- execute summon pig run
+> execute summon pig run
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute summon pig run"},color:"gray",extra:[{"":"..."},{"":"on pig run"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > execute summon pig if entity @s[type=pig]

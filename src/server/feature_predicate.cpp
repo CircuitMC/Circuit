@@ -124,7 +124,7 @@ Predicate Compiler::predicate(const Json& node, int depth) const {
         if (n != 2) unsupported("block predicate fields");
         const auto& values = field(node, id == "minecraft:matching_blocks" ? "blocks" : "tag");
         auto set = names(values, id == "minecraft:matching_block_tag");
-        check = [set = std::move(set)](Window& view, Site pos) { return set.contains(view.at(pos).name); };
+        check = [set = std::move(set)](Window& view, Site pos) { return set.contains(view.at(pos)); };
     } else if (id == "minecraft:matching_fluids" && n == 2) {
         const auto& entries = field(node, "fluids");
         std::uint8_t bits{};

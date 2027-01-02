@@ -214,6 +214,7 @@ CIRCUIT_TEST("scheduled functions run at the official ticks") { both("sched2"); 
 CIRCUIT_TEST("command blocks and the schedule run functions like the official servers") { both("cbfn"); }
 CIRCUIT_TEST("clone copies and refuses like the official servers") { both("clone"); }
 CIRCUIT_TEST("clone updates its target like the official servers") { both("clone2"); }
+CIRCUIT_TEST("data merge changes a block once and then finds nothing to change like the official servers") { both("merges"); }
 CIRCUIT_TEST("setblock and fill take every state, mode and filter like the official servers") { both("blocks", true); }
 CIRCUIT_TEST("tp and rotate move entities like the official servers") { both("move"); }
 CIRCUIT_TEST("tp moves entities between dimensions like the official servers") { both("tpdim"); }
@@ -437,6 +438,20 @@ CIRCUIT_TEST("a blank writable book loaded on a lectern keeps page -1 across a c
         (void)server.command(R"(setblock 0 -60 2 lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}})");
         const auto cell = server.engine->block_entity(DimensionId::overworld, {0, -60, 2});
         require(cell && *cell && (**cell).cook_time == -1, "no pages in the loaded book");
+        reopen(server, 1);
+    }
+}
+
+CIRCUIT_TEST("a gateway placed by command keeps its exit, its precision and its age") {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
+        (void)server.command("setblock 0 -60 2 end_gateway{exit_portal:[I;300,80,-4],ExactTeleport:1b,Age:300L}");
+        const auto cell = server.engine->block_entity(DimensionId::overworld, {0, -60, 2});
+        require(cell && *cell && (**cell).gateway, "a gateway");
+        const auto& gate = *(**cell).gateway;
+        require(gate.exit == BlockPos{300, 80, -4} && gate.exact && gate.age >= 300 && gate.age < 310, "with what the command says");
         reopen(server, 1);
     }
 }

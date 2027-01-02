@@ -4,11 +4,16 @@ sixth client watching. Corrections versus accepted Y isolate a build-height cap.
 The new lead passenger's first move tests succession. Track the group on both
 sides of the portal. Seed 1729, fresh mount for each interruption.
 """
-from probekit.scene import HEARD, RIDING, body, dismount, load, packets, portal, samples, vehicle
+from probekit.film import Film, tagged
+from probekit.scene import HEARD, RIDING, dismount, load, packets, portal, vehicle
 from probekit.stage import Stage
 
 NAMES = ("alice", "bob", "clara", "dan", "eve")
 MOUNT = "@e[tag=flyer,limit=1]"
+
+
+def prepare(context):
+    context.film = Film(context.server, players={name: "Pos Rotation Dimension Health" for name in NAMES})
 
 
 def run(context):
@@ -29,12 +34,19 @@ def run(context):
         target = stage.id(who)
         stage.hold("alice", "white_harness")
 
-        def state():
-            return {"mount": body(s, MOUNT, "Pos Motion Rotation PortalCooldown equipment", optional=True),
-                    "seats": {name: body(s, name, "Pos Rotation Dimension Health", optional=True)
-                              for name in NAMES if name in players},
-                    "seen": {name: packets(context, players[name].rows(), RIDING + HEARD)
+        def told():
+            return {"seen": {name: packets(context, players[name].rows(), RIDING + HEARD)
                              for name in ("alice", "bob", "witness") if name in players}}
+
+        def follow(ticks, send=lambda t: None):
+            def act(t):
+                seen = told()
+                send(t)
+                return seen
+            return context.film.follow(ticks, act, lambda rows: tagged(rows, "Pos Motion Rotation PortalCooldown equipment"))
+
+        def state():
+            return follow(0)[0][1]
 
         result = {"ids": {name: client.entity for name, client in players.items()}, "mount": target, "board": []}
         for name in ("alice", *NAMES):
@@ -45,12 +57,10 @@ def run(context):
             result["board"].append([name, state()])
             stage.hold(name, "air")
 
-        def move(t):
-            if t:
-                vehicle(players["alice"], 12.5 + t * .25, 316 + t * .5, 8.5, -90, -45)
-                # Read after the move, then step before sending the next input.
-            return state()
-        result["climb"] = samples(s, 28, move)
+        def climb(t):
+            if t < 28:
+                vehicle(players["alice"], 12.75 + t * .25, 316.5 + t * .5, 8.5, -90, -45)
+        result["climb"] = follow(28, climb)
         if event == "portal":
             load(s, "the_nether", -16, -16, 15, 15)
             s.setup("execute in minecraft:the_nether run fill -5 63 -4 10 73 6 air",
@@ -58,18 +68,15 @@ def run(context):
             route = [(19.5 + i * .4375, 330, 8.5 - i * .5) for i in range(1, 9)]
             route += [(23, 330 - i * .5, 4.5) for i in range(1, 47)]
             route += [(23, 307, 4.5 + i * .5) for i in range(1, 9)]
-            for point in route:
-                vehicle(players["alice"], *point, 0, 60)
-                s.step()
-                result.setdefault("descent", []).append(state())
+            result["descent"] = follow(len(route), lambda t: vehicle(players["alice"], *route[t], 0, 60) if t < len(route) else None)
         elif event == "dismount":
             dismount(players["alice"])
         elif event == "disconnect":
             players.pop("alice").quit()
         else:
             s.setup(f"kill {'alice' if event == 'driver death' else MOUNT}")
-        result["after"] = samples(s, 6, lambda t: state())
-        pos = result["after"][-1][1]["mount"]["Pos"]
+        result["after"] = follow(6)
+        pos = result["after"][-1][1]["bodies"].get("flyer", {}).get("Pos")
         if pos and event not in ("portal", "mount death"):
             vehicle(players["bob"], pos[0] + .25, pos[1], pos[2], -90)
             s.step()

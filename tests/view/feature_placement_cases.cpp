@@ -12,6 +12,7 @@
 #include "../support/jigsaw_pack.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/prepared_column.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <algorithm>
@@ -77,6 +78,43 @@ CIRCUIT_TEST("the proposals of feature passes stay within a common budget of byt
         require(!large.find({5, 5}) && large.bytes() == 10, "and gives way to the next");
     }
     require(pool.used == 0, "a pass that ends returns its bytes");
+}
+
+CIRCUIT_TEST("a prepared column equals the one that is generated in the tick, and two generators share no state") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        Features pack;
+        pack.place(8, "spring", R"({"type":"minecraft:spring_feature","config":{"state":{"Name":"minecraft:water","Properties":{"falling":"true"}},
+            "valid_blocks":["minecraft:stone"],"hole_count":0,"rock_count":5,"requires_block_below":true}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[6,0,6]]}])");
+        pack.place(9, "nest", R"({"type":"minecraft:tree","config":{
+            "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:birch_log"}},
+            "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+            "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:birch_leaves"}},
+            "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":7,"height_rand_a":0,"height_rand_b":0},
+            "foliage_placer":{"type":"minecraft:blob_foliage_placer","height":3,"offset":0,"radius":2},
+            "minimum_size":{"type":"minecraft:two_layers_feature_size"},
+            "decorators":[{"type":"minecraft:beehive","probability":1}]}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[6,67,6]]}])");
+        pack.finish();
+        const auto live = pack.make(b).value(), ahead = Source::cache_columns(pack.make(b).value());
+        require(live->pool() && ahead->pool() && live->pool() != ahead->pool(), "a budget for each generator");
+        std::size_t fluids{}, objects{};
+        for (const Chunk at : {Chunk{0, 0}, Chunk{1, 0}, Chunk{0, 0}}) {
+            Source::FluidUpdates updates;
+            const auto cells = live->column(at, &updates);
+            const auto prepared = ahead->prepare(at);
+            require(prepared->cells == cells && prepared->fluids == updates && prepared->objects == live->initial_blocks(at, cells),
+                    "the same column");
+            require(prepared->bytes() >= cells.size() * sizeof(Source::MaterialId), "its size");
+            fluids += updates.size();
+            objects += prepared->objects.size();
+        }
+        require(fluids > 0 && objects > 0, "a queue and an object were compared");
+        try { (void)ahead->prepare({INT32_MAX, 0}); require(false, "a column outside the world"); }
+        catch (const std::out_of_range&) {}
+        require(ahead->prepare({0, 0})->cells == live->column({0, 0}), "a failure leaves no trace");
+    }
 }
 
 CIRCUIT_TEST("fixed placements clip once across four columns and do not depend on who asked first") {

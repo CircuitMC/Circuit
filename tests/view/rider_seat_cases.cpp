@@ -59,20 +59,24 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                 // Null: the official server did not make this carrier.
                 if (value.items().empty()) continue;
                 if (++pairs % 12 == 0) renew();
-                const auto summon = [&](const std::string& body, const char* tag) {
+                // A tag per pair: the children of a split slime keep those of their parent.
+                const auto low_tag = std::format("low{}", pairs), top_tag = std::format("top{}", pairs);
+                const auto summon = [&](const std::string& body, const std::string& tag) {
                     const auto [kind, data] = recorded_body(body);
-                    t->run(std::format("summon {} 2.5 {} 2.5 {{Rotation:[{}f,0f],{},Tags:[{}]{}{}}}", kind, *tag == 'l' ? 0 : 4, heading, still, tag,
+                    t->run(std::format("summon {} 2.5 {} 2.5 {{Rotation:[{}f,0f],{},Tags:[{}]{}{}}}", kind, tag == low_tag ? 0 : 4, heading, still, tag,
                                        data.empty() ? "" : ",", data));
                 };
-                summon(cow_rides ? name : "cow", "low");
-                summon(cow_rides ? "cow" : name, "top");
-                t->run("ride @e[tag=top,limit=1] mount @e[tag=low,limit=1]");
+                summon(cow_rides ? name : "cow", low_tag);
+                summon(cow_rides ? "cow" : name, top_tag);
+                (void)t->said();
+                t->run(std::format("ride @e[tag={},limit=1] mount @e[tag={},limit=1]", top_tag, low_tag));
                 t->ticks(2);
                 const auto state = t->h->engine->dump();
                 const Entity *low{}, *top{};
                 for (const auto& e : state.level(level).entities)
                     for (const auto& tag : e.tags().values())
-                        (tag == "low" ? low : tag == "top" ? top : low) = &e;
+                        if (tag == low_tag) low = &e;
+                        else if (tag == top_tag) top = &e;
                 const bool seated = value.items().size() > 1;
                 if (!low || !top) unknown += unknown.empty() ? " " + name + " (" + t->said().substr(0, 900) + ")" : " " + name;
                 else {
@@ -92,8 +96,11 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                         else ++same;
                     } else ++same;
                 }
-                t->run("kill @e[type=!player]");
-                t->ticks(22);
+                // A slime leaves smaller ones with its tags. The recording cleared the place as often.
+                for (int i = 0; i < 3; ++i) {
+                    t->run("kill @e[type=!player]");
+                    t->ticks(22);
+                }
             }
         }
         require(differ.empty(), version + differ);
@@ -108,6 +115,7 @@ CIRCUIT_TEST("a command that moves a ridden body of any kind tells its angles") 
         for (const char* kind : {"zombie", "skeleton", "creeper", "cow", "cod", "endermite", "slime", "armor_stand"}) {
             auto t = Trial::open(version, empty);
             if (!t) continue;
+            t->run("difficulty normal"); // without one it is peaceful, and no monster stays
             t->run(std::format("summon {} 2.5 0 2.5 {{NoAI:1b,Tags:[low]}}", kind));
             t->run("ride @p mount @e[tag=low,limit=1]");
             t->arrive();

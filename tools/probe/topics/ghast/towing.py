@@ -4,8 +4,13 @@ horse and boat with a foal to separate four-point towing from ordinary tension.
 A drop with no owner is a break, a changed owner a transfer. Seed 1729, one
 independent attachment per length and interruption, with eight ticks of pull.
 """
-from probekit.scene import HEARD, RIDING, body, drops, load, packets, portal, samples
+from probekit.film import Film, tagged
+from probekit.scene import HEARD, RIDING, load, packets, portal
 from probekit.stage import Stage
+
+
+def prepare(context):
+    context.film = Film(context.server, players={"alice": "Inventory FallFlying"})
 
 
 def run(context):
@@ -33,11 +38,14 @@ def run(context):
             alice.sneak(False)
             alice.request(op="settle")
 
-        def state(t=0):
-            return {"load": body(s, load_id, "Pos Motion leash PortalCooldown", optional=True),
-                    "tug": body(s, tug, "Pos Motion leash PortalCooldown", optional=True),
-                    "held": body(s, "alice", "Inventory FallFlying"), "drops": drops(s),
-                    "seen": [packets(context, c.rows(), RIDING + HEARD) for c in (alice, bob)]}
+        def follow(ticks):
+            return context.film.follow(
+                ticks, lambda t: {"seen": [packets(context, c.rows(), RIDING + HEARD) for c in (alice, bob)]},
+                lambda rows: {**tagged([row for row in rows if "Item" not in row], "Pos Motion leash PortalCooldown"),
+                              "drops": [row["Item"] for row in rows if "Item" in row]})
+
+        def state():
+            return follow(0)[0][1]
 
         act(cargo)
         result = {"player": state()}
@@ -85,7 +93,7 @@ def run(context):
                 result["away"] = s.ask("execute if loaded 0 -60 0")
                 s.load(-16, -16, 31, 31)
                 s.setup("tp alice 0.5 -60 0.5", "tp bob 4.5 -60 -2.5")
-        result["after"] = samples(s, 8, state)
+        result["after"] = follow(8)
         return result
 
     for kind in ("oak_boat", "horse", "foal"):

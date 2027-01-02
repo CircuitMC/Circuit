@@ -1,0 +1,164 @@
+# commands/talk_border, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# behind execute
+~ gamerule sendCommandFeedback true
+~ scoreboard objectives add o dummy
+~ tp @s 0.5 -60 0.5
+> worldborder get
+= 1 59999968
+< {translate:"commands.worldborder.get",with:["59999968"]}
+> worldborder set 1000
+= 1 -59998968
+< {translate:"commands.worldborder.set.immediate",with:["1000.0"]}
+> worldborder set 1000
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.set.failed.nochange"}],text:""}
+> worldborder set 0.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.set.failed.small"}],text:""}
+> worldborder set 59999969
+= -
+< {color:"red",extra:[{translate:"argument.double.big",with:[59999968d,59999969d]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run worldborder set 59999969"},color:"gray",extra:[{"":"..."},{"":"order set "},{color:"red",text:"59999969",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> worldborder add 24.25
+= 1 24
+< {translate:"commands.worldborder.set.immediate",with:["1024.3"]}
+> worldborder add -24.5
+= 1 -24
+< {translate:"commands.worldborder.set.immediate",with:["999.8"]}
+> worldborder get
+= 1 1000
+< {translate:"commands.worldborder.get",with:["1000"]}
+> worldborder center 5 5
+= 1 0
+< {translate:"commands.worldborder.center.success",with:["5.50","5.50"]}
+> worldborder center 5 5
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.center.failed"}],text:""}
+> worldborder center ~ ~-3
+= 1 0
+< {translate:"commands.worldborder.center.success",with:["0.50","-2.50"]}
+> worldborder center 30000000 0
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.set.failed.far",with:[29999984d]}],text:""}
+> worldborder damage amount 0.75
+= 1 0
+< {translate:"commands.worldborder.damage.amount.success",with:["0.75"]}
+> worldborder damage amount 0.75
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.damage.amount.failed"}],text:""}
+> worldborder damage amount 2
+= 1 2
+< {translate:"commands.worldborder.damage.amount.success",with:["2.00"]}
+> worldborder damage buffer 12.5
+= 1 12
+< {translate:"commands.worldborder.damage.buffer.success",with:["12.50"]}
+> worldborder damage buffer 12.5
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.damage.buffer.failed"}],text:""}
+> worldborder warning distance 9
+= 1 9
+< {translate:"commands.worldborder.warning.distance.success",with:[9]}
+> worldborder warning distance 9
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.warning.distance.failed"}],text:""}
+> worldborder warning time 33
+= 1 33
+< {translate:"commands.worldborder.warning.time.success",with:[33]}
+> worldborder warning time 33
+= 0 0
+< {color:"red",extra:[{translate:"commands.worldborder.warning.time.failed"}],text:""}
+> execute positioned 40 0 50 run worldborder center ~ ~
+= 1 0
+< {translate:"commands.worldborder.center.success",with:["40.50","50.50"]}
+> execute if entity @s run worldborder set 900
+= 1 -99
+< {translate:"commands.worldborder.set.immediate",with:["900.0"]}
+> execute if entity @e[type=pig] run worldborder set 800
+= -
+> execute as @a run worldborder warning time 12
+= 1 12
+< {translate:"commands.worldborder.warning.time.success",with:[12]}
+> execute store result score a o run worldborder get
+= 1 900
+< {translate:"commands.worldborder.get",with:["900"]}
+> scoreboard players get a o
+= 1 900
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"a"},{"":900},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},text:"o"}]}]}
+> worldborder nope
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run worldborder nope"},color:"gray",extra:[{"":"..."},{"":"rldborder "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> worldborder set
+= -
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run worldborder set"},color:"gray",extra:[{"":"..."},{"":"border set"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute run worldborder set x
+= -
+< {color:"red",extra:[{translate:"parsing.double.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute run worldborder set x"},color:"gray",extra:[{"":"..."},{"":"order set "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> worldborder set 950 -1
+= -
+< {color:"red",extra:[{translate:"argument.integer.low",with:[0,-1]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run worldborder set 950 -1"},color:"gray",extra:[{"":"..."},{"":"r set 950 "},{color:"red",text:"-1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# in functions
+> function t:shrink
+= -
+< {translate:"commands.function.scheduled.single",with:["t:shrink"]}
+> worldborder get
+= 1 200
+< {translate:"commands.worldborder.get",with:["200"]}
+> function t:read
+= 1 -50
+< {translate:"commands.function.scheduled.single",with:["t:read"]}
+< {translate:"commands.function.result",with:[{"":"t:read"},{"":-50}]}
+> scoreboard players get size o
+= 1 300
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"size"},{"":300},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},text:"o"}]}]}
+> worldborder get
+= 1 250
+< {translate:"commands.worldborder.get",with:["250"]}
+> function t:same
+= -
+< {translate:"commands.function.scheduled.single",with:["t:same"]}
+> worldborder get
+= 1 250
+< {translate:"commands.worldborder.get",with:["250"]}
+> execute positioned 3 0 4 run function t:same
+= -
+< {translate:"commands.function.scheduled.single",with:["t:same"]}
+> worldborder get
+= 1 250
+< {translate:"commands.worldborder.get",with:["250"]}
+# in command blocks
+~ setblock 2 -60 2 command_block{Command:"worldborder set 400",auto:1b}
+. 5
+> worldborder get
+= 1 400
+< {translate:"commands.worldborder.get",with:["400"]}
+> data get block 2 -60 2 SuccessCount
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":2},{extra:[{color:"gold",text:"1"}],text:""}]}
+> data get block 2 -60 2 LastOutput.translate
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["LastOutput.translate"]}],text:""}
+~ setblock 2 -60 4 command_block{Command:"worldborder set 400",auto:1b}
+. 5
+> data get block 2 -60 4 SuccessCount
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":4},{extra:[{color:"gold",text:"0"}],text:""}]}
+~ setblock 2 -60 6 command_block{Command:"function t:shrink",auto:1b}
+. 5
+> worldborder get
+= 1 200
+< {translate:"commands.worldborder.get",with:["200"]}
+> data get block 2 -60 6 SuccessCount
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":2},{"":-60},{"":6},{extra:[{color:"gold",text:"0"}],text:""}]}
+~ schedule function t:read 1t
+. 5
+> worldborder get
+= 1 250
+< {translate:"commands.worldborder.get",with:["250"]}
+> scoreboard players get size o
+= 1 300
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"size"},{"":300},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},text:"o"}]}]}

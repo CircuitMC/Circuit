@@ -29,7 +29,7 @@ std::map<Key, int> distances(Window& view, const std::vector<Key>& grown, const 
     row.clear();
     for (auto& [p, distance] : result)
         for (const auto d : around)
-            if (logs.contains(view.at(shifted(p, d)).name)) {
+            if (logs.contains(view.at(shifted(p, d)))) {
                 distance = 1;
                 row.push_back(p);
                 break;

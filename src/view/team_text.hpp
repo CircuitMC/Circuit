@@ -27,7 +27,8 @@ inline Tag label(std::string_view key, const Team& team, bool modern, bool chat)
     name.set("insertion", id);
     auto text = server::styled_literal(team.display);
     if (text.type() == TagType::string) name.set("text", std::move(text));
-    else for (std::size_t i = 0; i < text.keys().size(); ++i) name.set(text.keys()[i], text.items()[i]);
+    else for (std::size_t i = 0; i < text.keys().size(); ++i) // the team's id wins over what the name inserts or shows
+        if (const auto& own = text.keys()[i]; own != "insertion" && own != "hoverEvent") name.set(own, text.items()[i]);
     if (modern) name.set("hover_event", hover(id));
     auto with = Tag::list(TagType::compound);
     with.push(std::move(name));

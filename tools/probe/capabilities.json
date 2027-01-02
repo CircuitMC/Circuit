@@ -14,12 +14,23 @@
       "carts"
     ],
     "travel": [
+      "bedside",
+      "carried",
+      "gateways",
       "shelter",
       "spawn",
       "nether",
       "contact",
       "end",
-      "closed"
+      "closed",
+      "ground",
+      "links",
+      "back",
+      "shut",
+      "loading",
+      "neighbors",
+      "passage",
+      "landing"
     ],
     "chunks": [
       "waking",
@@ -546,6 +557,7 @@
     "report_generator": "The main class in the server jar that writes the registry reports.",
     "registries": "The registry report, below the generator's output directory.",
     "blocks": "The report of all block states, below the generator's output directory.",
+    "commands": "The report of the command tree, below the generator's output directory.",
     "packets": "The report of all packet numbers, below the generator's output directory.",
     "raids": "The Overworld raid file, below the saved world directory.",
     "command_storage": "The file of a command storage namespace, below the world directory.",

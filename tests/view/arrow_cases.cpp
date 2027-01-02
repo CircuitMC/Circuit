@@ -168,11 +168,12 @@ CIRCUIT_TEST("player arrow landing and later subscriptions share one update inte
         require(std::ranges::find(same, arrow_spawn(h, number, landed, h.shooter)) != same.end(),
                 "one returning viewer gets the same arrow number, UUID, orientation and current owner");
         h.selected({});
-        for (++elapsed; elapsed <= 20; ++elapsed) {
+        // The launch has told the first tick already: 20 moves are told, as on official servers (seen/shots).
+        for (++elapsed; elapsed <= 19; ++elapsed) {
             h.sessions.publish(*h.engine, h.out);
             h.out.flush();
             std::vector<Bytes> motion;
-            if (elapsed == 20) motion.push_back(advance(h, number, landed, landed.position));
+            if (elapsed == 19) motion.push_back(advance(h, number, landed, landed.position));
             require(h.follow(false, number) == motion && h.follow(true, number) == motion,
                     "both observers follow the same twenty-publication phase even without a simulation tick");
         }

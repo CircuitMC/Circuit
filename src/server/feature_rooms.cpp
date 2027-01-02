@@ -86,7 +86,7 @@ struct Room {
             for (int z = -zwall; z <= zwall; ++z) {
                 const auto q = shift(p, x, y, z);
                 const auto& before = view.at(q);
-                const bool preserve = protect.contains(before.name);
+                const bool preserve = protect.contains(before);
                 if (y >= 0 && !edge(x, z)) {
                     if (!preserve) view.put(q, air);
                 } else if (q.y > view.plan.shape.min_y && !view.at(up(q, -1)).solid) {
@@ -114,7 +114,7 @@ struct Room {
         }
         using Mob = contracts::SpawnerMob;
         constexpr std::array mobs{Mob::skeleton, Mob::zombie, Mob::zombie, Mob::spider};
-        if (protect.contains(view.at(p).name)) return true;
+        if (protect.contains(view.at(p))) return true;
         BlockEntity cage{};
         cage.kind = BlockType::other;
         cage.spawner.emplace(mobs[rng.below(4)]);

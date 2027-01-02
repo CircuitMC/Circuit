@@ -1,5 +1,6 @@
 # party, Java 1.21.4, official server, 2026-12-24
 # "~" lines prepare, clean up the mobs of the Nether, or read what falls, which the recorder had stopped.
+# "-" on the rotation of four carts: the clock stood still for the recorder, but a replay ticks, and a cart that moves forgets its pitch (vehicles/told).
 > tp @s 0.5 -60 0.5 0 0
 < {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
 > gamerule doMobSpawning false
@@ -57,7 +58,7 @@
 > data get entity @e[tag=g3c,limit=1] Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:pig"},{"":"\""}],text:""}]}
 ~ data get entity @e[tag=g3c,limit=1] Pos
-> data get entity @e[tag=g3c,limit=1] Rotation
+- data get entity @e[tag=g3c,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
 ~ data get entity @e[tag=g3p,limit=1] Pos
 > data get entity @e[tag=g3p,limit=1] Rotation
@@ -80,7 +81,7 @@
 > data get entity @e[tag=g4c,limit=1] Passengers[0].id
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Passengers"]}],text:""}
 ~ data get entity @e[tag=g4c,limit=1] Pos
-> data get entity @e[tag=g4c,limit=1] Rotation
+- data get entity @e[tag=g4c,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
 ~ data get entity @e[tag=g4p,limit=1] Pos
 > data get entity @e[tag=g4p,limit=1] Rotation
@@ -146,7 +147,7 @@
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Passengers"]}],text:""}
 > data get entity @e[tag=g7c,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-> data get entity @e[tag=g7c,limit=1] Rotation
+- data get entity @e[tag=g7c,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
 > data get entity @e[tag=g7p,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
@@ -171,7 +172,7 @@
 < {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Passengers"]}],text:""}
 > data get entity @e[tag=g8c,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
-> data get entity @e[tag=g8c,limit=1] Rotation
+- data get entity @e[tag=g8c,limit=1] Rotation
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
 > data get entity @e[tag=g8p,limit=1] Pos
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}

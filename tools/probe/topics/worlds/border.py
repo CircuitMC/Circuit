@@ -4,6 +4,7 @@ Compare the envelope before and after shrinkage. A fixed landing, a clamped land
 different portal imply different destination searches. Match damage to the measured size,
 including the size on reopening a world mid-shrink. Wall time advances even under freeze.
 """
+from probekit.scene import load
 from probekit.views import BODY, View, check
 
 BORDER = {"initialize_world_border", "initialize_border", "world_border", "world_border_center", "world_border_lerp_size",
@@ -28,6 +29,7 @@ def run(context):
         client = server.join(name)
         server.setup(f"gamemode creative {name}", f"execute in the_nether run tp {name} 4.5 100 0.5")
         server.step(8)
+        load(server, "the_nether", 0, 0)
         server.setup("execute in the_nether run fill 3 99 0 6 103 0 obsidian",
                      "execute in the_nether run fill 4 100 0 5 102 0 air",
                      "execute in the_nether run setblock 4 100 0 fire", f"execute in the_nether run tp {name} 4.5 100 0.5")

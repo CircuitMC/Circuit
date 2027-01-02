@@ -1,0 +1,290 @@
+# commands/talk_names, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# teams
+~ gamerule sendCommandFeedback true
+~ scoreboard objectives add o dummy
+~ scoreboard players set alice o 5
+~ team add red
+~ bossbar add t:b "b"
+> team modify red displayName ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"["}]}]}
+> team modify red prefix ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}
+> team modify red suffix ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}
+> team join red
+= 1 1
+< {translate:"commands.team.join.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},extra:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["},{"":"alice"},{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}],hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"["}]}]}
+> team list red
+= 1 1
+< {translate:"commands.team.list.members.success",with:[{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"["}]},{"":1},{color:"green",text:"alice"}]}
+> say hello
+= 1 1
+> team leave @s
+= 1 1
+< {translate:"commands.team.leave.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"}]}
+> team modify red displayName {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"a"}]}]}
+> team modify red prefix {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}
+> team modify red suffix {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}
+> team modify red displayName {"translate":"item.minecraft.stick"}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",translate:"item.minecraft.stick"}]}]}
+> team modify red prefix {"translate":"item.minecraft.stick"}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{translate:"item.minecraft.stick"}]}
+> team modify red suffix {"translate":"item.minecraft.stick"}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{translate:"item.minecraft.stick"}]}
+> team modify red displayName {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}]}
+> team modify red prefix {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}
+> team modify red suffix {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}
+> team modify red displayName {"keybind":"key.jump"}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",keybind:"key.jump"}]}]}
+> team modify red prefix {"keybind":"key.jump"}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{keybind:"key.jump"}]}
+> team modify red suffix {"keybind":"key.jump"}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{keybind:"key.jump"}]}
+> team modify red displayName {"text":"q","insertion":"zz"}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"q"}]}]}
+> team modify red prefix {"text":"q","insertion":"zz"}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{insertion:"zz",text:"q"}]}
+> team modify red suffix {"text":"q","insertion":"zz"}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{insertion:"zz",text:"q"}]}
+> team modify red displayName {"selector":"@s"}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",selector:"@s"}]}]}
+> team modify red prefix {"selector":"@s"}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{selector:"@s"}]}
+> team modify red suffix {"selector":"@s"}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{selector:"@s"}]}
+> team modify red displayName {"score":{"name":"alice","objective":"o"}}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"red"},insertion:"red",score:{name:"alice",objective:"o"}}]}]}
+> team modify red prefix {"score":{"name":"alice","objective":"o"}}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{score:{name:"alice",objective:"o"}}]}
+> team modify red suffix {"score":{"name":"alice","objective":"o"}}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{score:{name:"alice",objective:"o"}}]}
+> team modify red displayName {"text":"plain","color":"#12ab34","italic":false}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{color:"#12AB34",hoverEvent:{action:"show_text",contents:"red"},insertion:"red",italic:0b,text:"plain"}]}]}
+> team modify red prefix {"text":"plain","color":"#12ab34","italic":false}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{color:"#12AB34",italic:0b,text:"plain"}]}
+> team modify red suffix {"text":"plain","color":"#12ab34","italic":false}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{color:"#12AB34",italic:0b,text:"plain"}]}
+> team modify red displayName {"text":"font","font":"minecraft:alt"}
+= 1 0
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"font"}]}]}
+> team modify red prefix {"text":"font","font":"minecraft:alt"}
+= 1 1
+< {translate:"commands.team.option.prefix.success",with:[{font:"minecraft:alt",text:"font"}]}
+> team modify red suffix {"text":"font","font":"minecraft:alt"}
+= 1 1
+< {translate:"commands.team.option.suffix.success",with:[{font:"minecraft:alt",text:"font"}]}
+> team add blue ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 2
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"blue"},insertion:"blue",text:"["}]}]}
+> team list blue
+= 1 0
+< {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"blue"},insertion:"blue",text:"["}]}]}
+> team list
+= 1 2
+< {translate:"commands.team.list.teams.success",with:[{"":2},{extra:[{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"blue"},insertion:"blue",text:"["}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"red"},insertion:"red",text:"font"}]}],text:""}]}
+# objectives
+> scoreboard objectives add n0 dummy ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 4
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"n0"},text:"["}]}]}
+> scoreboard objectives modify o displayname ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"o"},text:"["}]}]}
+> scoreboard objectives add n1 dummy {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 5
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],hoverEvent:{action:"show_text",contents:"n1"},text:"a"}]}]}
+> scoreboard objectives modify o displayname {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],hoverEvent:{action:"show_text",contents:"o"},text:"a"}]}]}
+> scoreboard objectives add n2 dummy {"translate":"item.minecraft.stick"}
+= 1 6
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n2"},translate:"item.minecraft.stick"}]}]}
+> scoreboard objectives modify o displayname {"translate":"item.minecraft.stick"}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},translate:"item.minecraft.stick"}]}]}
+> scoreboard objectives add n3 dummy {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 7
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n3"},translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}]}
+> scoreboard objectives modify o displayname {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}]}
+> scoreboard objectives add n4 dummy {"keybind":"key.jump"}
+= 1 8
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n4"},keybind:"key.jump"}]}]}
+> scoreboard objectives modify o displayname {"keybind":"key.jump"}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},keybind:"key.jump"}]}]}
+> scoreboard objectives add n5 dummy {"text":"q","insertion":"zz"}
+= 1 9
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n5"},insertion:"zz",text:"q"}]}]}
+> scoreboard objectives modify o displayname {"text":"q","insertion":"zz"}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},insertion:"zz",text:"q"}]}]}
+> scoreboard objectives add n6 dummy {"selector":"@s"}
+= 1 10
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n6"},selector:"@s"}]}]}
+> scoreboard objectives modify o displayname {"selector":"@s"}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},selector:"@s"}]}]}
+> scoreboard objectives add n7 dummy {"score":{"name":"alice","objective":"o"}}
+= 1 11
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n7"},score:{name:"alice",objective:"o"}}]}]}
+> scoreboard objectives modify o displayname {"score":{"name":"alice","objective":"o"}}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"o"},score:{name:"alice",objective:"o"}}]}]}
+> scoreboard objectives add n8 dummy {"text":"plain","color":"#12ab34","italic":false}
+= 1 12
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{color:"#12AB34",hoverEvent:{action:"show_text",contents:"n8"},italic:0b,text:"plain"}]}]}
+> scoreboard objectives modify o displayname {"text":"plain","color":"#12ab34","italic":false}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{color:"#12AB34",hoverEvent:{action:"show_text",contents:"o"},italic:0b,text:"plain"}]}]}
+> scoreboard objectives add n9 dummy {"text":"font","font":"minecraft:alt"}
+= 1 13
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"n9"},text:"font"}]}]}
+> scoreboard objectives modify o displayname {"text":"font","font":"minecraft:alt"}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"o"},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"o"},text:"font"}]}]}
+> scoreboard objectives setdisplay sidebar n0
+= 1 0
+< {translate:"commands.scoreboard.objectives.display.set",with:[{"":"sidebar"},{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}
+> scoreboard objectives list
+= 1 13
+< {translate:"commands.scoreboard.objectives.list.success",with:[{"":13},{extra:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n7"},score:{name:"alice",objective:"o"}}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n3"},translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],hoverEvent:{action:"show_text",contents:"n1"},text:"a"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"o"},text:"font"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n6"},selector:"@s"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n4"},keybind:"key.jump"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n2"},translate:"item.minecraft.stick"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{color:"#12AB34",hoverEvent:{action:"show_text",contents:"n8"},italic:0b,text:"plain"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],hoverEvent:{action:"show_text",contents:"n0"},text:"["}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"n9"},text:"font"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"n5"},insertion:"zz",text:"q"}]}],text:""}]}
+> scoreboard players display name alice o ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 1
+< {translate:"commands.scoreboard.players.display.name.set.success.single",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"o"},text:"font"}]}]}
+> scoreboard players display numberformat alice o fixed {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 1
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{font:"minecraft:alt",hoverEvent:{action:"show_text",contents:"o"},text:"font"}]}]}
+> scoreboard objectives modify o numberformat fixed {"translate":"item.minecraft.stick"}
+= 1 0
+< {translate:"commands.scoreboard.objectives.modify.objectiveFormat.set",with:["o"]}
+# bars
+> bossbar add t:n0 ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 2
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n0"},insertion:"t:n0",translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}]}
+> bossbar set t:b name ["[",{"text":"VIP","color":"gold"},"] "]
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]},{"":0}]}
+> bossbar add t:n1 {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 3
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n1"},insertion:"t:n1",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}]}
+> bossbar set t:b name {"text":"a","extra":["b",{"text":"c","bold":true}]}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]},{"":0}]}
+> bossbar add t:n2 {"translate":"item.minecraft.stick"}
+= 1 4
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n2"},insertion:"t:n2",translate:"chat.square_brackets",with:[{translate:"item.minecraft.stick"}]}]}
+> bossbar set t:b name {"translate":"item.minecraft.stick"}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{translate:"item.minecraft.stick"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{translate:"item.minecraft.stick"}]},{"":0}]}
+> bossbar add t:n3 {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 5
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n3"},insertion:"t:n3",translate:"chat.square_brackets",with:[{translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}]}
+> bossbar set t:b name {"translate":"chat.type.text","with":["x",{"text":"y","color":"red"}]}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]},{"":0}]}
+> bossbar add t:n4 {"keybind":"key.jump"}
+= 1 6
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n4"},insertion:"t:n4",translate:"chat.square_brackets",with:[{keybind:"key.jump"}]}]}
+> bossbar set t:b name {"keybind":"key.jump"}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{keybind:"key.jump"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{keybind:"key.jump"}]},{"":0}]}
+> bossbar add t:n5 {"text":"q","insertion":"zz"}
+= 1 7
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n5"},insertion:"t:n5",translate:"chat.square_brackets",with:[{insertion:"zz",text:"q"}]}]}
+> bossbar set t:b name {"text":"q","insertion":"zz"}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{insertion:"zz",text:"q"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{insertion:"zz",text:"q"}]},{"":0}]}
+> bossbar add t:n6 {"selector":"@s"}
+= 1 8
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n6"},insertion:"t:n6",translate:"chat.square_brackets",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}]}
+> bossbar set t:b name {"selector":"@s"}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]},{"":0}]}
+> bossbar add t:n7 {"score":{"name":"alice","objective":"o"}}
+= 1 9
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n7"},insertion:"t:n7",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}]}
+> bossbar set t:b name {"score":{"name":"alice","objective":"o"}}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]},{"":0}]}
+> bossbar add t:n8 {"text":"plain","color":"#12ab34","italic":false}
+= 1 10
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n8"},insertion:"t:n8",translate:"chat.square_brackets",with:[{color:"#12AB34",italic:0b,text:"plain"}]}]}
+> bossbar set t:b name {"text":"plain","color":"#12ab34","italic":false}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{color:"#12AB34",italic:0b,text:"plain"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{color:"#12AB34",italic:0b,text:"plain"}]},{"":0}]}
+> bossbar add t:n9 {"text":"font","font":"minecraft:alt"}
+= 1 11
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n9"},insertion:"t:n9",translate:"chat.square_brackets",with:[{font:"minecraft:alt",text:"font"}]}]}
+> bossbar set t:b name {"text":"font","font":"minecraft:alt"}
+= 1 0
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{font:"minecraft:alt",text:"font"}]}]}
+> bossbar get t:b value
+= 1 0
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{font:"minecraft:alt",text:"font"}]},{"":0}]}
+> bossbar list
+= 1 11
+< {translate:"commands.bossbar.list.bars.some",with:[{"":11},{extra:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n2"},insertion:"t:n2",translate:"chat.square_brackets",with:[{translate:"item.minecraft.stick"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n3"},insertion:"t:n3",translate:"chat.square_brackets",with:[{translate:"chat.type.text",with:[{"":"x"},{color:"red",text:"y"}]}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n4"},insertion:"t:n4",translate:"chat.square_brackets",with:[{keybind:"key.jump"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n5"},insertion:"t:n5",translate:"chat.square_brackets",with:[{insertion:"zz",text:"q"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n6"},insertion:"t:n6",translate:"chat.square_brackets",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n7"},insertion:"t:n7",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n8"},insertion:"t:n8",translate:"chat.square_brackets",with:[{color:"#12AB34",italic:0b,text:"plain"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n9"},insertion:"t:n9",translate:"chat.square_brackets",with:[{font:"minecraft:alt",text:"font"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:b"},insertion:"t:b",translate:"chat.square_brackets",with:[{font:"minecraft:alt",text:"font"}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n0"},insertion:"t:n0",translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]},{color:"gray",text:", "},{color:"white",hoverEvent:{action:"show_text",contents:"t:n1"},insertion:"t:n1",translate:"chat.square_brackets",with:[{extra:[{"":"b"},{bold:1b,text:"c"}],text:"a"}]}],text:""}]}
+> bossbar remove t:n0
+= 1 10
+< {translate:"commands.bossbar.remove.success",with:[{color:"white",hoverEvent:{action:"show_text",contents:"t:n0"},insertion:"t:n0",translate:"chat.square_brackets",with:[{extra:[{color:"gold",text:"VIP"},{"":"] "}],text:"["}]}]}

@@ -34,8 +34,7 @@ std::optional<int> scan(const SpatialDensity& field, const std::optional<Aquifer
     // Use the very same interpolated column as terrain generation. A point
     // query would evaluate the graph outside its interpolation cells.
     const auto pos = contracts::chunk_of(from);
-    const auto samples = field.column(pos);
-    const auto local = aquifer ? aquifer->fill(pos, samples) : Aquifer::Cells{};
+    const auto [samples, local] = survey_ground(field, aquifer, pos);
     const int index = (from.x & 15) + 16 * (from.z & 15);
     const auto cell = [&](int y) {
         const auto i = (y - shape.min_y) * 256 + index;
@@ -93,8 +92,7 @@ StructureFloor structure_floor(SpatialDensity field, contracts::WorldShape shape
                 const std::lock_guard guard(cache->guard);
                 if (slot.column == chunk) return visit(slot);
             }
-            const auto samples = field.column(chunk);
-            const auto local = aquifer ? aquifer->fill(chunk, samples) : Aquifer::Cells{};
+            const auto [samples, local] = survey_ground(field, aquifer, chunk);
             Supports result{chunk, {}};
             result.flags.resize(static_cast<std::size_t>(shape.height) * 256);
             for (std::size_t i = 0; i < result.flags.size(); ++i) {
@@ -123,8 +121,7 @@ StructureFloor structure_floor(SpatialDensity field, contracts::WorldShape shape
                 const std::lock_guard guard(cache->guard);
                 if (entry.pos == column) return entry.values[index];
             }
-            const auto samples = field.column(column);
-            const auto local = aquifer ? aquifer->fill(column, samples) : Aquifer::Cells{};
+            const auto [samples, local] = survey_ground(field, aquifer, column);
             Floors result{column};
             for (int cell = 0; cell < 256; ++cell) {
                 int y = shape.height;

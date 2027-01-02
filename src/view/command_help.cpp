@@ -66,8 +66,11 @@ void Sessions::directory_command(const Player& sender, std::string_view text, ne
         items.push(ids ? identifier(target) : display_name(target, modern));
     }
     auto list = Tag::compound();
-    list.set("extra", std::move(items));
-    list.set("text", Tag::string(""));
+    if (items.items().size() == 1) list = Tag(items.items().front());
+    else {
+        list.set("extra", std::move(items));
+        list.set("text", Tag::string(""));
+    }
     auto fields = Tag::list(TagType::compound);
     fields.push(count(static_cast<std::int32_t>(listing_order_.size())));
     fields.push(count(config_.max_players));

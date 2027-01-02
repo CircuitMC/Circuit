@@ -717,6 +717,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };
     caller.settings = caller.allow_default_mode = true;
     caller.force_game_mode = world.force_game_mode();
+    caller.border = world.world_border();
     caller.allow_spawnpoint = caller.allow_experience = true;
     caller.allow_transport = true;
     caller.allow_operations = true;
@@ -936,12 +937,28 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         if (label) message.packet = wire().system_chat(*label);
         if (label) (void)source.effects.send(std::move(message));
     };
-    std::size_t clock{};
+    std::size_t clock{}, wall{};
     const auto describe = [&](const Command& write, const gameplay::PlacementResult* result) {
         using namespace view::command_feedback;
+        const auto receipt = std::ranges::find(planned->placements, write.admission, &CommandReport::Placement::admission);
+        const bool deferred = receipt != planned->placements.end();
+        if (deferred && !receipt->function.name.empty()) {
+            if (const auto value = result && result->assigned() ?
+                    receipt->function.resolve(result->value(false), result->gate() != 0) : std::nullopt)
+                report(function_result(receipt->function.name, *value));
+            return;
+        }
         if (contracts::holds_alternative<SetDayTime>(write.body) || contracts::holds_alternative<SetWeather>(write.body)) {
             while (clock < planned->clocks.size() && !planned->clocks[clock].admission) ++clock;
             if (clock < planned->clocks.size()) report(calendar_reply(planned->clocks[clock++].result, modern));
+        } else if (contracts::holds_alternative<WorldBorderChange>(write.body)) {
+            if (wall < planned->borders.size())
+                if (auto& packet = planned->borders[wall++].packet) {
+                    runtime::BlockMessage message;
+                    message.broadcast = true;
+                    message.packet = std::move(*packet);
+                    (void)source.effects.send(std::move(message));
+                }
         } else if (const auto* setting = contracts::get_if<SetGameRule>(&write.body)) {
             const auto* known = world.bundle().schema.game_rule(setting->name);
             const auto boolean = known && known->type == GameRuleType::boolean;
@@ -949,6 +966,8 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
                 boolean ? std::string(setting->value ? "true" : "false") : std::to_string(setting->value)})));
         } else if (const auto* command = contracts::get_if<StoredPlacement>(&write.body);
                    command && result && result->status == gameplay::PlacementStatus::placed) {
+            // The lines of a function stay silent.
+            if (deferred && receipt->mode == CommandReport::Placement::Mode::silent) return;
             if (command->operation) {
                 // Replies that name an entity need the view's labels.
                 const auto& operation = *command->operation;
@@ -971,7 +990,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             const auto result = source.apply(write);
             if (const auto* command = contracts::get_if<StoredPlacement>(&write.body); command && result.placement && result.success)
                 announce(*command, *result.placement);
-            if (result.success) describe(write, result.placement);
+            if (result.success || result.placement) describe(write, result.placement);
             changed |= result.success;
         }
         return changed;
