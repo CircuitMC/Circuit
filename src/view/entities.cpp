@@ -3286,8 +3286,10 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     };
     if (!again_)
         for (auto target : rests_[publication_ % rests_.size()]) nominate(target);
-    while (!waiting_.empty() && waiting_.begin()->first <= publication_)
-        for (auto target : waiting_.extract(waiting_.begin()).mapped()) nominate(target);
+    while (!waiting_.empty() && waiting_.begin()->first <= publication_) {
+        const auto due = waiting_.extract(waiting_.begin()); // must outlive the loop
+        for (auto target : due.mapped()) nominate(target);
+    }
     for (auto& [_, observer] : observers_) {
         if (!observer.moved && !changes.forgot.contains(observer.id)) continue;
         for (const auto& [id, candidate] : observer.candidates) pending[observer.id].push_back(id);
