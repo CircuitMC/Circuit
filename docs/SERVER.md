@@ -481,7 +481,7 @@ By default, the server list also shows a shuffled sample of up to 12 players. On
 
 The server asks every client for a sign of life every 15 seconds. A client that has not answered when the next question is due, or that answers a question nobody asked, is disconnected. Every 30 seconds all players receive the latency of everybody, which the player list shows as bars. It is a running average in which the last answer counts for a quarter.
 
-Viewers are told of moving bodies in the turns in which both official releases tell them, recorded with the probes `seen/cadence`, `seen/walkers`, `seen/throws` and `seen/pace`:
+Viewers are told of moving bodies in the turns in which both official releases tell them, recorded with the probes `seen/cadence`, `seen/walkers`, `seen/throws`, `seen/shots` and `seen/pace`:
 
 | Body | Ticks between two moves |
 |---|---|
@@ -493,7 +493,7 @@ Viewers are told of moving bodies in the turns in which both official releases t
 | Things that are thrown, fireballs, wind charges, llama spit, firework rockets | 10 |
 | Items, experience orbs, arrows, tridents, falling blocks | 20 |
 
-A wound, changed data and leaving the ground are told at once. A body at rest repeats its place every 60 ticks. A way shorter than 0.00276 blocks waits until it adds up. The turns go on at the same pace in a frozen world, and count ticks at any other speed and in a sprint. The turn of the ender dragon is not recorded, it is told every tick. Creatures pushed by other bodies wait for their turn, where the official servers tell it at once.
+A wound, changed data, leaving the ground and a shot that bounces off or lands are told at once. A body at rest repeats its place every 60 ticks. A way shorter than 0.00276 blocks waits until it adds up. The turns go on at the same pace in a frozen world, and count ticks at any other speed and in a sprint. The turn of the ender dragon is not recorded, it is told every tick. Creatures pushed by other bodies wait for their turn, where the official servers tell it at once.
 
 A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
 

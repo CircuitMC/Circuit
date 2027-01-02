@@ -298,6 +298,10 @@ bool changed_speed(Vec3 current, Vec3 last) {
 
 // How often a creature is told of, as recorded (seen/walkers).
 constexpr unsigned creature_interval(EntityKind kind) { return kind == EntityKind::allay ? 2 : 3; }
+// A shot that bounces off a body is told at once (seen/shots). Nothing else turns it back or lifts it.
+bool rebounds(Vec3 known, Vec3 speed) {
+    return known.x * speed.x + known.z * speed.z < 0 || (known.y < 0 && speed.y > 0);
+}
 // A jump is told at once, a fall and a landing wait for the turn.
 bool leaps(Vec3 known, bool grounded, const Entity& e) {
     return grounded && !e.on_ground && e.position.y > known.y;
@@ -640,7 +644,7 @@ EntityView::Turn EntityView::take_turn(const Observer& observer, const Entity& e
     constexpr std::uint64_t full_after = 400;
     const auto age = publication_ - beat.start;
     Turn turn{.beat = &beat};
-    turn.regular = age && age % interval == 1 % interval;
+    turn.regular = !again_ && age && age % interval == 1 % interval;
     turn.told = turn.regular || urgent;
     turn.rest = turn.regular && age > 1 && age % rests_.size() == 1;
     const auto updates = turns(age) - turns(beat.full - beat.start) + beat.extra;
@@ -726,7 +730,7 @@ void EntityView::tell_tracks(net::Outbox& out) {
         if (it == tracks_.end()) return true;
         auto& track = it->second;
         // The bundle of the first tick holds the start.
-        if (publication_ == track.shown || ((publication_ - track.start) % track.interval && !track.urgent)) return false;
+        if (publication_ == track.shown || ((again_ || (publication_ - track.start) % track.interval) && !track.urgent)) return false;
         track.stirred = track.urgent = false;
         const auto viewers = subscribers_.find(target);
         if (viewers == subscribers_.end()) return true;
@@ -948,19 +952,22 @@ void EntityView::display_trident(Observer& observer, Candidate& c, const Entity&
         c.grounded = e.on_ground;
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
+        if (born && shot.owner == PlayerKey{} && shot.mob_owner == entity::Uuid{}) releases_.push_back({viewer, target, c.number});
         // A newborn has told its first tick already (seen/throws).
         if (const auto start = publication_ - born; arrow_starts_.try_emplace(target, start).second)
             arrow_updates_[start % arrow_interval].insert(target);
+        if (born) waiting_[c.flight->born = publication_ + 1].push_back(target);
         return;
     }
 
     auto& sent = *c.flight;
+    if (publication_ < sent.born) return; // what it caught in its first tick is told in the second
     if (sent.burning != burning) data.flags = burning ? 1 : 0;
     if (sent.stuck != shot.in_ground) data.in_ground = shot.in_ground;
     if (sent.returning != shot.returning) data.returning = shot.returning;
     const bool changed = data.flags || data.in_ground || data.returning;
     const auto elapsed = publication_ - arrow_starts_.at(target);
-    if (!changed && (!elapsed || elapsed % arrow_interval)) return;
+    if (!changed && !rebounds(sent.velocity, e.velocity) && (again_ || !elapsed || elapsed % arrow_interval)) return;
     shot_motion(viewer, c, e, shot.yaw, shot.pitch, out);
     if (changed) out.send(viewer, wire_.trident_metadata(c.number, data));
     sent.burning = burning;
@@ -1009,10 +1016,12 @@ void EntityView::display_arrow(Observer& observer, Candidate& c, const Entity& e
         // A newborn has told its first tick already (seen/throws).
         if (const auto start = publication_ - born; arrow_starts_.try_emplace(target, start).second)
             arrow_updates_[start % arrow_interval].insert(target);
+        if (born) waiting_[c.flight->born = publication_ + 1].push_back(target);
         return;
     }
 
     auto& sent = *c.flight;
+    if (publication_ < sent.born) return; // what it caught in its first tick is told in the second
     server::Wire::ArrowData data;
     if (sent.burning != burning) data.flags = burning ? 1 : 0;
     if (sent.critical != shot.critical) data.critical = shot.critical;
@@ -1020,7 +1029,7 @@ void EntityView::display_arrow(Observer& observer, Candidate& c, const Entity& e
     if (sent.stuck != arrow.in_ground) data.in_ground = arrow.in_ground;
     const bool changed = data.flags || data.critical || data.pierce || data.in_ground;
     const auto elapsed = publication_ - arrow_starts_.at(target);
-    if (!changed && (!elapsed || elapsed % arrow_interval)) return;
+    if (!changed && !rebounds(sent.velocity, e.velocity) && (again_ || !elapsed || elapsed % arrow_interval)) return;
 
     shot_motion(viewer, c, e, shot.yaw, shot.pitch, out);
     if (changed) out.send(viewer, wire_.arrow_metadata(c.number, data));
@@ -1063,7 +1072,7 @@ void EntityView::finish_shot(Target target, net::Outbox& out) const {
 }
 
 void EntityView::finish_shot(net::ConnId id, const Candidate& c, net::Outbox& out) const {
-    if (!c.visible || !c.flight) return;
+    if (!c.visible || !c.flight || std::exchange(c.flight->begun, true)) return;
     // Bow breakage and the shooting sound separate the spawn bundle
     // from this first relative update. Late viewers only get a bundle.
     out.send(id, packet(wire_, "move_entity_pos_rot").varint(c.number).i16(0).i16(0).i16(0)
@@ -2735,6 +2744,14 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     };
     const auto turn = portal_view_ && species ? take_turn(observer, e, 3, news(), born) : Turn{};
     const bool seated = observer.seated.contains(e.id);
+    // A body without AI can slow down where it is. Its viewers hear of that
+    // before its place (seen/shots).
+    const bool slowed = !spawn && species && !moving && turn.told && moved && !lead_motion && !injured && !hurt &&
+                        e.animal().timers.no_ai;
+    if (slowed) {
+        out.send(to, wire_.entity_motion(c.number, e.velocity));
+        c.wound->sent = speed;
+    }
     bool sent_angles = spawn;
     const auto before = c.position;
     auto reached = e.position; // what the viewer knows in the end
@@ -2947,12 +2964,11 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                     seen.track_effects(effects, burning, changes);
                 }
                 // A stationary NoAI body can still have a changing velocity.
-                // Send it before new tracked data or at the end of a step.
+                // Send it in its turns and before new tracked data (seen/shots).
                 // Recovery has no second velocity or damage notification.
                 const bool stationary = state.timers.no_ai && !moving && !spawn && !lead_motion && !injured;
                 const bool recovery = stationary && defer_updates && hurt && health > c.animal_health;
-                const bool refresh = stationary && moved && turn.told && (!defer_updates || hurt || changes.air || changes.frozen ||
-                    changes.flags || changes.ambient || changes.particles || changes.arrows);
+                const bool refresh = stationary && moved && !slowed && (turn.told || changes.flags || changes.ambient || changes.particles);
                 if (recovery) {
                     animal_updates_.push_back({to, {observer.camera.dimension, e.id}, c.number, {}});
                     impact = &animal_updates_.back();
@@ -3107,7 +3123,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
 void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks,
                          const std::function<void()>& events, bool paused_after_tick, const Shooter& shooter,
                          const FrozenEntities* frozen) {
-    ++publication_;
+    again_ = std::exchange(again_next_, false);
+    publication_ += !again_;
     auto changes = chunks_.publish(engine, out);
     if (blocks) blocks(changes);
     if (!pending_orb_values_.empty() && published_ != engine.time()) {
@@ -3213,18 +3230,19 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     // Shooting schedules updates in publication time, including periods
     // when only the cameras advance. A new viewer joins the existing cycle.
     for (auto target : arrow_updates_[publication_ % arrow_interval]) {
-        if (arrow_starts_.at(target) == publication_) continue;
+        if (again_ || arrow_starts_.at(target) == publication_) continue;
         for (auto viewer : subscribers_.at(target))
             if (network_id(viewer, target)) pending[viewer].push_back(target.second);
     }
     // Bodies whose turn it is, though nothing happens to them now.
     const auto nominate = [&](Target target) {
         const auto audience = subscribers_.find(target);
-        if (audience == subscribers_.end() || !beats_.contains(target)) return;
+        if (audience == subscribers_.end() || (!beats_.contains(target) && !arrow_starts_.contains(target))) return;
         for (auto viewer : audience->second)
             if (network_id(viewer, target)) pending[viewer].push_back(target.second);
     };
-    for (auto target : rests_[publication_ % rests_.size()]) nominate(target);
+    if (!again_)
+        for (auto target : rests_[publication_ % rests_.size()]) nominate(target);
     while (!waiting_.empty() && waiting_.begin()->first <= publication_)
         for (auto target : waiting_.extract(waiting_.begin()).mapped()) nominate(target);
     for (auto& [_, observer] : observers_) {

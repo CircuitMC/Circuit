@@ -1969,6 +1969,28 @@ struct Pen {
     }
 };
 
+CIRCUIT_TEST("a second publication in one turn counts for nobody's cadence") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        std::array<std::vector<std::vector<std::string>>, 2> told;
+        for (const bool twice : {false, true}) {
+            Pen pen(v);
+            for (const auto kind : {EntityKind::cow, EntityKind::zombie, EntityKind::boat, EntityKind::item, EntityKind::item_display})
+                pen.add(kind, .5);
+            pen.scene.entities[3].item().stack = {items::stone, 1};
+            pen.add(EntityKind::arrow, .5).arrow().shot.emplace();
+            pen.watch();
+            for (int i = 0; i < 130; ++i) {
+                for (auto& e : pen.scene.entities) e.position.x += i < 50 ? .009 : 0;
+                told[twice].push_back(pen.tick());
+                if (!twice) continue;
+                pen.view.continue_turn();
+                require(pen.tick(false, true).empty(), "nothing happened since");
+            }
+        }
+        require(told[0] == told[1], "the same turns");
+    }
+}
+
 // Both releases keep a way of up to 0.002762 blocks for themselves and tell 0.002764 (seen/tiny).
 CIRCUIT_TEST("very short ways are told when they add up") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) for (const auto kind : {EntityKind::cow, EntityKind::zombie, EntityKind::boat, EntityKind::minecart}) {

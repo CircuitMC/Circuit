@@ -86,6 +86,9 @@ public:
         std::map<Target, FrozenContact> contacts;
         std::vector<Target> changed;
     };
+    // The next publication belongs to the same turn of the server as the last
+    // one. It tells what changed meanwhile, nobody's turn comes twice.
+    void continue_turn() noexcept { again_next_ = true; }
     void publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks = {},
                  const std::function<void()>& events = {}, bool paused_after_tick = false,
                  const Shooter& shooter = {}, const FrozenEntities* frozen = nullptr);
@@ -352,7 +355,8 @@ private:
         bool burning{}, critical{}, stuck{};
         std::optional<std::int32_t> color{};
         std::uint8_t pierce{}, loyalty{}, paddles{};
-        bool returning{}, glint{}, biting{}, cart_reversed{}, cart_lit{};
+        bool returning{}, glint{}, biting{}, cart_reversed{}, cart_lit{}, begun{};
+        std::uint64_t born{};
         contracts::CommandRecord program{};
     };
     struct DrawRelease {
@@ -433,7 +437,8 @@ private:
     static constexpr unsigned bobber_interval = 5;
     std::map<Target, std::uint64_t> arrow_starts_;
     std::array<std::set<Target>, arrow_interval> arrow_updates_;
-    std::uint64_t publication_{60}; // a multiple of all intervals, so that older starts exist
+    std::uint64_t publication_{60}; // the turns; a multiple of all intervals, so that older starts exist
+    bool again_{}, again_next_{};
 
     // Hold a committed change for at most one viewer update. The
     // primary packet can be metadata or a movement. An optional

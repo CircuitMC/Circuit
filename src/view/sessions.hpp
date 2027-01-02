@@ -248,6 +248,8 @@ public:
     // drive additional player systems without requiring a diagnostic trace.
     using Observe = std::function<void(const contracts::TraceRecord&)>;
     void publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe = {});
+    // For a second publish() in one turn of the server: see EntityView.
+    void continue_turn() noexcept { view_.continue_turn(); }
     // The rules decide whether the attempted pickup succeeds.
     // The `scale` attribute of this player, as last published.
     [[nodiscard]] float scale(const Player&) const;
