@@ -359,13 +359,13 @@ class Terrain::ColumnCache {
         }
 
         [[nodiscard]] Cells unpack(std::size_t height) const {
-            Cells cells(height * plane);
+            Cells cells;
+            cells.reserve(height * plane);
             const auto decode = [&](const auto* in) {
                 for (std::size_t y = 0; y < height; ++y) {
-                    auto* row = cells.data() + y * plane;
-                    if (uniform[y]) std::fill_n(row, plane, *in++);
+                    if (uniform[y]) cells.insert(cells.end(), plane, *in++);
                     else {
-                        std::copy_n(in, plane, row);
+                        cells.insert(cells.end(), in, in + plane);
                         in += plane;
                     }
                 }

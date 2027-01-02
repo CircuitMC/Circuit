@@ -172,7 +172,7 @@ struct Scene {
     std::span<const double> density;
     std::span<const AquiferCell> local;
     Signals signals;
-    const ZoomedBiomes* biomes{};
+    ZoomedBiomes* biomes{};
     std::bitset<256> steep{};
     std::array<int, 256> exposed{}, raised{}; // what a spire adds to a stack
     std::array<std::optional<int>, 256> preliminary{};
@@ -211,22 +211,41 @@ struct Rules {
     // where that depends on more than the level.
     std::vector<int> deep;
 
+    // The levels from here down need no more than the position below the
+    // preliminary surface.
+    int still{};
+
     void find_deep() {
         deep.assign(static_cast<std::size_t>(shape.height), -1);
+        bool settled = true;
         for (int level = 0; level < shape.height; ++level) {
             const int y = shape.min_y + level;
-            std::size_t i = 0;
-            for (; i < steps.size();) {
+            // Follow the steps as far as the level decides them. One that
+            // depends on the position in its gradient goes both ways.
+            std::vector<bool> reached(steps.size() + 1);
+            reached[0] = true;
+            std::vector<int> ends;
+            bool positional = true;
+            for (std::size_t i = 0; i <= steps.size(); ++i) {
+                if (!reached[i]) continue;
+                if (i == steps.size()) {
+                    ends.push_back(1);
+                    continue;
+                }
                 const auto& step = steps[i];
-                bool match{};
-                if (step.test == Test::replace) break;
-                if (step.test == Test::always) match = true;
-                else if (step.test == Test::gradient && y <= step.low) match = true;
-                else if (step.test != Test::preliminary && !(step.test == Test::gradient && y >= step.high)) break;
-                i = match != step.invert ? i + 1 : step.skip;
+                const auto go = [&](bool match) { reached[match != step.invert ? i + 1 : static_cast<std::size_t>(step.skip)] = true; };
+                if (step.test == Test::replace) ends.push_back(step.value);
+                else if (step.test == Test::always) go(true);
+                else if (step.test == Test::preliminary) go(false);
+                else if (step.test != Test::gradient) positional = false;
+                else {
+                    if (y < step.high) go(true);
+                    if (y > step.low) go(false);
+                }
             }
-            if (i >= steps.size()) deep[static_cast<std::size_t>(level)] = 1;
-            else if (steps[i].test == Test::replace) deep[static_cast<std::size_t>(level)] = steps[i].value;
+            settled &= positional;
+            if (settled) still = level + 1;
+            if (positional && ends.size() == 1) deep[static_cast<std::size_t>(level)] = ends.front();
         }
     }
 
@@ -305,13 +324,16 @@ struct Rules {
             int above{}, water{no_water}, surface{}, limit{std::numeric_limits<int>::max()};
         };
         std::array<Stack, 256> state;
-        int top{};
+        int top{}, limit = std::numeric_limits<int>::max();
         for (int xz = 0; xz < stacks; ++xz) {
             auto& stack = state[static_cast<std::size_t>(xz)];
             stack.surface = thickness(scene, xz);
             if (const auto height = scene.preliminary[static_cast<std::size_t>(xz)]) stack.limit = *height + stack.surface - 8;
             top = std::max(top, scene.raised[static_cast<std::size_t>(xz)]);
+            limit = std::min(limit, stack.limit);
         }
+        // Below this the stacks need not be followed any more.
+        const int quiet = scene.local.empty() || top ? 0 : std::min(still, limit - shape.min_y);
         // Air clears the water line and the depth from above. Fluid
         // occupies a cavity without counting as another stone block.
         for (int level = (stacks == 256 && !scene.local.empty() ? std::max(top, highest(scene.local)) : shape.height) - 1; level >= 0; --level) {
@@ -320,6 +342,12 @@ struct Rules {
             const auto layer = scene.local.empty() ? scene.local : scene.local.subspan(first, static_cast<std::size_t>(stacks));
             const auto open = y >= sea ? AquiferCell::air : y < lava_top ? AquiferCell::lava : AquiferCell::water;
             const int common = deep[static_cast<std::size_t>(level)];
+            if (level < quiet && common >= 0) {
+                for (std::size_t at = 0; at < layer.size(); ++at)
+                    emit(first + at, (layer[at] == AquiferCell::solid) * common | (layer[at] == AquiferCell::water) * upper_fluid |
+                                     (layer[at] == AquiferCell::lava) * lower_fluid);
+                continue;
+            }
             for (int xz = 0; xz < stacks; ++xz) {
                 const auto at = static_cast<std::size_t>(xz);
                 auto& stack = state[at];

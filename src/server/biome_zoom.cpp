@@ -32,12 +32,6 @@ int check_window(contracts::ChunkPos pos, contracts::WorldShape shape, std::span
 std::uint8_t zoom(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t seed,
                   std::span<const std::uint8_t> window, int layers, int x, int y, int z) {
     const int gx = x / 4, gy = (y + 2) / 4 - 1, gz = z / 4;
-    // Inside a biome all eight sites have its name.
-    const auto* low = window.data() + std::clamp(gy, 0, layers - 1) * plane + gz * row + gx;
-    const auto* high = window.data() + std::clamp(gy + 1, 0, layers - 1) * plane + gz * row + gx;
-    if (std::ranges::all_of(std::array{low, high}, [&](const auto* p) {
-            return p[0] == *low && p[1] == *low && p[row] == *low && p[row + 1] == *low;
-        })) return *low;
     const auto sample = [&](int dx, int dy, int dz) {
         const auto row_at = std::clamp(gy + dy, 0, layers - 1) * plane + (gz + dz) * row;
         return site(seed, pos.x * 4 + gx + dx - 1, shape.min_y / 4 + gy + dy,
@@ -57,10 +51,34 @@ std::uint8_t block_biome(contracts::ChunkPos pos, contracts::WorldShape shape, s
 
 ZoomedBiomes::ZoomedBiomes(contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t hashed_seed,
                            std::vector<std::uint8_t> window)
-    : pos_(pos), shape_(shape), seed_(hashed_seed), window_(std::move(window)), layers_(check_window(pos, shape, window_)) {}
+    : pos_(pos), shape_(shape), seed_(hashed_seed), window_(std::move(window)) {
+    const int layers = check_window(pos, shape, window_);
+    boxes_.reserve(static_cast<std::size_t>((layers + 1) * 25));
+    sites_.resize(static_cast<std::size_t>((layers + 2) * plane));
+    for (int y = 0; y <= layers; ++y) {
+        const auto* low = window_.data() + std::max(y - 1, 0) * plane;
+        const auto* high = window_.data() + std::min(y, layers - 1) * plane;
+        for (int z = 0; z < 5; ++z) for (int x = 0; x < 5; ++x) {
+            const int at = z * row + x;
+            const auto slot = low[at];
+            const bool same = std::ranges::all_of(std::array{low + at, high + at}, [slot](const auto* p) {
+                return p[0] == slot && p[1] == slot && p[row] == slot && p[row + 1] == slot;
+            });
+            boxes_.push_back(same ? slot : std::int16_t{-1});
+        }
+    }
+}
 
-std::uint8_t ZoomedBiomes::at(int x, int y, int z) const {
-    return zoom(pos_, shape_, seed_, window_, layers_, x + 2, y - shape_.min_y, z + 2);
+std::uint8_t ZoomedBiomes::zoom(int x, int y, int z) {
+    const int layers = shape_.height / 4;
+    const auto sample = [&](int dx, int dy, int dz) -> const Site& {
+        const int gx = x / 4 + dx, gy = y / 4 + dy, gz = z / 4 + dz;
+        auto& known = sites_[static_cast<std::size_t>((gy * row + gz) * row + gx)];
+        if (!known) known = site(static_cast<std::uint64_t>(seed_), pos_.x * 4 + gx - 1, shape_.min_y / 4 + gy - 1, pos_.z * 4 + gz - 1,
+                                 window_[static_cast<std::size_t>((std::clamp(gy - 1, 0, layers - 1) * row + gz) * row + gx)]);
+        return *known;
+    };
+    return nearest(sample, (x % 4) * .25, (y % 4) * .25, (z % 4) * .25);
 }
 
 std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::WorldShape shape,

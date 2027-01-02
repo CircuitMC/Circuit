@@ -256,14 +256,14 @@ struct Aquifer::Field {
                 return static_cast<std::size_t>(((y - field.shape.min_y) * 16 + (z & 15)) * 16 + (x & 15));
             };
             const auto open = [&](int y) { return field.global(y).at(y) != Cell::lava; };
-            bool any = false;
+            std::array<bool, 256> any{};
             for (int y = low.y; y < high.y; ++y) for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) {
                 const auto i = index(x, y, z);
                 const bool solid = density[i] > 0.;
                 out[i] = solid ? Cell::solid : Cell::lava;
-                any |= !solid && open(y);
+                any[i % 256] |= !solid && open(y);
             }
-            if (!any) return;
+            if (std::ranges::none_of(any, std::identity{})) return;
             const auto sites = around(Box(low));
             if (calm(sites)) {
                 // No pressure between equal pools, whichever sites are close.
@@ -281,6 +281,7 @@ struct Aquifer::Field {
             using Ranks = std::array<std::int16_t, 16>;
             static_assert(rise <= 16);
             for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) {
+                if (!any[index(x, field.shape.min_y, z)]) continue;
                 Ranks first, second, third;
                 first.fill(std::numeric_limits<std::int16_t>::max());
                 second = third = first;
