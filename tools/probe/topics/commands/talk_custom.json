@@ -1,0 +1,1139 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A data pack with its own enchantments, damage types, trims, songs, horns, flags, paintings, animals, dialogs and recipes",
+  "families": [
+    "V03",
+    "V04",
+    "V30"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "lab": {
+        "data/lab/enchantment/frost.json": {
+          "description": {
+            "text": "Frost",
+            "color": "aqua"
+          },
+          "supported_items": "#minecraft:enchantable/sharp_weapon",
+          "weight": 5,
+          "max_level": 3,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "mainhand"
+          ],
+          "primary_items": "#minecraft:swords",
+          "exclusive_set": "#lab:cold",
+          "effects": {
+            "minecraft:damage": [
+              {
+                "effect": {
+                  "type": "minecraft:add",
+                  "value": {
+                    "type": "minecraft:linear",
+                    "base": 1.0,
+                    "per_level_above_first": 0.5
+                  }
+                }
+              }
+            ],
+            "minecraft:post_attack": [
+              {
+                "enchanted": "attacker",
+                "affected": "victim",
+                "effect": {
+                  "type": "minecraft:apply_mob_effect",
+                  "to_apply": "minecraft:slowness",
+                  "min_duration": 3,
+                  "max_duration": 3,
+                  "min_amplifier": 1,
+                  "max_amplifier": 1
+                }
+              }
+            ]
+          }
+        },
+        "data/lab/enchantment/swift.json": {
+          "description": "Swift",
+          "supported_items": "#minecraft:enchantable/foot_armor",
+          "weight": 5,
+          "max_level": 3,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "feet"
+          ],
+          "effects": {
+            "minecraft:attributes": [
+              {
+                "id": "lab:swift",
+                "attribute": "minecraft:movement_speed",
+                "amount": {
+                  "type": "minecraft:linear",
+                  "base": 0.1,
+                  "per_level_above_first": 0.1
+                },
+                "operation": "add_value"
+              }
+            ]
+          }
+        },
+        "data/lab/enchantment/plain.json": {
+          "description": {
+            "translate": "lab.plain",
+            "fallback": "Plain"
+          },
+          "supported_items": "minecraft:stick",
+          "weight": 1,
+          "max_level": 1,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "any"
+          ]
+        },
+        "data/lab/enchantment/beat.json": {
+          "description": "Beat",
+          "supported_items": "#minecraft:enchantable/chest_armor",
+          "weight": 5,
+          "max_level": 1,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "chest"
+          ],
+          "effects": {
+            "minecraft:tick": [
+              {
+                "effect": {
+                  "type": "minecraft:run_function",
+                  "function": "lab:beat"
+                }
+              }
+            ]
+          }
+        },
+        "data/lab/function/beat.mcfunction": "scoreboard players add beats lab 1\n",
+        "data/lab/function/load.mcfunction": "scoreboard objectives add lab dummy\n",
+        "data/minecraft/tags/function/load.json": {
+          "values": [
+            "lab:load"
+          ]
+        },
+        "data/lab/tags/enchantment/cold.json": {
+          "values": [
+            "lab:frost",
+            "minecraft:fire_aspect"
+          ]
+        },
+        "data/minecraft/tags/enchantment/in_enchanting_table.json": {
+          "values": [
+            "lab:frost",
+            "lab:plain"
+          ]
+        },
+        "data/lab/damage_type/hurt.json": {
+          "message_id": "lab_hurt",
+          "exhaustion": 0.0,
+          "scaling": "never"
+        },
+        "data/lab/damage_type/icy.json": {
+          "message_id": "lab_icy",
+          "exhaustion": 0.5,
+          "scaling": "always",
+          "effects": "freezing",
+          "death_message_type": "default"
+        },
+        "data/minecraft/tags/damage_type/bypasses_armor.json": {
+          "values": [
+            "lab:hurt"
+          ]
+        },
+        "data/lab/tags/damage_type/mine.json": {
+          "values": [
+            "lab:hurt",
+            "lab:icy"
+          ]
+        },
+        "data/lab/trim_material/tin.json": {
+          "asset_name": "tin",
+          "description": {
+            "text": "Tin",
+            "color": "gray"
+          },
+          "ingredient": "minecraft:iron_nugget",
+          "override_armor_assets": {
+            "minecraft:iron": "tin_darker"
+          }
+        },
+        "data/lab/trim_pattern/dots.json": {
+          "asset_id": "lab:dots",
+          "decal": true,
+          "description": "Dots",
+          "template_item": "minecraft:paper"
+        },
+        "data/lab/jukebox_song/tune.json": {
+          "sound_event": {
+            "sound_id": "lab:tune",
+            "range": 32.0
+          },
+          "description": "Tune",
+          "length_in_seconds": 3.0,
+          "comparator_output": 7
+        },
+        "data/lab/instrument/horn.json": {
+          "sound_event": "minecraft:block.bell.use",
+          "use_duration": 1.0,
+          "range": 32.0,
+          "description": "Horn"
+        },
+        "data/lab/banner_pattern/logo.json": {
+          "asset_id": "lab:logo",
+          "translation_key": "lab.logo"
+        },
+        "data/lab/tags/banner_pattern/items.json": {
+          "values": [
+            "lab:logo"
+          ]
+        },
+        "data/lab/painting_variant/art.json": {
+          "asset_id": "lab:art",
+          "width": 2,
+          "height": 1,
+          "title": "Art",
+          "author": "Ann"
+        },
+        "data/lab/painting_variant/big.json": {
+          "asset_id": "lab:big",
+          "width": 16,
+          "height": 16
+        },
+        "data/minecraft/painting_variant/kebab.json": {
+          "asset_id": "minecraft:kebab",
+          "width": 1,
+          "height": 2,
+          "title": "Tall kebab"
+        },
+        "data/minecraft/tags/painting_variant/placeable.json": {
+          "values": [
+            "lab:art"
+          ]
+        },
+        "data/lab/wolf_variant/blue.json": {
+          "wild_texture": "lab:entity/wolf/blue",
+          "tame_texture": "lab:entity/wolf/blue_tame",
+          "angry_texture": "lab:entity/wolf/blue_angry",
+          "biomes": "minecraft:the_void",
+          "assets": {
+            "wild": "lab:entity/wolf/blue",
+            "tame": "lab:entity/wolf/blue_tame",
+            "angry": "lab:entity/wolf/blue_angry"
+          },
+          "spawn_conditions": [
+            {
+              "priority": 0
+            }
+          ]
+        },
+        "data/lab/pig_variant/blue.json": {
+          "asset_id": "lab:entity/pig/blue",
+          "spawn_conditions": [
+            {
+              "priority": 0
+            }
+          ],
+          "model": "cold"
+        },
+        "data/lab/cow_variant/blue.json": {
+          "asset_id": "lab:entity/cow/blue",
+          "spawn_conditions": [
+            {
+              "priority": 0
+            }
+          ],
+          "model": "cold"
+        },
+        "data/lab/chicken_variant/blue.json": {
+          "asset_id": "lab:entity/chicken/blue",
+          "spawn_conditions": [
+            {
+              "priority": 0
+            }
+          ]
+        },
+        "data/lab/cat_variant/blue.json": {
+          "asset_id": "lab:entity/cat/blue",
+          "spawn_conditions": []
+        },
+        "data/lab/frog_variant/blue.json": {
+          "asset_id": "lab:entity/frog/blue",
+          "spawn_conditions": []
+        },
+        "data/lab/wolf_sound_variant/soft.json": {
+          "ambient_sound": "minecraft:entity.wolf_cute.ambient",
+          "death_sound": "minecraft:entity.wolf_cute.death",
+          "growl_sound": "minecraft:entity.wolf_cute.growl",
+          "hurt_sound": "minecraft:entity.wolf_cute.hurt",
+          "pant_sound": "minecraft:entity.wolf_cute.pant",
+          "whine_sound": "minecraft:entity.wolf_cute.whine"
+        },
+        "data/lab/chat_type/shout.json": {
+          "chat": {
+            "translation_key": "%s shouts %s",
+            "parameters": [
+              "sender",
+              "content"
+            ],
+            "style": {
+              "color": "red"
+            }
+          },
+          "narration": {
+            "translation_key": "chat.type.text.narrate",
+            "parameters": [
+              "sender",
+              "content"
+            ]
+          }
+        },
+        "data/lab/dialog/hello.json": {
+          "type": "minecraft:notice",
+          "title": "Hello",
+          "body": {
+            "type": "minecraft:plain_message",
+            "contents": "There"
+          },
+          "action": {
+            "label": "Ok",
+            "action": {
+              "type": "run_command",
+              "command": "trigger x"
+            }
+          }
+        },
+        "data/minecraft/tags/dialog/pause_screen_additions.json": {
+          "values": [
+            "lab:hello"
+          ]
+        },
+        "data/aaa/damage_type/zz.json": {
+          "message_id": "zz",
+          "exhaustion": 0.1,
+          "scaling": "never"
+        },
+        "data/aaa/enchantment/zz.json": {
+          "description": "zz",
+          "supported_items": "minecraft:stick",
+          "weight": 5,
+          "max_level": 3,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "any"
+          ]
+        },
+        "data/aaa/painting_variant/zz.json": {
+          "asset_id": "aaa:zz",
+          "width": 1,
+          "height": 1
+        },
+        "data/zzz/damage_type/aa.json": {
+          "message_id": "aa",
+          "exhaustion": 0.1,
+          "scaling": "never"
+        },
+        "data/zzz/enchantment/aa.json": {
+          "description": "aa",
+          "supported_items": "minecraft:stick",
+          "weight": 5,
+          "max_level": 3,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "any"
+          ]
+        },
+        "data/zzz/painting_variant/aa.json": {
+          "asset_id": "zzz:aa",
+          "width": 1,
+          "height": 1
+        },
+        "data/lab/damage_type/mm.json": {
+          "message_id": "mm",
+          "exhaustion": 0.1,
+          "scaling": "never"
+        },
+        "data/lab/enchantment/mm.json": {
+          "description": "mm",
+          "supported_items": "minecraft:stick",
+          "weight": 5,
+          "max_level": 3,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 5
+          },
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 5
+          },
+          "anvil_cost": 2,
+          "slots": [
+            "any"
+          ]
+        },
+        "data/lab/painting_variant/mm.json": {
+          "asset_id": "lab:mm",
+          "width": 1,
+          "height": 1
+        },
+        "data/minecraft/enchantment/sharpness.json": {
+          "anvil_cost": 1,
+          "description": {
+            "translate": "enchantment.minecraft.sharpness"
+          },
+          "effects": {
+            "minecraft:damage": [
+              {
+                "effect": {
+                  "type": "minecraft:add",
+                  "value": {
+                    "type": "minecraft:linear",
+                    "base": 1.0,
+                    "per_level_above_first": 0.5
+                  }
+                }
+              }
+            ]
+          },
+          "exclusive_set": "#minecraft:exclusive_set/damage",
+          "max_cost": {
+            "base": 21,
+            "per_level_above_first": 11
+          },
+          "max_level": 10,
+          "min_cost": {
+            "base": 1,
+            "per_level_above_first": 11
+          },
+          "primary_items": "#minecraft:enchantable/sword",
+          "slots": [
+            "mainhand"
+          ],
+          "supported_items": "#minecraft:enchantable/sharp_weapon",
+          "weight": 10
+        },
+        "data/lab/recipe/shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "category": "equipment",
+          "group": "lab",
+          "show_notification": false,
+          "pattern": [
+            "a ",
+            " b"
+          ],
+          "key": {
+            "a": "minecraft:stick",
+            "b": [
+              "minecraft:stone",
+              "minecraft:dirt"
+            ]
+          },
+          "result": {
+            "id": "minecraft:diamond_sword",
+            "count": 1,
+            "components": {
+              "minecraft:damage": 5,
+              "minecraft:custom_data": {
+                "a": 1
+              },
+              "!minecraft:max_stack_size": {}
+            }
+          }
+        },
+        "data/lab/recipe/shapeless.json": {
+          "type": "minecraft:crafting_shapeless",
+          "category": "misc",
+          "ingredients": [
+            "#minecraft:planks",
+            "minecraft:stick",
+            "minecraft:stick"
+          ],
+          "result": {
+            "id": "minecraft:apple",
+            "count": 3
+          }
+        },
+        "data/lab/recipe/stew.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:bowl",
+            "minecraft:apple"
+          ],
+          "result": {
+            "id": "minecraft:suspicious_stew",
+            "components": {
+              "minecraft:suspicious_stew_effects": [
+                {
+                  "id": "minecraft:speed",
+                  "duration": 40
+                }
+              ]
+            }
+          }
+        },
+        "data/lab/recipe/transmute.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "minecraft:diamond_sword",
+          "material": "minecraft:gold_ingot",
+          "result": {
+            "id": "minecraft:golden_sword"
+          }
+        },
+        "data/lab/recipe/transmute_old.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "minecraft:diamond_sword",
+          "material": "minecraft:iron_ingot",
+          "result": "minecraft:iron_sword"
+        },
+        "data/lab/recipe/dye.json": {
+          "type": "minecraft:crafting_special_armordye",
+          "category": "equipment"
+        },
+        "data/lab/recipe/smelting.json": {
+          "type": "minecraft:smelting",
+          "category": "misc",
+          "ingredient": "minecraft:stick",
+          "result": {
+            "id": "minecraft:blaze_rod",
+            "count": 1,
+            "components": {
+              "minecraft:item_name": "\"Hot\""
+            }
+          },
+          "experience": 1.5,
+          "cookingtime": 10
+        },
+        "data/lab/recipe/blasting.json": {
+          "type": "minecraft:blasting",
+          "category": "misc",
+          "ingredient": "minecraft:stick",
+          "result": {
+            "id": "minecraft:blaze_rod",
+            "count": 1,
+            "components": {
+              "minecraft:item_name": "\"Hot\""
+            }
+          },
+          "experience": 1.5,
+          "cookingtime": 10
+        },
+        "data/lab/recipe/smoking.json": {
+          "type": "minecraft:smoking",
+          "category": "food",
+          "ingredient": "minecraft:stick",
+          "result": {
+            "id": "minecraft:blaze_rod",
+            "count": 1,
+            "components": {
+              "minecraft:item_name": "\"Hot\""
+            }
+          },
+          "experience": 1.5,
+          "cookingtime": 10
+        },
+        "data/lab/recipe/campfire_cooking.json": {
+          "type": "minecraft:campfire_cooking",
+          "category": "misc",
+          "ingredient": "minecraft:stick",
+          "result": {
+            "id": "minecraft:blaze_rod"
+          },
+          "experience": 1.5,
+          "cookingtime": 10
+        },
+        "data/lab/recipe/cut.json": {
+          "type": "minecraft:stonecutting",
+          "ingredient": "minecraft:stone",
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 2
+          }
+        },
+        "data/lab/recipe/forge.json": {
+          "type": "minecraft:smithing_transform",
+          "template": "minecraft:paper",
+          "base": "minecraft:stick",
+          "addition": "minecraft:iron_ingot",
+          "result": {
+            "id": "minecraft:blaze_rod"
+          }
+        },
+        "data/lab/recipe/forge_bare.json": {
+          "type": "minecraft:smithing_transform",
+          "base": "minecraft:stick",
+          "result": {
+            "id": "minecraft:blaze_rod"
+          }
+        },
+        "data/lab/recipe/trim.json": {
+          "type": "minecraft:smithing_trim",
+          "template": "minecraft:paper",
+          "base": "#minecraft:trimmable_armor",
+          "addition": "#minecraft:trim_materials",
+          "pattern": "lab:dots"
+        },
+        "data/minecraft/recipe/iron_ingot_from_nuggets.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:iron_nugget"
+          ],
+          "result": {
+            "id": "minecraft:iron_ingot"
+          }
+        },
+        "data/lab/loot_table/enchanted.json": {
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:stick",
+                  "functions": [
+                    {
+                      "function": "minecraft:enchant_randomly",
+                      "options": "lab:plain"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "data/lab/loot_table/leveled.json": {
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:stick",
+                  "functions": [
+                    {
+                      "function": "minecraft:set_enchantments",
+                      "enchantments": {
+                        "lab:plain": 1,
+                        "lab:mm": 2
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "data/lab/predicate/hurt.json": {
+          "condition": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#lab:mine",
+                "expected": true
+              }
+            ]
+          }
+        },
+        "data/lab/predicate/frosty.json": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "equipment": {
+              "mainhand": {
+                "predicates": {
+                  "minecraft:enchantments": [
+                    {
+                      "enchantments": "lab:frost",
+                      "levels": {
+                        "min": 2
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/ice.json": {
+          "display": {
+            "icon": {
+              "id": "minecraft:stick",
+              "components": {
+                "minecraft:enchantment_glint_override": true
+              }
+            },
+            "title": "Ice",
+            "description": {
+              "text": "Be hurt",
+              "color": "aqua"
+            },
+            "frame": "goal",
+            "background": "minecraft:block/stone",
+            "announce_to_chat": true
+          },
+          "criteria": {
+            "hurt": {
+              "trigger": "minecraft:entity_hurt_player",
+              "conditions": {
+                "damage": {
+                  "type": {
+                    "tags": [
+                      {
+                        "id": "lab:mine",
+                        "expected": true
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "rewards": {
+            "experience": 3,
+            "recipes": [
+              "lab:cut"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "the pack is on",
+      "lines": [
+        "> datapack list enabled",
+        "> scoreboard objectives list"
+      ]
+    },
+    {
+      "name": "enchantments",
+      "lines": [
+        "~ give @s diamond_sword",
+        "> enchant @s lab:frost 3",
+        "> data get entity @s Inventory[0]",
+        "> enchant @s lab:frost 4",
+        "> enchant @s minecraft:fire_aspect",
+        "> enchant @s minecraft:sharpness 10",
+        "> data get entity @s Inventory[0]",
+        "> enchant @s lab:plain",
+        "~ clear @s",
+        "~ give @s stick",
+        "> enchant @s lab:plain",
+        "> enchant @s aaa:zz",
+        "> enchant @s zzz:aa 2",
+        "> enchant @s lab:mm",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> enchant @s lab:nope",
+        [
+          "tooltip_display_component",
+          "> give @s stick[enchantments={\"lab:frost\":2}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stick[enchantments={levels:{\"lab:frost\":2}}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "> execute if predicate lab:frosty",
+        "> execute if items entity @s hotbar.* *[enchantments~[{enchantments:\"#lab:cold\"}]]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "> give @s enchanted_book[stored_enchantments={\"lab:swift\":3}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s enchanted_book[stored_enchantments={levels:{\"lab:swift\":3}}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> loot give @s loot lab:enchanted",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> loot give @s loot lab:leveled",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "enchantments at work",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "~ item replace entity @s armor.feet with diamond_boots[enchantments={\"lab:swift\":2}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "~ item replace entity @s armor.feet with diamond_boots[enchantments={levels:{\"lab:swift\":2}}]"
+        ],
+        ". 2",
+        "> attribute @s movement_speed get 1000",
+        "> attribute @s movement_speed modifier value get lab:swift/feet 1000",
+        "> attribute @s movement_speed modifier value get lab:swift 1000",
+        "~ item replace entity @s armor.feet with air",
+        ". 2",
+        "> attribute @s movement_speed get 1000",
+        "~ scoreboard players set beats lab 0",
+        [
+          "tooltip_display_component",
+          "~ item replace entity @s armor.chest with diamond_chestplate[enchantments={\"lab:beat\":1}]"
+        ],
+        [
+          "!tooltip_display_component",
+          "~ item replace entity @s armor.chest with diamond_chestplate[enchantments={levels:{\"lab:beat\":1}}]"
+        ],
+        ". 10",
+        "> execute if score beats lab matches 5..",
+        "~ item replace entity @s armor.chest with air"
+      ]
+    },
+    {
+      "name": "damage types",
+      "lines": [
+        "~ gamemode survival @s",
+        "~ effect give @s instant_health 1 10",
+        "> damage @s 1 lab:hurt",
+        ". 20",
+        "> damage @s 1 lab:icy",
+        ". 20",
+        "> damage @s 1 lab:nope",
+        "> damage @s 1 aaa:zz",
+        ". 20",
+        "> advancement revoke @s only lab:ice",
+        "~ summon pig 3 -60 3 {NoAI:1b,Tags:[\"p\"]}",
+        "> damage @e[tag=p,limit=1] 1 lab:hurt by @s",
+        "> data get entity @e[tag=p,limit=1] Health",
+        "~ gamerule doImmediateRespawn true",
+        "> damage @s 1000 lab:hurt",
+        ". 20",
+        "> damage @s 1000 lab:icy by @e[tag=p,limit=1]",
+        ". 20",
+        "~ gamemode creative @s",
+        "~ kill @e[type=!player]"
+      ]
+    },
+    {
+      "name": "trims",
+      "lines": [
+        "> give @s iron_chestplate[trim={material:\"lab:tin\",pattern:\"lab:dots\"}]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[provides_trim_material=\"lab:tin\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "songs, horns, flags",
+      "lines": [
+        [
+          "tooltip_display_component",
+          "> give @s stone[jukebox_playable=\"lab:tune\"]"
+        ],
+        [
+          "!tooltip_display_component",
+          "> give @s stone[jukebox_playable={song:\"lab:tune\"}]"
+        ],
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s goat_horn[instrument=\"lab:horn\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s white_banner[banner_patterns=[{pattern:\"lab:logo\",color:\"red\"}]]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        "> give @s stone[provides_banner_patterns=\"#lab:items\"]",
+        "> data get entity @s Inventory[0]",
+        "~ clear @s",
+        [
+          "tooltip_display_component",
+          "~ setblock 4 -60 0 jukebox{RecordItem:{id:\"minecraft:stone\",components:{\"minecraft:jukebox_playable\":\"lab:tune\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "~ setblock 4 -60 0 jukebox{RecordItem:{id:\"minecraft:stone\",components:{\"minecraft:jukebox_playable\":{song:\"lab:tune\"}}}}"
+        ],
+        ". 2",
+        "> data get block 4 -60 0",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]"
+      ]
+    },
+    {
+      "name": "paintings",
+      "lines": [
+        "~ fill 0 -60 5 6 -50 5 stone",
+        "> summon painting 2 -58 4 {variant:\"lab:art\",facing:2b}",
+        "> data get entity @e[type=painting,limit=1] variant",
+        "~ kill @e[type=!player]",
+        "> summon painting 2 -58 4 {variant:\"lab:nope\",facing:2b}",
+        "> data get entity @e[type=painting,limit=1] variant",
+        "~ kill @e[type=!player]",
+        "> summon painting 2 -58 4 {variant:\"minecraft:kebab\",facing:2b}",
+        "> data get entity @e[type=painting,limit=1] variant",
+        "~ kill @e[type=!player]",
+        "~ fill 0 -60 5 6 -50 5 air",
+        "~ kill @e[type=!player]"
+      ]
+    },
+    {
+      "name": "animals",
+      "lines": [
+        "~ summon wolf 2 -60 2 {NoAI:1b,variant:\"lab:blue\"}",
+        "> data get entity @e[type=wolf,limit=1] variant",
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "~ summon pig 2 -60 2 {NoAI:1b,variant:\"lab:blue\"}"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @e[type=pig,limit=1] variant"
+        ],
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "~ summon cow 2 -60 2 {NoAI:1b,variant:\"lab:blue\"}"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @e[type=cow,limit=1] variant"
+        ],
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "~ summon chicken 2 -60 2 {NoAI:1b,variant:\"lab:blue\"}"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @e[type=chicken,limit=1] variant"
+        ],
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "~ summon cat 2 -60 2 {NoAI:1b,variant:\"lab:blue\"}"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @e[type=cat,limit=1] variant"
+        ],
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "~ summon frog 2 -60 2 {NoAI:1b,variant:\"lab:blue\"}"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @e[type=frog,limit=1] variant"
+        ],
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "~ summon wolf 2 -60 2 {NoAI:1b,sound_variant:\"lab:soft\"}"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @e[type=wolf,limit=1] sound_variant"
+        ],
+        "~ kill @e[type=!player]",
+        [
+          "tooltip_display_component",
+          "> give @s wolf_spawn_egg[wolf/variant=\"lab:blue\"]"
+        ],
+        [
+          "tooltip_display_component",
+          "> data get entity @s Inventory[0]"
+        ],
+        "~ clear @s"
+      ]
+    },
+    {
+      "name": "dialogs",
+      "lines": [
+        "> dialog show @s lab:hello",
+        "> dialog show @s lab:nope",
+        "> dialog show @s #minecraft:pause_screen_additions",
+        "> dialog clear @s"
+      ],
+      "requires": [
+        "dialogs"
+      ]
+    },
+    {
+      "name": "recipes in the book",
+      "lines": [
+        "> recipe give @s lab:shaped",
+        "> recipe give @s lab:shapeless",
+        "> recipe give @s lab:stew",
+        "> recipe give @s lab:transmute",
+        "> recipe give @s lab:transmute_old",
+        "> recipe give @s lab:dye",
+        "> recipe give @s lab:smelting",
+        "> recipe give @s lab:blasting",
+        "> recipe give @s lab:smoking",
+        "> recipe give @s lab:campfire_cooking",
+        "> recipe give @s lab:cut",
+        "> recipe give @s lab:forge",
+        "> recipe give @s lab:forge_bare",
+        "> recipe give @s lab:trim",
+        "> recipe take @s *"
+      ]
+    },
+    {
+      "name": "recipes in a crafter",
+      "lines": [
+        "~ setblock 4 -60 0 crafter[orientation=up_north]{Items:[{Slot:0b,id:\"minecraft:stick\",count:1},{Slot:4b,id:\"minecraft:dirt\",count:1}]}",
+        "~ setblock 5 -60 0 redstone_block",
+        ". 10",
+        "> data get entity @e[type=item,limit=1] Item",
+        "> data get block 4 -60 0 Items",
+        "~ setblock 5 -60 0 air",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 crafter[orientation=up_north]{Items:[{Slot:0b,id:\"minecraft:oak_planks\",count:1},{Slot:1b,id:\"minecraft:stick\",count:1},{Slot:5b,id:\"minecraft:stick\",count:1}]}",
+        "~ setblock 5 -60 0 redstone_block",
+        ". 10",
+        "> data get entity @e[type=item,limit=1] Item",
+        "> data get block 4 -60 0 Items",
+        "~ setblock 5 -60 0 air",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 crafter[orientation=up_north]{Items:[{Slot:0b,id:\"minecraft:bowl\",count:1},{Slot:1b,id:\"minecraft:apple\",count:1}]}",
+        "~ setblock 5 -60 0 redstone_block",
+        ". 10",
+        "> data get entity @e[type=item,limit=1] Item",
+        "> data get block 4 -60 0 Items",
+        "~ setblock 5 -60 0 air",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 crafter[orientation=up_north]{Items:[{Slot:0b,id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:damage\":7,\"minecraft:repair_cost\":2}},{Slot:1b,id:\"minecraft:gold_ingot\",count:1}]}",
+        "~ setblock 5 -60 0 redstone_block",
+        ". 10",
+        "> data get entity @e[type=item,limit=1] Item",
+        "> data get block 4 -60 0 Items",
+        "~ setblock 5 -60 0 air",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 crafter[orientation=up_north]{Items:[{Slot:0b,id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:damage\":7}},{Slot:1b,id:\"minecraft:iron_ingot\",count:1}]}",
+        "~ setblock 5 -60 0 redstone_block",
+        ". 10",
+        "> data get entity @e[type=item,limit=1] Item",
+        "> data get block 4 -60 0 Items",
+        "~ setblock 5 -60 0 air",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 crafter[orientation=up_north]{Items:[{Slot:0b,id:\"minecraft:iron_nugget\",count:1}]}",
+        "~ setblock 5 -60 0 redstone_block",
+        ". 10",
+        "> data get entity @e[type=item,limit=1] Item",
+        "> data get block 4 -60 0 Items",
+        "~ setblock 5 -60 0 air",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]"
+      ]
+    },
+    {
+      "name": "recipes in furnaces",
+      "lines": [
+        "~ setblock 4 -60 0 furnace{Items:[{Slot:0b,id:\"minecraft:stick\",count:2},{Slot:1b,id:\"minecraft:coal\",count:1}]}",
+        ". 30",
+        "> data get block 4 -60 0 Items",
+        "> data get block 4 -60 0 RecipesUsed",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 blast_furnace{Items:[{Slot:0b,id:\"minecraft:stick\",count:2},{Slot:1b,id:\"minecraft:coal\",count:1}]}",
+        ". 30",
+        "> data get block 4 -60 0 Items",
+        "> data get block 4 -60 0 RecipesUsed",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 smoker{Items:[{Slot:0b,id:\"minecraft:stick\",count:2},{Slot:1b,id:\"minecraft:coal\",count:1}]}",
+        ". 30",
+        "> data get block 4 -60 0 Items",
+        "> data get block 4 -60 0 RecipesUsed",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]",
+        "~ setblock 4 -60 0 campfire{Items:[{Slot:0b,id:\"minecraft:stick\",count:1}],CookingTotalTimes:[I;10,0,0,0]}",
+        ". 30",
+        "> data get block 4 -60 0 Items",
+        "> data get entity @e[type=item,limit=1] Item",
+        "~ setblock 4 -60 0 air",
+        "~ kill @e[type=!player]"
+      ]
+    }
+  ]
+}

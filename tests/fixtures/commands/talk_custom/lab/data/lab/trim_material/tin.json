@@ -1,0 +1,1 @@
+{"asset_name": "tin", "description": {"text": "Tin", "color": "gray"}, "ingredient": "minecraft:iron_nugget", "override_armor_assets": {"minecraft:iron": "tin_darker"}}

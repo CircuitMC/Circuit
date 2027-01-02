@@ -263,13 +263,7 @@ private:
             if (text.size() == 2 || text[2] != '[' || text.substr(2).starts_with("[]")) return true;
             // The text reader consumes one selector, allowing trailing text.
             std::size_t end{};
-            if (!tables_ || !selector::read(text, *tables_, end)) return false;
-            auto shown = Tag::compound();
-            for (std::size_t i = 0; i < tag.keys().size(); ++i)
-                if (const auto& key = tag.keys()[i]; key != "selector" && key != "separator" && key != "type") shown.set(key, tag.items()[i]);
-            shown.set("text", Tag::string(*pattern));
-            out = std::move(shown);
-            return true;
+            return tables_ && selector::read(text, *tables_, end);
         }
         std::string name;
         if (text.front() == '"' || text.front() == '\'') {
@@ -410,12 +404,7 @@ private:
             if (context_.synced && context_.synced("dialog")) return context_.id_of && context_.id_of("dialog", dialog->text()).has_value();
         } else {
             const auto* entries = synced_registries(codec_.protocol());
-            if (!entries || !dialog::definition({*entries}, *dialog)) return false;
-            // A bare notice has no embedded items, actions or other fields to check.
-            const auto* type = text_of(dialog->find("type"));
-            const auto* title = dialog->find("title");
-            if (type && *type == "minecraft:notice" && title && title->type() == TagType::string && dialog->keys().size() == 2)
-                return true;
+            return entries && dialog::definition({*entries}, *dialog).has_value();
         }
         kept.reset();
         return true;

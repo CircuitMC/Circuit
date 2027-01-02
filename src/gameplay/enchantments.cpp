@@ -90,6 +90,20 @@ float ValueOperation::apply(float input, std::int32_t level, const std::function
     return input;
 }
 
+void ValueOperation::apply(damage::Change& change, std::int32_t level) const {
+    switch (kind) {
+    case Kind::add: change.add += value.at(level); return;
+    case Kind::multiply: change.multiply(value.at(level)); return;
+    case Kind::set: change.set(value.at(level)); return;
+    case Kind::remove_binomial: return;
+    case Kind::all_of: for (const auto& p : parts) p.apply(change, level);
+    }
+}
+
+bool ValueOperation::draws() const {
+    return kind == Kind::remove_binomial || std::ranges::any_of(parts, &ValueOperation::draws);
+}
+
 float mob_experience(const Effects& effects, float points, const ExperienceContext& context) {
     static const std::function<float()> none;
     DamageContext test{.type = {}, .entity = context.victim, .level = context.level, .draw = context.draw};

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "effect_commands.hpp"
 #include "tread.hpp"
 #include "criteria.hpp"
 #include "reinforcements.hpp"
@@ -1377,6 +1378,9 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
         if (v.body.zombie_family()) detail::call_reinforcements(ctx, v.body.id, true, v.aim, survival_like(actor.game_mode) ? player : contracts::PlayerKey{});
         if (detail::guardians::aquatic(v.body.kind)) detail::guardians::retaliate(ctx, v.body, player);
         detail::armor_reply::on_melee(ctx, v.body, player, v.event.flags & hit::mob_smash);
+        if (const auto* inv = ctx.peek_player(player); inv && inv->avatar)
+            detail::effect_commands::after_attack(ctx, detail::effect_commands::Actor{*inv}, detail::effect_commands::Actor{v.body},
+                                                  v.event.flags & hit::mob_smash ? "minecraft:mace_smash" : "minecraft:player_attack");
     }
 }
 } // namespace

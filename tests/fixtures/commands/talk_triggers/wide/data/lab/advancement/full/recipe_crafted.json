@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:recipe_crafted", "conditions": {"recipe_id": "minecraft:stick", "ingredients": [{"items": "minecraft:stick"}]}}}}

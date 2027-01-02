@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/components.hpp>
+#include <circuit/contracts/hanging.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -19,6 +20,8 @@
 // every registry id or enumeration value in it, and produces its canonical
 // form: NBT compounds with keys in order and components by ascending type.
 // Equal components therefore have equal bytes, whatever order a client sent.
+namespace circuit::data { class DataPacks; }
+
 namespace circuit::protocol {
 
 // What a component may refer to besides the static registries the schema
@@ -33,6 +36,10 @@ struct ComponentContext {
     // save forms that name entries instead of numbering them.
     std::function<std::optional<std::string_view>(std::string_view registry, std::uint32_t id)> name_of{};
     std::function<std::optional<std::uint32_t>(std::string_view registry, std::string_view name)> id_of{};
+    // The painting of a variant's name, and the name of a variant. An
+    // unknown name gives the painting that the registry starts with.
+    std::function<contracts::Hung(std::string_view name)> painting{};
+    std::function<std::optional<std::string>(contracts::Hung)> painting_name{};
     // Command arguments require a known tag. Saved predicates may name a
     // missing tag and wait for a pack that defines it again.
     std::function<bool(std::string_view)> has_block_tag{};
@@ -41,6 +48,10 @@ struct ComponentContext {
     // that name. Returns the value to keep; nothing refuses the component.
     // Records are read without it, so that a world always opens.
     std::function<std::optional<nbt::Tag>(std::string_view component, const nbt::Tag& value)> admit{};
+    // The partial test of a component, as commands and packs write it, from
+    // its JSON text. Empty when it is not valid.
+    std::function<std::function<bool(const contracts::ItemStack&)>(
+        std::string_view component, std::string_view value, const data::DataPacks&)> part_test{};
 };
 
 // A stack's damage and its other components, as read from the wire.
@@ -155,12 +166,9 @@ public:
         std::vector<ItemEffect> effects;
         std::optional<std::string> custom_name; // Optional translation key suffix.
     };
-    enum class PotionUse { projectile, drink };
-    // Missing contents are empty. Both uses require known IDs and reject
-    // hidden levels in the resulting stack. Only drinking and a potion
-    // cloud accept a signed duration, including zero and -1 (infinite).
-    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch,
-        PotionUse use = PotionUse::projectile) const;
+    // Missing contents are empty. They hold known IDs, no hidden levels and
+    // signed durations, including zero and -1 (infinite).
+    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch) const;
     [[nodiscard]] std::vector<ItemEffect> stew_effects_of(const contracts::ComponentPatch& patch) const;
     // `base` with the potion of its potion contents set to `potion`, their
     // color, effects and name and its other components kept.

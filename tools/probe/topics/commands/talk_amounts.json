@@ -1,0 +1,614 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What recipes make whose numbers are out of range or of the wrong kind",
+  "families": [
+    "V04"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "defaults": {
+    "packs": {
+      "lab": {
+        "recipe:lab/count_none.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:apple"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/count_zero.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:bread"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 0
+          }
+        },
+        "recipe:lab/count_below.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:carrot"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": -1
+          }
+        },
+        "recipe:lab/count_large.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:potato"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 100
+          }
+        },
+        "recipe:lab/count_half.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:beetroot"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 2.5
+          }
+        },
+        "recipe:lab/count_text.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:feather"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": "3"
+          }
+        },
+        "recipe:lab/count_null_.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:flint"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": []
+          }
+        },
+        "recipe:lab/count_flag.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:blaze_rod"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": true
+          }
+        },
+        "recipe:lab/count_ok.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:clay_ball"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3
+          }
+        },
+        "recipe:lab/time_none.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/time_zero.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:bread",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 0
+        },
+        "recipe:lab/time_below.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:carrot",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": -1
+        },
+        "recipe:lab/time_half.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:potato",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 30.5
+        },
+        "recipe:lab/time_text.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:beetroot",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": "30"
+        },
+        "recipe:lab/time_large.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:feather",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 40000
+        },
+        "recipe:lab/time_huge.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:flint",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 3000000000
+        },
+        "recipe:lab/time_flag.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:bone",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": true
+        },
+        "recipe:lab/time_ok.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:clay_ball",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 30
+        },
+        "recipe:lab/blasting_none.json": {
+          "type": "minecraft:blasting",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/blasting_zero.json": {
+          "type": "minecraft:blasting",
+          "ingredient": "minecraft:bread",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 0
+        },
+        "recipe:lab/blasting_text.json": {
+          "type": "minecraft:blasting",
+          "ingredient": "minecraft:carrot",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": "3"
+        },
+        "recipe:lab/smoking_none.json": {
+          "type": "minecraft:smoking",
+          "ingredient": "minecraft:apple",
+          "result": {
+            "id": "minecraft:diamond"
+          }
+        },
+        "recipe:lab/smoking_zero.json": {
+          "type": "minecraft:smoking",
+          "ingredient": "minecraft:bread",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 0
+        },
+        "recipe:lab/smoking_text.json": {
+          "type": "minecraft:smoking",
+          "ingredient": "minecraft:carrot",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": "3"
+        },
+        "recipe:lab/over_stack.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:ghast_tear"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3,
+            "components": {
+              "minecraft:max_stack_size": 2
+            }
+          }
+        },
+        "recipe:lab/to_stack.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:sugar"
+          ],
+          "result": {
+            "id": "minecraft:iron_sword",
+            "count": 2,
+            "components": {
+              "minecraft:max_stack_size": 2
+            }
+          }
+        },
+        "recipe:lab/to_stack_damage.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:string"
+          ],
+          "result": {
+            "id": "minecraft:iron_sword",
+            "count": 2,
+            "components": {
+              "minecraft:max_stack_size": 2,
+              "!minecraft:max_damage": {}
+            }
+          }
+        },
+        "recipe:lab/gone.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:wheat"
+          ],
+          "result": {
+            "id": "minecraft:iron_sword",
+            "count": 1,
+            "components": {
+              "!minecraft:max_damage": {},
+              "!minecraft:damage": {}
+            }
+          }
+        },
+        "recipe:lab/default_same.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:egg"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "components": {
+              "minecraft:rarity": "common"
+            }
+          }
+        },
+        "recipe:lab/category_odd.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:brick"
+          ],
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "category": 5
+        },
+        "recipe:lab/xp_text.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:nether_star",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 2,
+          "experience": "1"
+        },
+        "recipe:lab/xp_below.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:nether_wart",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 2,
+          "experience": -5
+        },
+        "recipe:lab/xp_large.json": {
+          "type": "minecraft:smelting",
+          "ingredient": "minecraft:nautilus_shell",
+          "result": {
+            "id": "minecraft:diamond"
+          },
+          "cookingtime": 2,
+          "experience": 10000000000.0
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "counts",
+      "lines": [
+        "> recipe give @s lab:count_none",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:apple\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_zero",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:bread\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_below",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:carrot\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_large",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:potato\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_half",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:beetroot\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_text",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:feather\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_null_",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:flint\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_flag",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:blaze_rod\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:count_ok",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:clay_ball\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air"
+      ]
+    },
+    {
+      "name": "cooking times",
+      "lines": [
+        "> recipe give @s lab:time_none",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with apple 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_zero",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with bread 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_below",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with carrot 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_half",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with potato 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_text",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with beetroot 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_large",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with feather 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_huge",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with flint 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_flag",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with bone 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "> recipe give @s lab:time_ok",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with clay_ball 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "other furnaces",
+      "lines": [
+        "~ setblock 20 -60 0 blast_furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with apple 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 0 blast_furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with bread 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 0 blast_furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with carrot 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 0 smoker",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with apple 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 0 smoker",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with bread 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 0 smoker",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with carrot 3",
+        "> data get block 20 -60 0 cooking_total_time",
+        "~ setblock 20 -60 0 air",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "stack sizes",
+      "lines": [
+        "> recipe give @s lab:over_stack",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:ghast_tear\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:to_stack",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:sugar\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:to_stack_damage",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:string\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:gone",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:wheat\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:default_same",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:egg\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air",
+        "> recipe give @s lab:category_odd",
+        "~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:brick\",count:1}]}",
+        "~ setblock 20 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "~ kill @e[type=item]",
+        "~ setblock 20 -60 1 air",
+        "~ setblock 20 -60 0 air"
+      ]
+    },
+    {
+      "name": "experience",
+      "lines": [
+        "> recipe give @s lab:xp_text",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with nether_star 3",
+        ". 12",
+        "> data get block 20 -60 0 RecipesUsed",
+        "~ setblock 20 -60 0 air destroy",
+        ". 1",
+        "> execute as @e[type=experience_orb,limit=1] run data get entity @s Value",
+        "~ kill @e[type=item]",
+        "~ kill @e[type=experience_orb]",
+        "> recipe give @s lab:xp_below",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with nether_wart 3",
+        ". 12",
+        "> data get block 20 -60 0 RecipesUsed",
+        "~ setblock 20 -60 0 air destroy",
+        ". 1",
+        "> execute as @e[type=experience_orb,limit=1] run data get entity @s Value",
+        "~ kill @e[type=item]",
+        "~ kill @e[type=experience_orb]",
+        "> recipe give @s lab:xp_large",
+        "~ setblock 20 -60 0 furnace",
+        "~ item replace block 20 -60 0 container.1 with coal",
+        "~ item replace block 20 -60 0 container.0 with nautilus_shell 3",
+        ". 12",
+        "> data get block 20 -60 0 RecipesUsed",
+        "~ setblock 20 -60 0 air destroy",
+        ". 1",
+        "> execute as @e[type=experience_orb,limit=1] run data get entity @s Value",
+        "~ kill @e[type=item]",
+        "~ kill @e[type=experience_orb]"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2851 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Advancements of a data pack: every trigger with and without conditions, displays, requirements and rewards",
+  "families": [
+    "V04",
+    "V30"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "wide": {
+        "data/lab/advancement/bare/allay_drop_item_on_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:allay_drop_item_on_block"
+            }
+          }
+        },
+        "data/lab/advancement/bare/any_block_use.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:any_block_use"
+            }
+          }
+        },
+        "data/lab/advancement/bare/avoid_vibration.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:avoid_vibration"
+            }
+          }
+        },
+        "data/lab/advancement/bare/bee_nest_destroyed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:bee_nest_destroyed"
+            }
+          }
+        },
+        "data/lab/advancement/bare/bred_animals.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:bred_animals"
+            }
+          }
+        },
+        "data/lab/advancement/bare/brewed_potion.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:brewed_potion"
+            }
+          }
+        },
+        "data/lab/advancement/bare/changed_dimension.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:changed_dimension"
+            }
+          }
+        },
+        "data/lab/advancement/bare/channeled_lightning.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:channeled_lightning"
+            }
+          }
+        },
+        "data/lab/advancement/bare/construct_beacon.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:construct_beacon"
+            }
+          }
+        },
+        "data/lab/advancement/bare/consume_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:consume_item"
+            }
+          }
+        },
+        "data/lab/advancement/bare/crafter_recipe_crafted.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:crafter_recipe_crafted"
+            }
+          }
+        },
+        "data/lab/advancement/bare/cured_zombie_villager.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:cured_zombie_villager"
+            }
+          }
+        },
+        "data/lab/advancement/bare/default_block_use.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:default_block_use"
+            }
+          }
+        },
+        "data/lab/advancement/bare/effects_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:effects_changed"
+            }
+          }
+        },
+        "data/lab/advancement/bare/enchanted_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:enchanted_item"
+            }
+          }
+        },
+        "data/lab/advancement/bare/enter_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:enter_block"
+            }
+          }
+        },
+        "data/lab/advancement/bare/entity_hurt_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:entity_hurt_player"
+            }
+          }
+        },
+        "data/lab/advancement/bare/entity_killed_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:entity_killed_player"
+            }
+          }
+        },
+        "data/lab/advancement/bare/fall_after_explosion.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fall_after_explosion"
+            }
+          }
+        },
+        "data/lab/advancement/bare/fall_from_height.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fall_from_height"
+            }
+          }
+        },
+        "data/lab/advancement/bare/filled_bucket.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:filled_bucket"
+            }
+          }
+        },
+        "data/lab/advancement/bare/fishing_rod_hooked.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fishing_rod_hooked"
+            }
+          }
+        },
+        "data/lab/advancement/bare/hero_of_the_village.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:hero_of_the_village"
+            }
+          }
+        },
+        "data/lab/advancement/bare/impossible.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/bare/inventory_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:inventory_changed"
+            }
+          }
+        },
+        "data/lab/advancement/bare/item_durability_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:item_durability_changed"
+            }
+          }
+        },
+        "data/lab/advancement/bare/item_used_on_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:item_used_on_block"
+            }
+          }
+        },
+        "data/lab/advancement/bare/kill_mob_near_sculk_catalyst.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:kill_mob_near_sculk_catalyst"
+            }
+          }
+        },
+        "data/lab/advancement/bare/killed_by_arrow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:killed_by_arrow"
+            }
+          }
+        },
+        "data/lab/advancement/bare/levitation.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:levitation"
+            }
+          }
+        },
+        "data/lab/advancement/bare/lightning_strike.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:lightning_strike"
+            }
+          }
+        },
+        "data/lab/advancement/bare/location.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:location"
+            }
+          }
+        },
+        "data/lab/advancement/bare/nether_travel.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:nether_travel"
+            }
+          }
+        },
+        "data/lab/advancement/bare/placed_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:placed_block"
+            }
+          }
+        },
+        "data/lab/advancement/bare/player_generates_container_loot.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_generates_container_loot"
+            }
+          }
+        },
+        "data/lab/advancement/bare/player_hurt_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_hurt_entity"
+            }
+          }
+        },
+        "data/lab/advancement/bare/player_interacted_with_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_interacted_with_entity"
+            }
+          }
+        },
+        "data/lab/advancement/bare/player_killed_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_killed_entity"
+            }
+          }
+        },
+        "data/lab/advancement/bare/player_sheared_equipment.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_sheared_equipment"
+            }
+          }
+        },
+        "data/lab/advancement/bare/recipe_crafted.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:recipe_crafted"
+            }
+          }
+        },
+        "data/lab/advancement/bare/recipe_unlocked.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:recipe_unlocked"
+            }
+          }
+        },
+        "data/lab/advancement/bare/ride_entity_in_lava.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:ride_entity_in_lava"
+            }
+          }
+        },
+        "data/lab/advancement/bare/shot_crossbow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:shot_crossbow"
+            }
+          }
+        },
+        "data/lab/advancement/bare/slept_in_bed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:slept_in_bed"
+            }
+          }
+        },
+        "data/lab/advancement/bare/slide_down_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:slide_down_block"
+            }
+          }
+        },
+        "data/lab/advancement/bare/started_riding.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:started_riding"
+            }
+          }
+        },
+        "data/lab/advancement/bare/summoned_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:summoned_entity"
+            }
+          }
+        },
+        "data/lab/advancement/bare/target_hit.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:target_hit"
+            }
+          }
+        },
+        "data/lab/advancement/bare/thrown_item_picked_up_by_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:thrown_item_picked_up_by_entity"
+            }
+          }
+        },
+        "data/lab/advancement/bare/thrown_item_picked_up_by_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:thrown_item_picked_up_by_player"
+            }
+          }
+        },
+        "data/lab/advancement/bare/tick.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:tick"
+            }
+          }
+        },
+        "data/lab/advancement/bare/used_ender_eye.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:used_ender_eye"
+            }
+          }
+        },
+        "data/lab/advancement/bare/used_totem.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:used_totem"
+            }
+          }
+        },
+        "data/lab/advancement/bare/using_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:using_item"
+            }
+          }
+        },
+        "data/lab/advancement/bare/villager_trade.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:villager_trade"
+            }
+          }
+        },
+        "data/lab/advancement/bare/voluntary_exile.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:voluntary_exile"
+            }
+          }
+        },
+        "data/lab/advancement/full/allay_drop_item_on_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:allay_drop_item_on_block",
+              "conditions": {
+                "location": [
+                  {
+                    "condition": "minecraft:location_check",
+                    "predicate": {
+                      "block": {
+                        "blocks": "minecraft:stone"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/any_block_use.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:any_block_use",
+              "conditions": {
+                "location": [
+                  {
+                    "condition": "minecraft:location_check",
+                    "predicate": {
+                      "block": {
+                        "blocks": "minecraft:stone"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/default_block_use.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:default_block_use",
+              "conditions": {
+                "location": [
+                  {
+                    "condition": "minecraft:location_check",
+                    "predicate": {
+                      "block": {
+                        "blocks": "minecraft:stone"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/avoid_vibration.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:avoid_vibration",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "flags": {
+                        "is_sneaking": false
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/bee_nest_destroyed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:bee_nest_destroyed",
+              "conditions": {
+                "block": "minecraft:bee_nest",
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "num_bees_inside": {
+                  "min": 1
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/bred_animals.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:bred_animals",
+              "conditions": {
+                "parent": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "partner": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "child": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/brewed_potion.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:brewed_potion",
+              "conditions": {
+                "potion": "minecraft:swiftness"
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/changed_dimension.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:changed_dimension",
+              "conditions": {
+                "from": "minecraft:overworld",
+                "to": "minecraft:the_nether"
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/channeled_lightning.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:channeled_lightning",
+              "conditions": {
+                "victims": [
+                  [
+                    {
+                      "condition": "minecraft:entity_properties",
+                      "entity": "this",
+                      "predicate": {
+                        "type": "minecraft:zombie"
+                      }
+                    }
+                  ]
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/construct_beacon.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:construct_beacon",
+              "conditions": {
+                "level": {
+                  "min": 4
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/consume_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:consume_item",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/crafter_recipe_crafted.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:crafter_recipe_crafted",
+              "conditions": {
+                "recipe_id": "minecraft:stick",
+                "ingredients": [
+                  {
+                    "items": "minecraft:stick"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/cured_zombie_villager.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:cured_zombie_villager",
+              "conditions": {
+                "zombie": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "villager": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/effects_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:effects_changed",
+              "conditions": {
+                "effects": {
+                  "minecraft:speed": {
+                    "amplifier": {
+                      "min": 1
+                    },
+                    "duration": {
+                      "max": 100
+                    },
+                    "ambient": false,
+                    "visible": true
+                  }
+                },
+                "source": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/enchanted_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:enchanted_item",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "levels": {
+                  "min": 1,
+                  "max": 3
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/enter_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:enter_block",
+              "conditions": {
+                "block": "minecraft:water",
+                "state": {
+                  "level": "0"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/entity_hurt_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:entity_hurt_player",
+              "conditions": {
+                "damage": {
+                  "dealt": {
+                    "min": 1
+                  },
+                  "taken": {
+                    "max": 9
+                  },
+                  "blocked": true,
+                  "source_entity": {
+                    "type": "minecraft:zombie"
+                  },
+                  "type": {
+                    "tags": [
+                      {
+                        "id": "minecraft:is_fire",
+                        "expected": true
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/entity_killed_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:entity_killed_player",
+              "conditions": {
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "killing_blow": {
+                  "tags": [
+                    {
+                      "id": "minecraft:is_fire",
+                      "expected": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/fall_after_explosion.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fall_after_explosion",
+              "conditions": {
+                "start_position": {
+                  "position": {
+                    "y": {
+                      "min": 1
+                    }
+                  }
+                },
+                "distance": {
+                  "y": {
+                    "min": 3
+                  }
+                },
+                "cause": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/fall_from_height.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fall_from_height",
+              "conditions": {
+                "start_position": {
+                  "position": {
+                    "y": {
+                      "min": 100
+                    }
+                  }
+                },
+                "distance": {
+                  "y": {
+                    "min": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/filled_bucket.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:filled_bucket",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/fishing_rod_hooked.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fishing_rod_hooked",
+              "conditions": {
+                "rod": {
+                  "items": "minecraft:stick"
+                },
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/hero_of_the_village.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:hero_of_the_village",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "flags": {
+                        "is_sneaking": false
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/inventory_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:inventory_changed",
+              "conditions": {
+                "slots": {
+                  "empty": {
+                    "min": 1
+                  },
+                  "occupied": {
+                    "max": 9
+                  },
+                  "full": 0
+                },
+                "items": [
+                  {
+                    "items": "minecraft:stick"
+                  },
+                  {
+                    "items": "#minecraft:planks",
+                    "count": {
+                      "min": 2
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/item_durability_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:item_durability_changed",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "durability": {
+                  "max": 5
+                },
+                "delta": -1
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/item_used_on_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:item_used_on_block",
+              "conditions": {
+                "location": [
+                  {
+                    "condition": "minecraft:location_check",
+                    "predicate": {
+                      "block": {
+                        "blocks": "minecraft:stone"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/kill_mob_near_sculk_catalyst.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:kill_mob_near_sculk_catalyst",
+              "conditions": {
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "killing_blow": {
+                  "tags": [
+                    {
+                      "id": "minecraft:is_fire",
+                      "expected": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/killed_by_arrow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:killed_by_arrow",
+              "conditions": {
+                "victims": [
+                  [
+                    {
+                      "condition": "minecraft:entity_properties",
+                      "entity": "this",
+                      "predicate": {
+                        "type": "minecraft:zombie"
+                      }
+                    }
+                  ]
+                ],
+                "unique_entity_types": {
+                  "min": 2
+                },
+                "fired_from_weapon": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/levitation.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:levitation",
+              "conditions": {
+                "distance": {
+                  "y": {
+                    "min": 5
+                  }
+                },
+                "duration": {
+                  "min": 20
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/lightning_strike.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:lightning_strike",
+              "conditions": {
+                "lightning": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:lightning_bolt"
+                    }
+                  }
+                ],
+                "bystander": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/location.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:location",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:location_check",
+                    "predicate": {
+                      "biomes": "minecraft:desert"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/nether_travel.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:nether_travel",
+              "conditions": {
+                "start_position": {
+                  "dimension": "minecraft:overworld"
+                },
+                "distance": {
+                  "horizontal": {
+                    "min": 7000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/placed_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:placed_block",
+              "conditions": {
+                "location": [
+                  {
+                    "condition": "minecraft:block_state_property",
+                    "block": "minecraft:oak_log",
+                    "properties": {
+                      "axis": "x"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/player_generates_container_loot.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_generates_container_loot",
+              "conditions": {
+                "loot_table": "minecraft:chests/igloo_chest"
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/player_hurt_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_hurt_entity",
+              "conditions": {
+                "damage": {
+                  "taken": {
+                    "min": 1
+                  }
+                },
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/player_interacted_with_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_interacted_with_entity",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/player_killed_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_killed_entity",
+              "conditions": {
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "killing_blow": {
+                  "tags": [
+                    {
+                      "id": "minecraft:is_fire",
+                      "expected": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/player_sheared_equipment.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_sheared_equipment",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/recipe_crafted.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:recipe_crafted",
+              "conditions": {
+                "recipe_id": "minecraft:stick",
+                "ingredients": [
+                  {
+                    "items": "minecraft:stick"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/recipe_unlocked.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:recipe_unlocked",
+              "conditions": {
+                "recipe": "minecraft:stick"
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/ride_entity_in_lava.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:ride_entity_in_lava",
+              "conditions": {
+                "start_position": {
+                  "dimension": "minecraft:the_nether"
+                },
+                "distance": {
+                  "horizontal": {
+                    "min": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/shot_crossbow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:shot_crossbow",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/slept_in_bed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:slept_in_bed",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "flags": {
+                        "is_sneaking": false
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/slide_down_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:slide_down_block",
+              "conditions": {
+                "block": "minecraft:honey_block"
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/started_riding.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:started_riding",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "vehicle": {
+                        "type": "minecraft:pig"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/summoned_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:summoned_entity",
+              "conditions": {
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/target_hit.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:target_hit",
+              "conditions": {
+                "signal_strength": {
+                  "min": 15
+                },
+                "projectile": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/thrown_item_picked_up_by_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:thrown_item_picked_up_by_entity",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/thrown_item_picked_up_by_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:thrown_item_picked_up_by_player",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                },
+                "entity": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/tick.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:tick",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "flags": {
+                        "is_sneaking": false
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/used_ender_eye.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:used_ender_eye",
+              "conditions": {
+                "distance": {
+                  "min": 1.5
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/used_totem.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:used_totem",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/using_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:using_item",
+              "conditions": {
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/villager_trade.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:villager_trade",
+              "conditions": {
+                "villager": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "type": "minecraft:zombie"
+                    }
+                  }
+                ],
+                "item": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "data/lab/advancement/full/voluntary_exile.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:voluntary_exile",
+              "conditions": {
+                "player": [
+                  {
+                    "condition": "minecraft:entity_properties",
+                    "entity": "this",
+                    "predicate": {
+                      "flags": {
+                        "is_sneaking": false
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/allay_drop_item_on_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:allay_drop_item_on_block",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/any_block_use.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:any_block_use",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/avoid_vibration.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:avoid_vibration",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/bee_nest_destroyed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:bee_nest_destroyed",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/bred_animals.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:bred_animals",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/brewed_potion.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:brewed_potion",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/changed_dimension.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:changed_dimension",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/channeled_lightning.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:channeled_lightning",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/construct_beacon.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:construct_beacon",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/consume_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:consume_item",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/crafter_recipe_crafted.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:crafter_recipe_crafted",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/cured_zombie_villager.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:cured_zombie_villager",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/default_block_use.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:default_block_use",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/effects_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:effects_changed",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/enchanted_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:enchanted_item",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/enter_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:enter_block",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/entity_hurt_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:entity_hurt_player",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/entity_killed_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:entity_killed_player",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/fall_after_explosion.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fall_after_explosion",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/fall_from_height.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fall_from_height",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/filled_bucket.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:filled_bucket",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/fishing_rod_hooked.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:fishing_rod_hooked",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/hero_of_the_village.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:hero_of_the_village",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/impossible.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/inventory_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:inventory_changed",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/item_durability_changed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:item_durability_changed",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/item_used_on_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:item_used_on_block",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/kill_mob_near_sculk_catalyst.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:kill_mob_near_sculk_catalyst",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/killed_by_arrow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:killed_by_arrow",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/levitation.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:levitation",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/lightning_strike.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:lightning_strike",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/location.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:location",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/nether_travel.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:nether_travel",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/placed_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:placed_block",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/player_generates_container_loot.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_generates_container_loot",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/player_hurt_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_hurt_entity",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/player_interacted_with_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_interacted_with_entity",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/player_killed_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_killed_entity",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/player_sheared_equipment.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:player_sheared_equipment",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/recipe_crafted.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:recipe_crafted",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/recipe_unlocked.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:recipe_unlocked",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/ride_entity_in_lava.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:ride_entity_in_lava",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/shot_crossbow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:shot_crossbow",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/slept_in_bed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:slept_in_bed",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/slide_down_block.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:slide_down_block",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/started_riding.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:started_riding",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/summoned_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:summoned_entity",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/target_hit.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:target_hit",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/thrown_item_picked_up_by_entity.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:thrown_item_picked_up_by_entity",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/thrown_item_picked_up_by_player.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:thrown_item_picked_up_by_player",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/tick.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:tick",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/used_ender_eye.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:used_ender_eye",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/used_totem.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:used_totem",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/using_item.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:using_item",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/villager_trade.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:villager_trade",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/junk/voluntary_exile.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:voluntary_exile",
+              "conditions": {
+                "player": 5
+              }
+            }
+          }
+        },
+        "data/lab/advancement/show/root.json": {
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": "T",
+            "description": "D",
+            "background": "minecraft:textures/gui/advancements/backgrounds/stone.png"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/task.json": {
+          "parent": "lab:show/root",
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": {
+              "text": "Task",
+              "color": "red"
+            },
+            "description": {
+              "translate": "item.minecraft.stick"
+            },
+            "frame": "task"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/goal.json": {
+          "parent": "lab:show/task",
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": "Goal",
+            "description": "D",
+            "frame": "goal",
+            "show_toast": false,
+            "announce_to_chat": true
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/challenge.json": {
+          "parent": "lab:show/task",
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": "Dare",
+            "description": "D",
+            "frame": "challenge",
+            "announce_to_chat": true
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/silent.json": {
+          "parent": "lab:show/task",
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": "T",
+            "description": "D",
+            "announce_to_chat": false,
+            "show_toast": false
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/hidden.json": {
+          "parent": "lab:show/task",
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": "Hidden",
+            "description": "D",
+            "hidden": true
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/component.json": {
+          "parent": "lab:show/root",
+          "display": {
+            "icon": {
+              "id": "minecraft:diamond_sword",
+              "components": {
+                "minecraft:enchantment_glint_override": true
+              }
+            },
+            "title": "T",
+            "description": "D"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/frame.json": {
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "title": "T",
+            "description": "D",
+            "frame": "odd"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/untitled.json": {
+          "display": {
+            "icon": {
+              "id": "minecraft:stick"
+            },
+            "description": "D"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/noicon.json": {
+          "display": {
+            "title": "T",
+            "description": "D"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/show/count.json": {
+          "display": {
+            "icon": {
+              "id": "minecraft:stick",
+              "count": 5
+            },
+            "title": "T",
+            "description": "D"
+          },
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/lone/parent.json": {
+          "parent": "lab:nope",
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/lone/loop_a.json": {
+          "parent": "lab:lone/loop_b",
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/lone/loop_b.json": {
+          "parent": "lab:lone/loop_a",
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "data/lab/advancement/lone/none.json": {
+          "criteria": {}
+        },
+        "data/lab/advancement/lone/empty.json": {},
+        "data/lab/advancement/lone/trigger.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:nope"
+            }
+          }
+        },
+        "data/lab/advancement/lone/extra.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "what": 1
+        },
+        "data/lab/advancement/lone/telemetry.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "sends_telemetry_event": true
+        },
+        "data/lab/advancement/need/any.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b": {
+              "trigger": "minecraft:impossible"
+            },
+            "c": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "requirements": [
+            [
+              "a",
+              "b",
+              "c"
+            ]
+          ]
+        },
+        "data/lab/advancement/need/mixed.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b": {
+              "trigger": "minecraft:impossible"
+            },
+            "c": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "requirements": [
+            [
+              "a",
+              "b"
+            ],
+            [
+              "c"
+            ]
+          ]
+        },
+        "data/lab/advancement/need/missing.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b": {
+              "trigger": "minecraft:impossible"
+            },
+            "c": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "requirements": [
+            [
+              "a",
+              "b"
+            ]
+          ]
+        },
+        "data/lab/advancement/need/unknown.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b": {
+              "trigger": "minecraft:impossible"
+            },
+            "c": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "requirements": [
+            [
+              "a",
+              "b",
+              "c",
+              "d"
+            ]
+          ]
+        },
+        "data/lab/advancement/need/empty.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b": {
+              "trigger": "minecraft:impossible"
+            },
+            "c": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "requirements": []
+        },
+        "data/lab/advancement/need/hollow.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b": {
+              "trigger": "minecraft:impossible"
+            },
+            "c": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "requirements": [
+            [
+              "a",
+              "b",
+              "c"
+            ],
+            []
+          ]
+        },
+        "data/lab/loot_table/gift.json": {
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:apple"
+                }
+              ]
+            }
+          ]
+        },
+        "data/lab/function/gift.mcfunction": "data modify storage lab:gift log append value 1b\n",
+        "data/lab/advancement/gain/xp.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "experience": 7
+          }
+        },
+        "data/lab/advancement/gain/loot.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "loot": [
+              "lab:gift",
+              "lab:gift"
+            ]
+          }
+        },
+        "data/lab/advancement/gain/recipe.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "recipes": [
+              "minecraft:stick",
+              "minecraft:chest"
+            ]
+          }
+        },
+        "data/lab/advancement/gain/function.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "function": "lab:gift"
+          }
+        },
+        "data/lab/advancement/gain/all.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "experience": 3,
+            "loot": [
+              "lab:gift"
+            ],
+            "recipes": [
+              "minecraft:torch"
+            ],
+            "function": "lab:gift"
+          }
+        },
+        "data/lab/advancement/gain/no_loot.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "loot": [
+              "lab:nope"
+            ]
+          }
+        },
+        "data/lab/advancement/gain/no_recipe.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "recipes": [
+              "lab:nope"
+            ]
+          }
+        },
+        "data/lab/advancement/gain/no_function.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "function": "lab:nope"
+          }
+        },
+        "data/lab/advancement/gain/minus.json": {
+          "criteria": {
+            "impossible": {
+              "trigger": "minecraft:impossible"
+            }
+          },
+          "rewards": {
+            "experience": -3
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "bare 1",
+      "lines": [
+        "> advancement grant @s only lab:bare/allay_drop_item_on_block a",
+        "> advancement grant @s only lab:bare/any_block_use a",
+        "> advancement grant @s only lab:bare/avoid_vibration a",
+        "> advancement grant @s only lab:bare/bee_nest_destroyed a",
+        "> advancement grant @s only lab:bare/bred_animals a",
+        "> advancement grant @s only lab:bare/brewed_potion a",
+        "> advancement grant @s only lab:bare/changed_dimension a",
+        "> advancement grant @s only lab:bare/channeled_lightning a",
+        "> advancement grant @s only lab:bare/construct_beacon a",
+        "> advancement grant @s only lab:bare/consume_item a",
+        "> advancement grant @s only lab:bare/crafter_recipe_crafted a",
+        "> advancement grant @s only lab:bare/cured_zombie_villager a",
+        "> advancement grant @s only lab:bare/default_block_use a",
+        "> advancement grant @s only lab:bare/effects_changed a",
+        "> advancement grant @s only lab:bare/enchanted_item a",
+        "> advancement grant @s only lab:bare/enter_block a",
+        "> advancement grant @s only lab:bare/entity_hurt_player a",
+        "> advancement grant @s only lab:bare/entity_killed_player a"
+      ]
+    },
+    {
+      "name": "bare 2",
+      "lines": [
+        "> advancement grant @s only lab:bare/fall_after_explosion a",
+        "> advancement grant @s only lab:bare/fall_from_height a",
+        "> advancement grant @s only lab:bare/filled_bucket a",
+        "> advancement grant @s only lab:bare/fishing_rod_hooked a",
+        "> advancement grant @s only lab:bare/hero_of_the_village a",
+        "> advancement grant @s only lab:bare/impossible a",
+        "> advancement grant @s only lab:bare/inventory_changed a",
+        "> advancement grant @s only lab:bare/item_durability_changed a",
+        "> advancement grant @s only lab:bare/item_used_on_block a",
+        "> advancement grant @s only lab:bare/kill_mob_near_sculk_catalyst a",
+        "> advancement grant @s only lab:bare/killed_by_arrow a",
+        "> advancement grant @s only lab:bare/levitation a",
+        "> advancement grant @s only lab:bare/lightning_strike a",
+        "> advancement grant @s only lab:bare/location a",
+        "> advancement grant @s only lab:bare/nether_travel a",
+        "> advancement grant @s only lab:bare/placed_block a",
+        "> advancement grant @s only lab:bare/player_generates_container_loot a",
+        "> advancement grant @s only lab:bare/player_hurt_entity a"
+      ]
+    },
+    {
+      "name": "bare 3",
+      "lines": [
+        "> advancement grant @s only lab:bare/player_interacted_with_entity a",
+        "> advancement grant @s only lab:bare/player_killed_entity a",
+        "> advancement grant @s only lab:bare/player_sheared_equipment a",
+        "> advancement grant @s only lab:bare/recipe_crafted a",
+        "> advancement grant @s only lab:bare/recipe_unlocked a",
+        "> advancement grant @s only lab:bare/ride_entity_in_lava a",
+        "> advancement grant @s only lab:bare/shot_crossbow a",
+        "> advancement grant @s only lab:bare/slept_in_bed a",
+        "> advancement grant @s only lab:bare/slide_down_block a",
+        "> advancement grant @s only lab:bare/started_riding a",
+        "> advancement grant @s only lab:bare/summoned_entity a",
+        "> advancement grant @s only lab:bare/target_hit a",
+        "> advancement grant @s only lab:bare/thrown_item_picked_up_by_entity a",
+        "> advancement grant @s only lab:bare/thrown_item_picked_up_by_player a",
+        "> advancement grant @s only lab:bare/tick a",
+        "> advancement grant @s only lab:bare/used_ender_eye a",
+        "> advancement grant @s only lab:bare/used_totem a",
+        "> advancement grant @s only lab:bare/using_item a"
+      ]
+    },
+    {
+      "name": "bare 4",
+      "lines": [
+        "> advancement grant @s only lab:bare/villager_trade a",
+        "> advancement grant @s only lab:bare/voluntary_exile a"
+      ]
+    },
+    {
+      "name": "full 1",
+      "lines": [
+        "> advancement grant @s only lab:full/allay_drop_item_on_block a",
+        "> advancement grant @s only lab:full/any_block_use a",
+        "> advancement grant @s only lab:full/default_block_use a",
+        "> advancement grant @s only lab:full/avoid_vibration a",
+        "> advancement grant @s only lab:full/bee_nest_destroyed a",
+        "> advancement grant @s only lab:full/bred_animals a",
+        "> advancement grant @s only lab:full/brewed_potion a",
+        "> advancement grant @s only lab:full/changed_dimension a",
+        "> advancement grant @s only lab:full/channeled_lightning a",
+        "> advancement grant @s only lab:full/construct_beacon a",
+        "> advancement grant @s only lab:full/consume_item a",
+        "> advancement grant @s only lab:full/crafter_recipe_crafted a",
+        "> advancement grant @s only lab:full/cured_zombie_villager a",
+        "> advancement grant @s only lab:full/effects_changed a",
+        "> advancement grant @s only lab:full/enchanted_item a",
+        "> advancement grant @s only lab:full/enter_block a",
+        "> advancement grant @s only lab:full/entity_hurt_player a",
+        "> advancement grant @s only lab:full/entity_killed_player a"
+      ]
+    },
+    {
+      "name": "full 2",
+      "lines": [
+        "> advancement grant @s only lab:full/fall_after_explosion a",
+        "> advancement grant @s only lab:full/fall_from_height a",
+        "> advancement grant @s only lab:full/filled_bucket a",
+        "> advancement grant @s only lab:full/fishing_rod_hooked a",
+        "> advancement grant @s only lab:full/hero_of_the_village a",
+        "> advancement grant @s only lab:full/inventory_changed a",
+        "> advancement grant @s only lab:full/item_durability_changed a",
+        "> advancement grant @s only lab:full/item_used_on_block a",
+        "> advancement grant @s only lab:full/kill_mob_near_sculk_catalyst a",
+        "> advancement grant @s only lab:full/killed_by_arrow a",
+        "> advancement grant @s only lab:full/levitation a",
+        "> advancement grant @s only lab:full/lightning_strike a",
+        "> advancement grant @s only lab:full/location a",
+        "> advancement grant @s only lab:full/nether_travel a",
+        "> advancement grant @s only lab:full/placed_block a",
+        "> advancement grant @s only lab:full/player_generates_container_loot a",
+        "> advancement grant @s only lab:full/player_hurt_entity a",
+        "> advancement grant @s only lab:full/player_interacted_with_entity a"
+      ]
+    },
+    {
+      "name": "full 3",
+      "lines": [
+        "> advancement grant @s only lab:full/player_killed_entity a",
+        "> advancement grant @s only lab:full/player_sheared_equipment a",
+        "> advancement grant @s only lab:full/recipe_crafted a",
+        "> advancement grant @s only lab:full/recipe_unlocked a",
+        "> advancement grant @s only lab:full/ride_entity_in_lava a",
+        "> advancement grant @s only lab:full/shot_crossbow a",
+        "> advancement grant @s only lab:full/slept_in_bed a",
+        "> advancement grant @s only lab:full/slide_down_block a",
+        "> advancement grant @s only lab:full/started_riding a",
+        "> advancement grant @s only lab:full/summoned_entity a",
+        "> advancement grant @s only lab:full/target_hit a",
+        "> advancement grant @s only lab:full/thrown_item_picked_up_by_entity a",
+        "> advancement grant @s only lab:full/thrown_item_picked_up_by_player a",
+        "> advancement grant @s only lab:full/tick a",
+        "> advancement grant @s only lab:full/used_ender_eye a",
+        "> advancement grant @s only lab:full/used_totem a",
+        "> advancement grant @s only lab:full/using_item a",
+        "> advancement grant @s only lab:full/villager_trade a"
+      ]
+    },
+    {
+      "name": "full 4",
+      "lines": [
+        "> advancement grant @s only lab:full/voluntary_exile a"
+      ]
+    },
+    {
+      "name": "junk 1",
+      "lines": [
+        "> advancement grant @s only lab:junk/allay_drop_item_on_block a",
+        "> advancement grant @s only lab:junk/any_block_use a",
+        "> advancement grant @s only lab:junk/avoid_vibration a",
+        "> advancement grant @s only lab:junk/bee_nest_destroyed a",
+        "> advancement grant @s only lab:junk/bred_animals a",
+        "> advancement grant @s only lab:junk/brewed_potion a",
+        "> advancement grant @s only lab:junk/changed_dimension a",
+        "> advancement grant @s only lab:junk/channeled_lightning a",
+        "> advancement grant @s only lab:junk/construct_beacon a",
+        "> advancement grant @s only lab:junk/consume_item a",
+        "> advancement grant @s only lab:junk/crafter_recipe_crafted a",
+        "> advancement grant @s only lab:junk/cured_zombie_villager a",
+        "> advancement grant @s only lab:junk/default_block_use a",
+        "> advancement grant @s only lab:junk/effects_changed a",
+        "> advancement grant @s only lab:junk/enchanted_item a",
+        "> advancement grant @s only lab:junk/enter_block a",
+        "> advancement grant @s only lab:junk/entity_hurt_player a",
+        "> advancement grant @s only lab:junk/entity_killed_player a"
+      ]
+    },
+    {
+      "name": "junk 2",
+      "lines": [
+        "> advancement grant @s only lab:junk/fall_after_explosion a",
+        "> advancement grant @s only lab:junk/fall_from_height a",
+        "> advancement grant @s only lab:junk/filled_bucket a",
+        "> advancement grant @s only lab:junk/fishing_rod_hooked a",
+        "> advancement grant @s only lab:junk/hero_of_the_village a",
+        "> advancement grant @s only lab:junk/impossible a",
+        "> advancement grant @s only lab:junk/inventory_changed a",
+        "> advancement grant @s only lab:junk/item_durability_changed a",
+        "> advancement grant @s only lab:junk/item_used_on_block a",
+        "> advancement grant @s only lab:junk/kill_mob_near_sculk_catalyst a",
+        "> advancement grant @s only lab:junk/killed_by_arrow a",
+        "> advancement grant @s only lab:junk/levitation a",
+        "> advancement grant @s only lab:junk/lightning_strike a",
+        "> advancement grant @s only lab:junk/location a",
+        "> advancement grant @s only lab:junk/nether_travel a",
+        "> advancement grant @s only lab:junk/placed_block a",
+        "> advancement grant @s only lab:junk/player_generates_container_loot a",
+        "> advancement grant @s only lab:junk/player_hurt_entity a"
+      ]
+    },
+    {
+      "name": "junk 3",
+      "lines": [
+        "> advancement grant @s only lab:junk/player_interacted_with_entity a",
+        "> advancement grant @s only lab:junk/player_killed_entity a",
+        "> advancement grant @s only lab:junk/player_sheared_equipment a",
+        "> advancement grant @s only lab:junk/recipe_crafted a",
+        "> advancement grant @s only lab:junk/recipe_unlocked a",
+        "> advancement grant @s only lab:junk/ride_entity_in_lava a",
+        "> advancement grant @s only lab:junk/shot_crossbow a",
+        "> advancement grant @s only lab:junk/slept_in_bed a",
+        "> advancement grant @s only lab:junk/slide_down_block a",
+        "> advancement grant @s only lab:junk/started_riding a",
+        "> advancement grant @s only lab:junk/summoned_entity a",
+        "> advancement grant @s only lab:junk/target_hit a",
+        "> advancement grant @s only lab:junk/thrown_item_picked_up_by_entity a",
+        "> advancement grant @s only lab:junk/thrown_item_picked_up_by_player a",
+        "> advancement grant @s only lab:junk/tick a",
+        "> advancement grant @s only lab:junk/used_ender_eye a",
+        "> advancement grant @s only lab:junk/used_totem a",
+        "> advancement grant @s only lab:junk/using_item a"
+      ]
+    },
+    {
+      "name": "junk 4",
+      "lines": [
+        "> advancement grant @s only lab:junk/villager_trade a",
+        "> advancement grant @s only lab:junk/voluntary_exile a"
+      ]
+    },
+    {
+      "name": "other files",
+      "lines": [
+        "> advancement grant @s only lab:lone/parent",
+        "> advancement grant @s only lab:lone/loop_a",
+        "> advancement grant @s only lab:lone/loop_b",
+        "> advancement grant @s only lab:lone/none",
+        "> advancement grant @s only lab:lone/empty",
+        "> advancement grant @s only lab:lone/trigger",
+        "> advancement grant @s only lab:lone/extra",
+        "> advancement grant @s only lab:lone/telemetry",
+        "> advancement grant @s only lab:need/any",
+        "> advancement grant @s only lab:need/mixed",
+        "> advancement grant @s only lab:need/missing",
+        "> advancement grant @s only lab:need/unknown",
+        "> advancement grant @s only lab:need/empty",
+        "> advancement grant @s only lab:need/hollow"
+      ]
+    },
+    {
+      "name": "display",
+      "lines": [
+        "> advancement grant @s only lab:show/root",
+        "> advancement grant @s only lab:show/task",
+        "> advancement grant @s only lab:show/goal",
+        "> advancement grant @s only lab:show/challenge",
+        "> advancement grant @s only lab:show/silent",
+        "> advancement grant @s only lab:show/hidden",
+        "> advancement grant @s only lab:show/component",
+        "> advancement grant @s only lab:show/frame",
+        "> advancement grant @s only lab:show/untitled",
+        "> advancement grant @s only lab:show/noicon",
+        "> advancement grant @s only lab:show/count",
+        "> advancement revoke @s from lab:show/task",
+        "> advancement grant @s through lab:show/task",
+        "> advancement revoke @s until lab:show/goal"
+      ]
+    },
+    {
+      "name": "rewards",
+      "lines": [
+        "> advancement grant @s only lab:gain/xp",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/loot",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/recipe",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/function",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/all",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/no_loot",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/no_recipe",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/no_function",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> advancement grant @s only lab:gain/minus",
+        ". 2",
+        "> experience query @s points",
+        "> data get entity @s Inventory",
+        "> data get storage lab:gift log",
+        "~ clear @s",
+        "> recipe take @s minecraft:stick",
+        "> recipe take @s minecraft:chest",
+        "> recipe take @s minecraft:torch"
+      ]
+    },
+    {
+      "name": "requirements",
+      "lines": [
+        "~ advancement revoke @s only lab:need/any",
+        "> advancement grant @s only lab:need/any a",
+        "> execute if entity @s[advancements={lab:need/any=true}]",
+        "> advancement grant @s only lab:need/any b",
+        "> execute if entity @s[advancements={lab:need/any=true}]",
+        "~ advancement revoke @s only lab:need/mixed",
+        "> advancement grant @s only lab:need/mixed a",
+        "> execute if entity @s[advancements={lab:need/mixed=true}]",
+        "> advancement grant @s only lab:need/mixed c",
+        "> execute if entity @s[advancements={lab:need/mixed=true}]",
+        "> advancement grant @s only lab:need/mixed b",
+        "> execute if entity @s[advancements={lab:need/mixed=true}]",
+        "~ advancement revoke @s only lab:need/hollow",
+        "> advancement grant @s only lab:need/hollow a",
+        "> execute if entity @s[advancements={lab:need/hollow=true}]",
+        "> advancement grant @s only lab:need/hollow b",
+        "> execute if entity @s[advancements={lab:need/hollow=true}]",
+        "~ advancement revoke @s only lab:need/empty",
+        "> advancement grant @s only lab:need/empty a",
+        "> execute if entity @s[advancements={lab:need/empty=true}]"
+      ]
+    }
+  ]
+}

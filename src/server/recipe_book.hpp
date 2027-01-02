@@ -22,6 +22,7 @@
 // unlock them, and each player's book.
 namespace circuit::gameplay { struct GameData; }
 namespace circuit::server {
+struct RecipeCompilation;
 
 // How a client shows a slot of a recipe (SlotDisplay of both protocols).
 struct SlotDisplay {
@@ -120,11 +121,11 @@ struct RecipeBook {
 // Reads the recipes and the advancements that reward recipes of `packs`.
 // Recipe ids sorted give the display ids; special recipes have none but
 // map extending, which no book shows. Groups count by their first recipe.
-// `refused` names the recipes that recipe_compiler.hpp found invalid; without
-// it they are determined here.
+// `checked` is what recipe_compiler.hpp made of the recipes; without it they
+// are checked here.
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                const std::vector<RegistryEntries>& registries,
-                               const std::map<std::string, std::string>* refused = nullptr);
+                               const RecipeCompilation* checked = nullptr);
 
 // A player's recipe book: the recipes they know, those still highlighted,
 // the four books' settings (open, filtering: crafting, furnace, blast

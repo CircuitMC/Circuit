@@ -18,10 +18,26 @@ namespace circuit::protocol { class ContentTables; }
 namespace circuit::server::text {
 using protocol::nbt::Tag;
 
+// The only member of an object that stands for a number of 1.21.8 that was
+// written with its type, such as 2b or 1.5f, among the arguments of a
+// translation. JSON alone would lose the type.
+inline constexpr const char* typed_number = "\x01";
+
 // Check one parsed argument and give it its network form. Selectors, scores
-// and data paths keep their fields until resolve() replaces them. Events that
-// show items or entities have no form here.
-[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&);
+// and data paths keep their fields until resolve() replaces them. An item that
+// an event shows may only have components that name no registry entries.
+// `fault` receives what is wrong, in the words of the official servers.
+// Saved names and prompts are read in part on 1.21.8: an unknown colour is
+// left out.
+struct Fault {
+    std::string style;   // the whole message
+    std::string content; // why no kind of text fits, unless just none does
+};
+[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&, Fault* fault = nullptr, bool partial = false);
+// What the official servers say about a text that they refuse. Nothing when
+// its words are not known.
+[[nodiscard]] std::optional<std::string> refusal(const auth::Json&, const protocol::ContentTables&);
+[[nodiscard]] std::optional<std::string> refusal(const Tag&, const protocol::ContentTables&);
 // Whether a component still names something of the world.
 [[nodiscard]] bool dynamic(const Tag&);
 // Whether each receiver sees another text (a score of the holder "*").

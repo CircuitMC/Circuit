@@ -3,6 +3,8 @@
 #include "operation_feedback.hpp"
 #include "command_feedback.hpp"
 #include "command_node.hpp"
+#include "title.hpp"
+#include "../server/pack_reload.hpp"
 #include "../server/text_component.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
@@ -19,9 +21,9 @@ using Names = std::vector<std::string>;
 using namespace command_feedback;
 
 Tag label(const std::string& name, const std::string& description, bool enabled, bool modern) {
-    const bool base = name == "vanilla";
+    const bool base = !name.starts_with("file/"), feature = base && name != "vanilla";
     auto source = typed_arguments("pack.nameAndSource",
-        {Tag::string(name), translated(base ? "pack.source.builtin" : "pack.source.world")}, modern);
+        {Tag::string(name), translated(feature ? "pack.source.feature" : base ? "pack.source.builtin" : "pack.source.world")}, modern);
     source.set("color", Tag::string("gray"));
     auto out = typed_arguments("chat.square_brackets", {std::move(source)}, modern);
     out.set("color", Tag::string(enabled ? "green" : "red"));
@@ -30,11 +32,15 @@ Tag label(const std::string& name, const std::string& description, bool enabled,
     lines.set("text", Tag::string(""));
     if (base) {
         auto parts = Tag::list(TagType::compound);
-        parts.push(translated("dataPack.vanilla.name"));
-        auto newline = Tag::compound();
-        newline.set("", Tag::string("\n"));
-        parts.push(std::move(newline));
-        parts.push(translated("dataPack.vanilla.description"));
+        const auto plain = [&](const std::string& words) {
+            auto part = Tag::compound();
+            part.set("", Tag::string(words));
+            parts.push(std::move(part));
+        };
+        if (feature) plain(name);
+        else parts.push(translated("dataPack.vanilla.name"));
+        plain("\n");
+        parts.push(translated("dataPack." + name + ".description"));
         lines.set("extra", std::move(parts));
     } else lines.set("extra", strings({std::string_view(name).substr(5), "\n", description}));
     auto hover = Tag::compound();
@@ -58,21 +64,54 @@ std::vector<std::string> Sessions::pack_list(bool enabled) const {
     Names current;
     if (!config_.reload || !config_.data || !config_.data->packs) return current;
     const auto& stack = *config_.data->packs;
-    for (const auto& pack : stack.packs())
-        current.push_back(current.empty() && stack.has_vanilla() ? "vanilla" : "file/" + pack.name);
+    const auto own = stack.has_vanilla() ? 1 + data::split_experiments(stack.builtin_experiment()).size() : 0;
+    for (const auto& pack : stack.packs()) current.push_back((current.size() < own ? "" : "file/") + pack.name);
+    // An active pack whose files are gone is no longer listed.
+    if (packs_scanned_ && config_.find_packs)
+        std::erase_if(current, [&](const auto& name) { return name.starts_with("file/") && !std::ranges::contains(pack_catalogue_, name); });
     if (enabled) return current;
-    auto available = config_.pack_catalogue;
+    auto available = pack_catalogue_;
     std::erase_if(available, [&](const auto& name) { return std::ranges::contains(current, name); });
     return available;
 }
 
-Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) {
+void Sessions::scan_packs() {
+    packs_scanned_ = true;
+    if (!config_.find_packs) return;
+    pack_catalogue_.clear();
+    for (auto& [name, description] : config_.find_packs()) {
+        pack_catalogue_.push_back(name);
+        pack_descriptions_[name] = std::move(description);
+    }
+}
+
+std::optional<Tag> Sessions::pack_enchantment(const std::string& name) const {
+    const auto* packs = config_.data && config_.data->packs ? &*config_.data->packs : nullptr;
+    if (!packs || !packs->external("enchantment", name)) return {};
+    const auto json = auth::Json::parse(packs->resources("enchantment")->at(name));
+    const auto* words = json ? json->find("description") : nullptr;
+    auto title = words ? server::text::read(*words, tables_) : std::nullopt;
+    if (title && title->type() != TagType::compound) {
+        auto text = Tag::compound();
+        text.set("text", std::move(*title));
+        title = std::move(text);
+    }
+    const auto* curses = packs->tag("enchantment", "minecraft:curse");
+    if (title && !title->find("color") && curses && std::ranges::contains(*curses, name)) title->set("color", Tag::string("red"));
+    return title;
+}
+
+Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at, int permission, const server::text::Source* texts) {
     PackAnswer answer;
+    // A choice is made among the packs of the last look at the folder.
+    server::CommandReader in(text, at);
+    const bool reload = in.token() == "reload";
+    for (const auto& pack : config_.data->packs->packs())
+        pack_descriptions_["file/" + pack.name] = pack.description;
+    if (!packs_scanned_ || reload || text.substr(at).starts_with("datapack list")) scan_packs();
     auto current = pack_list(true);
     const auto available = pack_list(false);
     const bool modern = bundle_.protocol == 772;
-    for (const auto& pack : config_.data->packs->packs())
-        pack_descriptions_["file/" + pack.name] = pack.description;
     const auto display = [&](const auto& name, bool enabled = true) {
         return label(name, pack_descriptions_[name], enabled, modern);
     };
@@ -99,14 +138,55 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
         }
         return typed_arguments(key + "success", {Tag::int_(count), std::move(joined)}, modern);
     };
-    server::CommandReader in(text, at);
-    const bool reload = in.token() == "reload";
     if (reload) {
         in.finish();
+        for (const auto& name : available)
+            if (!std::ranges::contains(config_.disabled_packs, name)) current.push_back(name);
         if (in.ok()) answer.replies.push_back(translated("commands.reload.success"));
     } else {
         in.need();
-        const auto action = in.literal({"list", "enable", "disable"});
+        const bool creates = modern && permission >= 4;
+        const auto action = creates ? in.literal({"list", "enable", "disable", "create"}) : in.literal({"list", "enable", "disable"});
+        if (creates && action == 3) {
+            in.need();
+            const auto name = pack_name(in);
+            in.need();
+            if (!in.ok()) {
+                answer.failure = in.failure();
+                return answer;
+            }
+            const ResolveText shown = [&](const Tag& form) -> std::expected<Tag, command_feedback::CommandError> {
+                if (!texts) {
+                    answer.reads_world = true;
+                    return Tag::string("");
+                }
+                auto read = server::text::resolve(form, *texts, tables_);
+                if (!read) return std::unexpected(command_feedback::CommandError{translated(std::string(read.error()))});
+                return std::move(*read);
+            };
+            const auto description = command_component(text.substr(in.cursor()), in.cursor(), modern, &shown);
+            if (answer.reads_world) return answer;
+            if (!description) {
+                const auto& [reason, cursor] = description.error();
+                server::CommandFailure failure{reason.find("translate")->text(), {}, cursor};
+                if (const auto* with = reason.find("with"))
+                    for (const auto& part : with->items())
+                        if (part.type() == TagType::string) failure.arguments.push_back(part.text());
+                answer.failure = std::move(failure);
+                return answer;
+            }
+            const auto fault = server::new_pack_fault(name);
+            const auto made = !fault.empty() ? server::NewPack::failed
+                : config_.create_pack ? config_.create_pack(name, server::new_pack_meta(*description, bundle_.schema.data_pack_format))
+                                      : server::NewPack::failed;
+            if (made == server::NewPack::created) {
+                packs_scanned_ = false;
+                answer.result = 1;
+                answer.replies.push_back(translated("commands.datapack.create.success", strings({name})));
+            } else answer.failure = server::CommandFailure{!fault.empty() ? std::string(fault)
+                : made == server::NewPack::exists ? "commands.datapack.create.already_exists" : "commands.datapack.create.io_failure", {name}};
+            return answer;
+        }
         if (action == 0) {
             const auto which = in.more() ? in.literal({"enabled", "available"}) : 2;
             in.finish();
@@ -128,15 +208,18 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
         }
         in.finish();
         // An external pack with the same name still uses the file/ prefix.
-        const bool builtin = config_.data->packs->has_vanilla() && config_.data->experiment().empty();
+        // The experiments the world was created without stay out of reach.
+        const auto locked = [&](const auto& id) {
+            return config_.data->packs->has_vanilla() && std::ranges::contains(data::experiment_names, std::string_view(id)) &&
+                   !std::ranges::contains(current, id) && !std::ranges::contains(available, id);
+        };
         const auto known = [&](const auto& id) {
-            return std::ranges::contains(current, id) || std::ranges::contains(available, id) ||
-                   (builtin && id == "minecart_improvements");
+            return std::ranges::contains(current, id) || std::ranges::contains(available, id) || locked(id);
         };
         if (!known(name)) in.refuse("commands.datapack.unknown", {name});
         if (enable == std::ranges::contains(current, name))
             in.refuse(enable ? "commands.datapack.enable.failed" : "commands.datapack.disable.failed", {name});
-        if (enable && builtin && name == "minecart_improvements")
+        if (enable && locked(name))
             in.refuse("commands.datapack.enable.failed.no_flags", {name, "minecraft:" + name});
         if (in.ok() && enable) {
             auto pos = order == 0 ? current.begin() : current.end();
@@ -144,13 +227,16 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
                 pos = std::ranges::find(current, relative);
                 if (!known(relative)) in.refuse("commands.datapack.unknown", {relative});
                 else if (pos == current.end()) in.refuse("commands.datapack.disable.failed", {relative});
+                else if (relative != "vanilla" && !relative.starts_with("file/"))
+                    in.refuse("commands.datapack.disable.failed.feature", {relative});
                 else if (order == 3) ++pos;
             }
             // The verified jar must stay first in a Circuit world.
-            if (pos != current.end() && *pos == "vanilla") ++pos;
+            while (pos != current.end() && !pos->starts_with("file/")) ++pos;
             current.insert(pos, name);
         } else if (in.ok()) {
-            if (name == "vanilla") in.refuse("commands.datapack.disable.failed", {name});
+            // The features of a world are fixed, and so are their packs.
+            if (!name.starts_with("file/")) in.refuse(name == "vanilla" ? "commands.datapack.disable.failed" : "commands.datapack.disable.failed.feature", {name});
             else std::erase(current, name);
         }
         if (in.ok()) {
@@ -161,29 +247,30 @@ Sessions::PackAnswer Sessions::plan_pack(std::string_view text, std::size_t at) 
     }
     if (!in.ok()) answer.failure = in.failure();
     else {
-        if (!current.empty() && current.front() == "vanilla") current.erase(current.begin());
+        std::erase_if(current, [](const auto& name) { return !name.starts_with("file/"); });
         answer.selection = std::move(current);
     }
     return answer;
 }
 
-void Sessions::pack_command(const Player& sender, std::string_view text, net::Outbox& out) {
-    if (permission(sender) < 2 || !current_roster(sender) || !has_book() || !config_.data->packs) return;
-    if (bundle_.protocol == 772 && permission(sender) >= 4 &&
-        (text == "datapack create" || text.starts_with("datapack create ")))
-        return control_reply(sender.id, Tag::string("Creating data pack files is unavailable on this server."), out);
-    auto answer = plan_pack(text, 0);
+bool Sessions::pack_command(const Player& sender, std::string_view text, net::Outbox& out) {
+    if (permission(sender) < 2 || !current_roster(sender) || !has_book() || !config_.data->packs) return true;
+    auto answer = plan_pack(text, 0, permission(sender));
+    if (answer.reads_world) return false;
     if (answer.failure) {
         const bool modern = bundle_.protocol == 772;
         auto error = diagnostic(text, command_failure(*answer.failure, modern), modern);
         control_reply(sender.id, error.message, out);
         if (error.context) control_reply(sender.id, *error.context, out);
-        return;
+        return true;
     }
-    if (answer.selection && pack_request_)
-        return control_reply(sender.id, Tag::string("A data pack reload is already pending."), out);
+    if (answer.selection && pack_request_) {
+        control_reply(sender.id, Tag::string("A data pack reload is already pending."), out);
+        return true;
+    }
     for (const auto& line : answer.replies) control_reply(sender.id, line, out);
     if (answer.selection) request_packs(sender.id, std::move(*answer.selection), out);
+    return true;
 }
 
 void Sessions::request_packs(net::ConnId sender, Names names, net::Outbox& out) {
@@ -284,6 +371,8 @@ void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
     }
     if (!draft) throw std::logic_error("data packs committed without client preparation");
     config_.data = std::move(draft->config_.data);
+    scan_packs();
+    config_.disabled_packs = pack_list(false);
     config_.tool_seed = draft->config_.tool_seed;
     config_.permission_trees = std::move(draft->config_.permission_trees);
     config_.permission_help = std::move(draft->config_.permission_help);

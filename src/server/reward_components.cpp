@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "item_argument.hpp"
 #include "reward_program.hpp"
 #include "item_text.hpp"
+#include "text_component.hpp"
 #include <circuit/gameplay/effects.hpp>
 
 namespace circuit::server::rewards {
@@ -10,6 +12,14 @@ using protocol::nbt::TagType;
 using Patch = contracts::ComponentPatch;
 
 } // namespace
+
+std::optional<Tag> typed_value(const Json& v) {
+    const auto* written = v.kind() == Json::Kind::object && v.members().size() == 1 ? v.string(text::typed_number) : nullptr;
+    if (!written) return {};
+    auto value = storage_literal(*written, true);
+    require(value.has_value());
+    return value;
+}
 
 Tag literal(const Json& v) {
     switch (v.kind()) {
@@ -22,18 +32,20 @@ Tag literal(const Json& v) {
         return Tag::double_(f);
     }
     case Json::Kind::object: {
+        if (auto number = typed_value(v)) return std::move(*number);
         auto out = Tag::compound();
         for (const auto& [name, value] : v.members()) out.set(name, literal(value));
         return out;
     }
     case Json::Kind::array: {
-        auto out = Tag::list(TagType::end);
-        for (const auto& value : v.items()) {
-            auto part = literal(value);
-            require(out.element() == TagType::end || out.element() == part.type());
-            out.push(std::move(part));
-        }
-        return out;
+        // Whole numbers among others are numbers of the same kind.
+        std::vector<Tag> parts;
+        for (const auto& value : v.items()) parts.push_back(literal(value));
+        const auto number = [](const Tag& part) { return part.type() == TagType::int_ || part.type() == TagType::double_; };
+        if (std::ranges::all_of(parts, number) && std::ranges::any_of(parts, [](const Tag& part) { return part.type() == TagType::double_; }))
+            for (auto& part : parts)
+                if (part.type() == TagType::int_) part = Tag::double_(static_cast<double>(part.integer()));
+        return storage_list(std::move(parts));
     }
     default: throw Unavailable{};
     }
@@ -134,7 +146,14 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
         const auto* name = node.find("name");
         if (!name) return [](Draw&, Draft&) {};
         const std::string field = target ? *target : "custom_name";
-        auto value = item_metadata::text_value(codec, *codec.type_id(field), plain_text(*name, codec.protocol()), context, true);
+        const auto type = *codec.type_id(field);
+        auto text = item_text(*name, node.find("entity"), tables);
+        if (text.reader) return [parts = kit(), field, type, text = std::move(text)](Draw& d, Draft& s) {
+            auto value = item_metadata::text_value(parts->codec, type, text.shown(d), parts->context, true);
+            require(value.has_value());
+            set_component(*parts, s.item, field, std::move(*value));
+        };
+        auto value = item_metadata::text_value(codec, type, text.form, context, true);
         require(value.has_value());
         return [parts = kit(), field, value = std::move(*value)](Draw&, Draft& s) {
             set_component(*parts, s.item, field, value);

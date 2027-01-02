@@ -290,12 +290,13 @@ CIRCUIT_TEST("title literals validate versions, style, siblings and bounded malf
                          "title \"broken", "title Two words", R"(title {"text":"x","text":"y"})",
                          R"(title {"text":"x","color":"mauve"})", R"(title {"text":"bad","italic":3})",
                          R"(title {"text":"x","extra":[{}]})", R"(title {"text":"x","clickEvent":{}})"})
-            if (version == 769 || !std::string_view(bad).contains("clickEvent")) require(!view::title_update(wire, bad), bad);
+            // 1.21.8 takes a number for a truth value (talk_styles).
+            if (version == 769 || (!std::string_view(bad).contains("clickEvent") && !std::string_view(bad).contains("italic"))) require(!view::title_update(wire, bad), bad);
         // Each version ignores the field name of the other one (tests/fixtures/commands/text-*.txt).
         const auto foreign = version == 769 ? R"(title {"text":"x","click_event":{}})" : R"(title {"text":"x","clickEvent":{}})";
         const auto own = version == 769 ? R"(title {"text":"x","clickEvent":{}})" : R"(title {"text":"x","click_event":{}})";
         require(view::title_update(wire, foreign) == view::title_update(wire, R"(title "x")") && !view::title_update(wire, own), "own fields only");
-        require(!view::title_update(wire, "title \"" + std::string(1024, 'x') + "\"") &&
+        require(!view::title_update(wire, "title \"" + std::string(1 << 16, 'x') + "\"") &&
                 !view::title_update(wire, "title " + std::string(18, '[') + "\"x\"" + std::string(18, ']')),
                 "bounded command and component depth");
     }

@@ -59,7 +59,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     }
     listener.compression_threshold = config.compression;
     listener.play_input = true;
-    listener.resource_pack = config.client_pack.resolve();
+    listener.resource_pack = config.client_pack.resolve(config.protocol());
     listener.bug_report_link = config.bug_report_link;
     listener.accepts_transfers = config.accepts_transfers;
     listener.secure_chat = !config.offline && config.enforce_secure_profile;
@@ -99,7 +99,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     warn();
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
     bool saving = true;
-    const bool reloadable = config.use_v15 && listener.data && listener.data->packs && listener.data->experiment().empty();
+    const bool reloadable = config.use_v15 && listener.data && listener.data->packs;
     const auto menu_for = [&](std::uint8_t level) {
         return view::operator_menu(bundle, world.difficulty(), config.player_rules, true,
             {.effects = true, .spawnpoint = true,
@@ -107,7 +107,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
              .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
              .player_data = true, .storage = true, .entity_data = true, .advancements = true,
              .loot = listener.data && listener.data->game && !listener.data->game->reward_tables.empty(), .locate = true, .teams = true,
-             .criteria = true, .minecart_improvements = listener.data && listener.data->experiment() == "minecart_improvements", .dialogs = true, .waypoints = true,
+             .criteria = true, .minecart_improvements = listener.data && data::selects_experiment(listener.data->experiment(), "minecart_improvements"), .dialogs = true, .waypoints = true,
              .transfer = true, .administration = true, .operations = true, .packs = reloadable, .permission = level});
     };
     const auto menu = menu_for(4);
@@ -185,7 +185,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     };
     options.template_file = [&world](std::string_view name) { return world.template_file(name); };
     if (reloadable) {
-        options.pack_catalogue = server::pack_names(config.packs);
+        options.find_packs = [folder = std::make_shared<server::PackFolder>(bundle, config.packs)] { return folder->list(); };
+        options.disabled_packs = world.disabled_packs();
+        if (!config.packs.folder.empty())
+            options.create_pack = [packs = config.packs](const std::string& name, const std::string& meta) { return server::create_pack(packs, name, meta); };
         options.reload = [&world](const auto& names) { return world.prepare_reload(names); };
     }
     Sessions sessions(bundle, std::move(options), world.commands());

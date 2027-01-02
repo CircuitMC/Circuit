@@ -70,16 +70,34 @@ std::optional<Origin> origin(RuleContext& ctx, const DamageAction& op) {
     return result;
 }
 
-void announce(RuleContext& ctx, Vec3 feet, Harm cause, const Origin& source) {
-    ctx.record(TraceKind::command_wound, block_of(feet), static_cast<std::uint64_t>(cause) | source.body.value << 8,
+// A damage type of a pack, and its name for as long as the wound takes.
+const GameData::PackDamage* pack_type(const RuleContext& ctx, std::string_view type) {
+    if (!ctx.data()) return nullptr;
+    const auto found = ctx.data()->pack_damage.find(type);
+    return found == ctx.data()->pack_damage.end() ? nullptr : &found->second;
+}
+struct Named {
+    RuleContext& ctx;
+    Named(RuleContext& context, const GameData::PackDamage* type) : ctx(context) { if (type) ctx.pack_damage = type->id; }
+    ~Named() { ctx.pack_damage = {}; }
+    Named(const Named&) = delete;
+    Named& operator=(const Named&) = delete;
+};
+
+// The number of a pack's type travels above that of the body.
+void announce(RuleContext& ctx, Vec3 feet, Harm cause, const Origin& source, const GameData::PackDamage* own = nullptr) {
+    ctx.record(TraceKind::command_wound, block_of(feet), static_cast<std::uint64_t>(cause) | source.body.value << 8 |
+                   (own ? std::uint64_t{own->number} + 1 : 0) << 48,
                source.actor.id.high, source.actor.id.low);
 }
 
 // Players take more or less by the difficulty: always from these types,
 // from the others when a creature that is not a player answers for them.
-float scaled(RuleContext& ctx, float amount, Harm cause, const Origin& source) {
+float scaled(RuleContext& ctx, float amount, Harm cause, const Origin& source, const GameData::PackDamage* own) {
+    using Scaling = GameData::PackDamage::Scaling;
+    if (own && own->scaling == Scaling::never) return amount;
     const auto type = player::damage_type(cause);
-    const bool always = type == "minecraft:bad_respawn_point" || type == "minecraft:explosion" ||
+    const bool always = own ? own->scaling == Scaling::always : type == "minecraft:bad_respawn_point" || type == "minecraft:explosion" ||
                         type == "minecraft:player_explosion" || type == "minecraft:sonic_boom";
     if (!always && (source.actor.id == entity::Uuid{} || source.actor.human)) return amount;
     switch (ctx.difficulty()) {
@@ -125,12 +143,14 @@ Plan guarded(RuleContext& ctx, const DamageAction& op, PlayerKey key, Harm cause
 }
 
 Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventory& user) {
-    const auto cause = player::harm_of(op.type);
+    const auto* own = pack_type(ctx, op.type);
+    const auto cause = own ? std::optional(own->like) : player::harm_of(op.type);
+    const Named named(ctx, own);
     const auto source = origin(ctx, op);
     if (!cause) return refused(OperationFault::unsupported);
     if (!source || user.avatar->living.dead || user.avatar->awaiting_credits) return refused(OperationFault::missing);
-    const auto amount = scaled(ctx, op.amount, *cause, *source);
-    if (source->from && !passes_shields(ctx, player::damage_type(*cause))) {
+    const auto amount = scaled(ctx, op.amount, *cause, *source, own);
+    if (source->from && !passes_shields(ctx, player::damage_type(ctx, *cause))) {
         // The shield comes before the short immunity after a wound.
         auto rested = *user.avatar;
         rested.living.hurt_cooldown = 0;
@@ -140,10 +160,11 @@ Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventor
     }
     if (!player::vulnerable(ctx, user, *user.avatar, *cause, amount)) return refused(OperationFault::invulnerable);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount, source = *source] {
+    plan.apply = [&ctx, level = op.target.level, key = user.player, cause = *cause, amount, source = *source, own] {
         const CommandActorLevel scope(ctx, level);
+        const Named named(ctx, own);
         auto& live = ctx.player(key);
-        if (source.actor.id != entity::Uuid{}) announce(ctx, live.avatar->position, cause, source);
+        if (source.actor.id != entity::Uuid{} || own) announce(ctx, live.avatar->position, cause, source, own);
         player::hit(ctx, live, *live.avatar, cause, amount, false, cause == Harm::fall ? named_fall : 0, {}, {}, source.actor);
         live.profile.enter();
         if (!live.avatar->living.dead) return;
@@ -213,11 +234,13 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
     if (user) return hurt_user(ctx, op, *user);
     const auto source = origin(ctx, op);
     if (!source) return refused(OperationFault::missing);
-    const auto wound = animal::named_wound(op.type);
+    const auto* own = pack_type(ctx, op.type);
+    const auto type = own ? player::damage_type(own->like) : std::string_view(op.type);
+    const auto wound = animal::named_wound(type);
     // Recorded: an invulnerable thing of any kind takes none (commands/talk_flags).
-    const auto type = op.type.starts_with("minecraft:") ? std::string_view(op.type).substr(10) : std::string_view(op.type);
+    const auto bare = type.starts_with("minecraft:") ? type.substr(10) : type;
     const bool proof = body->kind == EntityKind::boat ? body->boat().fittings.invulnerable : body->extra(EntityExtras::invulnerable);
-    if (proof && type != "out_of_world" && type != "generic_kill")
+    if (proof && bare != "out_of_world" && bare != "generic_kill")
         return refused(OperationFault::invulnerable);
     if (!wound || !animal::woundable(*body)) return refused(OperationFault::unsupported);
     if (!animal::vulnerable(ctx, *body, *wound, op.amount)) return refused(OperationFault::invulnerable);
@@ -227,13 +250,14 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         (animal_species(body->kind) || body->kind == EntityKind::endermite) && detail::resistance_level(*body) >= 4)
         return refused(OperationFault::unsupported);
     Plan plan{true, 1};
-    plan.apply = [&ctx, push = pushes(op.type), level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
-                  cause = player::harm_of(op.type).value_or(Harm::generic)] {
+    plan.apply = [&ctx, own, push = own ? own->pushes : pushes(op.type), level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
+                  cause = player::harm_of(type).value_or(Harm::generic)] {
         const CommandActorLevel inside(ctx, level);
+        const Named named(ctx, own);
         const auto* old = ctx.peek_entity(id);
         using namespace animal_arrow_event;
-        if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{})
-            announce(ctx, old->position, cause, source);
+        if (environment(wound.source) == Environment::named || source.actor.id != entity::Uuid{} || own)
+            announce(ctx, old->position, cause, source, own);
         const bool fresh = !hurting(*old);
         // The wound below makes one with a target call help.
         const bool calls = old->zombie_family() && source.actor.id != entity::Uuid{} && !old->undead().activity.hunting();
@@ -273,7 +297,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         if (taken > 0 || lethal)
             ctx.attack_credit(killer, {.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(live->kind),
                                        .at = block_of(feet), .target = feet, .baby = victim.baby, .variant = victim.variant,
-                                       .direct = source.direct, .damage = player::damage_type(cause),
+                                       .direct = source.direct, .damage = player::damage_type(ctx, cause),
                                        .dealt = amount, .taken = taken, .gear = victim.gear}, lethal);
     };
     return plan;

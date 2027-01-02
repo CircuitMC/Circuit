@@ -49,9 +49,11 @@ struct Config {
     struct ClientPack {
         std::optional<std::string> url, id, sha1, prompt;
         std::optional<bool> required;
-        [[nodiscard]] std::optional<net::ResourcePackOffer> resolve() const;
+        // The releases write some parts of the prompt in other ways.
+        [[nodiscard]] std::optional<net::ResourcePackOffer> resolve(std::int32_t protocol = 769) const;
     };
     ClientPack client_pack{};
+    [[nodiscard]] std::int32_t protocol() const { return version.ends_with("1.21.4") ? 769 : 772; }
     bool accepts_transfers{};
     bool enforce_secure_profile{true};
     std::optional<bool> whitelist{};

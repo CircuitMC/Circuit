@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:effects_changed", "conditions": {"player": 5}}}}

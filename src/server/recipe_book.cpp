@@ -68,6 +68,7 @@ public:
           context_(component_context(bundle, entries)) {}
 
     [[nodiscard]] std::int32_t protocol() const noexcept { return protocol_; }
+    const contracts::ItemStack* made{}; // the result of the current recipe when it has components
 
     std::uint16_t item(std::string_view name) const {
         const auto full = with_namespace(name);
@@ -124,7 +125,8 @@ public:
         const auto* id = j->string("id");
         if (!id) throw Bad{};
         SlotDisplay out{.kind = SlotDisplay::Kind::item_stack, .stack = {item(*id), 1}};
-        if (const auto* count = j->find("count"); count && count->kind() == Json::Kind::number)
+        // The compiler falls back to one in the same way.
+        if (const auto* count = j->find("count"); count && count->kind() == Json::Kind::number && count->as_number() >= 1 && count->as_number() < 100)
             out.stack.count = static_cast<std::uint8_t>(count->as_number());
         // Of result components, suspicious stews' effects (the only ones the
         // official packs give) are shown; others are left out.
@@ -277,7 +279,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
                 d.slots.push_back(r.ingredient(ingredient));
                 require(ingredient);
             }
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:crafting_shapeless") {
         crafting();
         d.kind = RecipeDisplay::Kind::shapeless;
@@ -287,7 +289,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
             d.slots.push_back(r.ingredient(&i));
             require(&i);
         }
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:crafting_transmute") {
         crafting();
         d.kind = RecipeDisplay::Kind::shapeless;
@@ -295,7 +297,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
             d.slots.push_back(r.ingredient(part));
             require(part);
         }
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:smelting" || type == "minecraft:blasting" || type == "minecraft:smoking" || type == "minecraft:campfire_cooking") {
         const auto c = category_of(j);
         d.kind = RecipeDisplay::Kind::furnace;
@@ -321,7 +323,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
         const auto* ingredient = j.find("ingredient");
         d.slots.push_back(r.ingredient(ingredient));
         require(ingredient);
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:stonecutting") {
         out.category = stonecutter;
         d.kind = RecipeDisplay::Kind::stonecutter;
@@ -329,7 +331,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
         const auto* ingredient = j.find("ingredient");
         d.slots.push_back(r.ingredient(ingredient));
         require(ingredient);
-        d.result = r.result(j.find("result"));
+        d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
     } else if (type == "minecraft:smithing_transform" || type == "minecraft:smithing_trim") {
         out.category = smithing;
         d.kind = RecipeDisplay::Kind::smithing;
@@ -339,7 +341,7 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
             if (part) require(part);
         }
         if (type == "minecraft:smithing_transform") {
-            d.result = r.result(j.find("result"));
+            d.result = r.made ? SlotDisplay{.kind = SlotDisplay::Kind::item_stack, .stack = *r.made} : r.result(j.find("result"));
         } else {
             // The trimmed armor: its pattern by registry entry (1.21.5 on),
             // else the template's display.
@@ -462,6 +464,36 @@ void details(const Reader& reader, BookAdvancement& a, const Json& j) {
     }
 }
 
+// The triggers that both releases list in reports/registries.json.
+constexpr std::string_view triggers[]{
+    "allay_drop_item_on_block", "any_block_use", "avoid_vibration", "bee_nest_destroyed", "bred_animals", "brewed_potion",
+    "changed_dimension", "channeled_lightning", "construct_beacon", "consume_item", "crafter_recipe_crafted",
+    "cured_zombie_villager", "default_block_use", "effects_changed", "enchanted_item", "enter_block", "entity_hurt_player",
+    "entity_killed_player", "fall_after_explosion", "fall_from_height", "filled_bucket", "fishing_rod_hooked",
+    "hero_of_the_village", "impossible", "inventory_changed", "item_durability_changed", "item_used_on_block",
+    "kill_mob_near_sculk_catalyst", "killed_by_arrow", "levitation", "lightning_strike", "location", "nether_travel",
+    "placed_block", "player_generates_container_loot", "player_hurt_entity", "player_interacted_with_entity",
+    "player_killed_entity", "player_sheared_equipment", "recipe_crafted", "recipe_unlocked", "ride_entity_in_lava",
+    "shot_crossbow", "slept_in_bed", "slide_down_block", "started_riding", "summoned_entity", "tame_animal", "target_hit",
+    "thrown_item_picked_up_by_entity", "thrown_item_picked_up_by_player", "tick", "used_ender_eye", "used_totem",
+    "using_item", "villager_trade", "voluntary_exile"};
+
+// Whether the official servers read this criterion at all
+// (tests/fixtures/commands/talk_triggers-*).
+bool possible(const Json& criterion, std::int32_t protocol) {
+    const auto id = with_namespace(*criterion.string("trigger"));
+    const auto name = std::string_view(id).substr(id.find(':') + 1);
+    if (!id.starts_with("minecraft:") || !std::ranges::contains(triggers, name) ||
+        (name == "player_sheared_equipment" && protocol == 769)) return false;
+    const auto* conditions = criterion.find("conditions");
+    const auto* needed = name == "recipe_unlocked" ? "recipe"
+        : name == "recipe_crafted" || name == "crafter_recipe_crafted" ? "recipe_id"
+        : name == "player_generates_container_loot" ? "loot_table" : nullptr;
+    if (needed && (!conditions || !conditions->string(needed))) return false;
+    const auto* player = conditions && name != "impossible" ? conditions->find("player") : nullptr;
+    return !player || player->kind() == Json::Kind::object || player->kind() == Json::Kind::array;
+}
+
 BookAdvancement definition(const Reader& reader, const RecipeBook& book, const std::string& id, const Json& j) {
     BookAdvancement a{.id = id};
     if (!contracts::valid_storage_id(id)) throw Bad{};
@@ -484,6 +516,7 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
         if (name.empty() || name.size() > contracts::Knowledge::max_criterion_bytes ||
             !ids.emplace(name, a.criteria.size()).second || c.kind() != Json::Kind::object || !c.string("trigger"))
             throw Bad{};
+        if (book.journal && !possible(c, reader.protocol())) throw Bad{};
         auto& criterion = a.criteria.emplace_back(read_criterion(reader, book, name, c));
         if (book.journal) {
             criterion.event = location(*c.find("trigger"));
@@ -497,12 +530,13 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
     }
     const auto* req = j.find("requirements");
     if (req && req->kind() != Json::Kind::array) throw Bad{};
-    if (!req || req->items().empty()) {
+    if (!req) {
         for (std::size_t i = 0; i < ids.size(); ++i) a.requirements.push_back({i});
     } else {
         std::set<std::size_t> used;
         for (const auto& group : req->items()) {
-            if (group.kind() != Json::Kind::array || group.items().empty()) throw Bad{};
+            // An empty group is allowed. Nothing ever meets it.
+            if (group.kind() != Json::Kind::array) throw Bad{};
             auto& alternatives = a.requirements.emplace_back();
             for (const auto& name : group.items()) {
                 if (name.kind() != Json::Kind::string) throw Bad{};
@@ -519,15 +553,15 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
 } // namespace
 
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries,
-                               const std::map<std::string, std::string>* refused) {
-    RecipeCompilation checked;
-    if (!refused) {
-        checked = compile_recipes(packs, bundle, registries);
-        refused = &checked.refused;
+                               const RecipeCompilation* checked) {
+    RecipeCompilation own;
+    if (!checked) {
+        own = compile_recipes(packs, bundle, registries);
+        checked = &own;
     }
     RecipeBook book;
     book.journal = bundle.rules && bundle.rules->id == contracts::portal_rules;
-    const Reader reader(packs, bundle, registries);
+    Reader reader(packs, bundle, registries);
     if (const auto* all = packs.resources("recipe")) {
         // In the official order of ids (display ids and groups follow it).
         std::vector<const std::pair<const std::string, std::string>*> ordered;
@@ -536,9 +570,11 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
         std::map<std::string, std::int32_t> groups;
         for (const auto* entry : ordered) {
             const auto& [id, text] = *entry;
-            if (refused->contains(id)) continue;
+            if (checked->refused.contains(id)) continue;
             const auto j = Json::parse(text);
             if (!j) continue;
+            const auto made = checked->made.find(id);
+            reader.made = made == checked->made.end() ? nullptr : &made->second;
             try {
                 auto recipe = read_recipe(reader, id, *j, registries);
                 ++book.all;

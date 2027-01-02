@@ -569,7 +569,7 @@ CIRCUIT_TEST("avatar: enchantment protection, damage immunity and spared wear ar
         data.enchantments_of = [](const auto&, bool) { return std::vector<std::pair<std::uint32_t, int>>{{7, 1}}; };
         auto& e = data.enchantment_effects[7];
         e.slots = enchantments::slot_bit(equipment::Slot::feet);
-        e.protection.emplace_back().value.a = 4;
+        e.protection.emplace_back().operation.value.a = 4;
         e.item_damage.emplace_back().chance.a = 1;
         Scene s(b, &data);
         s.inv.slots[8] = {items::leather_boots, 1};

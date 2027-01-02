@@ -1,0 +1,379 @@
+# commands/talk_amounts, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# counts
+> recipe give @s lab:count_none
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_zero
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:bread",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_below
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:carrot",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_large
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:potato",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_half
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:beetroot",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_text
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:feather",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_null_
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:flint",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_flag
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:blaze_rod",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.blaze_powder"},uuid:U},insertion:U,translate:"item.minecraft.blaze_powder"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:blaze_powder"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:count_ok
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:clay_ball",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+# cooking times
+> recipe give @s lab:time_none
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with apple 3
+> data get block 20 -60 0 cooking_total_time
+= 1 200
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"200"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_zero
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with bread 3
+> data get block 20 -60 0 cooking_total_time
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"0"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_below
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with carrot 3
+> data get block 20 -60 0 cooking_total_time
+= 1 -1
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"-1"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_half
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with potato 3
+> data get block 20 -60 0 cooking_total_time
+= 1 200
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"200"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_text
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with beetroot 3
+> data get block 20 -60 0 cooking_total_time
+= 1 200
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"200"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_large
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with feather 3
+> data get block 20 -60 0 cooking_total_time
+= 1 -25536
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"-25536"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_huge
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with flint 3
+- data get block 20 -60 0 cooking_total_time
+= 1 24064
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"24064"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_flag
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with bone 3
+> data get block 20 -60 0 cooking_total_time
+= 1 200
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"200"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+> recipe give @s lab:time_ok
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with clay_ball 3
+> data get block 20 -60 0 cooking_total_time
+= 1 200
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"200"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+# other furnaces
+~ setblock 20 -60 0 blast_furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with apple 3
+> data get block 20 -60 0 cooking_total_time
+= 1 100
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"100"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+~ setblock 20 -60 0 blast_furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with bread 3
+> data get block 20 -60 0 cooking_total_time
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"0"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+~ setblock 20 -60 0 blast_furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with carrot 3
+> data get block 20 -60 0 cooking_total_time
+= 1 100
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"100"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+~ setblock 20 -60 0 smoker
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with apple 3
+> data get block 20 -60 0 cooking_total_time
+= 1 100
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"100"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+~ setblock 20 -60 0 smoker
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with bread 3
+> data get block 20 -60 0 cooking_total_time
+= 1 0
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"0"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+~ setblock 20 -60 0 smoker
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with carrot 3
+> data get block 20 -60 0 cooking_total_time
+= 1 100
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{color:"gold",text:"100"},{color:"red",text:"s"}],text:""}]}
+~ setblock 20 -60 0 air
+~ kill @e[type=item]
+# stack sizes
+> recipe give @s lab:over_stack
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:over_stack"]}],text:""}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:ghast_tear",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= -
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:to_stack
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["lab:to_stack"]}],text:""}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:sugar",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= -
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:to_stack_damage
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:string",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.iron_sword"},uuid:U},insertion:U,translate:"item.minecraft.iron_sword"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:max_stack_size"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"2"},{"":", "},{extra:[{color:"aqua",text:"!minecraft:max_damage"},{"":"\""}],text:"\""},{"":": "},{"":"{}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:iron_sword"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:gone
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:wheat",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 3
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.iron_sword"},uuid:U},insertion:U,translate:"item.minecraft.iron_sword"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"!minecraft:max_damage"},{"":"\""}],text:"\""},{"":": "},{"":"{}"},{"":", "},{extra:[{color:"aqua",text:"!minecraft:damage"},{"":"\""}],text:"\""},{"":": "},{"":"{}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:iron_sword"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:default_same
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:egg",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+> recipe give @s lab:category_odd
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:brick",count:1}]}
+~ setblock 20 -60 1 redstone_block
+. 8
+> execute as @e[type=item,limit=1] run data get entity @s Item
+= 1 2
+< {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"item.minecraft.diamond"},uuid:U},insertion:U,translate:"item.minecraft.diamond"},{extra:[{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"}],text:""}]}
+~ kill @e[type=item]
+~ setblock 20 -60 1 air
+~ setblock 20 -60 0 air
+# experience
+> recipe give @s lab:xp_text
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with nether_star 3
+. 12
+> data get block 20 -60 0 RecipesUsed
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{"":"{"},{extra:[{color:"aqua",text:"lab:xp_text"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"3"},{"":"}"}],text:""}]}
+~ setblock 20 -60 0 air destroy
+. 1
+> execute as @e[type=experience_orb,limit=1] run data get entity @s Value
+= -
+~ kill @e[type=item]
+~ kill @e[type=experience_orb]
+> recipe give @s lab:xp_below
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with nether_wart 3
+. 12
+> data get block 20 -60 0 RecipesUsed
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{"":"{"},{extra:[{color:"aqua",text:"lab:xp_below"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"3"},{"":"}"}],text:""}]}
+~ setblock 20 -60 0 air destroy
+. 1
+> execute as @e[type=experience_orb,limit=1] run data get entity @s Value
+= -
+~ kill @e[type=item]
+~ kill @e[type=experience_orb]
+> recipe give @s lab:xp_large
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+~ setblock 20 -60 0 furnace
+~ item replace block 20 -60 0 container.1 with coal
+~ item replace block 20 -60 0 container.0 with nautilus_shell 3
+. 12
+> data get block 20 -60 0 RecipesUsed
+= 1 1
+< {translate:"commands.data.block.query",with:[{"":20},{"":-60},{"":0},{extra:[{"":"{"},{extra:[{color:"aqua",text:"lab:xp_large"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"3"},{"":"}"}],text:""}]}
+~ setblock 20 -60 0 air destroy
+. 1
+- execute as @e[type=experience_orb,limit=1] run data get entity @s Value
+= -
+~ kill @e[type=item]
+~ kill @e[type=experience_orb]

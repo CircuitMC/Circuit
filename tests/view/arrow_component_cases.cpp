@@ -161,15 +161,15 @@ CIRCUIT_TEST("arrow components reject malformed or unsupported data before effec
                 regular->color == std::bit_cast<std::int32_t>(0xff33ebffu), "ordinary swiftness arrow");
         require(bad({arrow, 1, 0, other}) && bad({arrow, 1, 0, remove}) &&
                     bad({arrow, 1, 0, arrow_component(codec, "potion_contents", {1, 13, 0, 0})}) &&
-                    bad({spectral_arrow, 1, 0, speed}) && bad({tipped_arrow, 1, 0, other}) &&
+                    !bad({spectral_arrow, 1, 0, speed}) && bad({tipped_arrow, 1, 0, other}) &&
                     bad({tipped_arrow, 1, 0, remove}) && bad({arrow, 1, 0, arrow_component(codec, "custom_data", {10})}),
                 "incompatible or incomplete components");
         require(bad({tipped_arrow, 1, 0, arrow_component(codec, "potion_contents", {1, 46, 0, 0, 0})}) &&
                     bad({tipped_arrow, 1, 0, arrow_component(codec, "potion_contents", {0, 0, 1, 33, 0, 80, 0, 1, 1, 0, 0})}),
                 "unknown preset or unverified trial omen tint");
         if (version == 772)
-            require(bad({tipped_arrow, 1, 0, arrow_component(codec, "potion_duration_scale", {0x3f, 0x80, 0, 0})}),
-                    "an explicit duration scale is not silently replaced");
+            require(server::arrow_effects(codec, {tipped_arrow, 1, 0, arrow_component(codec, "potion_duration_scale", {0x3f, 0x80, 0, 0})}).value()
+                        .effects.empty(), "a duration scale alone brings no effect");
     }
 }
 

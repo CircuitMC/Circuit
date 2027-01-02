@@ -1,0 +1,91 @@
+# commands/talk_experiments, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# start
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"trade_rebalance"},{"":"\n"},{translate:"dataPack.trade_rebalance.description"}],text:""}},insertion:"trade_rebalance",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"trade_rebalance"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"minecart_improvements"},{"":"\n"},{translate:"dataPack.minecart_improvements.description"}],text:""}},insertion:"minecart_improvements",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"minecart_improvements"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> datapack list available
+= 1 0
+< {translate:"commands.datapack.list.available.none"}
+> gamerule minecartMaxSpeed
+= 1 8
+< {translate:"commands.gamerule.query",with:["minecartMaxSpeed","8"]}
+> gamerule minecartMaxSpeed 20
+= 1 20
+< {translate:"commands.gamerule.set",with:["minecartMaxSpeed","20"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> loot give @s loot minecraft:chests/trial_chambers/reward_ominous_rare
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:emerald_block"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.emerald_block"}],text:""}]}]}
+~ clear @s
+# refusals
+> datapack enable trade_rebalance
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed",with:["trade_rebalance"]}],text:""}
+> datapack enable redstone_experiments
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed.no_flags",with:["redstone_experiments","minecraft:redstone_experiments"]}],text:""}
+> datapack disable redstone_experiments
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed",with:["redstone_experiments"]}],text:""}
+# off and on
+> datapack disable trade_rebalance
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed.feature",with:["trade_rebalance"]}],text:""}
+. 3
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"trade_rebalance"},{"":"\n"},{translate:"dataPack.trade_rebalance.description"}],text:""}},insertion:"trade_rebalance",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"trade_rebalance"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"minecart_improvements"},{"":"\n"},{translate:"dataPack.minecart_improvements.description"}],text:""}},insertion:"minecart_improvements",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"minecart_improvements"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> datapack disable minecart_improvements
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed.feature",with:["minecart_improvements"]}],text:""}
+. 3
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"trade_rebalance"},{"":"\n"},{translate:"dataPack.trade_rebalance.description"}],text:""}},insertion:"trade_rebalance",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"trade_rebalance"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"minecart_improvements"},{"":"\n"},{translate:"dataPack.minecart_improvements.description"}],text:""}},insertion:"minecart_improvements",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"minecart_improvements"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> gamerule minecartMaxSpeed
+= 1 20
+< {translate:"commands.gamerule.query",with:["minecartMaxSpeed","20"]}
+> datapack enable trade_rebalance
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed",with:["trade_rebalance"]}],text:""}
+. 3
+> datapack enable minecart_improvements first
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed",with:["minecart_improvements"]}],text:""}
+. 3
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"trade_rebalance"},{"":"\n"},{translate:"dataPack.trade_rebalance.description"}],text:""}},insertion:"trade_rebalance",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"trade_rebalance"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"minecart_improvements"},{"":"\n"},{translate:"dataPack.minecart_improvements.description"}],text:""}},insertion:"minecart_improvements",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"minecart_improvements"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+# reload
+$ one/function:t/value.mcfunction "say two\n"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"trade_rebalance"},{"":"\n"},{translate:"dataPack.trade_rebalance.description"}],text:""}},insertion:"trade_rebalance",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"trade_rebalance"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"minecart_improvements"},{"":"\n"},{translate:"dataPack.minecart_improvements.description"}],text:""}},insertion:"minecart_improvements",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"minecart_improvements"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> datapack disable "file/one"
+= 1 3
+< {translate:"commands.datapack.modify.disable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}]}
+. 3
+> function t:value
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:value"]}],text:""}
+> datapack enable "file/one" before trade_rebalance
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed.feature",with:["trade_rebalance"]}],text:""}
+. 3
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"trade_rebalance"},{"":"\n"},{translate:"dataPack.trade_rebalance.description"}],text:""}},insertion:"trade_rebalance",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"trade_rebalance"},{translate:"pack.source.feature"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{"":"minecart_improvements"},{"":"\n"},{translate:"dataPack.minecart_improvements.description"}],text:""}},insertion:"minecart_improvements",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"minecart_improvements"},{translate:"pack.source.feature"}]}]}],text:""}]}

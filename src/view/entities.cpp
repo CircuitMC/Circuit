@@ -2624,7 +2624,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 spawn && d.silent,spawn && d.no_gravity,
                 spawn && d.face != contracts::Direction::south ? std::optional{face} : std::nullopt,
                 spawn && art && d.variant ? std::optional{d.variant} : std::nullopt, std::move(stack),
-                (spawn ? d.rotation != 0 : c.value != d.rotation) ? std::optional{d.rotation} : std::nullopt);
+                !art && (spawn ? d.rotation != 0 : c.value != d.rotation) ? std::optional{d.rotation} : std::nullopt);
             if (spawn) {
                 const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
                 const auto delimiter = packet(wire_, "bundle_delimiter").take();

@@ -1,0 +1,1 @@
+{"type": "minecraft:blasting", "category": "misc", "ingredient": "minecraft:stick", "result": {"id": "minecraft:blaze_rod", "count": 1, "components": {"minecraft:item_name": "\"Hot\""}}, "experience": 1.5, "cookingtime": 10}

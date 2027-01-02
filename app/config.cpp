@@ -2,6 +2,8 @@
 #include "config.hpp"
 #include "../src/server/density_preset.hpp"
 #include "../src/server/registries.hpp"
+#include "../src/server/text_component.hpp"
+#include <circuit/protocol/content.hpp>
 #include <circuit/gameplay/work_limits.hpp>
 #include <circuit/auth/crypto.hpp>
 #include <circuit/auth/json.hpp>
@@ -235,7 +237,43 @@ std::string Config::query_map() const {
     return name.empty() || name == "." || name == ".." ? "world" : name;
 }
 
-std::optional<net::ResourcePackOffer> Config::ClientPack::resolve() const {
+namespace {
+// Objects may have single quotes and bare names ({text:'x'}) in the
+// properties of an official 1.21.4 server.
+std::string strict_json(std::string_view text) {
+    std::string out;
+    for (std::size_t i = 0; i < text.size();) {
+        const char c = text[i];
+        if (c == '"' || c == '\'') {
+            out += '"';
+            for (++i; i < text.size() && text[i] != c; ++i) {
+                if (text[i] == '\\' && i + 1 < text.size()) {
+                    if (text[++i] != '\'') out += '\\';
+                } else if (text[i] == '"') out += '\\';
+                out += text[i];
+            }
+            if (i == text.size()) return std::string(text); // open
+            out += '"';
+            ++i;
+            continue;
+        }
+        const auto end = std::min(text.find_first_of(" \t{}[]:,\"'", i), text.size());
+        const auto word = text.substr(i, end - i);
+        if (word.empty()) {
+            out += c;
+            ++i;
+            continue;
+        }
+        const auto after = text.find_first_not_of(" \t", end);
+        if (after != text.npos && text[after] == ':') out.append("\"").append(word).append("\"");
+        else out += word;
+        i = end;
+    }
+    return out;
+}
+} // namespace
+
+std::optional<net::ResourcePackOffer> Config::ClientPack::resolve(std::int32_t protocol) const {
     const auto given = [](const auto& property) { return property && !property->empty(); };
     if (!given(url)) {
         if (given(id) || given(sha1) || given(prompt) || required.value_or(false))
@@ -247,18 +285,24 @@ std::optional<net::ResourcePackOffer> Config::ClientPack::resolve() const {
     if (std::ranges::any_of(*url, [](unsigned char c) { return c < 0x20 || c == 0x7f; }))
         throw std::invalid_argument("control character in resource-pack");
     std::optional<std::string> message;
+    std::optional<protocol::nbt::Tag> form;
     if (given(prompt)) {
-        const auto component = Json::parse(*prompt, 2);
+        auto component = Json::parse(*prompt);
+        if (!component && protocol == 769 && prompt->starts_with('{')) component = Json::parse(strict_json(*prompt));
         if (!component) throw std::invalid_argument("expected a JSON text component in resource-pack-prompt");
         if (component->kind() == Json::Kind::string) message = component->as_string();
         else if (component->kind() == Json::Kind::object && component->members().size() == 1) {
             const auto* text = component->find("text");
             if (text && text->kind() == Json::Kind::string) message = text->as_string();
         }
-        if (!message) throw std::invalid_argument("resource-pack-prompt supports literal text only");
+        if (!message) {
+            form = server::text::read(*component, *protocol::ContentTables::for_protocol(protocol), nullptr, true);
+            if (!form) throw std::invalid_argument("expected a text component in resource-pack-prompt");
+        }
     }
-    return net::make_resource_pack_offer(*url, id.value_or(""), sha1.value_or(""), required.value_or(false),
-                                         std::move(message));
+    auto offer = net::make_resource_pack_offer(*url, id.value_or(""), sha1.value_or(""), required.value_or(false), std::move(message));
+    offer.component = std::move(form);
+    return offer;
 }
 
 void Config::set(std::string_view key, const std::string& value) {
@@ -369,8 +413,11 @@ void Config::set(std::string_view key, const std::string& value) {
         packs.biome_reports = value;
     }
     else if (key == "builtin-pack") {
-        if (!builtin_pack.empty()) throw std::invalid_argument("choose one built-in pack");
-        builtin_pack = value;
+        // Repeatable like data-pack, in the order of initial-enabled-packs.
+        const auto both = builtin_pack.empty() ? std::string(value) : builtin_pack + '+' + std::string(value);
+        if (value.empty() || !data::same_experiments(both, both) || std::ranges::contains(data::split_experiments(builtin_pack), value))
+            throw std::invalid_argument("choose each built-in pack once");
+        builtin_pack = both;
     } else if (key == "data-pack") packs.packs.emplace_back(value);
     else if (key == "floor-y") {
         floor_y = number(value, -2048, 2047);
@@ -424,7 +471,7 @@ void Config::apply_survival_defaults() {
 bool Config::preset_source(std::string_view name) const {
     if (server::builtin_world_preset(name))
         return use_v15 && !packs.vanilla_jar.empty() && !packs.biome_reports.empty() &&
-            (builtin_pack.empty() || (packs.packs.empty() && server::world_experiment(builtin_pack)));
+            (builtin_pack.empty() || server::world_experiment(builtin_pack));
     return builtin_pack.empty() && server::density_preset_name(name) && !packs.packs.empty();
 }
 
@@ -436,7 +483,7 @@ const contracts::VersionBundle& Config::bundle() const {
         fresh.apply_survival_defaults();
         return fresh.bundle();
     }
-    (void)client_pack.resolve();
+    (void)client_pack.resolve(protocol());
     if (allow_local_commands && (!offline || (address != "127.0.0.1" && address != "::1")))
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");
@@ -506,7 +553,7 @@ const contracts::VersionBundle& Config::bundle() const {
     for (const auto& [name, value] : rules) {
         if (const auto limit = gameplay::rule_work_limit(name); value > limit)
             throw std::invalid_argument("Circuit limits game-rule." + name + " to " + std::to_string(limit));
-        if (!gameplay::check_game_rule(b, {name, value}, builtin_pack == "minecart_improvements"))
+        if (!gameplay::check_game_rule(b, {name, value}, data::selects_experiment(builtin_pack, "minecart_improvements")))
             throw std::invalid_argument("invalid game-rule." + name);
     }
     return b;

@@ -71,6 +71,9 @@ struct World {
     std::uint64_t draw{}; // orders @r and sort=random
     std::function<std::optional<protocol::nbt::Tag>(contracts::PlayerKey, std::string_view)> read_player{};
     std::function<std::optional<protocol::nbt::Tag>(const gameplay::Entity&, std::string_view)> read_entity{};
+    // Runs a named predicate for one entity at its own place. No value: it
+    // has no answer. Without it only tests of the type are known.
+    std::function<std::optional<bool>(std::string_view id, const EntityTarget&, contracts::Vec3)> approves{};
 };
 
 // What the saved form of one entity costs a selector, in visited entities.
@@ -86,5 +89,7 @@ inline constexpr std::size_t form_visits = 16;
 // Whether a value holds everything a pattern names. Every element of a list
 // pattern must occur in the list, in any order; an empty one needs an empty list.
 [[nodiscard]] bool holds(const protocol::nbt::Tag& value, const protocol::nbt::Tag& pattern);
+// Whether this kind never stores a field.
+[[nodiscard]] bool foreign(std::string_view field, const gameplay::Entity&);
 } // namespace selector
 } // namespace circuit::server

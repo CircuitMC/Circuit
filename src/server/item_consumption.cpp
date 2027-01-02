@@ -270,7 +270,7 @@ std::optional<food::Use> resolve(const ComponentCodec& codec, const ComponentCon
     if (!patch.empty() && patch.protocol() != codec.protocol()) return {};
     const auto* base = food::of(stack.item);
     food::Use result;
-    const auto potion = codec.potion_contents_of(patch, ComponentCodec::PotionUse::drink);
+    const auto potion = codec.potion_contents_of(patch);
     if (!potion) return {};
     // Only signed or omitted drink durations need the new path. Positive
     // durations keep tag 57 and its historical projection unchanged.

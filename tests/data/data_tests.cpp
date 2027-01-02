@@ -576,7 +576,7 @@ int main() {
         write(file, part);
         write(root / other, tail);
         require(joined != load().value().fingerprint(), "NUL in a disabled function cannot imitate a second file");
-        const std::string large((1u << 20) + 1, '#');
+        const std::string large((16u << 20) + 1, '#');
         write(file, large);
         require(!load(), "refuse oversized directory source");
         const auto archive = dir.path / "too-large.zip";
@@ -845,6 +845,36 @@ int main() {
         require(!unknown && unknown.error().contains("minecraft:missing"), "no pack defines the entry");
     });
 
+    suite.run("pack filters search with groups, alternatives, counts and nested classes", [] {
+        TempDir dir;
+        const auto upper = dir.path / "upper";
+        const std::vector<std::string> names{"a", "ab", "abc", "aabb", "stone_axe", "iron_axe", "gold_hoe", "x1", "x12", "x123", "deep/stone"};
+        for (const auto& name : names) write(dir.path / "low/data/lab/recipe" / (name + ".json"), "{}");
+        write(dir.path / "low/pack.mcmeta", meta(81));
+        struct Case { std::string pattern; std::vector<std::string> hidden; };
+        for (const auto& [pattern, hidden] : std::vector<Case>{
+                 {"recipe/(stone|iron)_axe", {"stone_axe", "iron_axe"}},
+                 {"/(stone|gold)", {"stone_axe", "gold_hoe", "deep/stone"}},
+                 {R"(^recipe/x[0-9]{2}\\.)", {"x12"}},
+                 {"^recipe/x[0-9]{2,}", {"x12", "x123"}},
+                 {R"(/x[0-9]{1,2}\\.json$)", {"x1", "x12"}},
+                 {R"(/(?:a|ab)\\.)", {"a", "ab"}},
+                 {R"(/(a+b+)+\\.)", {"ab", "aabb"}},
+                 {R"(/(a*)*c?b*?\\.)", {"a", "ab", "aabb"}},
+                 {R"(/[a-c&&[^c]]+\\.)", {"a", "ab", "aabb"}},
+                 {R"(/[a[bc]]+\\.)", {"a", "ab", "abc", "aabb"}},
+                 {"(^recipe/a|hoe).json", {"a", "gold_hoe"}},
+                 {"q||b", names},
+                 {"$^", {}}}) {
+            write(upper / "pack.mcmeta", R"({"pack":{"pack_format":81},"filter":{"block":[{"path":")" + pattern + R"("}]}})");
+            const auto packs = data::DataPacks::load(bundle(), {{}, {dir.path / "low", upper}}, lookup);
+            require(packs.has_value(), packs ? "" : pattern + ": " + packs.error());
+            const auto* recipes = packs->resources("recipe");
+            for (const auto& name : names)
+                require((recipes && recipes->contains("lab:" + name)) != std::ranges::contains(hidden, name), pattern + " and " + name);
+        }
+    });
+
     suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {
         TempDir dir;
         const auto lower = dir.path / "lower.zip", upper = dir.path / "upper";
@@ -860,10 +890,11 @@ int main() {
         refused(R"([{"typo":"a"}])", "unknown filter.block field");
         refused(R"([{"path":42}])", "pattern must be a string");
         const auto rule = [](std::string expr) { return R"({"path":")" + expr + R"("})"; };
-        for (auto pattern : {"[]", "[^]", "[abc", "[z-a]", "[a&&b]", "[a[b]]", R"([a-\\d])", R"([\\w-z])",
-                             R"(\\x80)", R"(\\u00gg)", R"(\\x4)", R"(\\p{Digit})", R"([\\q])", "[ab]++", "a{2}", "a**", "(a+)+", "a|b", R"(\\1)", "(?=a)"})
+        for (auto pattern : {"[]", "[^]", "[abc", "[z-a]", "[a&&]", "[&&a]", "[a[b]", R"([a-\\d])", R"([\\w-z])", R"(\\x80)", R"(\\u00gg)",
+                             R"(\\x4)", R"(\\p{Digit})", R"([\\q])", "[ab]++", "a{2", "a{3,2}", "a**", "(a", "a)", "(", "*a", R"(\\1)", "(?=a)", "(?>a)"})
             refused("[" + rule(pattern) + "]", "unsupported filter pattern");
         refused("[" + rule(std::string(257, 'x')) + "]", "exceeds 256 bytes");
+        refused("[" + rule("(a{100}){100}") + "]", "too long with its repetitions");
         std::string rules = "[";
         for (int i = 0; i < 128; ++i) rules += (i ? "," : "") + rule(std::string(256, 'x'));
         refused(rules + ",{}]", "exceeds 128 entries");
@@ -879,6 +910,20 @@ int main() {
         refused("[" + rule("[" + std::string(255, 'x') + "]") + "]", "exceeds 256 bytes");
     });
 
+    suite.run("a pack of another format loads with a note and a broken description is told apart", [] {
+        TempDir dir;
+        write(dir.path / "old/pack.mcmeta", meta(4));
+        write(dir.path / "old/data/lab/recipe/x.json", "{}");
+        const auto packs = data::DataPacks::load(bundle(), {{}, {dir.path / "old"}}, lookup);
+        require(packs && packs->resources("recipe")->contains("lab:x") && std::ranges::any_of(packs->notes(), [](const auto& note) {
+            return note.contains("data pack format 4 does not include 1.21.8's format 81");
+        }), "the official servers only warn in the pack list");
+        write(dir.path / "torn/pack.mcmeta", "{");
+        write(dir.path / "bare/pack.mcmeta", "{}");
+        require(data::readable_pack(dir.path / "old", bundle()) && !data::readable_pack(dir.path / "torn", bundle()) &&
+                !data::readable_pack(dir.path / "bare", bundle()) && !data::readable_pack(dir.path / "none", bundle()), "readable");
+    });
+
     suite.run("invalid packs are refused", [] {
         TempDir dir;
         const auto refused = [&](std::string_view what, const std::vector<std::pair<std::string, std::string>>& files) {
@@ -888,7 +933,6 @@ int main() {
             require(!r && r.error().find(what) != std::string::npos, std::format("expected `{}`, got `{}`", what, r ? "loaded" : r.error()));
         };
         refused("no pack.mcmeta", {{"data/minecraft/tags/block/x.json", R"({"values": []})"}});
-        refused("does not include 1.21.8's format 81", {{"pack.mcmeta", meta(61)}});
         refused("overlays.entries must be an array", {{"pack.mcmeta", R"({"pack":{"pack_format":81},"overlays":{}})"}});
         for (auto name : {"", ".", "..", "../x", "/absolute", "sub/path"})
             refused("invalid overlay directory", {{"pack.mcmeta", std::format(
@@ -994,6 +1038,19 @@ int main() {
             require(user.builtin_experiment() == "trade_rebalance", "inspection retains the underlying experiment with overrides");
             const auto* tag = user.tag("enchantment", "trades/desert_common");
             require(tag && tag->empty() && user.resources("loot_table")->at(chest) == "{}", "external pack has the last word");
+            // Recorded by experiments/trade_rails and its neighbors: clients get the features in one order of their own.
+            using Flags = std::vector<std::string>;
+            for (const auto* selected : {"trade_rebalance+minecart_improvements", "minecart_improvements+trade_rebalance"})
+                require(data::feature_flags(selected) == Flags{"minecraft:vanilla", "minecraft:trade_rebalance", "minecraft:minecart_improvements"}, selected);
+            require(data::feature_flags("minecart_improvements+redstone_experiments") ==
+                    Flags{"minecraft:redstone_experiments", "minecraft:vanilla", "minecraft:minecart_improvements"}, "dust before vanilla");
+            const auto both = data::DataPacks::load(b, {jar, {dir.path}}, all, "trade_rebalance+minecart_improvements").value();
+            require(both.packs().size() == 4 && both.packs()[1].name == "trade_rebalance" && both.packs()[2].name == "minecart_improvements" &&
+                    both.packs()[3].name == dir.path.filename() && fingerprints.insert(both.fingerprint()).second,
+                    "two built-in packs in their chosen order below the external one");
+            require(both.resources("enchantment_provider")->contains("minecraft:trades/desert_armorer_boots_4"), "both packs are read");
+            for (const auto* wrong : {"trade_rebalance+trade_rebalance", "trade_rebalance+", "+trade_rebalance", "trade_rebalance+unknown"})
+                require(!data::DataPacks::load(b, {jar, {}}, all, wrong), "each known name once");
             const auto missing = data::DataPacks::load(b, {jar, {}}, all, "unknown");
             require(!missing && missing.error().contains("unknown built-in pack"), "unknown pack refused");
         }

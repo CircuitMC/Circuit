@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:item_durability_changed", "conditions": {"item": {"items": "minecraft:stick"}, "durability": {"max": 5}, "delta": -1}}}}

@@ -120,6 +120,7 @@ std::vector<std::string> Sessions::tags_of(const Player& sender, std::string_vie
 }
 
 void Sessions::suggest_command(const Player& sender, const CommandHint& request, const runtime::Engine* engine, net::Outbox& out) {
+    if (!packs_scanned_) scan_packs();
     const auto level = permission(sender);
     const auto& scoped = config_.permission_help.at(level);
     const auto& all = config_.permission_help.back();

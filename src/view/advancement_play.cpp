@@ -2,61 +2,20 @@
 #include "sessions.hpp"
 #include "avatar.hpp"
 #include "../server/advancement_event.hpp"
+#include "../server/entity_test.hpp"
 #include "../server/reward_tables.hpp"
 #include <circuit/runtime/structures.hpp>
 #include "../server/server_data.hpp"
 #include "../server/world_codec.hpp"
-#include "../gameplay/block_ray.hpp"
 #include "../gameplay/hive.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <set>
 
 namespace circuit::view {
 using namespace contracts;
 namespace adv = server::advancement;
-namespace {
-
-// The body on which a player's gaze rests, within the reach of a spyglass
-// (probe progress/event_facts: up to 101.68 blocks and less than 101.75).
-std::optional<gameplay::Entity> gaze(const runtime::Engine& engine, const VersionBundle& bundle, DimensionId level,
-                                     Vec3 eye, float yaw, float pitch, EntityId vehicle) {
-    constexpr double reach = 101.7, degrees = std::numbers::pi / 180.;
-    const auto near = engine.entities_near(level, block_of(eye), 120);
-    if (!near) return {};
-    const double y = yaw * degrees, p = pitch * degrees;
-    const std::array<double, 3> from{eye.x, eye.y, eye.z}, way{-std::sin(y) * std::cos(p), -std::sin(p), std::cos(y) * std::cos(p)};
-    const gameplay::Entity* found{};
-    double best = reach;
-    for (const auto* body : *near) {
-        if (body->id == vehicle || body->kind == gameplay::EntityKind::item || body->kind == gameplay::EntityKind::experience_orb) continue;
-        const auto box = gameplay::entity_bounds(*body);
-        const std::array<double, 3> low{box.min_x, box.min_y, box.min_z}, high{box.max_x, box.max_y, box.max_z};
-        double enter = 0, leave = best;
-        for (std::size_t i = 0; i < 3; ++i) {
-            if (std::abs(way[i]) < 1e-9) {
-                if (from[i] < low[i] || from[i] > high[i]) enter = reach + 1;
-                continue;
-            }
-            const double a = (low[i] - from[i]) / way[i], b = (high[i] - from[i]) / way[i];
-            enter = std::max(enter, std::min(a, b));
-            leave = std::min(leave, std::max(a, b));
-        }
-        if (enter > leave || (found && enter == best && found->id < body->id)) continue;
-        best = enter;
-        found = body;
-    }
-    if (!found) return {};
-    const Vec3 end{eye.x + way[0] * best, eye.y + way[1] * best, eye.z + way[2] * best};
-    const auto read = [&](BlockPos at) { return engine.block(level, at).value_or(gameplay::blocks::air()); };
-    if (!gameplay::detail::clear_view(eye, end, bundle, read)) return {};
-    return *found;
-}
-
-} // namespace
-
 void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& engine,
                              std::span<const ItemStack> changed, net::Outbox& out) {
     const auto& book = *config_.data->recipe_book;
@@ -288,7 +247,7 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
     adv::Location seen_at;
     if (active && step && wanted("minecraft:using_item")) {
         const Vec3 eye{point.x, point.y + gameplay::player::tall(avatar && avatar->glide ? .4 : p.sneaking ? 1.27 : 1.62, scale(p)), point.z};
-        if (const auto body = gaze(engine, bundle_, p.dimension, eye, p.yaw, p.pitch, avatar ? avatar->vehicle : EntityId{})) {
+        if (const auto body = server::gaze(engine, bundle_, p.dimension, eye, p.yaw, p.pitch, avatar ? avatar->vehicle : EntityId{})) {
             seen.type = entity_kind_name(body->kind);
             seen_at.position = body->position;
             seen_at.dimension = at.dimension;

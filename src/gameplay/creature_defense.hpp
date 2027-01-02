@@ -12,11 +12,11 @@ struct CreatureDefense {
     float protection{};
     bool immune{}, ignore_resistance{}, bypass_wolf{};
     std::optional<bool> armor;
-    float armor_adjustment{};
+    damage::Change armor_adjustment{};
     [[nodiscard]] float reduce(const Entity& target, float amount) const noexcept;
 };
 
-[[nodiscard]] CreatureDefense melee_defense(const GameData*, const Entity&, float armor_adjustment = 0, bool smash = false,
+[[nodiscard]] CreatureDefense melee_defense(const GameData*, const Entity&, damage::Change armor_adjustment = {}, bool smash = false,
                                              bool reflected = false);
 [[nodiscard]] CreatureDefense contact_defense(const GameData*, const Entity&, contracts::TraceKind, std::uint32_t);
 // The share of a blast's push that enchanted equipment takes away.

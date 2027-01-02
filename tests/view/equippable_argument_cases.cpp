@@ -56,12 +56,12 @@ CIRCUIT_TEST("equippable item arguments validate nested resources and keep other
         const auto& codec = *ComponentCodec::for_protocol(version);
         const auto& tables = *ContentTables::for_protocol(version);
         for (auto malformed : {
-            "stone[equippable={}]", "stone[equippable={slot:armor}]", "stone[equippable={slot:head,slot:feet}]",
+            "stone[equippable={}]", "stone[equippable={slot:armor}]",
             "stone[equippable={slot:head,swappable:2b}]", "stone[equippable={slot:head,equip_sound:missing}]",
             "stone[equippable={slot:head,allowed_entities:[player,missing]}]", "stone[equippable={slot:head,allowed_entities:1}]",
             "stone[equippable={slot:head,equip_sound:{sound_id:missing,range:1e100f}}]",
             R"(stone[equippable={slot:head,equip_sound:{sound_id:"UP:bad"}}])",
-            "stone[equippable={slot:head},custom_data={value:1e100f}]", "stone[!equippable={}]", "iron_helmet[!damage={}]",
+            "stone[equippable={slot:head},custom_data={value:}]", "stone[!equippable={}]", "iron_helmet[!damage={}]",
             "iron_helmet[!equippable,!minecraft:equippable]", "iron_helmet[equippable={slot:head},!equippable]"})
             require(!server::item_argument(malformed, tables, codec, {}), malformed);
         const auto signed_range = server::item_argument(

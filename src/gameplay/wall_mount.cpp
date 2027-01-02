@@ -5,6 +5,7 @@
 #include <circuit/gameplay/item_ids.hpp>
 #include <array>
 #include <algorithm>
+#include <iterator>
 
 namespace circuit::gameplay::detail::walls {
 using namespace contracts;
@@ -17,8 +18,8 @@ Support check(RuleContext& ctx, const Entity& actor) {
     if (d.fixed) return Support::present;
     const auto normal = offset(d.face);
     const bool art = actor.kind == EntityKind::painting;
-    const int width = art ? paintings[d.variant].width : 1;
-    const int height = art ? paintings[d.variant].height : 1;
+    const int width = art ? d.painting().width() : 1;
+    const int height = art ? d.painting().height() : 1;
     const auto box = bounds(actor);
     // Even extents have the extra cell above and to the left of the anchor.
     for (int row = -(height-1)/2; row <= height/2; ++row)
@@ -45,7 +46,7 @@ Support check(RuleContext& ctx, const Entity& actor) {
 }
 
 struct Variants {
-    std::array<std::uint8_t,std::size(paintings)> keys{};
+    std::array<Hung,256> keys{};
     int count{};
 };
 
@@ -54,29 +55,35 @@ Variants choices(RuleContext& ctx, Entity& actor) {
     Variants out;
     int largest{};
     // A single support query covers every canvas of the same size.
-    bool seen[5][5]{}, fits[5][5]{};
-    for (unsigned i = 0; i < std::size(paintings); ++i) {
-        const auto& art = paintings[i];
-        const int area = art.width*art.height;
-        if (!art.placeable || area < largest || (i == 14 && ctx.bundle().protocol != 772)) continue;
-        if (!seen[art.width][art.height]) {
-            seen[art.width][art.height] = true;
-            d.variant = static_cast<std::uint8_t>(i);
+    bool seen[17][17]{}, fits[17][17]{};
+    const auto consider = [&](Hung art) {
+        const int width = art.width(), height = art.height(), area = width*height;
+        if (area < largest || out.count == std::ssize(out.keys)) return;
+        if (!seen[width][height]) {
+            seen[width][height] = true;
+            d.hang(art);
             actor.position = d.center(true);
-            fits[art.width][art.height] = within_border(actor.position) && can_hang(ctx,actor);
+            fits[width][height] = within_border(actor.position) && can_hang(ctx,actor);
         }
-        if (!fits[art.width][art.height]) continue;
+        if (!fits[width][height]) return;
         if (area > largest) out.count = 0;
         largest = area;
-        out.keys[out.count++] = static_cast<std::uint8_t>(i);
+        out.keys[out.count++] = art;
+    };
+    if (const auto* data = ctx.data(); data && data->placeable_paintings) {
+        for (const auto art : *data->placeable_paintings) consider(art);
+        return out;
     }
+    for (unsigned i = 0; i < std::size(paintings); ++i)
+        if (paintings[i].placeable && (i != 14 || ctx.bundle().protocol == 772)) consider({static_cast<std::uint8_t>(i)});
     return out;
 }
 
 void cue(RuleContext& ctx, TraceKind kind, const Entity& actor) {
     const auto& d = actor.wall().object;
     if (d.silent) return;
-    const auto key = unsigned(std::to_underlying(d.face)) | (unsigned(d.variant) << 3);
+    const auto key = unsigned(std::to_underlying(d.face)) | (unsigned(d.variant) << 3) |
+                     (actor.kind == EntityKind::painting ? unsigned(d.rotation) << 16 : 0u);
     ctx.record(kind,d.cell,actor.id.value,actor.kind == EntityKind::glow_item_frame,key);
 }
 
@@ -134,9 +141,9 @@ bool detach(RuleContext& ctx, const Entity& actor, bool creative, bool whole) {
 physics::Aabb bounds(const Entity& e) noexcept {
     const auto& d = e.wall().object;
     const auto n = offset(d.face);
-    const bool art = e.kind == EntityKind::painting && d.variant < std::size(paintings);
-    const auto w = art ? paintings[d.variant].width*.5 : .375;
-    const auto h = art ? paintings[d.variant].height*.5 : .375;
+    const bool art = e.kind == EntityKind::painting;
+    const auto w = art ? d.painting().width()*.5 : .375;
+    const auto h = art ? d.painting().height()*.5 : .375;
     const auto x = n.dx ? half_depth : w;
     const auto y = n.dy ? half_depth : h;
     const auto z = n.dz ? half_depth : w;
@@ -163,7 +170,7 @@ std::optional<Placement> placement(RuleContext& ctx, BlockPos pos, Direction fac
         const auto opts = choices(ctx,actor);
         if (!opts.count) return {};
         count = opts.count;
-        d.variant = opts.keys[ctx.preview_level_random().next_int(count)];
+        d.hang(opts.keys[ctx.preview_level_random().next_int(count)]);
     }
     actor.position = d.center(art);
     if (!art && !can_hang(ctx,actor)) return {};

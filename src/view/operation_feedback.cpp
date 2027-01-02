@@ -141,8 +141,9 @@ struct Replies {
     }
     Tag operator()(const EnchantAction& op) const {
         if (done()) {
-            auto title = translated("enchantment.minecraft." + op.enchantment.substr(op.enchantment.find(':') + 1));
-            title.set("color", Tag::string(op.enchantment.ends_with("_curse") ? "red" : "gray"));
+            auto title = labels.enchantment ? *labels.enchantment :
+                translated("enchantment.minecraft." + op.enchantment.substr(op.enchantment.find(':') + 1));
+            if (!title.find("color")) title.set("color", Tag::string(op.enchantment.ends_with("_curse") ? "red" : "gray"));
             if (number(0) != 1 || op.level != 1) {
                 auto parts = Tag::list(TagType::compound);
                 auto space = Tag::compound();

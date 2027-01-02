@@ -4,8 +4,13 @@
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
 #include "anvil_attributes.hpp"
+#include "anvil_undead.hpp"
 #include "enderman_data.hpp"
+#include "item_argument.hpp"
+#include "item_defaults.hpp"
 #include "item_text.hpp"
+#include "reward_program.hpp"
+#include <circuit/gameplay/items.hpp>
 #include "snbt.hpp"
 #include "../gameplay/entity_travel.hpp"
 #include "../gameplay/mount.hpp"
@@ -135,6 +140,24 @@ Tag counted(const Tag& given) {
     return out;
 }
 
+// An effect with the fields that a command may leave out. The icon follows the
+// particles, as recorded for the effects of potions.
+Tag full_effect(Tag effect) {
+    const auto set = [&](const char* key, TagType type, std::int64_t normal) {
+        const auto* value = effect.find(key);
+        const auto kept = value && numeric(*value) ? as(type, *value) : as(type, Tag::long_(normal));
+        effect.set(key, kept);
+        return kept.integer();
+    };
+    if (const auto* id = effect.find("id"); id && id->type() == TagType::string && !id->text().contains(':'))
+        effect.set("id", Tag::string("minecraft:" + std::string(id->text())));
+    set("amplifier", TagType::byte_, 0);
+    set("duration", TagType::int_, 0);
+    set("ambient", TagType::byte_, 0);
+    set("show_icon", TagType::byte_, set("show_particles", TagType::byte_, 1));
+    return effect;
+}
+
 // What a body holds: an item without a namespace is a vanilla one, one without
 // a count is single and one without a slot lies in the first. Recorded on both
 // releases (vehicles/holders): an item that does not exist is left out, and so
@@ -174,8 +197,54 @@ Tag saved_effects(const Tag& given) {
     if (given.type() != TagType::list || given.element() != TagType::compound) return given;
     auto out = Tag::list(TagType::compound);
     for (const auto& one : given.items()) {
-        const auto effect = anvil::saved_effects::read_levels(one);
+        const auto effect = anvil::saved_effects::read_levels(full_effect(one));
         out.push(effect ? anvil::saved_effects::save_levels(*effect) : one);
+    }
+    return out;
+}
+
+// The components of a stack in the form in which a stack is saved. A command
+// may give their shorter forms, and values that are the default of the item
+// leave no mark. What cannot be read stays as it is.
+Tag saved_components(const Tag& given, std::uint16_t item, std::int32_t protocol, const protocol::ComponentContext& context) {
+    const auto* codec = protocol::ComponentCodec::for_protocol(protocol);
+    const auto* tables = protocol::ContentTables::for_protocol(protocol);
+    if (given.type() != TagType::compound || !codec || !tables) return given;
+    const rewards::Kit kit{*codec, context};
+    const contracts::ItemStack plain{item, 1};
+    auto out = Tag::compound();
+    for (std::size_t i = 0; i < given.keys().size(); ++i) {
+        std::string key = given.keys()[i];
+        const auto& value = given.items()[i];
+        if (!key.contains(':') && !key.starts_with('!')) key.insert(0, "minecraft:");
+        const auto name = std::string_view(key).substr(key.find(':') + 1);
+        const auto type = key.starts_with("minecraft:") ? codec->type_id(name) : std::nullopt;
+        if (key == "minecraft:damage" && numeric(value)) {
+            const auto n = as(TagType::int_, value);
+            if (n.integer() || gameplay::items::info(item)->max_damage == 0) out.set(key, n);
+            continue;
+        }
+        if (name == "custom_data" && value.type() == TagType::string) {
+            // It may also stand there as text.
+            auto parsed = snbt::read(value.text(), 0, protocol == 772);
+            if (parsed && parsed->end == value.text().size() && parsed->tag.type() == TagType::compound) {
+                if (!parsed->tag.keys().empty()) out.set(key, std::move(parsed->tag));
+                continue;
+            }
+        }
+        auto bytes = type && name != "damage" ? component_argument(*type, value, *tables, *codec, context) : std::nullopt;
+        if (!bytes) {
+            out.set(key, value);
+            continue;
+        }
+        try {
+            if (rewards::component_of(kit, plain, name) == bytes) continue;
+        } catch (const rewards::Unavailable&) { // no default that is known here
+        }
+        const contracts::ItemStack stack{item, 1, 0, contracts::ComponentPatch::make(codec->protocol(), {{*type, std::move(*bytes)}}, {}, {})};
+        const auto saved = item_components(stack, *tables, *codec, context);
+        const auto* part = saved ? saved->find(key) : nullptr;
+        out.set(key, part ? *part : value);
     }
     return out;
 }
@@ -300,8 +369,8 @@ Tag without(const Tag& from, std::string_view field) {
 }
 
 // What hangs on a wall takes its place from the summon and its turn from the
-// face. False for a painting that does not exist.
-bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
+// face. A painting that does not exist becomes the first one.
+bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol, const protocol::ComponentContext& components) {
     using enum contracts::Direction;
     const bool art = saved.find("id")->text() == "minecraft:painting";
     contracts::WallObject object;
@@ -312,9 +381,11 @@ bool hang(Tag& saved, contracts::Vec3 at, std::int32_t protocol) {
     object.face = art ? sides[face] : all[face];
     if (art) {
         const auto* variant = saved.find("variant");
-        const auto index = variant->type() == TagType::string ? contracts::painting_index(variant->text(), protocol) : std::nullopt;
-        if (!index) return false;
-        object.variant = *index;
+        if (variant->type() != TagType::string || !components.painting) return false;
+        object.hang(components.painting(variant->text()));
+        const auto name = components.painting_name(object.painting());
+        if (!name) return false;
+        saved.set("variant", Tag::string(*name));
     }
     // Recorded: the block in the data never counts, however near it is.
     if (protocol == 769) {
@@ -387,6 +458,13 @@ struct Loader {
             // Recorded: a count that no stack can have becomes one.
             if (const auto* count = item.find("count"); !count || (numeric(*count) && (count->integer() < 1 || count->integer() > 99)))
                 item.set("count", Tag::int_(1));
+            const auto* stated = item.find("id");
+            const auto known = stated && stated->type() == TagType::string ? gameplay::items::by_name(stated->text()) : std::nullopt;
+            if (const auto* parts = item.find("components"); parts && known && *known) {
+                auto saved_parts = saved_components(*parts, *known, bundle.protocol, components);
+                if (saved_parts.keys().empty()) item = without(item, "components");
+                else item.set("components", std::move(saved_parts));
+            }
             saved.set("Item", std::move(item));
         }
         if (bundle.protocol == 769 && id.ends_with("item_frame")) { // the two fields exist only beside an item
@@ -462,7 +540,7 @@ struct Loader {
         auto pos = Tag::list(TagType::double_);
         for (const auto part : {at.x, at.y, at.z}) pos.push(Tag::double_(part));
         saved->set("Pos", std::move(pos));
-        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, at, bundle.protocol))
+        if ((id.ends_with("item_frame") || id == "minecraft:painting") && !hang(*saved, at, bundle.protocol, components))
             return std::unexpected(unsupported);
         if (const auto* raid = saved->find("RaidId")) {
             // Recorded: nobody joins a raid that does not exist.
@@ -472,6 +550,11 @@ struct Loader {
         const auto* chosen = data.find("UUID");
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
+        // A saved zombie holds the modifiers of its effects, which a command leaves out.
+        if (id == "minecraft:zombie" && data.find("active_effects") && !data.find("attributes")) {
+            std::vector<std::string> added;
+            if (auto whole = anvil::undead::repair_zombie(*saved, bundle.protocol, added)) saved = std::move(whole);
+        }
         const auto normal = *saved_entity(kind, Tag::compound(), bundle.protocol);
         auto body = keep(data, *saved, normal);
         if (!body) return std::unexpected(unsupported);

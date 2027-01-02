@@ -121,5 +121,29 @@ CIRCUIT_TEST("each tick function has its own chain limit, and a broken member si
             require(m.options.block_interpreter.on_tick.empty() && take(m.step()).empty(), broken);
         }
     }
+    // One that is optional is left out alone (the case "optional function").
+    const Pack third = rows();
+    third.add("error", "no such command\n");
+    tag(third, "tick", R"({"id":"p:error","required":false},"p:first",{"id":"p:none","required":false})");
+    for (const auto version : versions) {
+        Machine m(version, third);
+        const auto before = std::ptrdiff_t(take(m.strict->dump()).size());
+        const auto seen = take(m.step());
+        require(std::vector(seen.begin() + before, seen.end()) == std::vector<std::string>{"first"}, "the member without an error runs");
+    }
+}
+
+CIRCUIT_TEST("a tick function may ask the predicates of a pack") {
+    const Pack pack = rows();
+    pack.write("data/p/predicate/dry.json", R"({"condition":"minecraft:weather_check","raining":false})");
+    pack.write("data/p/predicate/wet.json", R"({"condition":"minecraft:weather_check","raining":true})");
+    pack.add("ask", "execute if predicate p:dry run function p:first\nexecute if predicate p:wet run function p:second");
+    tag(pack, "tick", R"("p:ask")");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        const auto before = std::ptrdiff_t(take(m.strict->dump()).size());
+        const auto seen = take(m.step());
+        require(std::vector(seen.begin() + before, seen.end()) == std::vector<std::string>{"first"}, "the weather of the running tick");
+    }
 }
 } // namespace

@@ -52,16 +52,12 @@ CIRCUIT_TEST("strict arrow potions reject invalid levels and hidden chains witho
         require(!codec.potion_contents_of(nested) && codec.potion_effects_of(nested) ==
                     std::vector<protocol::ComponentCodec::ItemEffect>{{0, 1, 96}}, "older path keeps only the top level");
         require(!codec.potion_contents_of(make(39, 0, 80, false)) && !codec.potion_contents_of(make(0, 256, 80, false)) &&
-                    !codec.potion_contents_of(make(0, -1, 80, false)) && !codec.potion_contents_of(make(0, 0, 0, false)) &&
-                    !codec.potion_contents_of(make(0, 0, -1, false)), "unknown effect, invalid level or unsupported duration");
-        constexpr auto drink = protocol::ComponentCodec::PotionUse::drink;
+                    !codec.potion_contents_of(make(0, -1, 80, false)), "unknown effect or invalid level");
         for (int duration : {-5, -1, 0, 1, 101}) {
-            const auto contents = codec.potion_contents_of(make(0, 255, duration, false), drink);
+            const auto contents = codec.potion_contents_of(make(0, 255, duration, false));
             require(contents && contents->effects == std::vector<protocol::ComponentCodec::ItemEffect>{{0, 255, duration}},
-                    "a drink preserves the signed duration");
+                    "contents preserve the signed duration");
         }
-        require(!codec.potion_contents_of(nested, drink) && !codec.potion_contents_of(make(39, 0, 80, false), drink) &&
-                !codec.potion_contents_of(make(0, 256, 0, false), drink), "the other drink bounds remain strict");
     }
 }
 

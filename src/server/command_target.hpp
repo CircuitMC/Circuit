@@ -41,6 +41,8 @@ struct CommandPlayer {
     bool adventure{}; // the command source's rules allow adventure selectors
     const RecipeBook* advancement_data{};
     const PlayerBook* advancements{};
+    bool sneaking{};
+    std::uint8_t keys{}; // held down: forward, backward, left, right, jump, sneak, sprint from bit 0
 };
 
 // Client hints cover syntax only. Spelling strings have static lifetime.

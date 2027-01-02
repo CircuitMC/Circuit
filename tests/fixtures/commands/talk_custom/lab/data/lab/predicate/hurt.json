@@ -1,0 +1,1 @@
+{"condition": "minecraft:damage_source_properties", "predicate": {"tags": [{"id": "#lab:mine", "expected": true}]}}

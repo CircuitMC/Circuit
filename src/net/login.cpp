@@ -98,11 +98,12 @@ std::optional<bool> shares_packs(protocol::Reader& r, std::string_view release, 
     if (!count) return std::nullopt;
     // Only the complete offered list selects shared definitions. Still
     // parse every entry so a malformed alternative cannot select fallback.
-    bool exact = *count == (experiment.empty() ? 1U : 2U);
+    const auto selected = data::split_experiments(experiment);
+    bool exact = *count == selected.size() + 1;
     for (std::size_t i = 0; i < *count; ++i) {
         const auto ns = r.string(), pack = r.string(), version = r.string();
         if (!ns || !pack || !version) return std::nullopt;
-        if (*ns != "minecraft" || *pack != (i == 0 ? "core" : experiment) || *version != release) exact = false;
+        if (*ns != "minecraft" || (exact && *pack != (i == 0 ? "core" : selected[i - 1])) || *version != release) exact = false;
     }
     return exact;
 }
@@ -110,8 +111,9 @@ std::optional<bool> shares_packs(protocol::Reader& r, std::string_view release, 
 Bytes resource_offer(const server::Wire& wire, const ResourcePackOffer& pack) {
     Writer w;
     w.varint(wire.ids().id(State::configuration, protocol::Bound::clientbound, "resource_pack_push"))
-     .uuid(pack.id).string(pack.url).string(pack.sha1, 40).boolean(pack.required).boolean(pack.prompt.has_value());
-    if (pack.prompt) protocol::nbt::write_network(w, protocol::nbt::text(*pack.prompt));
+     .uuid(pack.id).string(pack.url).string(pack.sha1, 40).boolean(pack.required).boolean(pack.prompt || pack.component);
+    if (pack.component) protocol::nbt::write_network(w, *pack.component);
+    else if (pack.prompt) protocol::nbt::write_network(w, protocol::nbt::text(*pack.prompt));
     return w.take();
 }
 
@@ -210,9 +212,14 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
         const auto* base = server::synced_registries(bundle.schema.registries);
         const auto same = [](const auto& a, const auto& b) { return a.registry == b.registry && a.entries == b.entries; };
         auto fixed = tables->registries | std::views::filter([](const auto& r) { return r.registry != "minecraft:enchantment"; });
-        if (!base || std::ranges::mismatch(*base, fixed, same).in1 != base->end())
+        // A pack's entries follow the game's own.
+        const auto extends = [&](const auto& a, const auto& b) {
+            return tables->pack_registries ? a.registry == b.registry && std::ranges::mismatch(a.entries, b.entries).in1 == a.entries.end() : same(a, b);
+        };
+        if (!base || std::ranges::mismatch(*base, fixed, extends).in1 != base->end())
             throw std::invalid_argument("configured registries do not match " + std::string(bundle.id));
     }
+    const auto* own = tables->pack_registries.get();
     const auto definitions = tables->registry_packets();
     if (threshold_ >= 0) compression_ = protocol::encode_frame(wire_.set_compression(threshold_));
 
@@ -224,23 +231,16 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
         add(offer, wire_.server_links(State::configuration, std::span(&link, 1)));
     }
     experiment_ = tables->experiment();
-    std::vector<std::string_view> features{"minecraft:vanilla"};
-    std::string feature;
-    if (!experiment_.empty()) {
-        feature = "minecraft:" + experiment_;
-        features.push_back(feature);
-        // Both releases list redstone first in the feature flags. The
-        // known-pack offer always starts with core for all three experiments.
-        if (experiment_ == "redstone_experiments") std::swap(features.front(), features.back());
-    }
-    add(offer, wire_.feature_flags(features));
+    const auto features = data::feature_flags(experiment_);
+    add(offer, wire_.feature_flags({features.begin(), features.end()}));
     add(offer, wire_.known_packs(release_, experiment_));
     // Only a matching, unchanged dialog registry can be resolved from
     // the client's core pack. A custom entry needs its definition on
     // both paths. Keep the other registries' negotiated layouts intact.
     const auto* dialogs = tables->dialogs.get();
     if (dialogs && bundle.protocol != 772) throw std::invalid_argument("unsupported dialog registry");
-    for (const auto& r : tables->registries) {
+    if (own) for (const auto& packet : own->shared) add(shared, packet);
+    else for (const auto& r : tables->registries) {
         if (dialogs && dialogs->extended && r.registry == "minecraft:dialog") add(shared, dialogs->packet);
         else add(shared, wire_.registry_data(r.registry, r.entries));
     }

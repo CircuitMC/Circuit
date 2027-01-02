@@ -89,5 +89,8 @@ struct CommandHelp {
 // The recorded tree of the target version without the commands Circuit does
 // not have and those above the player's level, numbered like the original.
 [[nodiscard]] std::vector<menu_detail::Node> recorded_tree(const contracts::VersionBundle&, const ExtraCommands&);
+// Whether a line cannot be a command of the official server: one of its
+// literals is unknown, or it ends too early. Arguments are not read.
+[[nodiscard]] bool unknown_command(const contracts::VersionBundle&, std::string_view line);
 void append_loot_arguments(const contracts::VersionBundle&, std::vector<menu_detail::Node>&, std::int32_t root);
 } // namespace circuit::view

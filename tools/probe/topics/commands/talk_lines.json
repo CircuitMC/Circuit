@@ -1,0 +1,148 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Lines of functions: continued, long, indented, commented and with macros",
+  "families": [
+    "V04"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "defaults": {
+    "packs": {
+      "lab": {
+        "function:lab/plain.mcfunction": "say a\nsay b\n",
+        "function:lab/no_end.mcfunction": "say a\nsay b",
+        "function:lab/crlf.mcfunction": "say a\r\nsay b\r\n",
+        "function:lab/indent.mcfunction": "   say a\n\tsay b\n  \tsay c\n",
+        "function:lab/trailing.mcfunction": "say a  \nsay b\t\n",
+        "function:lab/two.mcfunction": "say a\\\nb\n",
+        "function:lab/two_space.mcfunction": "say a \\\nb\n",
+        "function:lab/two_indent.mcfunction": "say a\\\n    b\n",
+        "function:lab/two_indent_space.mcfunction": "say a \\\n    b\n",
+        "function:lab/two_tab.mcfunction": "say a \\\n\t\tb c\n",
+        "function:lab/three.mcfunction": "say a \\\n  b \\\n  c\n",
+        "function:lab/after_space.mcfunction": "say a \\ \nsay b\n",
+        "function:lab/after_tab.mcfunction": "say a \\\t\nsay b\n",
+        "function:lab/crlf_two.mcfunction": "say a \\\r\n  b\r\n",
+        "function:lab/blank_between.mcfunction": "say a \\\n\n  b\nsay c\n",
+        "function:lab/end.mcfunction": "say a\nsay b \\",
+        "function:lab/end_line.mcfunction": "say a\nsay b \\\n",
+        "function:lab/double.mcfunction": "say a \\\\\nsay b\n",
+        "function:lab/comment_two.mcfunction": "# a \\\n say b\nsay c\n",
+        "function:lab/comment_in.mcfunction": "say a \\\n  # b\nsay c\n",
+        "function:lab/word.mcfunction": "sa\\\ny a\n",
+        "function:lab/execute.mcfunction": "execute as @s \\\n  at @s \\\n  run say a\n",
+        "function:lab/json.mcfunction": "tellraw @s { \\\n  \"text\": \"a\", \\\n  \"color\": \"red\" \\\n}\n",
+        "function:lab/macro_two.mcfunction": "$say $(x) \\\n  $(x)\n",
+        "function:lab/macro_second.mcfunction": "say a \\\n  $(x)\n",
+        "function:lab/macro_late.mcfunction": "say a \\\n  $b\n",
+        "function:lab/macro_space.mcfunction": "  $say $(x)\n",
+        "function:lab/macro_none.mcfunction": "$say a\n",
+        "function:lab/slash.mcfunction": "/say a\n",
+        "function:lab/space_comment.mcfunction": "   # a\nsay b\n",
+        "function:lab/only_comment.mcfunction": "# a\n",
+        "function:lab/empty.mcfunction": "",
+        "function:lab/blank.mcfunction": "\n\n  \n",
+        "function:lab/unknown.mcfunction": "say a\nnope\n",
+        "function:lab/unknown_first.mcfunction": "nope\nsay a\n",
+        "function:lab/only_slash.mcfunction": "\\\n",
+        "function:lab/say_slash.mcfunction": "\\\nsay a\n",
+        "function:lab/long.mcfunction": "say xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ndata modify storage lab:s v set value \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"\nsay b\n",
+        "function:lab/long_tell.mcfunction": "tellraw @s [\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\",\"abcdefgh\"]\n",
+        "function:lab/long_macro.mcfunction": "$data modify storage lab:s m set value \"$(x)qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"\n$say $(x)\n",
+        "function:lab/bom.mcfunction": "\ufeffsay a\n",
+        "function:lab/nul_free.mcfunction": "say \u00e4 \ud83d\ude00\n",
+        "function:lab/nbsp.mcfunction": "\u00a0say a\n",
+        "function:lab/form_feed.mcfunction": "\fsay a\n",
+        "function:lab/upper_name.mcfunction": "say a\n",
+        "function:lab/spoken_256.mcfunction": "say xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nsay xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "plain lines",
+      "lines": [
+        "> function lab:plain",
+        "> function lab:no_end",
+        "> function lab:crlf",
+        "> function lab:indent",
+        "> function lab:trailing",
+        "> function lab:slash",
+        "> function lab:space_comment",
+        "> function lab:only_comment",
+        "> function lab:empty",
+        "> function lab:blank",
+        "> function lab:unknown",
+        "> function lab:unknown_first",
+        "> function lab:bom",
+        "> function lab:nul_free",
+        "> function lab:nbsp",
+        "> function lab:form_feed"
+      ]
+    },
+    {
+      "name": "continued lines",
+      "lines": [
+        "> function lab:two",
+        "> function lab:two_space",
+        "> function lab:two_indent",
+        "> function lab:two_indent_space",
+        "> function lab:two_tab",
+        "> function lab:three",
+        "> function lab:after_space",
+        "> function lab:after_tab",
+        "> function lab:crlf_two",
+        "> function lab:blank_between",
+        "> function lab:end",
+        "> function lab:end_line",
+        "> function lab:double",
+        "> function lab:comment_two",
+        "> function lab:comment_in",
+        "> function lab:word",
+        "> function lab:execute",
+        "> function lab:json",
+        "> function lab:only_slash",
+        "> function lab:say_slash"
+      ]
+    },
+    {
+      "name": "macros",
+      "lines": [
+        "> function lab:macro_two",
+        "> function lab:macro_two {x:\"u v\"}",
+        "> function lab:macro_second",
+        "> function lab:macro_second {x:\"u v\"}",
+        "> function lab:macro_late",
+        "> function lab:macro_late {x:\"u v\"}",
+        "> function lab:macro_space",
+        "> function lab:macro_space {x:\"u v\"}",
+        "> function lab:macro_none",
+        "> function lab:macro_none {x:\"u v\"}",
+        "> function lab:long_macro",
+        "> function lab:long_macro {x:\"u v\"}"
+      ]
+    },
+    {
+      "name": "long lines",
+      "lines": [
+        "> function lab:long",
+        "> function lab:long_tell",
+        "> function lab:very_long",
+        "> function lab:longest",
+        "> function lab:many_parts",
+        "> function lab:spoken_256"
+      ]
+    }
+  ]
+}

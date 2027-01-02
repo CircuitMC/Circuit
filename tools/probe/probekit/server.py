@@ -127,8 +127,8 @@ class Server:
             while True:
                 while at < len(self.lines):
                     if self.lines[at] == EXIT:
-                        raise ProbeError(f"the server ended with status {self.process.poll()}: "
-                                         + " | ".join(self.lines[-6:-1])[-600:])
+                        said = [line for line in self.lines[:-1] if not re.match(r"\s*(at |\.\.\. \d+ more)", line)]
+                        raise ProbeError(f"the server ended with status {self.process.poll()}: " + " | ".join(said[-12:])[-1500:])
                     if pattern.search(self.lines[at]):
                         return at
                     at += 1
@@ -353,10 +353,10 @@ class CircuitServer(Server):
 
     EACH = re.compile(r"execute as (@e(?:\[\S*\])?) ")
 
-    def __init__(self, version, work, binary, jar, builtin=None, turns=False, **options):
+    def __init__(self, version, work, binary, jar, builtin=(), turns=False, **options):
         super().__init__(version, work, **options)
         self.binary, self.jar = Path(binary).resolve(), jar
-        self.builtin = builtin
+        self.builtin = list(builtin)
         if version.circuit_bundle is None:
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
@@ -380,8 +380,6 @@ class CircuitServer(Server):
             "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
             "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
         }
-        if self.builtin:
-            lines["builtin-pack"] = self.builtin
         if "operators" in self.settings:
             # Local commands give everyone level four and disable spawn protection.
             lines["allow-local-commands"] = "false"
@@ -405,9 +403,17 @@ class CircuitServer(Server):
                           "generate-structures": str(wanted["generate-structures"]).lower()})
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
+                          + "".join(f"builtin-pack={pack}\n" for pack in self.builtin)
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")
+        # The prompt and the hash go through a file like the official one: its reader, too, goes on without a broken value.
+        offered = {key: wanted[key] for key in ("resource-pack", "resource-pack-id", "resource-pack-prompt", "resource-pack-sha1") if key in wanted}
+        official = []
+        if "resource-pack-prompt" in offered or "resource-pack-sha1" in offered:
+            file = self.directory / "server.properties"
+            file.write_text("".join(f"{key}={value}\n" for key, value in offered.items()), encoding="utf-8")
+            official = ["--properties", str(file)]
         try:
-            self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle,
+            self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle, *official,
                          "--world", str(self.world), "--config", str(config)], r"^Serving ", 300)
         except ProbeError:
             # It says so when it does not accept a world or a data pack; a crash says nothing of the kind.
@@ -504,8 +510,6 @@ class CircuitServer(Server):
         sender.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
-        if self.builtin:
-            raise Unsupported("Circuit cannot combine external packs with a built-in experiment")
         root = self.directory / "packs" / name
         if root in self.packs:
             write_pack(root, name, self.version, files)

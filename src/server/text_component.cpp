@@ -3,11 +3,18 @@
 #include "entity_selector.hpp"
 #include "nbt_path.hpp"
 #include "predicate_snbt.hpp"
+#include "item_argument.hpp"
+#include "wire.hpp"
 #include <circuit/contracts/command_storage.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt_list.hpp>
+#include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
+#include <cctype>
 #include <charconv>
+#include <cmath>
 #include <format>
 #include <iterator>
 #include <utility>
@@ -35,6 +42,10 @@ std::optional<std::string> color(const std::string& name) {
     const auto [last, error] = std::from_chars(name.data() + 1, end, value, 16);
     if (error != std::errc{} || last != end) return {};
     return std::format("#{:06X}", value);
+}
+
+const std::string* typed(const Json& value) {
+    return value.kind() == Json::Kind::object && value.members().size() == 1 ? value.string(typed_number) : nullptr;
 }
 
 // The members of a compound without the empty wrappers of mixed lists.
@@ -66,68 +77,365 @@ void append(Tag& tag, std::vector<Tag> more) {
 
 struct Reader {
     const protocol::ContentTables& tables;
+    Fault* why{};
+    bool partial{}; // leaves out a colour that is not one
     [[nodiscard]] bool modern() const { return tables.protocol() == 772; }
 
-    std::optional<std::vector<Tag>> list(const Json* value, int depth) const {
+    // A number or a truth value as the argument of a translation. The JSON
+    // of 1.21.4 takes the smallest type that holds it. A number that 1.21.8
+    // wrote with a type comes as an object with its text.
+    std::optional<Tag> argument(const Json& value) const {
+        if (value.kind() == Json::Kind::boolean) return Tag::boolean(value.as_bool());
+        if (const auto* written = typed(value)) {
+            auto read = storage_literal(*written, true);
+            return read && protocol::text_numbers::number(*read) ? std::optional(std::move(*read)) : std::nullopt;
+        }
+        if (value.kind() != Json::Kind::number) return {};
+        const auto n = value.as_number();
+        if (!modern()) return protocol::text_numbers::smallest(n);
+        if (n != std::trunc(n) || std::abs(n) > 9e15) return Tag::double_(n);
+        const auto whole = static_cast<std::int64_t>(n);
+        return whole == static_cast<std::int32_t>(whole) ? Tag::int_(static_cast<std::int32_t>(whole)) : Tag::long_(whole);
+    }
+
+    // 1.21.4 sends a list of whole numbers of one type as an array.
+    Tag arguments(std::vector<Tag> parts) const {
+        return modern() ? protocol::nbt::list_elements(std::move(parts)) : protocol::text_numbers::arguments(std::move(parts));
+    }
+
+    std::optional<std::vector<Tag>> list(const Json* value, int depth, bool arguments = false) const {
         std::vector<Tag> parts;
         if (!value) return parts;
         if (value->kind() != Json::Kind::array) return {};
         for (const auto& item : value->items()) {
-            auto part = component(item, depth + 1);
+            const bool value = item.kind() == Json::Kind::number || item.kind() == Json::Kind::boolean || typed(item);
+            auto part = arguments && value ? argument(item) : component(item, depth + 1);
             if (!part) return {};
             parts.push_back(std::move(*part));
         }
         return parts;
     }
 
-    bool style(const Json& node, Tag& out, int depth) const {
-        for (const auto key : {"bold", "italic", "underlined", "strikethrough", "obfuscated"})
-            if (const auto* flag = node.find(key)) {
-                if (flag->kind() != Json::Kind::boolean) return false;
-                out.set(key, Tag::boolean(flag->as_bool()));
+    // Records the first fault, in the words of the official servers.
+    bool fault(std::string text) const {
+        if (why && why->style.empty()) why->style = std::move(text);
+        return false;
+    }
+    bool no_text(const Json& value) const { return fault(modern() ? "Not a string" : "Not a string: " + shown(value)); }
+    bool no_list(const Json& value) const { return fault((modern() ? "Not a list: " : "Not a json array: ") + shown(value)); }
+    std::string missing(std::string_view key, const Json& value) const { return std::format("No key {} in MapLike[{}]", key, shown(value)); }
+    // A value as the messages quote it: JSON on 1.21.4, SNBT on 1.21.8.
+    std::string shown(const Json& value) const {
+        if (const auto* written = typed(value)) return *written;
+        switch (value.kind()) {
+        case Json::Kind::null: return "null";
+        case Json::Kind::boolean: return modern() ? value.as_bool() ? "1b" : "0b" : value.as_bool() ? "true" : "false";
+        case Json::Kind::number: {
+            const auto n = value.as_number();
+            const bool whole = n == std::trunc(n);
+            return whole ? std::format("{:.0f}", n) : std::format("{}{}", n, modern() ? "d" : "");
+        }
+        case Json::Kind::string: return quoted(value.as_string());
+        case Json::Kind::array: {
+            std::string out = "[";
+            for (const auto& item : value.items()) out += (out.size() > 1 ? "," : "") + shown(item);
+            return out + ']';
+        }
+        case Json::Kind::object: break;
+        }
+        std::vector<const std::pair<std::string, Json>*> members;
+        for (const auto& member : value.members()) members.push_back(&member);
+        if (modern()) std::ranges::sort(members, {}, [](const auto* member) -> const std::string& { return member->first; });
+        std::string out = "{";
+        for (const auto* member : members) {
+            if (out.size() > 1) out += ',';
+            const bool bare = modern() && !member->first.empty() && std::ranges::all_of(member->first, [](unsigned char c) {
+                return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '.' || c == '_' || c == '-' || c == '+';
+            });
+            out += (bare ? member->first : quoted(member->first)) + ':' + shown(member->second);
+        }
+        return out + '}';
+    }
+    static std::string quoted(std::string_view text) {
+        std::string out = "\"";
+        for (const char c : text) {
+            if (c == '"' || c == '\\') out += '\\';
+            if (c == '\n') out += "\\n";
+            else out += c;
+        }
+        return out + '"';
+    }
+
+    // JSON of a command as a tag: whole numbers are ints.
+    static std::optional<Tag> plain(const Json& value, int depth = 0) {
+        if (depth > max_depth) return {};
+        switch (value.kind()) {
+        case Json::Kind::null: return {};
+        case Json::Kind::boolean: return Tag::boolean(value.as_bool());
+        case Json::Kind::number: {
+            const auto n = value.as_number();
+            return n == std::trunc(n) && std::abs(n) <= INT32_MAX ? Tag::int_(static_cast<std::int32_t>(n)) : Tag::double_(n);
+        }
+        case Json::Kind::string: return Tag::string(value.as_string());
+        case Json::Kind::array: {
+            std::vector<Tag> items;
+            for (const auto& item : value.items()) {
+                auto tag = plain(item, depth + 1);
+                if (!tag) return {};
+                items.push_back(std::move(*tag));
             }
-        if (const auto* value = node.find("color")) {
-            const auto name = value->kind() == Json::Kind::string ? color(value->as_string()) : std::nullopt;
-            if (!name) return false;
-            out.set("color", Tag::string(*name));
+            return protocol::nbt::list_elements(std::move(items));
+        }
+        case Json::Kind::object: break;
+        }
+        auto out = Tag::compound();
+        for (const auto& [key, member] : value.members()) {
+            auto tag = plain(member, depth + 1);
+            if (!tag) return {};
+            out.set(key, std::move(*tag));
+        }
+        return out;
+    }
+    static std::string full(std::string_view name) { return name.contains(':') ? std::string(name) : "minecraft:" + std::string(name); }
+
+    // The stack of a hover event: its fields go into `out`.
+    bool stack(const Tag& item, Tag& out) const {
+        const auto* id = item.find("id");
+        if (!id || id->type() != TagType::string) return false;
+        const auto name = full(id->text());
+        if (!tables.item_id(name).value_or(0))
+            return fault("Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: " + name);
+        const auto* count = item.find("count");
+        const auto n = count ? count->integer() : 1;
+        out.set("id", Tag::string(name));
+        out.set("count", Tag::int_(n >= 1 && n <= 99 ? static_cast<std::int32_t>(n) : 1));
+        const auto* components = item.find("components");
+        if (!components || components->keys().empty()) return true;
+        const auto* codec = protocol::ComponentCodec::for_protocol(tables.protocol());
+        if (!codec || components->type() != TagType::compound) return false;
+        auto kept = Tag::compound();
+        for (const auto& key : components->keys()) {
+            // Values that name entries of registries cannot be checked here.
+            const auto component = full(key);
+            const auto type = codec->type_id(component);
+            if (!type || !codec->from_save(*type, *components->find(key), {})) return false;
+            kept.set(component, *components->find(key));
+        }
+        out.set("components", std::move(kept));
+        return true;
+    }
+    std::optional<Tag> identity(const Json& value) const {
+        std::array<std::int32_t, 4> words{};
+        if (value.kind() == Json::Kind::string) {
+            const auto id = selector::loose_uuid(value.as_string());
+            if (!id) return {};
+            words = {static_cast<std::int32_t>(id->high >> 32), static_cast<std::int32_t>(id->high),
+                     static_cast<std::int32_t>(id->low >> 32), static_cast<std::int32_t>(id->low)};
+        } else {
+            if (value.kind() != Json::Kind::array || value.items().size() != 4) return {};
+            for (std::size_t i = 0; i < 4; ++i) {
+                if (value.items()[i].kind() != Json::Kind::number) return {};
+                words[i] = static_cast<std::int32_t>(static_cast<std::int64_t>(value.items()[i].as_number()));
+            }
+        }
+        return Tag::int_array({words.begin(), words.end()});
+    }
+
+    bool click(const Json& event, Tag& out) const {
+        const bool now = modern();
+        if (event.kind() != Json::Kind::object) return fault((now ? "Not a map: " : "Not a JSON object: ") + shown(event));
+        const auto* named = event.find("action");
+        if (!named && now) return fault(std::format("Input does not contain a key [action]: MapLike[{}]", shown(event)));
+        if (!now && !event.find("value")) return fault(missing("value", event) + (named ? "" : "; " + missing("action", event)));
+        if (!named) return fault(missing("action", event));
+        if (named->kind() != Json::Kind::string) return no_text(*named);
+        const auto& action = named->as_string();
+        auto made = Tag::compound();
+        made.set("action", Tag::string(action));
+        constexpr std::string_view older[]{"open_url", "run_command", "suggest_command", "change_page", "copy_to_clipboard"};
+        if (action == "open_file") return fault(now ? "Click event type not allowed: OPEN_FILE" : "Action not allowed: OPEN_FILE");
+        if (!std::ranges::contains(older, action) && (!now || (action != "custom" && action != "show_dialog")))
+            return fault("Unknown element name:" + action);
+        const auto word = [&](const char* key) -> const std::string* {
+            const auto* value = event.find(key);
+            if (!value) fault(missing(key, event));
+            else if (value->kind() != Json::Kind::string) no_text(*value);
+            else {
+                made.set(key, Tag::string(value->as_string()));
+                return &value->as_string();
+            }
+            return nullptr;
+        };
+        if (!now) {
+            if (!word("value")) return false;
+        } else if (action == "open_url") {
+            const auto* url = word("url");
+            if (!url) return false;
+            const auto colon = url->find(':');
+            if (colon == url->npos || url->find('/') < colon) return fault(std::format("Missing protocol in URI: {0}: {0}", *url));
+            auto scheme = url->substr(0, colon);
+            std::ranges::transform(scheme, scheme.begin(), [](unsigned char c) { return static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c); });
+            if (scheme != "http" && scheme != "https") return fault(std::format("Unsupported protocol in URI: {0}: {0}", *url));
+        } else if (action == "run_command" || action == "suggest_command") {
+            const auto* command = word("command");
+            if (!command) return false;
+            for (std::size_t i = 0; i < command->size(); ++i) {
+                const auto c = static_cast<unsigned char>((*command)[i]);
+                if (c < 0x20 || c == 0x7f) return fault(std::format("Disallowed chat character: '{}'", (*command)[i]));
+                if (command->compare(i, 2, "\u00a7") == 0) return fault("Disallowed chat character: '\u00a7'");
+            }
+        } else if (action == "change_page") {
+            const auto* page = event.find("page");
+            if (!page) return fault(missing("page", event));
+            if (page->kind() != Json::Kind::number) return fault("Not a number");
+            if (page->as_number() < 1 || page->as_number() > INT32_MAX) return fault(std::format("Value must be positive: {:.0f}", page->as_number()));
+            made.set("page", Tag::int_(static_cast<std::int32_t>(page->as_number())));
+        } else if (action == "copy_to_clipboard") {
+            if (!word("value")) return false;
+        } else if (action == "custom") {
+            const auto* id = word("id");
+            if (!id || !protocol::valid_identifier(full(*id))) return false;
+            made.set("id", Tag::string(full(*id)));
+            if (const auto* payload = event.find("payload")) {
+                auto tag = plain(*payload);
+                if (!tag) return false;
+                made.set("payload", std::move(*tag));
+            }
+        } else {
+            const auto* dialog = word("dialog");
+            constexpr std::string_view known[]{"minecraft:server_links", "minecraft:custom_options", "minecraft:quick_actions"};
+            if (!dialog) return false;
+            // A dialog of a pack has no check here.
+            if (!std::ranges::contains(known, full(*dialog)))
+                return fault(std::format("Failed to get element ResourceKey[minecraft:dialog / {}]", full(*dialog)));
+            made.set("dialog", Tag::string(full(*dialog)));
+        }
+        out.set(now ? "click_event" : "clickEvent", std::move(made));
+        return true;
+    }
+
+    bool hover(const Json& event, Tag& out, int depth) const {
+        const bool now = modern();
+        // 1.21.4 tries its own form and then the one before.
+        const auto twice = [&](const std::string& text) { return fault(now ? text : std::format("Failed to parse either. First: {0}; Second: {0}", text)); };
+        if (event.kind() != Json::Kind::object) return twice((now ? "Not a map: " : "Not a JSON object: ") + shown(event));
+        const auto* named = event.find("action");
+        if (!named) return twice(std::format("Input does not contain a key [action]: MapLike[{}]", shown(event)));
+        if (named->kind() != Json::Kind::string) return no_text(*named);
+        const auto& action = named->as_string();
+        if (action != "show_text" && action != "show_item" && action != "show_entity") return twice("Unknown element name:" + action);
+        auto made = Tag::compound();
+        const auto* contents = now ? nullptr : event.find("contents");
+        const auto* value = event.find("value");
+        if (!now && !contents && !value)
+            return fault(std::format("Failed to parse either. First: {}; Second: {}", missing("contents", event), missing("value", event)));
+        if (action == "show_text") {
+            const auto* text = contents ? contents : value;
+            if (!text) return fault(missing("value", event));
+            auto form = component(*text, depth + 1);
+            if (!form) return false;
+            made.set(now ? "value" : "contents", std::move(*form));
+        } else if (action == "show_item") {
+            std::optional<Tag> item;
+            if (now) item = plain(event);
+            else if (contents && contents->kind() == Json::Kind::string) {
+                item = Tag::compound();
+                item->set("id", Tag::string(contents->as_string()));
+            } else if (contents) item = plain(*contents);
+            else if (value->kind() == Json::Kind::string) item = storage_literal(value->as_string(), false);
+            auto body = now ? std::move(made) : Tag::compound();
+            if (!item || !stack(*item, body)) return now && item && !item->find("id") ? fault(missing("id", event)) : false;
+            if (now) made = std::move(body);
+            else made.set("contents", std::move(body));
+        } else {
+            if (!now && (!contents || contents->kind() != Json::Kind::object)) return false; // the form before was not observed
+            const auto& body = now ? event : *contents;
+            const char* type_key = now ? "id" : "type";
+            const char* id_key = now ? "uuid" : "id";
+            const auto* type = body.string(type_key);
+            const auto* id = body.find(id_key);
+            if (!type || !id) return fault(missing(type ? id_key : type_key, body));
+            const auto name = full(*type);
+            if (!tables.entity_type(name)) {
+                const auto unknown = "Unknown registry key in ResourceKey[minecraft:root / minecraft:entity_type]: " + name;
+                return fault(now ? unknown : std::format("Failed to parse either. First: {}; Second: {}", unknown, missing("value", event)));
+            }
+            auto who = identity(*id);
+            if (!who) return fault("Failed to parse either. First: Input is not a list of 4 ints; Second: Not a string");
+            auto made_body = now ? std::move(made) : Tag::compound();
+            made_body.set(type_key, Tag::string(name));
+            made_body.set(id_key, std::move(*who));
+            if (const auto* label = body.find("name")) {
+                auto text = component(*label, depth + 1);
+                if (!text) return false;
+                made_body.set("name", std::move(*text));
+            }
+            if (now) made = std::move(made_body);
+            else made.set("contents", std::move(made_body));
+        }
+        made.set("action", Tag::string(action));
+        out.set(now ? "hover_event" : "hoverEvent", std::move(made));
+        return true;
+    }
+
+    bool style(const Json& node, Tag& out, int depth) const {
+        // A null is a missing member in the JSON of 1.21.4.
+        const auto member = [&](const char* key) {
+            const auto* value = node.find(key);
+            return value && value->kind() == Json::Kind::null && !modern() ? nullptr : value;
+        };
+        for (const auto key : {"bold", "italic", "underlined", "strikethrough", "obfuscated"})
+            if (const auto* flag = member(key)) {
+                if (flag->kind() == Json::Kind::number && modern()) out.set(key, Tag::boolean(static_cast<std::int8_t>(static_cast<std::int64_t>(flag->as_number())) != 0));
+                else if (flag->kind() == Json::Kind::boolean) out.set(key, Tag::boolean(flag->as_bool()));
+                else return fault(modern() ? "Not a number" : "Not a boolean: " + shown(*flag));
+            }
+        if (const auto* value = member("color")) {
+            if (value->kind() != Json::Kind::string) return no_text(*value);
+            const auto& name = value->as_string();
+            const auto known = color(name);
+            if (!known && !partial) {
+                if (!name.starts_with('#')) return fault("Invalid color name: " + name);
+                const auto digits = std::string_view(name).substr(1 + name.starts_with("#-"));
+                const bool number = !digits.empty() && std::ranges::all_of(digits, [](unsigned char c) { return std::isxdigit(c); });
+                return fault((number ? "Color value out of range: " : "Invalid color value: ") + name);
+            }
+            if (known) out.set("color", Tag::string(*known));
         }
         for (const auto key : {"insertion", "font"})
-            if (const auto* value = node.find(key)) {
-                if (value->kind() != Json::Kind::string || (key[0] == 'f' && !protocol::valid_identifier(value->as_string()))) return false;
-                out.set(key, Tag::string(value->as_string()));
+            if (const auto* value = member(key)) {
+                if (value->kind() != Json::Kind::string) return no_text(*value);
+                auto text = value->as_string();
+                if (key[0] == 'f') {
+                    text = full(text);
+                    if (!protocol::valid_identifier(text))
+                        return fault(std::format("Not a valid resource location: {} Non [a-z0-9/._-] character in path of location: {}", value->as_string(), text));
+                }
+                out.set(key, Tag::string(std::move(text)));
             }
-        if (const auto* value = node.find("shadow_color")) {
-            if (value->kind() != Json::Kind::number || value->as_number() < INT32_MIN || value->as_number() > INT32_MAX) return false;
-            out.set("shadow_color", Tag::int_(static_cast<std::int32_t>(value->as_number())));
+        if (const auto* value = member("shadow_color")) {
+            const auto either = [&](const std::string& second) {
+                return fault(std::format("Failed to parse either. First: {}; Second: {}", modern() ? "Not a number" : "Not a number: " + shown(*value), second));
+            };
+            if (value->kind() == Json::Kind::number) {
+                if (!(std::abs(value->as_number()) < 9e18)) return false;
+                out.set("shadow_color", Tag::int_(static_cast<std::int32_t>(static_cast<std::int64_t>(value->as_number()))));
+            } else if (value->kind() != Json::Kind::array) return either((modern() ? "Not a list: " : "Not a json array: ") + shown(*value));
+            else if (value->items().size() != 4) return either("Input is not a list of 4 elements");
+            else {
+                // Red, green, blue and how opaque it is.
+                std::uint32_t parts[4]{};
+                for (std::size_t i = 0; i < 4; ++i) {
+                    if (value->items()[i].kind() != Json::Kind::number) return false;
+                    parts[i] = static_cast<std::uint32_t>(static_cast<std::int32_t>(std::clamp(value->items()[i].as_number(), 0.0, 1.0) * 255)) & 255;
+                }
+                out.set("shadow_color", Tag::int_(static_cast<std::int32_t>(parts[3] << 24 | parts[0] << 16 | parts[1] << 8 | parts[2])));
+            }
         }
-        if (const auto* event = node.find(modern() ? "click_event" : "clickEvent")) {
-            const auto* action = event->string("action");
-            if (!action) return false;
-            std::string_view field = "value";
-            if (modern()) field = *action == "open_url" ? "url" : *action == "run_command" || *action == "suggest_command" ? "command"
-                                                                                                                           : "value";
-            const auto* value = event->string(field);
-            constexpr std::string_view actions[]{"open_url", "run_command", "suggest_command", "copy_to_clipboard"};
-            if (!value || !std::ranges::contains(actions, *action)) return false;
-            if (field == "url" && !value->starts_with("https://") && !value->starts_with("http://")) return false;
-            auto click = Tag::compound();
-            click.set("action", Tag::string(*action));
-            click.set(std::string(field), Tag::string(*value));
-            out.set(modern() ? "click_event" : "clickEvent", std::move(click));
-        }
-        if (const auto* event = node.find(modern() ? "hover_event" : "hoverEvent")) {
-            const auto* action = event->string("action");
-            const auto* shown = event->find(modern() ? "value" : "contents");
-            if (!shown) shown = event->find("value");
-            if (!action || *action != "show_text" || !shown) return false;
-            auto text = component(*shown, depth + 1);
-            if (!text) return false;
-            auto hover = Tag::compound();
-            hover.set("action", Tag::string("show_text"));
-            hover.set(modern() ? "value" : "contents", std::move(*text));
-            out.set(modern() ? "hover_event" : "hoverEvent", std::move(hover));
-        }
-        return true;
+        const auto* clicked = member(modern() ? "click_event" : "clickEvent");
+        if (clicked && !click(*clicked, out)) return false;
+        const auto* over = member(modern() ? "hover_event" : "hoverEvent");
+        return !over || hover(*over, out, depth);
     }
 
     std::optional<Tag> component(const Json& node, int depth) const {
@@ -150,6 +458,13 @@ struct Reader {
         if (const auto* named = node.find("type")) {
             if (named->kind() != Json::Kind::string) return {};
             kind = named->as_string();
+            constexpr std::pair<std::string_view, std::string_view> kinds[]{
+                {"text", "text"}, {"translatable", "translate"}, {"keybind", "keybind"}, {"score", "score"}, {"selector", "selector"}, {"nbt", "nbt"}};
+            const auto it = std::ranges::find(kinds, std::string_view(kind), &std::pair<std::string_view, std::string_view>::first);
+            if (why && depth == 0) {
+                if (it == std::end(kinds)) why->content = "Unknown element name:" + kind;
+                else if (!node.find(it->second)) why->content = missing(it->second, node);
+            }
         } else {
             constexpr std::pair<std::string_view, std::string_view> kinds[]{
                 {"text", "text"}, {"translate", "translatable"}, {"keybind", "keybind"},
@@ -177,9 +492,9 @@ struct Reader {
         } else if (kind == "translatable") {
             if (!copy("translate") || (node.find("fallback") && !copy("fallback"))) return {};
             if (const auto* with = node.find("with")) {
-                auto parts = list(with, depth);
+                auto parts = list(with, depth, true);
                 if (!parts) return {};
-                if (!parts->empty()) out.set("with", protocol::nbt::list_elements(std::move(*parts)));
+                if (!parts->empty()) out.set("with", arguments(std::move(*parts)));
             }
         } else if (kind == "selector") {
             const auto* token = copy("selector");
@@ -213,12 +528,36 @@ struct Reader {
         if (!style(node, out, depth)) return {};
         if (const auto* extra = node.find("extra")) {
             auto parts = list(extra, depth);
+            if (extra->kind() != Json::Kind::array) no_list(*extra);
+            else if (extra->items().empty()) fault("List must have contents");
             if (!parts || parts->empty()) return {};
             out.set("extra", protocol::nbt::list_elements(std::move(*parts)));
         }
         return simplest(std::move(out));
     }
 };
+
+// A tag as JSON text, to read it once more.
+std::string json_text(const Tag& value) {
+    std::string out;
+    const auto quoted = [](std::string_view text) { return '"' + json_escape(text) + '"'; };
+    switch (value.type()) {
+    case TagType::string: return quoted(value.text());
+    case TagType::compound:
+        for (std::size_t i = 0; i < value.keys().size(); ++i)
+            out += (i ? "," : "") + quoted(value.keys()[i]) + ":" + json_text(value.items()[i]);
+        return "{" + out + "}";
+    case TagType::list:
+        for (const auto& item : value.items()) out += (out.empty() ? "" : ",") + json_text(item);
+        return "[" + out + "]";
+    case TagType::int_array:
+        for (const auto item : value.array()) out += (out.empty() ? "" : ",") + std::to_string(item);
+        return "[" + out + "]";
+    case TagType::float_:
+    case TagType::double_: return std::format("{}", value.real());
+    default: return std::to_string(value.integer());
+    }
+}
 
 bool own_dynamic(const Tag& tag) { return tag.find("selector") || tag.find("score") || tag.find("nbt"); }
 
@@ -341,7 +680,7 @@ struct Resolver {
             const auto& value = tag.items()[i];
             constexpr std::string_view consumed[]{"selector", "score", "nbt", "separator", "interpret", "block", "entity", "storage"};
             if (own_dynamic(tag) && std::ranges::contains(consumed, key)) continue;
-            if (key == "extra" || key == "with") {
+            if ((key == "extra" || key == "with") && value.type() == TagType::list) {
                 std::vector<Tag> parts;
                 for (const auto& item : value.items()) {
                     auto part = run(element(item), depth + 1);
@@ -364,7 +703,26 @@ struct Resolver {
 };
 } // namespace
 
-std::optional<Tag> read(const Json& node, const protocol::ContentTables& tables) { return Reader{tables}.component(node, 0); }
+std::optional<std::string> refusal(const Json& value, const protocol::ContentTables& tables) {
+    Fault fault;
+    const Reader reader{tables, &fault};
+    if (reader.component(value, 0)) return {};
+    if (!fault.style.empty()) return fault.style;
+    if (value.kind() == Json::Kind::array || (value.string("text") && fault.content.empty())) return {};
+    const bool modern = reader.modern();
+    const auto raw = reader.shown(value);
+    const auto last = !fault.content.empty() ? fault.content : value.kind() == Json::Kind::object ? "No matching codec found" :
+                      (modern ? "Not a map: " : "Not a JSON object: ") + raw;
+    return std::format("Failed to parse either. First: Failed to parse either. First: {}; Second: {}{}; Second: {}",
+                       modern ? "Not a string" : "Not a string: " + raw, modern ? "Not a list: " : "Not a json array: ", raw, last);
+}
+std::optional<std::string> refusal(const Tag& value, const protocol::ContentTables& tables) {
+    const auto json = Json::parse(json_text(value), max_depth);
+    return json ? refusal(*json, tables) : std::nullopt;
+}
+std::optional<Tag> read(const Json& node, const protocol::ContentTables& tables, Fault* fault, bool partial) {
+    return Reader{tables, fault, partial && tables.protocol() == 772}.component(node, 0);
+}
 
 bool Budget::spend(const Tag& tag) noexcept {
     const bool text = tag.type() == TagType::string;

@@ -205,8 +205,6 @@ CIRCUIT_TEST("nested argument filters compare defaults, removals and registry ho
             return id;
         };
         require(!exact.bind(nullptr, &moved) && !exact.bind(nullptr, nullptr), "a nested registry changed");
-        std::size_t consumed{};
-        require(!server::parse_item_filter("*[container~[]]", arg.tables, &arg.context, consumed), "no partial containers");
     }
 }
 
@@ -254,13 +252,17 @@ CIRCUIT_TEST("custom data arguments retain finite scalars and distinguish legacy
         const auto stack = arg.parse("stone[custom_data={s:[1,2]}]");
         const auto exact = arg.predicate("*[custom_data={s:[I;1,2]}]").bind(nullptr, &arg.context).value();
         require(exact.matches(stack) == (version == 769), "exact filters distinguish list and array kinds");
-        std::size_t consumed{};
-        require(!server::parse_item_filter("*[custom_data~{s:[1,2]}]", arg.tables, &arg.context, consumed) &&
-                !server::parse_item_filter("*[custom_data~{s:[I;1,2]}]", arg.tables, &arg.context, consumed),
-                "partial matching still excludes list and array values");
+        // A list holds all that the filter lists; a numeric array must be equal.
+        const auto partial = [&](std::string_view text) { return arg.predicate(text).bind(nullptr, &arg.context).value().matches(stack); };
+        require(partial("*[custom_data~{s:[2]}]") == (version == 772) && !partial("*[custom_data~{s:[3]}]") &&
+                partial("*[custom_data~{s:[I;1,2]}]") == (version == 769), "partial matching of lists and arrays");
+        // Recorded with data modify: 1.21.8 takes any whole numbers in an array and
+        // no infinite number, 1.21.4 is the other way round.
         for (auto text : {"stone[custom_data={s:[I;1b]}]", "stone[custom_data={s:[L;2]}]", "stone[custom_data={s:-NaNf}]",
-                          "stone[custom_data={s:+Infinityf}]", "stone[custom_data={s:1e999d}]"})
-            require(!server::item_argument(text, arg.tables, arg.codec, arg.context), text);
+                          "stone[custom_data={s:+Infinityf}]", "stone[custom_data={s:1e999d}]"}) {
+            const bool array = std::string_view(text).contains(';');
+            require(server::item_argument(text, arg.tables, arg.codec, arg.context).has_value() == (array == (version == 772)), text);
+        }
     }
 }
 

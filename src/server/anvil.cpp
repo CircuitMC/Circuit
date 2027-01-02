@@ -595,6 +595,7 @@ public:
             throw std::invalid_argument(std::format("Anvil conversion is unavailable for {}", bundle.id));
         palette_ = BlockPalette::shared(*tables_, *mapping_);
     }
+    [[nodiscard]] const protocol::ComponentContext& paintings() const noexcept { return ctx_; }
     // A component map of the save format ("minecraft:name": value, and
     // "!minecraft:name": {} for a removed default), with `extra` values
     // already in network form, as a canonical patch; the damage comes apart.
@@ -760,7 +761,7 @@ public:
         const auto mapped = mapping_->item(id);
         if (!mapped) return std::unexpected("item " + id);
         const auto count = integer(item, "count").value_or(1);
-        auto patch = this->patch(item.find("components"), {}, cursor, potion_form(*mapped, true));
+        auto patch = this->patch(item.find("components"), {}, cursor, PotionForm::saved);
         if (!patch) return std::unexpected(patch.error());
         const auto damage = patch->damage;
         contracts::ItemStack s{*mapped, 0, 0, std::move(patch->rest)};
@@ -781,7 +782,7 @@ public:
         Tag c;
         const auto parts = gameplay::items::split_damage(stack);
         if (!parts) return std::unexpected("item component minecraft:damage with an invalid value");
-        if (auto ok = save(parts->rest, parts->damage, c, nullptr, cursor, potion_form(stack.item, true)); !ok)
+        if (auto ok = save(parts->rest, parts->damage, c, nullptr, cursor, PotionForm::saved); !ok)
             return ok;
         if (!c.keys().empty()) item.set("components", std::move(c));
         return {};
@@ -928,7 +929,7 @@ public:
             lost.push_back(std::format("item count {}", count ? std::to_string(*count) : "of another type"));
             out.set("count", Tag::int_(1));
         }
-        const auto reads = [&](const Tag& map) { return patch(&map, {}, {}, potion_form(*kind, true)).has_value(); };
+        const auto reads = [&](const Tag& map) { return patch(&map, {}, {}, PotionForm::saved).has_value(); };
         if (const auto* parts = item.find("components")) {
             auto kept = Tag::compound();
             if (parts->type() != TagType::compound) lost.push_back("item components of another type");
@@ -1033,7 +1034,7 @@ private:
         item.set("id", Tag::string(item_name(id)));
         item.set("count", Tag::int_(count));
         Tag map;
-        if (auto ok = save(patch, damage, map, nullptr, cursor, potion_form(id, true)); !ok) {
+        if (auto ok = save(patch, damage, map, nullptr, cursor, PotionForm::saved); !ok) {
             why = ok.error();
             return {};
         }
@@ -1150,6 +1151,8 @@ projectiles::Stacks projectile_stacks(Content& content) {
     auto codecs = living_stacks(content);
     codecs.block = [&](const Tag& state) { return content.block(notation_of(state)); };
     codecs.state = [&](BlockState state) { return state_tag(content.info(state)); };
+    codecs.painting = content.paintings().painting;
+    codecs.painting_name = content.paintings().painting_name;
     return codecs;
 }
 
@@ -1660,26 +1663,25 @@ std::expected<void, std::string> check_forced_chunks(std::span<const ChunkPos> p
 
 // DataPacks.Enabled is a stack. Disabled packs and enabled features are
 // sets, emitted here in the order observed on both supported releases.
-constexpr std::string_view experiments[]{"minecart_improvements", "redstone_experiments", "trade_rebalance"};
+using data::experiment_names;
 
 Tag pack_list(std::string_view experiment, bool enabled, bool builtin_noise = false) {
     auto list = Tag::list(TagType::string);
     if (enabled) {
         list.push(Tag::string("vanilla"));
-        if (!experiment.empty()) list.push(Tag::string(std::string(experiment)));
+        // The name of an external pack may contain any character.
+        if (experiment.starts_with("file/")) list.push(Tag::string(std::string(experiment)));
+        else for (const auto name : data::split_experiments(experiment)) list.push(Tag::string(std::string(name)));
     } else if (builtin_noise || !experiment.empty()) {
-        for (const auto name : experiments)
-            if (name != experiment) list.push(Tag::string(std::string(name)));
+        for (const auto name : experiment_names)
+            if (!data::selects_experiment(experiment, name)) list.push(Tag::string(std::string(name)));
     }
     return list;
 }
 
 Tag feature_list(std::string_view experiment) {
     auto flags = Tag::list(TagType::string);
-    if (experiment == "redstone_experiments") flags.push(Tag::string("minecraft:redstone_experiments"));
-    flags.push(Tag::string("minecraft:vanilla"));
-    if (!experiment.empty() && experiment != "redstone_experiments")
-        flags.push(Tag::string("minecraft:" + std::string(experiment)));
+    for (const auto& flag : data::feature_flags(experiment)) flags.push(Tag::string(flag));
     return flags;
 }
 
@@ -1705,9 +1707,9 @@ std::expected<void, std::string> check_level_experiment(
             return std::unexpected("level.dat: unsupported or unselected enabled_features");
         if (enabled)
             for (const auto& pack : enabled->items())
-                if (std::ranges::find(experiments, pack.text()) != std::end(experiments) ||
+                if (std::ranges::contains(experiment_names, std::string_view(pack.text())) ||
                     (pack.text().starts_with("minecraft:") &&
-                     std::ranges::find(experiments, std::string_view(pack.text()).substr(10)) != std::end(experiments)))
+                     std::ranges::contains(experiment_names, std::string_view(pack.text()).substr(10))))
                     return std::unexpected("level.dat: a built-in experiment requires an explicit matching selection");
         return {};
     }
@@ -1735,7 +1737,7 @@ std::expected<void, std::string> check_level_experiment(
             if (!rule.experimental) continue;
             const auto* value = rules->find(rule.name);
             if (!value) continue;
-            if (!gameplay::game_rule_enabled(rule, name == "minecart_improvements") || value->type() != TagType::string)
+            if (!gameplay::game_rule_enabled(rule, data::selects_experiment(name, "minecart_improvements")) || value->type() != TagType::string)
                 return std::unexpected(std::format("level.dat: unsupported experimental game rule {}", rule.name));
             std::int32_t v{};
             const auto& raw = value->text();
@@ -2846,7 +2848,7 @@ private:
             for (std::size_t i = 0; i < rules->keys().size(); ++i) {
                 const auto& name = rules->keys()[i];
                 const auto* rule = bundle_.schema.game_rule(name);
-                const bool minecarts = report().experiment && report().experiment->name == "minecart_improvements";
+                const bool minecarts = report().experiment && data::selects_experiment(report().experiment->name, "minecart_improvements");
                 if (!rule || !gameplay::game_rule_enabled(*rule, minecarts) || rules->items()[i].type() != TagType::string) {
                     ++ignored;
                     ignored_names += (ignored_names.empty() ? "" : ", ") + name;
@@ -4867,7 +4869,7 @@ private:
                 if (minecart)
                     if (const auto rotation = numbers(e, "Rotation", 2); rotation && std::isfinite((*rotation)[0])) {
                         out.minecart().yaw = std::fmod(static_cast<float>((*rotation)[0]), 360.0f);
-                        if (report().experiment && report().experiment->name == "minecart_improvements") {
+                        if (report().experiment && data::selects_experiment(report().experiment->name, "minecart_improvements")) {
                             if (!std::isfinite((*rotation)[1]) || std::abs((*rotation)[1]) > 90.) {
                                 unsupported("invalid minecart pitch");
                                 return {};
@@ -7092,7 +7094,7 @@ private:
         data.set("thundering", Tag::boolean(world_.weather.thundering));
         auto rules = Tag::compound();
         for (const auto& rule : bundle_.schema.game_rules) {
-            if (!gameplay::game_rule_enabled(rule, report_.experiment && report_.experiment->name == "minecart_improvements"))
+            if (!gameplay::game_rule_enabled(rule, report_.experiment && data::selects_experiment(report_.experiment->name, "minecart_improvements")))
                 continue;
             const auto v = gameplay::game_rule_value(bundle_, world_.game_rules, rule.name);
             rules.set(std::string(rule.name),
@@ -7448,7 +7450,7 @@ static std::expected<ExportReport, std::string> export_checked(
     const WorldgenSource* external = nullptr) {
     try {
         for (const auto& [key, value] : state.game_rules)
-            if (!gameplay::check_game_rule(bundle, {key, value}, experiment && experiment->name == "minecart_improvements"))
+            if (!gameplay::check_game_rule(bundle, {key, value}, experiment && data::selects_experiment(experiment->name, "minecart_improvements")))
                 return std::unexpected(std::format("cannot export unsupported game rule {}", key));
         if (state.has_entity_identity() || options.expected_entity_namespace) {
             if (!state.entity_namespace || state.entity_namespace != options.expected_entity_namespace)

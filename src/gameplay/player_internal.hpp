@@ -30,7 +30,7 @@ struct LivingSource {
     entity::Uuid id{};
     bool human{};
     std::string_view kind{};
-    float armor_adjustment{};
+    damage::Change armor_adjustment{};
     bool smash{};
 
     static LivingSource player(contracts::PlayerKey key) noexcept { return {{key.hi, key.lo}, true}; }

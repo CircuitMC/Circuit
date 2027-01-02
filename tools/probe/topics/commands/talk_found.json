@@ -1,0 +1,252 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Packs that appear in, change in and leave the folder of a running world",
+  "families": [
+    "V04",
+    "V30"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "cases": [
+    {
+      "name": "found by a reload",
+      "lines": [
+        "> datapack list",
+        "$ mmm/pack.mcmeta",
+        {},
+        "$ mmm/function:t/mmm.mcfunction",
+        "say mmm\n",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> function t:mmm"
+      ]
+    },
+    {
+      "name": "listed first",
+      "lines": [
+        "$ kkk/pack.mcmeta",
+        {},
+        "$ kkk/function:t/kkk.mcfunction",
+        "say kkk\n",
+        "> datapack list",
+        "> function t:kkk",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> function t:kkk"
+      ]
+    },
+    {
+      "name": "two at once, out of order",
+      "lines": [
+        "$ zzz/pack.mcmeta",
+        {},
+        "$ zzz/function:t/zzz.mcfunction",
+        "say zzz\n",
+        "$ aaa/pack.mcmeta",
+        {},
+        "$ aaa/function:t/aaa.mcfunction",
+        "say aaa\n",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "disabled stays away",
+      "lines": [
+        "> datapack disable \"file/mmm\"",
+        ". 3",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> function t:mmm"
+      ]
+    },
+    {
+      "name": "gone and back",
+      "lines": [
+        "$ mmm/",
+        null,
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "$ mmm/pack.mcmeta",
+        {},
+        "$ mmm/function:t/mmm.mcfunction",
+        "say mmm\n",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "enabled one gone",
+      "lines": [
+        "$ kkk/",
+        null,
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> function t:kkk",
+        "$ kkk/pack.mcmeta",
+        {},
+        "$ kkk/function:t/kkk.mcfunction",
+        "say kkk\n",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "gone when asked for",
+      "lines": [
+        "$ ggg/pack.mcmeta",
+        {},
+        "$ ggg/function:t/ggg.mcfunction",
+        "say ggg\n",
+        "> datapack list",
+        "$ ggg/",
+        null,
+        "> datapack enable \"file/ggg\"",
+        ". 3",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "broken description",
+      "lines": [
+        "$ bbb/pack.mcmeta",
+        "{",
+        "$ bbb/function:t/bbb.mcfunction",
+        "say b\n",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> datapack enable \"file/bbb\"",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "no description",
+      "lines": [
+        "$ nnn/function:t/nnn.mcfunction",
+        "say n\n",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> datapack enable \"file/nnn\""
+      ]
+    },
+    {
+      "name": "other format",
+      "lines": [
+        "$ fff/pack.mcmeta",
+        {
+          "pack_format": 4
+        },
+        "$ fff/function:t/fff.mcfunction",
+        "say f\n",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> function t:fff"
+      ]
+    },
+    {
+      "name": "new pack with a mistake",
+      "lines": [
+        "$ eee/pack.mcmeta",
+        {},
+        "$ eee/function:t/eee.mcfunction",
+        "nope\n",
+        "$ eee/recipe:t/eee.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> function t:eee"
+      ]
+    },
+    {
+      "name": "a plain file",
+      "lines": [
+        "$ ppp/readme.txt",
+        "hello",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "asked for without a list",
+      "lines": [
+        "$ qqq/pack.mcmeta",
+        {},
+        "$ qqq/function:t/qqq.mcfunction",
+        "say qqq\n",
+        "> datapack enable \"file/qqq\"",
+        ". 3",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "new one while another is disabled",
+      "lines": [
+        "$ yyy/pack.mcmeta",
+        {},
+        "$ yyy/function:t/yyy.mcfunction",
+        "say yyy\n",
+        "> datapack disable \"file/aaa\"",
+        ". 3",
+        "> datapack list",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "> datapack enable \"file/aaa\" first",
+        ". 3",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "unknown names",
+      "lines": [
+        "> datapack enable \"file/none\"",
+        "> datapack enable none",
+        "> datapack disable \"file/none\"",
+        "> datapack enable \"file/mmm\" before \"file/none\"",
+        "> datapack enable \"file/mmm\" after \"file/one\"",
+        ". 3",
+        "> datapack list"
+      ]
+    }
+  ]
+}

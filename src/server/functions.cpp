@@ -9,9 +9,11 @@
 #include <circuit/gameplay/editor_cell.hpp>
 #include "../view/storage_path.hpp"
 #include "../view/inventory_line.hpp"
+#include "../view/command_node.hpp"
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
+#include "../view/calendar_feedback.hpp"
 #include "../view/border_command.hpp"
 #include "../view/attribute_query.hpp"
 #include "../view/forceload.hpp"
@@ -32,6 +34,8 @@
 #include "item_argument.hpp"
 #include "item_text.hpp"
 #include "item_modify.hpp"
+#include "entity_test.hpp"
+#include "reward_tables.hpp"
 #include "sound_seed.hpp"
 #include "block_argument.hpp"
 #include "container_command.hpp"
@@ -99,14 +103,15 @@ namespace {
 using Words = std::vector<std::string_view>;
 
 // Additional resource limits for operator-supplied command programs.
-constexpr std::size_t max_depth = 32, max_steps = 4096, max_source_steps = 65536;
+// A function may have as many lines as one chain runs. A pack may have more.
+constexpr std::size_t max_steps = 4096, max_lines = 65536, max_line = 2000000, max_source_steps = 262144;
 constexpr std::size_t max_writes = StoredPlacement::max_fill;
 // Parse each external file at most once, including malformed resources.
 // Bound the decoded index independently of the compressed pack limit.
 constexpr std::size_t max_templates = 64, max_template_cells = 4 * 32768;
 // A command remains one instruction. Bound its straight-line work and
 // storage separately, retaining the original two-modifier source budget.
-constexpr std::size_t max_modifiers = 16, max_source_modifiers = max_source_steps * 2;
+constexpr std::size_t max_modifiers = 16, max_source_modifiers = 131072, max_pack_modifiers = max_source_steps * 2;
 
 struct Axis {
     std::int32_t value{};
@@ -527,6 +532,12 @@ CommandFailure misread_transport(std::string_view text, std::span<const std::str
 }
 
 // The official diagnostic of a refused entity argument inside the command.
+// An entry of a pack's registry that a command names and no pack has.
+CommandFailure unknown_entry(bool modern, const std::string& name, std::string registry, std::size_t cursor) {
+    if (modern) return {"argument.resource_or_id.no_such_element", {name, std::move(registry)}, cursor};
+    return {"argument.resource_or_id.failed_to_parse", {"Failed to get element ResourceKey[" + registry + " / " + name + "]"}, cursor};
+}
+
 void explain_target(std::string_view text, std::string_view token, const protocol::ContentTables& tables,
                     bool multiple, bool players, CommandSource::ItemError* error) {
     if (!error) return;
@@ -740,21 +751,10 @@ struct DataTest {
     nbt_path::Path path;
 };
 
-// The two random_chance endpoints in talk_packs have a known result
-// independent of the draw. Other chances need the command's random stream.
+// A predicate of a pack by its name, or one written out in the command.
 struct PredicateTest {
-    bool passed;
-
-    static std::optional<PredicateTest> parse(std::string_view text) {
-        const auto node = auth::Json::parse(text);
-        if (!node || node->members().size() != 2) return {};
-        const auto* kind = node->string("condition");
-        const auto* chance = node->find("chance");
-        if (!kind || (*kind != "minecraft:random_chance" && *kind != "random_chance") ||
-            !chance || chance->kind() != auth::Json::Kind::number) return {};
-        if (chance->as_number() != 0 && chance->as_number() != 1) return {};
-        return PredicateTest{chance->as_number() == 1};
-    }
+    std::string id;
+    std::shared_ptr<const auth::Json> own{};
 };
 
 struct FunctionTest { std::size_t id; };
@@ -1047,6 +1047,7 @@ struct SpawnPointLine {
 struct LootLine {
     LootGrant::Mode mode;
     std::string player{}, table{};
+    std::shared_ptr<const auth::Json> own{}; // The table itself in place of its name.
     std::array<std::string, 3> axes{};
     std::optional<Position> mine{};
     std::uint16_t first{};
@@ -1315,29 +1316,46 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "predicate") {
+            if (args[1] == "predicate" && current && (args[2].starts_with('{') || args[2].starts_with('['))) {
+                auto own = inline_predicate(text, static_cast<std::size_t>(args[2].data() - text.data()), bundle.protocol == 772);
+                if (!own) return std::unexpected("expected a predicate");
+                if (auto fault = bundle.protocol == 769 ? unknown_entity_data(own->first, bundle.protocol) : std::nullopt) {
+                    if (error) error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse", {*fault}, own->second};
+                    return std::unexpected(std::move(*fault));
+                }
+                condition.target = PredicateTest{{}, std::make_shared<const auth::Json>(std::move(own->first))};
+                const auto* end = text.data() + own->second;
+                while (!args.empty() && args.front().data() < end) args = args.subspan(1);
+            } else if (args[1] == "predicate") {
                 const auto id = function_name(args[2]);
+                if (!id && current && error) {
+                    // 1.21.8 reads up to the colon and takes that for data.
+                    const auto at = static_cast<std::size_t>(args[2].data() - text.data());
+                    const auto colon = std::min(args[2].find(':'), args[2].size());
+                    if (bundle.protocol == 769) error->failure = CommandFailure{"argument.resource_or_id.invalid", {}, at};
+                    else if (const auto word = args[2].substr(0, colon); !word.empty() && std::ranges::all_of(word, [](char c) { return c >= 'A' && c <= 'Z'; }))
+                        error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
+                            {std::format("Failed to parse either. First: Not a map: \"{0}\"; Second: Not a list: \"{0}\"", word)}, at + colon};
+                }
                 if (!current || !id) return std::unexpected("expected a named predicate under v15");
                 const auto* files = packs ? packs->resources("predicate") : nullptr;
                 if (!files || !files->contains(*id)) {
                     if (error) {
                         const auto end = static_cast<std::size_t>(args[2].data() - text.data()) + args[2].size();
-                        if (bundle.protocol == 772)
-                            error->failure = CommandFailure{"argument.resource_or_id.no_such_element", {*id, "minecraft:predicate"}, end};
-                        else error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
-                            {"Failed to get element ResourceKey[minecraft:predicate / " + *id + "]"}, end};
+                        error->failure = unknown_entry(bundle.protocol == 772, *id, "minecraft:predicate", end);
                     }
                     return std::unexpected("unknown predicate");
                 }
-                const auto test = PredicateTest::parse(files->at(*id));
-                if (!test) return std::unexpected("unsupported execute predicate");
-                condition.target = *test;
+                condition.target = PredicateTest{*id};
                 args = args.subspan(3);
             } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
-                if (!current || !id || args.size() == 3)
+                // A line may ask for a function that does not exist.
+                const bool named = id || ((expanded || spoken || !error) && function_name(args[2].substr(args[2].starts_with('#') ? 1 : 0)));
+                if (current && named && spoken && error && args.size() == 3) error->failure = CommandFailure{"command.unknown.command", {}, text.size()};
+                if (!current || !named || args.size() == 3)
                     return std::unexpected("expected a known v15 function and a following modifier or run");
-                condition.target = FunctionTest{*id};
+                condition.target = FunctionTest{id.value_or(ids.size())};
                 args = args.subspan(3);
             } else if (args[1] == "blocks") {
                 AreaTest area;
@@ -1397,12 +1415,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 std::size_t consumed{};
                 auto item = parse_item_filter(text.substr(start), *tables, context, consumed);
                 if (!item) {
-                    const auto& reason = item.error();
-                    if (error) *error = {reason.key, predicate.data() - text.data() + reason.offset, reason.name};
+                    if (error) error->failure = item.error().at(start);
                     return std::unexpected("invalid item predicate");
                 }
                 if (!item->bind(packs, context)) {
-                    if (error) *error = {"arguments.item.tag.unknown", start + consumed, item->tag};
+                    if (error) error->failure = item->unbound(start, start + consumed);
                     return std::unexpected("unknown item tag");
                 }
                 condition.target = InventoryTest{block ? std::string{} : std::string(args[3]), *range, std::move(*item)};
@@ -1546,10 +1563,13 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
     const bool session_action = error && permission >= 2 && std::ranges::all_of(step.modifiers, store_modifier) &&
         (args.front() == "reload" || args.front() == "datapack" ||
          (args.front() == "recipe" && args.size() == 4 && (args[1] == "give" || args[1] == "take") &&
-          args[2] == "@s" && protocol::valid_identifier(args[3])) ||
-         (args.front() == "advancement" && (args.size() == 5 || args.size() == 6) &&
-          (args[1] == "grant" || args[1] == "revoke") && args[2] == "@s" && args[3] == "only" &&
-          protocol::valid_identifier(args[4])));
+          valid_execution_target(args[2], true) && (args[3] == "*" || protocol::valid_identifier(args[3]))) ||
+         (args.front() == "advancement" && args.size() >= 4 && (args[1] == "grant" || args[1] == "revoke") &&
+          valid_execution_target(args[2], true) &&
+          (args[3] == "everything" ? args.size() == 4 :
+           (args.size() == 5 || (args.size() == 6 && args[3] == "only")) &&
+               (args[3] == "only" || args[3] == "from" || args[3] == "through" || args[3] == "until") &&
+               protocol::valid_identifier(args[4]))));
     const bool grant = !error && !expanded && step.modifiers.empty() && args.size() == 6 &&
         args[0] == "advancement" && args[1] == "grant" && args[2] == "@s" && args[3] == "only" &&
         protocol::valid_identifier(args[4]);
@@ -1625,7 +1645,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 if (ec != std::errc{} || stop != end || *line.count > StoredPlacement::max_cells)
                     return std::unexpected("invalid loot slot count");
             }
-            if (args.size() != next + 2) return std::unexpected("expected a named loot table");
+            if (args.size() < next + 2) return std::unexpected("expected a loot table");
         } else if ((args[1] == "spawn" || args[1] == "insert") && args.size() >= 7) {
             line.mode = args[1] == "spawn" ? Mode::spawn : Mode::insert;
             for (unsigned i = 0; i < 3; ++i) line.axes[i] = args[i + 2];
@@ -1641,18 +1661,22 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (args[next++] != "loot") return std::unexpected("expected a loot table source");
         auto id = args[next];
         if (id.starts_with('{')) {
-            if (line.mode == Mode::replace_entity) return std::unexpected("expected a named loot table");
-            auto literal = storage_literal(text.substr(id.data() - text.data()), bundle.protocol == 772);
-            const auto* pools = literal ? literal->find("pools") : nullptr;
-            if (!literal || literal->type() != protocol::nbt::TagType::compound ||
-                (!literal->keys().empty() && (literal->keys().size() != 1 || !pools ||
-                 pools->type() != protocol::nbt::TagType::list || !pools->items().empty())))
-                return std::unexpected("expected a known table or an empty inline table");
+            auto own = inline_predicate(text, static_cast<std::size_t>(id.data() - text.data()), bundle.protocol == 772);
+            if (!own || own->second != text.size()) return std::unexpected("expected a loot table");
+            const auto* pools = own->first.find("pools");
+            if (line.mode == Mode::replace_entity || (!own->first.members().empty() && (own->first.members().size() != 1 || !pools ||
+                pools->kind() != auth::Json::Kind::array || !pools->items().empty())))
+                line.own = std::make_shared<const auth::Json>(std::move(own->first));
         } else {
             if (id.starts_with(':')) id.remove_prefix(1);
             line.table = id.contains(':') ? std::string(id) : "minecraft:" + std::string(id);
             if (args.size() != next + 1 || !valid_storage_id(line.table))
                 return std::unexpected("invalid loot table identifier");
+            if (const auto* files = packs ? packs->resources("loot_table") : nullptr; files && !files->contains(line.table)) {
+                if (error) error->failure = unknown_entry(bundle.protocol == 772, line.table, "minecraft:loot_table",
+                                                          static_cast<std::size_t>(args[next].data() - text.data()) + args[next].size());
+                return std::unexpected("unknown loot table");
+            }
         }
         step.action = std::move(line);
         return step;
@@ -1689,7 +1713,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         return step;
     }
     if (args.front() == "gamerule" || args.front() == "difficulty" || args.front() == "defaultgamemode") {
-        const bool minecarts = packs && packs->builtin_experiment() == "minecart_improvements";
+        const bool minecarts = packs && data::selects_experiment(packs->builtin_experiment(), "minecart_improvements");
         auto setting = parse_setting(args, bundle, minecarts);
         if (!setting) return std::unexpected("invalid rule, difficulty or game mode");
         if (const auto* rule = std::get_if<SetGameRule>(&setting->value); rule && !setting->query) {
@@ -1838,7 +1862,8 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         auto parsed = entity ? storage_syntax::parse_entity(text, args, bundle.protocol == 772) : block ? storage_syntax::parse_block(text, args, bundle.protocol == 772)
                             : storage_syntax::parse(text, args, bundle.protocol == 772);
         if (!parsed && error && parsed.error().failure) error->failure = std::move(parsed.error().failure);
-        if (!parsed || parsed->query) return std::unexpected("invalid data mutation");
+        if (!parsed) return std::unexpected(parsed.error().failure ? "malformed data mutation" : "invalid data mutation");
+        if (parsed->query) return std::unexpected("invalid data mutation");
         auto op = std::make_shared<StorageOperation>(StorageOperation{std::move(*parsed)});
         if (block && !op->block.emplace().parse(args.subspan(3, 3), bundle))
             return std::unexpected("invalid data target position");
@@ -1881,15 +1906,17 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (args.size() < 2) return std::unexpected("expected one function name");
         const auto id = function_id(args[1], ids);
         // In talk_packs a missing function fails at execution, so both
-        // stores receive zero. Static pack dependencies still have to resolve.
-        if (!id && spoken && args.size() == 2 && bundle.rules && bundle.rules->id == portal_rules) {
-            if (auto name = function_name(args[1])) {
-                step.action = CommandFailure{"arguments.function.unknown", {*name}};
-                return step;
-            }
+        // stores receive zero.
+        std::optional<CommandFailure> missing;
+        if (!id && spoken && bundle.rules && bundle.rules->id == portal_rules) {
+            const bool tag = args[1].starts_with('#');
+            if (auto name = function_name(args[1].substr(tag)))
+                missing = CommandFailure{tag ? "commands.function.scheduled.no_functions" : "arguments.function.unknown", {*name}};
         }
-        // Dynamic names are resolved when the expanded instruction runs.
-        if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
+        // A line of a pack may call a function that does not exist. Only the
+        // call fails (tests/fixtures/commands/talk_joined-*.txt).
+        const bool later = expanded || (!error && bundle.rules && bundle.rules->id == portal_rules);
+        if (!id && !missing && (!later || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
             return std::unexpected("references an unknown function");
         step.action = id.value_or(ids.size());
         if (args.size() > 2) {
@@ -1907,6 +1934,10 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                     return std::unexpected("expected a compound argument");
                 step.arguments = std::make_shared<CallInput>(std::move(*literal));
             }
+        }
+        if (missing) {
+            step.arguments.reset();
+            step.action = std::move(*missing);
         }
     } else if (args.front() == "team") {
         auto team = parse_team(args, bundle);
@@ -1963,13 +1994,70 @@ const FunctionTest* function_test(const Modifier& modifier) {
     return condition ? std::get_if<FunctionTest>(&condition->target) : nullptr;
 }
 
+// The commands of a function file. A backslash at the end of a line joins the
+// next one to it, without the spaces around the break.
+struct SourceLines {
+    std::string_view rest;
+    std::size_t line{};   // where the command begins
+    bool open{};          // the file ended behind a backslash
+    explicit SourceLines(std::string_view text) : rest(text) {}
+
+    std::optional<std::string_view> next() {
+        auto text = take();
+        if (!text) return {};
+        line = taken;
+        if (!text->ends_with('\\')) return text;
+        joined.clear();
+        while (text && text->ends_with('\\')) {
+            joined.append(text->substr(0, text->size() - 1));
+            text = take();
+        }
+        open = !text;
+        if (text) joined.append(*text);
+        return joined;
+    }
+
+private:
+    std::size_t taken{};
+    bool done{};
+    std::string joined;
+
+    // A line ends with \n, \r\n or \r.
+    std::optional<std::string_view> take() {
+        if (done) return {};
+        ++taken;
+        const auto end = rest.find_first_of("\r\n");
+        auto text = rest.substr(0, end);
+        // A line end at the end of the file begins no other line.
+        done = end == rest.npos || end + (rest.substr(end).starts_with("\r\n") ? 2 : 1) == rest.size();
+        if (!done) rest.remove_prefix(end + (rest.substr(end).starts_with("\r\n") ? 2 : 1));
+        const auto blank = [](char c) { return static_cast<unsigned char>(c) <= ' '; };
+        while (!text.empty() && blank(text.front())) text.remove_prefix(1);
+        while (!text.empty() && blank(text.back())) text.remove_suffix(1);
+        return text;
+    }
+};
+
+// The servers take no longer text for chat, also from a function.
+bool overlong_message(std::string_view text, std::span<const std::string_view> words) {
+    std::size_t at{};
+    if (words.front() == "execute")
+        for (at = 1; at < words.size() && words[at - 1] != "run"; ++at) {}
+    if (at >= words.size()) return false;
+    const auto root = words[at];
+    const auto skipped = root == "say" || root == "me" || root == "teammsg" || root == "tm" ? 1u :
+                         root == "msg" || root == "tell" || root == "w" ? 2u : 0u;
+    if (!skipped || at + skipped >= words.size()) return false;
+    return contracts::utf16_length(text.substr(static_cast<std::size_t>(words[at + skipped].data() - text.data()))) > 256;
+}
+
 struct Program {
     std::string name;
     std::vector<Step> steps;
     std::vector<std::string> lines; // the commands of the steps, as text
-    std::size_t work{}, depth{1};
     std::string error;
     bool tag{}, macro{}, forbidden{};
+    bool mistaken{}; // official servers leave the function out as well
 
     void reject(std::size_t line, std::string_view reason) {
         if (error.empty()) error = std::format("{} {} {}", tag ? "member" : "line", line, reason);
@@ -2094,36 +2182,15 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             index->ids.emplace("#" + name, index->ids.size());
     }
     index->programs.resize(index->ids.size());
-    struct Dependency {
-        std::size_t pending{};
-        std::vector<std::pair<std::size_t, std::size_t>> callers;
-    };
-    std::vector<Dependency> dependencies(index->ids.size());
-    struct ArgumentCall { std::size_t caller, child, line; };
-    std::vector<ArgumentCall> calls;
-    auto budget = max_source_steps, modifiers = max_source_modifiers;
+    auto budget = max_source_steps, modifiers = max_pack_modifiers;
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
         program.name = name;
-        const auto append = [&](Step step, std::size_t line) {
-            const auto link = [&](std::size_t child) {
-                ++dependencies[i].pending;
-                dependencies[child].callers.emplace_back(i, line);
-            };
-            if (const auto* child = std::get_if<std::size_t>(&step.action)) {
-                if (step.arguments) calls.push_back({i, *child, line});
-                else link(*child);
-            }
-            for (const auto& modifier : step.modifiers)
-                if (const auto* test = function_test(modifier)) link(test->id);
-            program.steps.push_back(std::move(step));
-        };
         // Each tag is one program of calls in first-occurrence order.
-        // Members share the caller's cycle, work and atomic admission checks.
         if (name.starts_with('#')) {
             program.tag = true;
             const auto* members = packs.ordered_tag("function", std::string_view(name).substr(1));
-            if (!members || members->size() > max_steps) {
+            if (!members || members->size() > max_lines) {
                 program.error = "missing or oversized function tag";
                 continue;
             }
@@ -2136,10 +2203,9 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 }
                 Step step;
                 step.action = child->second;
-                append(std::move(step), line);
+                program.steps.push_back(std::move(step));
                 program.lines.push_back("function " + member);
             }
-            program.work = program.steps.size();
             continue;
         }
         const auto& source = sources->at(name);
@@ -2147,18 +2213,23 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             program.error = "invalid UTF-8 or embedded NUL";
             continue;
         }
-        std::size_t line = 0;
-        for (auto part : std::views::split(source, '\n')) {
-            ++line;
-            std::string_view text(part.begin(), part.end());
-            if (text.ends_with('\r')) text.remove_suffix(1);
-            if (text.size() > 1024) {
+        SourceLines source_lines(source);
+        while (const auto next = source_lines.next()) {
+            const auto line = source_lines.line;
+            const auto text = *next;
+            if (source_lines.open) {
+                program.reject(line, "continues on a line that does not exist");
+                program.forbidden = program.mistaken = true;
+                break;
+            }
+            if (text.size() > 3 * max_line || contracts::utf16_length(text) > max_line) {
                 program.reject(line, "exceeds the line limit");
+                program.forbidden = program.mistaken = true;
                 break;
             }
             auto words = command_words(text);
             if (words.empty() || words.front().starts_with('#')) continue;
-            if (!budget || program.steps.size() == max_steps) {
+            if (!budget || program.steps.size() == max_lines) {
                 program.reject(line, "exceeds the source instruction limit");
                 break;
             }
@@ -2167,6 +2238,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 auto raw = text.substr(words.front().data() - text.data());
                 auto compiled = function_macro::compile(raw);
                 if (!compiled || compiled->slots.size() > modifiers) {
+                    program.forbidden = program.mistaken = !compiled;
                     program.reject(line, "invalid macro parameters or source budget");
                     break;
                 }
@@ -2174,14 +2246,25 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 Step step;
                 step.action = std::make_shared<function_macro::Line>(std::move(*compiled));
                 program.macro = true;
-                append(std::move(step), line);
+                program.steps.push_back(std::move(step));
+                program.lines.emplace_back(raw);
                 continue;
+            }
+            if (overlong_message(text, words)) {
+                program.reject(line, "has more than 256 characters to say");
+                program.forbidden = program.mistaken = true;
+                break;
             }
             auto step = parse_step(text, words, bundle, index->ids, index->models, &packs, components);
             if (!step) {
                 // A function file cannot call the level-three tracer. Such
                 // a file is absent even to an operator asking to trace it.
-                program.forbidden = words.size() >= 2 && words[0] == "debug" && words[1] == "function";
+                // So is one with a line that is no command, or with a test
+                // of a function and nothing to run after it.
+                program.mistaken = view::unknown_command(bundle, text) || step.error() == "malformed data mutation";
+                program.forbidden = program.mistaken || (words.size() >= 2 && words[0] == "debug" && words[1] == "function") ||
+                    (words.size() >= 4 && words[0] == "execute" && words[words.size() - 2] == "function" &&
+                     (words[words.size() - 3] == "if" || words[words.size() - 3] == "unless"));
                 program.reject(line, step.error());
                 break;
             }
@@ -2190,46 +2273,29 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 break;
             }
             modifiers -= step->modifiers.size();
-            append(std::move(*step), line);
+            program.steps.push_back(std::move(*step));
             program.lines.emplace_back(text);
         }
-        program.work = program.steps.size();
     }
-
-    // Only a macro called with an argument source may acquire a new
-    // body on re-entry. Its depth and work are charged during execution.
-    for (const auto& call : calls) {
-        if (index->programs[call.child].macro) continue;
-        ++dependencies[call.caller].pending;
-        dependencies[call.child].callers.emplace_back(call.caller, call.line);
-    }
-
-    // Resolve all incoming edges once, including repeated calls. A remaining
-    // dependency reaches a cycle. No recursive expansion or call stack is
-    // needed to reject cyclic or exponentially growing pack input.
-    std::vector<std::size_t> ready;
-    for (std::size_t i = 0; i < dependencies.size(); ++i)
-        if (!dependencies[i].pending) ready.push_back(i);
-    while (!ready.empty()) {
-        const auto i = ready.back();
-        ready.pop_back();
-        const auto& child = index->programs[i];
-        for (auto [caller, line] : dependencies[i].callers) {
-            auto& parent = index->programs[caller];
-            if (!child.error.empty()) parent.reject(line, "calls a rejected function");
-            else if (child.depth >= max_depth) parent.reject(line, "exceeds the call depth limit");
-            else if (child.work > max_steps - parent.work) parent.reject(line, "exceeds the expanded instruction limit");
-            else {
-                parent.work += child.work;
-                parent.depth = std::max(parent.depth, child.depth + 1);
-            }
-            if (!--dependencies[caller].pending) ready.push_back(caller);
+    // A function with an error does not exist for the tags either: it takes
+    // the tags that require it with it.
+    for (const auto& [name, i] : index->ids) {
+        auto& program = index->programs[i];
+        if (!program.tag || !program.error.empty()) continue;
+        for (const auto& step : program.steps) {
+            const auto& member = index->programs[std::get<std::size_t>(step.action)];
+            if (!member.forbidden || packs.optional_call(std::string_view(name).substr(1), member.name)) continue;
+            program.error = std::format("requires {}, which holds an error", member.name);
+            program.forbidden = true;
+            program.steps.clear();
+            program.lines.clear();
+            break;
         }
     }
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
-        if (dependencies[i].pending && program.error.empty()) program.error = "recursive function chain";
-        if (!program.error.empty()) index->notes.push_back(std::format("function {} disabled ({})", name, program.error));
+        if (!program.error.empty())
+            index->notes.push_back(std::format("{} {} disabled ({})", program.mistaken ? "broken function" : "function", name, program.error));
         else if (program.tag) ++index->tags;
         else ++index->available;
     }
@@ -2250,7 +2316,24 @@ const std::vector<std::string>* Functions::lines(std::string_view name) const {
     const auto found = index_->ids.find(std::string(name));
     if (found == index_->ids.end()) return nullptr;
     const auto& program = index_->programs[found->second];
-    return program.error.empty() && !program.macro ? &program.lines : nullptr;
+    return program.error.empty() ? &program.lines : nullptr;
+}
+
+std::vector<CommandReport::Call::Member> Functions::members(std::string_view name) const {
+    std::vector<CommandReport::Call::Member> result;
+    const auto add = [&](const Program& program) {
+        if (!program.error.empty() || program.macro) return false;
+        result.push_back({program.name, &program.lines});
+        return true;
+    };
+    const auto found = index_ ? index_->ids.find(std::string(name)) : Ids::const_iterator{};
+    if (!index_ || found == index_->ids.end()) return {};
+    const auto& program = index_->programs[found->second];
+    if (!program.tag) (void)add(program);
+    else
+        for (const auto& step : program.steps)
+            if (!add(index_->programs[std::get<std::size_t>(step.action)])) return {};
+    return result;
 }
 
 std::size_t Functions::tag_count() const noexcept { return index_ ? index_->tags : 0; }
@@ -2431,6 +2514,14 @@ struct Plan {
     std::int32_t fill_limit;
     std::int64_t day_time;
     std::size_t step_limit, visits{};
+    CommandSource::Chain* chain{}; // see CommandSource
+    bool cut{};                    // at the end of the chain
+    bool pay() {
+        if (!chain) return true;
+        if (!chain->left) return !(cut = true);
+        --chain->left;
+        return true;
+    }
     std::optional<std::size_t> fork_limit{};
     CommandReport report{};
     const Invocation* root_invocation{};
@@ -2590,8 +2681,16 @@ struct Plan {
         }
         const std::span<const CommandPlayer> players = projected_roster ?
             std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
-        const selector::World world{*tables, source.engine, players, source.packs, board,
-                                    source.settled.value_or(0) * 64 + ++random_selections, source.read_player, source.read_entity};
+        selector::World world{*tables, source.engine, players, source.packs, board,
+                              source.settled.value_or(0) * 64 + ++random_selections, source.read_player, source.read_entity};
+        auto facts = parsed->predicates.empty() ? std::nullopt : predicate_world();
+        if (facts)
+            world.approves = [&](std::string_view id, const EntityTarget& ref, Vec3 at) -> std::optional<bool> {
+                const auto it = facts->game.predicates.find(id);
+                if (it == facts->game.predicates.end()) return {};
+                ++facts->draw;
+                return test_predicate(*it->second, *facts, ref, ref.dimension, at);
+            };
         auto found = selector::match(*parsed, world, frame.level, origin(frame), self, target_budget);
         if (!found) return std::unexpected("Entity selector unavailable or visit limit exceeded.");
         return std::move(*found);
@@ -2731,6 +2830,13 @@ struct Plan {
         return preview ? &*preview : source.scores;
     }
 
+    // Commands before this one are not in the world yet. A player's line can
+    // go behind them: the world runs it itself.
+    std::unexpected<std::string> blocks_pending() {
+        if (source.item_error && !source.live) source.item_error->live = true;
+        return std::unexpected<std::string>("Block changes may be pending. Retry after a complete tick.");
+    }
+
     std::expected<int, std::string> count_items(const InventoryTest& test, const Position& pos, const Frame& frame) {
         if (!source.inspect || !authorized_actor())
             return std::unexpected("An authorized player inventory source is required.");
@@ -2741,7 +2847,7 @@ struct Plan {
         if (test.token.empty()) {
             if (!current) current = readable(source, queue);
             if (!*current || report.writes != slot_writes + block_data_writes)
-                return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+                return blocks_pending();
             // Bound copies as well as comparisons, including a single slot
             // read repeated by a fork. The largest supported block has 27 slots.
             constexpr auto work = gameplay::container_size(gameplay::BlockType::chest);
@@ -2891,7 +2997,7 @@ struct Plan {
             if (!current) current = readable(source, queue);
             if (source.item_error) source.item_error->pending = !*current;
             if (!*current || report.writes != block_data_writes + slot_writes)
-                return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+                return blocks_pending();
             auto at = frame.origin;
             if ((frame.uncertain & pos.relative_axes()) || !resolve(pos, frame, at))
                 return std::unexpected("Data position is unavailable.");
@@ -3045,20 +3151,67 @@ struct Plan {
         return matched;
     }
 
+    // What a predicate reads of the settled world.
+    std::optional<PredicateWorld> predicate_world() {
+        if (!source.packs || !source.inventory_data || !source.summon_wire || !source.read_entity) return {};
+        const Scoreboard* board{};
+        if (source.scores) if (const auto read = read_board()) board = *read;
+        PredicateWorld world{.bundle = source.bundle, .engine = source.engine, .packs = *source.packs, .game = *source.inventory_data,
+                             .wire = *source.summon_wire};
+        world.players = projected_roster ? std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
+        world.scores = board;
+        world.read_player = source.read_player;
+        world.read_entity = source.read_entity;
+        world.read_block = source.read_block;
+        if (source.read_storage) world.read_storage = [this](std::string_view id) { return source.read_storage(id).value_or(Tag::compound()); };
+        world.day_time = day_time;
+        world.draw = source.settled.value_or(0) * 64 + ++random_selections;
+        return world;
+    }
+
+    std::expected<bool, std::string> ask(const PredicateTest& asked, const Frame& frame) {
+        const auto world = predicate_world();
+        if (!world) return std::unexpected("Predicates need an authorized source.");
+        std::shared_ptr<const gameplay::RewardPredicate> program;
+        if (asked.own) {
+            auto built = compile_predicate(*asked.own, world->game, world->packs, *protocol::ContentTables::for_protocol(source.bundle.protocol),
+                                           *protocol::ComponentCodec::for_protocol(source.bundle.schema.component_schema),
+                                           source.summon_wire->component_context());
+            if (!built) return std::unexpected("Circuit cannot run this predicate: " + built.error());
+            program = std::move(*built);
+        } else if (const auto it = world->game.predicates.find(asked.id); it != world->game.predicates.end()) program = it->second;
+        else return std::unexpected("Circuit cannot run this predicate.");
+        if (!current) current = readable(source, queue);
+        if (!*current || report.writes) return blocks_pending();
+        if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
+        auto self = frame.entity;
+        if (!self)
+            if (const auto* player = frame.actor ? frame.actor : caller()) self = EntityTarget{player->dimension, {}, {player->key.hi, player->key.lo}};
+        const auto hit = test_predicate(*program, *world, self, frame.level, origin(frame));
+        if (!hit) return std::unexpected("This predicate has no answer here.");
+        return *hit;
+    }
+
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
         if (const auto* predicate = std::get_if<PredicateTest>(&guard.target)) {
             if (!source.packs || source.packs->fingerprint() != source.fingerprint)
                 return std::unexpected("Predicate data does not match the active world.");
-            return predicate->passed != guard.unless;
+            const auto hit = ask(*predicate, frame);
+            if (!hit) return std::unexpected(hit.error());
+            return *hit != guard.unless;
         }
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
-            const auto& program = programs[call->id];
-            // An empty tag schedules nothing, even for "unless". An
+            // A missing function, a broken one and an empty tag end the line,
+            // even for "unless" (tests/fixtures/commands/talk_calls-*.txt). An
             // existing function with no return instead tests false.
+            if (call->id >= programs.size() || !programs[call->id].error.empty()) return false;
+            const auto& program = programs[call->id];
             if (program.tag && program.steps.empty()) return false;
+            if (!pay()) return false;
             auto value = invoke(program, frame, true, false);
             if (!value) return std::unexpected(value.error());
+            if (cut) return false;
             if (*value && (**value).pending) {
                 const auto receipt = (**value).pending;
                 if (report.placements.at(receipt - 1).function.conditional)
@@ -3101,7 +3254,7 @@ struct Plan {
         }
         if (!current) current = readable(source, queue);
         if (!*current || report.writes)
-            return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+            return blocks_pending();
         if (frame.uncertain & guard.pos.relative_axes()) return std::unexpected("Wait for the player's accepted position.");
         if (const auto* area = std::get_if<AreaTest>(&guard.target)) {
             const auto result = compare_area(guard.pos, *area, frame);
@@ -3181,7 +3334,7 @@ struct Plan {
         const auto far = op.model->far_corner(source.bundle, level, at, op.turn, op.mirror);
         if (!far) return std::unexpected("Template crosses the world boundary.");
         if (!current) current = readable(source, queue);
-        if (!*current) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (!*current) return blocks_pending();
         // Earlier writes in this plan cannot change column availability.
         // Check the whole transformed extent, even a sparse or void edge.
         const auto first = chunk_of(at), last = chunk_of(*far);
@@ -3552,7 +3705,7 @@ struct Plan {
         if (!frame.entity) return {};
         const auto body = source.engine.entity(frame.entity->dimension, frame.entity->id);
         if (!body || body->uuid != frame.entity->uuid) return std::unexpected("Execution entity changed.");
-        for (const auto& seat : seated(*body)) {
+        for (const auto& seat : seats_of(*body)) {
             next.push_back(frame);
             const auto bound = board(next.back(), frame.entity->dimension, seat);
             if (!bound) return std::unexpected(bound.error());
@@ -3570,7 +3723,7 @@ struct Plan {
         const bool available = source.engine.visit_loaded_entities(level, [&](const gameplay::Entity& e) {
             ++visits;
             if (found) return;
-            for (const auto& seat : seated(e))
+            for (const auto& seat : seats_of(e))
                 if (user ? seat.player == user->key : seat.creature == frame.entity->id) found = {level, e.id, e.uuid};
         });
         if (!available || visits > target_budget) return std::unexpected("Entity lookup is unavailable.");
@@ -3582,7 +3735,7 @@ struct Plan {
 
     std::expected<bool, std::string> surface(Frame& frame, Surface kind) {
         if (!current) current = readable(source, queue);
-        if (!*current || report.writes) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (!*current || report.writes) return blocks_pending();
         if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
         auto p = origin(frame);
         const auto& shape = source.bundle.shape(frame.level);
@@ -3622,7 +3775,7 @@ struct Plan {
         using enum gameplay::EntityKind;
         PlayerKey player{};
         if (relation == Relation::controller) {
-            const auto riders = seated(e);
+            const auto riders = seats_of(e);
             if (riders.empty() || e.kind == minecart) return false;
             return board(frame, ref.dimension, riders.front());
         }
@@ -4501,6 +4654,15 @@ struct Plan {
         return {};
     }
 
+    // Returns, missing functions and empty tags take nothing from the chain.
+    bool costs_nothing(const Step& step) const {
+        if (std::holds_alternative<LiteralReturn>(step.action)) return true;
+        if (const auto* failure = std::get_if<CommandFailure>(&step.action)) return failure->key.starts_with("arguments.function.") || failure->key.starts_with("commands.function.");
+        const auto* call = std::get_if<std::size_t>(&step.action);
+        if (!call) return false;
+        return *call >= programs.size() || !programs[*call].error.empty() || (programs[*call].tag && programs[*call].steps.empty());
+    }
+
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
         return collect(step, std::span(&frame, 1), 0, top);
     }
@@ -4535,6 +4697,11 @@ struct Plan {
                 }
                 return ok;
             }
+            // A function condition counts once for each source, where it runs.
+            // At the end of the chain the others still find the sources of a
+            // function, which is announced and does not run.
+            if (!function_test(modifier) && !pay() &&
+                (std::holds_alternative<Birth>(modifier) || std::holds_alternative<std::monostate>(step.action))) return {};
             const auto* player = std::get_if<ExecutionPlayer>(&modifier);
             const auto* relation = std::get_if<Relation>(&modifier);
             if ((player && player->group) || (relation && *relation == Relation::passengers)) {
@@ -4565,6 +4732,7 @@ struct Plan {
                 std::size_t size{};
                 for (auto& current : frames) {
                     const auto match = modify(modifier, current);
+                    if (cut && function_test(modifier)) return {};
                     if (pending_guard) {
                         const auto gate = *std::exchange(pending_guard, std::nullopt);
                         if (!match || !guard || current.forwarding || frames.size() != 1 ||
@@ -4622,6 +4790,9 @@ struct Plan {
                 frames = frames.first(size);
             }
             if (frames.empty()) {
+                // The modifiers behind it count although nobody is left.
+                for (const auto& later : std::span(step.modifiers).subspan(&modifier - step.modifiers.data() + 1))
+                    if (!function_test(later) && !std::holds_alternative<ReturnRun>(later) && !pay()) break;
                 if (top && source.bundle.rules->id == portal_rules &&
                     (source.spoken || std::holds_alternative<std::monostate>(step.action) ||
                      std::ranges::any_of(step.modifiers, store_modifier)))
@@ -4635,7 +4806,13 @@ struct Plan {
             frames = frames.first(1);
         const bool group = frames.size() > 1;
         if (top && group) report.reply = Reply::group;
+        // The interpreter counts a call when it begins.
+        const bool call = source.split_calls && std::holds_alternative<std::size_t>(step.action) &&
+                          frames.front().invocation == root_invocation;
+        const bool free = call || costs_nothing(step);
+        if (free && top && chain) chain->free = true;
         for (const auto& branch : frames) {
+            if (!call && (cut || (!free && !pay()))) break;
             const bool record = source.block_source && top;
             if (record) block_result.reset();
             if (auto ok = action(step, branch, top && !group, top && group); !ok) return ok;
@@ -4873,8 +5050,9 @@ struct Plan {
     // Resolve the complete body before its first instruction. A malformed
     // substitution fails only this call. Resource and authority errors
     // still reject the complete admission.
+    using Expanded = std::vector<std::pair<std::size_t, std::string>>;
     std::expected<bool, std::string> prepare(const Program& body, const Tag* input, bool visible,
-                                             std::vector<const Step*>& lines) {
+                                             std::vector<const Step*>& lines, Expanded* texts = nullptr) {
         const auto fail = [&](std::string key, std::vector<std::string> details = {}) {
             if (visible) {
                 details.insert(details.begin(), body.name);
@@ -4914,8 +5092,56 @@ struct Plan {
                 if (command->size() > 4096) return std::unexpected("Expanded diagnostic limit exceeded.");
                 return fail("commands.function.error.parse", {std::move(*command), std::move(message)});
             }
-            lines.push_back(&instantiated.emplace_back(std::move(*parsed)));
+            if (texts) texts->emplace_back(static_cast<std::size_t>(&step - body.steps.data()), std::move(*command));
+            else lines.push_back(&instantiated.emplace_back(std::move(*parsed)));
         }
+        return true;
+    }
+
+    // Hands a call to the interpreter. False for one that cannot start.
+    std::expected<bool, std::string> split(const Program& program, const Frame& frame, const Tag* input, bool visible) {
+        CallFrame from{origin(frame), frame.level, frame.rotation, frame.eyes, frame.entity};
+        if (frame.actor) from.executor = EntityTarget{frame.actor->dimension, {}, {frame.actor->key.hi, frame.actor->key.lo}};
+        CommandReport::Call call{.members = {}, .start = std::move(from), .forwards = frame.forwarding};
+        const auto add = [&](const Program& body) -> std::expected<bool, std::string> {
+            if (!body.error.empty()) return false;
+            auto& member = call.members.emplace_back(body.name, &body.lines);
+            if (!body.macro) return true;
+            auto texts = std::make_shared<Expanded>();
+            std::vector<const Step*> lines;
+            auto ready = prepare(body, input, visible, lines, texts.get());
+            if (!ready || !*ready) {
+                call.members.pop_back();
+                return ready;
+            }
+            member.expanded = std::move(texts);
+            return true;
+        };
+        if (visible && program.tag)
+            for (const auto& step : program.steps) report.scheduled.push_back(programs[std::get<std::size_t>(step.action)].name);
+        else if (visible) report.scheduled.push_back(program.name);
+        if (!program.tag) {
+            auto ready = add(program);
+            if (!ready || !*ready) return ready;
+        } else
+            for (const auto& step : program.steps) {
+                auto ready = add(programs[std::get<std::size_t>(step.action)]);
+                if (!ready) return ready;
+                if (*ready) continue;
+                if (call.members.empty()) return false;
+                call.incomplete = true;
+                break;
+            }
+        if (frame.stores) {
+            auto receipt = std::make_shared<Suspension>();
+            receipt->step = root;
+            receipt->stored = stored;
+            auto& saved = receipt->sources.emplace_back(frame);
+            saved.invocation = nullptr;
+            saved.actor = nullptr;
+            call.receipt = std::move(receipt);
+        }
+        report.calls.push_back(std::move(call));
         return true;
     }
 
@@ -4984,7 +5210,7 @@ struct Plan {
                         if (*returned) scope.answer = FunctionExit{false, 0, scope.branch->receipt};
                     }
                 } else if (auto ok = collect(child, frame, false); !ok) return ok;
-                if (scope.answer) break;
+                if (scope.answer || cut) break;
             }
             if (scope.branch) scope.answer = FunctionExit{false, 0, scope.branch->receipt};
             if (!scope.answer || scope.answer->failed_call) return {};
@@ -5003,7 +5229,7 @@ struct Plan {
         if (!program.tag) {
             if (auto ok = member(program); !ok) return std::unexpected(ok.error());
         } else {
-            if (program.steps.empty()) return FunctionExit{false, 0};
+            if (program.steps.empty()) return FunctionExit{false, 0, 0, true};
             if (visible)
                 for (const auto& step : program.steps)
                     report.scheduled.push_back(programs[std::get<std::size_t>(step.action)].name);
@@ -5011,7 +5237,7 @@ struct Plan {
                 if (++report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
                 const auto id = std::get<std::size_t>(step.action);
                 if (auto ok = member(programs[id]); !ok) return std::unexpected(ok.error());
-                if (failed || (first && result)) break;
+                if (failed || cut || (first && result)) break;
             }
         }
         return result;
@@ -5140,6 +5366,20 @@ struct Plan {
             }
             const auto value = (*board)->get({holder, objective});
             return value ? std::optional{*value} : std::nullopt;
+        };
+        context.queries.text = [&](gameplay::RewardSource role, std::span<const std::byte> text) -> std::optional<std::vector<std::byte>> {
+            const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+            // A command knows no attacker: the text stays as it is written.
+            if (role != gameplay::RewardSource::subject) return std::vector<std::byte>(text.begin(), text.end());
+            if (!tables) return {};
+            protocol::Reader in(text);
+            const auto form = protocol::nbt::read_network(in);
+            if (!form) return {};
+            const auto shown = text::resolve(*form, text_source(frame), *tables);
+            if (!shown) return {};
+            protocol::Writer out;
+            protocol::nbt::write_network(out, *shown);
+            return std::vector<std::byte>(out.bytes().begin(), out.bytes().end());
         };
         auto result = modify_stack(source, program, std::move(context), stack);
         if (unavailable) return {};
@@ -5380,6 +5620,20 @@ struct Plan {
                                                          frame.entity->uuid.low, frame.entity->dimension};
             else if (actor) grant.executor = BoundActor{{}, actor->key.hi, actor->key.lo, actor->dimension};
         } else if (actor && !frame.entity) grant.source = actor->key;
+        if (line.own) {
+            if (!source.live) {
+                if (source.item_error) source.item_error->live = true;
+                return std::unexpected("This loot table needs the running world.");
+            }
+            static const data::DataPacks none;
+            if (!source.inventory_data || !source.summon_wire) return std::unexpected("Loot needs the data of the world.");
+            auto table = compile_loot_table(*line.own, *source.inventory_data, source.packs ? *source.packs : none,
+                                            *protocol::ContentTables::for_protocol(source.bundle.protocol),
+                                            *protocol::ComponentCodec::for_protocol(source.bundle.schema.component_schema),
+                                            source.summon_wire->component_context());
+            if (!table) return std::unexpected("Circuit cannot use this loot table.");
+            grant.own = std::move(table);
+        }
         if (!line.table.empty()) {
             if (!source.inventory_data || !source.inventory_data->reward_tables.contains(line.table))
                 return std::unexpected("Unknown loot table.");
@@ -5431,26 +5685,6 @@ struct Plan {
         return defer_operation(std::move(body), frame, top, fork);
     }
 
-    bool title_reply(std::string_view text, const Frame& frame, std::int32_t count) {
-        const auto words = command_words(text);
-        if (words.size() < 3) return true;
-        const bool modern = source.bundle.protocol == 772;
-        const auto verb = std::string(words[2]);
-        std::string key = "commands.title.";
-        key += verb == "clear" ? "cleared" : verb == "reset" || verb == "times" ? verb : "show." + verb;
-        auto who = Tag::int_(count);
-        if (count == 1) {
-            const auto players = player_group(frame, words[1]);
-            if (!players || players->empty()) return true;
-            const auto& one = *players->front();
-            who = view::player_label(source.scores, {one.key.hi, one.key.lo}, std::string(one.name), modern);
-        }
-        auto reply = view::command_feedback::typed_arguments(key + (count == 1 ? ".single" : ".multiple"), {std::move(who)}, modern);
-        if (!feedback_budget.spend(reply)) return false;
-        report.feedback.push_back(std::move(reply));
-        return true;
-    }
-
     std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.summon_wire || !source.open_inventory ||
             source.sender.online.size() > max_source_modifiers - inventory_work)
@@ -5464,6 +5698,35 @@ struct Plan {
         const auto args = command_words(line.text);
         const auto players = player_group(frame, args.size() > 1 ? args[1] : "@s");
         if (!players) return std::unexpected(players.error());
+        const bool modern = source.bundle.protocol == 772, spoken = top && source.spoken && source.summon_wire;
+        std::optional<Tag> given;
+        if (request->give) {
+            const auto most = 100 * (request->give->empty() ? 1 : gameplay::items::max_stack(*request->give));
+            const bool excessive = request->count > most;
+            if (spoken) {
+                auto fields = Tag::list(protocol::nbt::TagType::compound);
+                const auto field = [&](Tag value) {
+                    auto entry = Tag::compound();
+                    entry.set("", std::move(value));
+                    fields.push(std::move(entry));
+                };
+                field(Tag::int_(excessive ? most : request->count));
+                fields.push(view::stack_label(*request->give, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire));
+                if (!excessive && players->size() == 1)
+                    fields.push(view::player_label(source.scores, {players->front()->key.hi, players->front()->key.lo},
+                                                   std::string(players->front()->name), modern));
+                else if (!excessive) field(Tag::int_(static_cast<std::int32_t>(players->size())));
+                given = view::command_feedback::translated(excessive ? "commands.give.failed.toomanyitems" : "commands.give.success.single", std::move(fields));
+                if (excessive) given = view::command_feedback::red_line(std::move(*given));
+                if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, false);
+                if (!feedback_budget.spend(*given)) return std::unexpected("Inventory reply too large.");
+            } else if (excessive && !frame.capturing()) return std::unexpected("Invalid item, predicate or count.");
+            if (excessive) {
+                if (given) report.feedback.push_back(std::move(*given));
+                if (top) report.reply = Reply::group;
+                return deliver(frame, false, 0);
+            }
+        }
         std::int32_t total{};
         for (const auto* player : *players) {
             const auto opened = inventory_for(*player);
@@ -5513,21 +5776,9 @@ struct Plan {
                 if (!remaining) break;
             }
         }
-        if ((top || fork) && source.spoken && request->give && !players->empty()) {
-            const bool modern = source.bundle.protocol == 772;
-            const auto& first = *players->front();
-            auto reply = view::command_feedback::typed_arguments("commands.give.success.single",
-                {Tag::int_(request->count),
-                 view::stack_label(*request->give, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire),
-                 players->size() == 1 ? view::player_label(source.scores, {first.key.hi, first.key.lo}, std::string(first.name), modern)
-                                      : Tag::int_(static_cast<std::int32_t>(players->size()))}, modern);
-            if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
-            report.feedback.push_back(std::move(reply));
-        }
         if (top && source.spoken && !request->give && players->size() == 1) {
             const auto& target = *players->front();
             if (!total) return refuse({"clear.failed.single", {std::string(target.name)}}, frame, top, false);
-            const bool modern = source.bundle.protocol == 772;
             auto reply = view::command_feedback::typed_arguments(
                 request->count ? "commands.clear.success.single" : "commands.clear.test.single",
                 {Tag::int_(total), view::player_label(source.scores, {target.key.hi, target.key.lo},
@@ -5535,6 +5786,7 @@ struct Plan {
             if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
             report.feedback.push_back(std::move(reply));
         }
+        if (given) report.feedback.push_back(std::move(*given));
         if (top) report.reply = Reply::group;
         return deliver(frame, total > 0, total);
     }
@@ -6148,7 +6400,7 @@ struct Plan {
         if (auto* tags = std::get_if<EditTags>(&op)) tags->targets = all(groups.front());
         else if (const auto* run = std::get_if<ScheduleFunction>(&op)) {
             const auto id = ids.find(run->id);
-            if (!run->tag && id == ids.end()) failure = CommandFailure{"arguments.function.unknown", {run->id}};
+            if (!run->tag && (id == ids.end() || programs[id->second].forbidden)) failure = CommandFailure{"arguments.function.unknown", {run->id}};
             else if (!run->tag && programs[id->second].macro) failure = CommandFailure{"commands.schedule.macro"};
             else if (!run->delay) failure = CommandFailure{"commands.schedule.same_tick"};
         } else if (auto* ride = std::get_if<RideAction>(&op)) {
@@ -6549,11 +6801,28 @@ struct Plan {
             const auto count = prepare_message(source, recipients, frame.entity, *call->text, report.notifications, &words, &failure);
             if (!count) return std::unexpected("Message capacity exceeded or invalid text.");
             if (!failure.key.empty()) return refuse(std::move(failure), frame, top, fork);
-            if ((top || fork) && source.spoken && *count > 0 && call->text->starts_with("title "))
-                if (!title_reply(*call->text, frame, *count)) return std::unexpected("Title reply too large.");
             if (top) report.reply = Reply::group;
             if (source.block_source && root_invocation == frame.invocation)
                 report.silent_return = !call->text->starts_with("title ");
+            // Behind execute a title answers for each source. The command
+            // alone is answered where it was typed.
+            if (source.spoken && *count > 0 && (top || fork) && call->text->starts_with("title ") && !step.modifiers.empty()) {
+                const auto words = command_words(*call->text);
+                const auto verb = words[2];
+                const auto key = std::format("commands.title.{}{}.{}", verb == "clear" ? "cleared" : verb == "reset" || verb == "times" ? "" : "show.",
+                                             verb == "clear" ? "" : verb, *count == 1 ? "single" : "multiple");
+                const auto& sent = report.notifications.messages;
+                const auto player = *count != 1 || sent.empty() || sent.back().audience.empty() ? recipients.online.end() :
+                    std::ranges::find(recipients.online, sent.back().audience.front(), &CommandPlayer::key);
+                auto reply = player == recipients.online.end() ? view::command_feedback::numbered(key, {*count}, source.bundle.protocol == 772) :
+                    view::command_feedback::translated(key, [&] {
+                        auto fields = Tag::list(protocol::nbt::TagType::compound);
+                        fields.push(view::player_label(source.scores, {player->key.hi, player->key.lo}, std::string(player->name), source.bundle.protocol == 772));
+                        return fields;
+                    }());
+                if (!feedback_budget.spend(reply)) return std::unexpected("Title reply too large.");
+                report.feedback.push_back(std::move(reply));
+            }
             return deliver(frame, *count > 0, *count);
         }
         if (const auto* loot = std::get_if<LootLine>(&step.action))
@@ -6621,7 +6890,8 @@ struct Plan {
             const auto before = report.feedback.size();
             if (read->grant_criterion && !frame.invocation->grants_only)
                 return std::unexpected("Expected a direct call granting criteria to the sender.");
-            const auto value = source.read_session(read->text, !read->grant_criterion && (top || fork) ? &report.feedback : nullptr);
+            const auto value = source.read_session(read->text, !read->grant_criterion && (top || fork) ? &report.feedback : nullptr,
+                                                   text_source(frame));
             for (std::size_t i = before; i < report.feedback.size(); ++i)
                 if (!feedback_budget.spend(report.feedback[i])) return std::unexpected("Query output too large.");
             if (!value && (read->text == "help" || read->text.starts_with("help ")))
@@ -6654,13 +6924,7 @@ struct Plan {
                 if (top && source.spoken) return refuse({"arguments.function.unknown", {program.name}}, frame, top, fork);
                 return fail();
             }
-            if (source.split_call && !step.arguments && !frame.capturing() && frame.invocation == root_invocation &&
-                source.split_call(program.name)) {
-                CallFrame from{origin(frame), frame.level, frame.rotation, frame.eyes, frame.entity};
-                if (frame.actor) from.executor = EntityTarget{frame.actor->dimension, {}, {frame.actor->key.hi, frame.actor->key.lo}};
-                report.calls.emplace_back(program.name, std::move(from));
-                return {};
-            }
+            if (!program.error.empty() && (source.scripted || frame.invocation != root_invocation)) return fail();
             std::optional<Tag> loaded;
             const Tag* input{};
             if (step.arguments) {
@@ -6679,6 +6943,12 @@ struct Plan {
                     loaded = std::move(*selected);
                     input = &*loaded;
                 }
+            }
+            if (source.split_calls && frame.invocation == root_invocation) {
+                if (program.tag && program.steps.empty()) return fail();
+                const auto ready = split(program, frame, input, top);
+                if (!ready) return std::unexpected(ready.error());
+                return *ready ? std::expected<void, std::string>{} : fail();
             }
             const auto result = invoke(program, frame, false, top, input);
             if (!result) return std::unexpected(result.error());
@@ -6907,7 +7177,9 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
     Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
-              std::min({max_steps, static_cast<std::size_t>(std::max(1, chain)), source.work ? source.work->left() + 1 : max_steps})};
+              source.work ? std::min(max_steps, source.work->left() + 1) : max_steps};
+    CommandSource::Chain own{static_cast<std::size_t>(std::clamp(chain, 1, 65536))};
+    plan.chain = source.chain ? source.chain : &own;
     plan.root = root;
     plan.called = called;
     Invocation invocation;
@@ -6946,7 +7218,20 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
         return std::unexpected(planned.error());
     }
     auto& report = plan.report;
-    if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
+    if (plan.cut) {
+        // A typed command with functions runs again in the world, which
+        // does its lines one after the other up to the end of the chain.
+        if (!source.split_calls && (std::holds_alternative<std::size_t>(root->action) ||
+                                    std::ranges::any_of(root->modifiers, [](const Modifier& m) { return function_test(m) != nullptr; }))) {
+            if (source.item_error) source.item_error->planning = true;
+            return std::unexpected("The chain of commands ends in a function.");
+        }
+        report.cut = report.silent_return = true;
+        report.calls.clear();
+    }
+    else if (invocation.answer && invocation.answer->failed_call) report.stopped = true;
+    else if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
+    else if (invocation.answer) report.answering = invocation.answer->pending;
     // A storage-only destination needs no extra scoreboard marker.
     if (report.direct_score == report.last_score) report.direct_score = 0;
     if (report.reply == CommandReport::Reply::function) {
@@ -6974,10 +7259,22 @@ std::expected<CommandReport, std::string> Functions::resume(
     return run({rest.step, rest.called, &rest, born}, source, queue);
 }
 
+std::expected<CommandReport, std::string> Functions::deliver(
+    const Suspension& receipt, bool success, std::int32_t value, const CommandSource& source, CommandQueue& queue) const {
+    if (source.item_error) *source.item_error = {};
+    const auto& index = *index_;
+    Plan plan{source, queue, index.programs, index.ids, index.models, 0, source.day_time, 1};
+    plan.root = receipt.step;
+    plan.stored = receipt.stored;
+    if (auto ok = plan.store_result(receipt.sources.front().stores, success, value); !ok) return std::unexpected(ok.error());
+    if (!queue.can_admit(plan.report.admissions) || !plan.admit(queue)) return std::unexpected("Command does not fit the queue.");
+    return std::move(plan.report);
+}
+
 std::expected<CommandReport, std::string> Functions::execute(
     std::string_view command, const CommandSource& source, CommandQueue& queue) const {
     if (source.item_error) *source.item_error = {};
-    if (command.size() > (source.block_source || source.spoken ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
+    if (command.size() > (source.split_calls ? 3 * max_line : source.block_source || source.spoken ? 3 * CommandMemory::max_command : 1024)) return std::unexpected("Command too long.");
     const auto words = command_words(command);
     if (words.empty() || (!source.block_source && words.front() != "function" && words.front() != "execute" && words.front() != "place" &&
                           !(words.front() == "return" && source.sender.allowed) &&
@@ -7010,27 +7307,23 @@ std::expected<CommandReport, std::string> Functions::execute(
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                             false, source.permission, source.live || source.item_error,
+                             source.scripted, source.permission, source.live || source.item_error,
                              source.spoken && source.sender.allowed && !source.block_source, source.allow_operations);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
-    std::size_t work = 1;
-    if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
+    // Only the call of a function's line fails, and not the line.
+    if (const auto* call = std::get_if<std::size_t>(&root->action); call && !source.scripted) {
+        if (*call >= index.programs.size()) return std::unexpected("Invalid command (references an unknown function).");
         const auto& program = index.programs[*call];
-        if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
+        if (!program.error.empty() && !(source.spoken && program.forbidden))
             return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
-        work = program.work;
     }
     for (const auto& modifier : root->modifiers) {
         const auto* test = function_test(modifier);
-        if (!test) continue;
+        if (!test || source.scripted || test->id >= index.programs.size()) continue;
         const auto& program = index.programs[test->id];
-        if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
-        if (program.work > max_steps - work) return std::unexpected("Command chain limit exceeded.");
-        work += program.work;
+        if (!program.error.empty() && !(source.spoken && program.forbidden)) return std::unexpected(std::format("Function {} disabled ({}).", program.name, program.error));
     }
-    const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
-    if (std::cmp_greater(work, chain) && !(source.block_source && work == 1)) return std::unexpected("Command chain limit exceeded.");
     return run({root, words.back()}, source, queue);
 }
 

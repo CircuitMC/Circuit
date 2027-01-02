@@ -71,7 +71,7 @@ CIRCUIT_TEST("potion conversions refuse unsupported nested values and unrepresen
     invalid = Tag::compound();
     invalid.set("custom_effects", Tag::list(TagType::int_));
     reject(invalid);
-    for (auto key : {"hidden_effect", "duration", "id", "show_icon", "amplifier"}) {
+    for (auto key : {"hidden_effect", "id", "show_icon", "amplifier"}) {
         auto effect = Tag::compound();
         effect.set("id", Tag::string("minecraft:speed"));
         effect.set("duration", Tag::int_(42));

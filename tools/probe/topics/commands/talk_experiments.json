@@ -1,0 +1,19 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "`datapack` and `reload` in a world with two built-in experiments and a pack from a file",
+  "families": ["V04", "V30", "V35"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "feature_packs": ["trade_rebalance", "minecart_improvements"],
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0},
+  "defaults": {"packs": {"one": {"function:t/value.mcfunction": "say one\n"}}},
+  "cases": [
+    {"name": "start", "lines": ["> datapack list", "> datapack list available", "> gamerule minecartMaxSpeed", "> gamerule minecartMaxSpeed 20", "> function t:value", "> loot give @s loot minecraft:chests/trial_chambers/reward_ominous_rare", "~ clear @s"]},
+    {"name": "refusals", "lines": ["> datapack enable trade_rebalance", "> datapack enable redstone_experiments", "> datapack disable redstone_experiments"]},
+    {"name": "off and on", "lines": ["> datapack disable trade_rebalance", ". 3", "> datapack list", "> datapack disable minecart_improvements", ". 3", "> datapack list", "> gamerule minecartMaxSpeed", "> datapack enable trade_rebalance", ". 3", "> datapack enable minecart_improvements first", ". 3", "> datapack list"]},
+    {"name": "reload", "lines": ["$ one/function:t/value.mcfunction", "say two\n", "> reload", ". 3", "> function t:value", "> datapack list", "> datapack disable \"file/one\"", ". 3", "> function t:value", "> datapack enable \"file/one\" before trade_rebalance", ". 3", "> datapack list enabled"]}
+  ]
+}

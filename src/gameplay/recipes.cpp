@@ -3,6 +3,9 @@
 #include <circuit/gameplay/recipes.hpp>
 #include <algorithm>
 #include <array>
+#include <map>
+#include <set>
+#include <vector>
 #include <utility>
 
 namespace circuit::gameplay::recipes {
@@ -85,6 +88,38 @@ std::vector<const Stonecutting*> cuttings(std::span<const Stonecutting> recipes,
 
 bool id_before(std::string_view a, std::string_view b) noexcept { return split(a) < split(b); }
 
+ItemStack made_from(const ItemStack& from, const ItemStack& result) {
+    auto out = from;
+    out.item = result.item;
+    out.count = result.count;
+    if (result.damage) out.damage = result.damage;
+    if (result.components.empty()) return out;
+    if (from.components.empty()) {
+        out.components = result.components;
+        return out;
+    }
+    const auto& under = from.components;
+    const auto& over = result.components;
+    std::map<std::uint16_t, std::vector<std::byte>> added;
+    for (const auto& part : under.added()) added.emplace(part.type, part.value);
+    std::set<std::uint16_t> removed(under.removed().begin(), under.removed().end());
+    for (const auto& part : over.added()) {
+        added.insert_or_assign(part.type, part.value);
+        removed.erase(part.type);
+    }
+    for (const auto type : over.removed()) {
+        added.erase(type);
+        removed.insert(type);
+    }
+    std::vector<contracts::ComponentPatch::Added> parts;
+    for (auto& [type, value] : added) parts.push_back({type, std::move(value)});
+    auto typed = under.typed();
+    if (over.typed().max_stack_size) typed.max_stack_size = over.typed().max_stack_size;
+    if (over.typed().max_damage) typed.max_damage = over.typed().max_damage;
+    out.components = contracts::ComponentPatch::make(over.protocol(), std::move(parts), {removed.begin(), removed.end()}, typed);
+    return out;
+}
+
 std::optional<Match> match(std::span<const Recipe> recipes, const Grid& grid) {
     const auto box = bounds(grid);
     if (box.count == 0 || box.count > 9) return std::nullopt;
@@ -109,11 +144,9 @@ std::optional<Match> match(std::span<const Recipe> recipes, const Grid& grid) {
             const auto* input = first ? present[0] : present[1];
             const auto* material = first ? present[1] : present[0];
             if (!r.ingredients[0].test(input->item) || !r.ingredients[1].test(material->item)) break;
-            if (input->item == r.result.item) break;
-            auto result = *input;
-            result.item = r.result.item;
-            result.count = r.result.count;
-            return Match{&r, result};
+            auto result = made_from(*input, r.result);
+            if (input->item == result.item && input->damage == result.damage && input->components == result.components) break;
+            return Match{&r, std::move(result)};
         }
         }
     }

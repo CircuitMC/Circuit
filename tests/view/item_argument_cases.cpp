@@ -122,7 +122,7 @@ CIRCUIT_TEST("item commands keep canonical component order and the last custom d
         const auto& codec = *ComponentCodec::for_protocol(protocol);
         std::string many = "bow[custom_data={x:0";
         for (int i = 0; i < 1024; ++i) many += ",x:1";
-        require(!server::item_argument(many + "}]", tables, codec, registry()), "replaced values count toward the limit");
+        require(server::item_argument(many + "}]", tables, codec, registry()).has_value(), "the last of many values stays");
     }
 }
 
@@ -133,27 +133,34 @@ CIRCUIT_TEST("command item arguments reject malformed nested input before produc
         const auto reject = [&](std::string_view input) {
             require(!server::item_argument(input, tables, codec, registry()), input);
         };
-        for (auto input : {"other:bow", "bow!","air[damage=1]", "bow[x={}]", "bow[damage=1]tail",
+        // The answers of both servers are in tests/fixtures/commands/talk_odd_items-*.
+        for (auto input : {"other:bow", "bow!", "bow[x={}]", "bow[damage=1]tail",
                            "arrow[damage=-1]", "bow[damage=2147483648L]", "bow[damage=-1]", "bow[damage=0,minecraft:damage=2]",
                            "bow[enchantments={unknown:2}]", "bow[enchantments={power:0}]", "bow[enchantments={power:256}]",
-                           R"(bow[enchantments={power:1,"minecraft:power":2}])", "bow[unbreakable={extra:1}]",
-                           "bow[custom_data={x:1},custom_data={x:2}]", "bow[custom_data={x:555b,x:2}]",
-                           "bow[enchantments={power:1,power:2}]", "arrow[custom_data={x:555b}]", "arrow[custom_data={x:[1,2b]}]",
+                           R"(bow[enchantments={power:1,"minecraft:power":2}])",
+                           "bow[custom_data={x:1},custom_data={x:2}]",
                            "bow[custom_data={x:'unterminated}]", R"(arrow[custom_data={x:"a\y"}])",
-                           "bow[custom_data={x:1},]", "bow[custom_data=[]]", "arrow[intangible_projectile=1]",
+                           "bow[custom_data=[]]", "arrow[intangible_projectile=1]",
                            "bow[intangible_projectile=[]]", "arrow[intangible_projectile='true']",
-                           "spectral_arrow[potion_contents=swiftness]", "arrow[potion_contents=missing]",
-                           "tipped_arrow[potion_contents=missing]", "tipped_arrow[potion_contents={bad:5}]",
-                           "tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:0}]}]",
-                           "tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:2,amplifier:256}]}]",
-                           "tipped_arrow[potion_contents={custom_effects:[{id:bad,duration:2}]}]",
-                           "tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:1,hidden:1b}]}]"})
+                           "arrow[potion_contents=missing]", "tipped_arrow[potion_contents=missing]",
+                           "tipped_arrow[potion_contents={custom_effects:[{id:bad,duration:2}]}]"})
             reject(input);
+        for (auto input : {"bow[unbreakable={extra:1}]", "bow[enchantments={power:1,power:2}]", "bow[custom_data={x:1},]",
+                           "spectral_arrow[potion_contents=swiftness]", "tipped_arrow[potion_contents={bad:5}]",
+                           "tipped_arrow[potion_contents={custom_effects:[{id:speed,duration:1,hidden:1b}]}]"})
+            require(server::item_argument(input, tables, codec, registry()).has_value(), input);
+        // Only the older parser reads a byte out of range as a word, and
+        // only the newer one takes lists of several types.
+        require(server::item_argument("arrow[custom_data={x:555b}]", tables, codec, registry()).has_value() == (protocol == 769) &&
+                server::item_argument("arrow[custom_data={x:[1,2b]}]", tables, codec, registry()).has_value() == (protocol == 772), "the parsers of both");
         reject("bow[custom_data={x:'" + std::string(32767, 'z') + "'}]");
-        reject("bow[custom_data={x:" + std::string(18, '[') + "1" + std::string(18, ']') + "}]");
+        const auto accept = [&](const std::string& input) {
+            require(server::item_argument(input, tables, codec, registry()).has_value(), input);
+        };
+        accept("bow[custom_data={x:" + std::string(18, '[') + "1" + std::string(18, ']') + "}]");
         std::string list = "bow[custom_data={x:[0";
         for (int i = 0; i != 1024; ++i) list += ",0";
-        reject(list + "]}]");
+        accept(list + "]}]");
     }
 }
 } // namespace

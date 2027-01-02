@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:levitation", "conditions": {"distance": {"y": {"min": 5}}, "duration": {"min": 20}}}}}

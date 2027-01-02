@@ -158,6 +158,10 @@ struct Grid {
     std::span<const contracts::ItemStack> slots;
 };
 
+// A stack made from another one (a transmuted or smithed item): it keeps the
+// damage and the components of that one under those of the result.
+[[nodiscard]] contracts::ItemStack made_from(const contracts::ItemStack& from, const contracts::ItemStack& result);
+
 struct Match {
     const Recipe* recipe{};
     contracts::ItemStack result;

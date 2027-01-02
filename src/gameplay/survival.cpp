@@ -16,7 +16,12 @@ bool spares_durability(const contracts::ItemStack& held, const GameData* data, s
         if (level <= 0 || it == data->enchantment_effects.end()) continue;
         for (const auto& effect : it->second.item_damage) {
             if (effect.requirement && !effect.requirement->matches(info->name)) continue;
-            const float draw = static_cast<float>(random.next() >> 40) * 0x1p-24f;
+            const auto next = [&] { return static_cast<float>(random.next() >> 40) * 0x1p-24f; };
+            if (effect.change) {
+                if (effect.change->apply(1, level, next) < 1) return true;
+                continue;
+            }
+            const float draw = next();
             if (draw < effect.chance.at(level)) return true;
         }
     }

@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a client is told of registries that a data pack extends, with and without the game's own pack",
+  "families": ["V04"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "sources": ["../commands/talk_custom.json"],
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0}
+}

@@ -24,7 +24,7 @@ CIRCUIT_TEST("instrument predicates distinguish the default horn from an explici
             std::size_t consumed{};
             const auto predicate = server::parse_item_filter(text, tables, &ctx, consumed);
             require(predicate && predicate->filter && consumed == text.size(), text);
-            return predicate->filter->accept(stack);
+            return predicate->filter->accept(stack, {});
         };
         const auto horn = item("goat_horn"), removed = item("goat_horn[!instrument]");
         const auto ponder = item("goat_horn[instrument=ponder_goat_horn]");
@@ -61,7 +61,7 @@ CIRCUIT_TEST("cooldown filters honor pearl, fruit and wind defaults, explicit gr
             std::size_t used{};
             auto predicate = server::parse_item_filter(text, tables, nullptr, used);
             require(predicate && predicate->filter && used == text.size(), text);
-            return predicate->filter->accept(stack);
+            return predicate->filter->accept(stack, {});
         };
         for (const std::string_view key : {"ender_pearl", "chorus_fruit", "wind_charge"}) {
             const auto base = item(key);

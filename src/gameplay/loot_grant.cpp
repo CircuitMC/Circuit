@@ -48,7 +48,8 @@ struct Batch {
             else if (roll.table) level = roll.level;
             return true;
         }
-        if (c.tables.empty()) return true;
+        const auto* own = static_cast<const RewardTable*>(c.own.get());
+        if (c.tables.empty() && !own) return true;
         const auto* data = ctx.data();
         if (!data) return false;
         const auto sky = ctx.sky();
@@ -81,10 +82,14 @@ struct Batch {
         environment.dimension = ctx.dimension();
         charts.bind(environment, ctx, pos);
         std::size_t bytes = 0;
-        for (const auto& id : c.tables) {
-            const auto it = data->reward_tables.find(id);
-            if (it == data->reward_tables.end() || !it->second) return false;
-            const auto& table = *it->second;
+        for (std::size_t i = 0; i < c.tables.size() + (own ? 1 : 0); ++i) {
+            const RewardTable* chosen = own;
+            if (i < c.tables.size()) {
+                const auto it = data->reward_tables.find(c.tables[i]);
+                if (it == data->reward_tables.end() || !it->second) return false;
+                chosen = it->second.get();
+            }
+            const auto& table = *chosen;
             const auto& key = table.sequence();
             RewardRandom rng{level};
             if (!key.empty()) {

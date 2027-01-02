@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:lightning_strike", "conditions": {"lightning": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:lightning_bolt"}}], "bystander": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:zombie"}}]}}}}

@@ -30,6 +30,7 @@ struct RecipeCompilation {
     std::map<std::string, std::size_t> invalid;      // recipes the target version would skip too, by reason
     std::map<std::string, std::size_t> not_crafted;  // valid crafting recipes the rules do not match yet, by reason
     std::map<std::string, std::string> refused;       // invalid recipe id -> reason
+    std::map<std::string, contracts::ItemStack> made; // recipe id -> a result that has components
 };
 
 // Reads and checks every recipe of `packs` (data/<ns>/recipe/*.json) against

@@ -42,6 +42,10 @@ std::optional<Harm> harm_of(std::string_view type) noexcept {
     return {};
 }
 
+std::string_view damage_type(const RuleContext& ctx, Harm harm) noexcept {
+    return ctx.pack_damage.empty() ? damage_type(harm) : ctx.pack_damage;
+}
+
 std::string_view damage_type(Harm harm) noexcept {
     constexpr std::string_view names[]{
         "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",
@@ -265,7 +269,7 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
     if (!out.enabled || out.immune || !data) return out;
     const bool splash = direct && harm == Harm::magic;
     const auto type = actor.smash ? "minecraft:mace_smash" :
-                      splash ? "minecraft:indirect_magic" : damage_type(harm);
+                      splash ? "minecraft:indirect_magic" : damage_type(ctx, harm);
     enchantments::DamageContext source{type};
     if (harm == Harm::arrow) source = {type, false, "minecraft:player", projectile_owner, "minecraft:arrow"};
     else if (harm == Harm::trident) source = {type, false, "minecraft:player", projectile_owner, "minecraft:trident"};
@@ -291,7 +295,7 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
             if (!req || req->matches(source)) out.immune = true;
         if (bypass) return;
         for (const auto& v : e.protection)
-            if (!v.requirement || v.requirement->matches(source)) out.protection += v.value.at(level);
+            if (!v.requirement || v.requirement->matches(source)) out.protection = v.operation.apply(out.protection, level, {});
     });
     return out;
 }
@@ -354,6 +358,18 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
         if (it == data->enchantment_effects.end()) continue;
         for (const auto& d : it->second.item_damage) {
             if (!amount || (d.requirement && !d.requirement->matches(info->name))) continue;
+            if (d.change) {
+                float value{};
+                const auto work = [&](const std::function<float()>& draw) { value = d.change->apply(static_cast<float>(amount), level, draw); };
+                if (d.change->draws())
+                    (void)ctx.random_draws([&](LevelRandom& random) {
+                        work([&] { return random.next_float(); });
+                        return 0;
+                    });
+                else work({});
+                amount = value >= 1 ? static_cast<std::int32_t>(std::min(value, 1e9f)) : 0;
+                continue;
+            }
             const auto chance = d.chance.at(level);
             amount -= ctx.random_draws([&](LevelRandom& random) {
                 std::int32_t spared = 0;
@@ -511,7 +527,7 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
                                 p.position, inv.player);
     const bool splash = direct && harm == Harm::magic && !stray;
     const auto type = actor.smash ? "minecraft:mace_smash" :
-                      splash ? "minecraft:indirect_magic" : damage_type(harm);
+                      splash ? "minecraft:indirect_magic" : damage_type(ctx, harm);
     if (result.applied && ctx.bundle().rules->id == contracts::portal_rules) {
         const auto source_type = harm == Harm::explosion || stray ? std::string_view{} :
                                  actor.human ? std::string_view{"minecraft:player"} :

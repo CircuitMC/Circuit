@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_records.hpp"
+#include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -245,7 +246,27 @@ bool load_model(const Tag& value, Writer& out) {
     const auto floats = numbers(value.find("floats"));
     const auto flags = numbers(value.find("flags"));
     const auto strings = entries(value.find("strings"));
-    const auto colors = numbers(value.find("colors"));
+    auto colors = std::optional<std::vector<double>>(std::in_place);
+    const auto* dyes = value.find("colors");
+    if (dyes && dyes->type() == TagType::list && std::ranges::any_of(dyes->items(), [](const Tag& item) { return !number(&nbt::list_element(item)); })) {
+        // A color is one number or its three parts from 0 to 1.
+        if (dyes->items().size() > max_records) return false;
+        for (const auto& item : dyes->items()) {
+            const auto& color = nbt::list_element(item);
+            if (const auto n = number(&color)) {
+                colors->push_back(*n);
+                continue;
+            }
+            const auto parts = color.type() == TagType::list ? numbers(&color) : std::nullopt;
+            if (!parts || parts->size() != 3) return false;
+            std::uint32_t packed = 255;
+            for (const auto part : *parts) {
+                if (!(part >= 0 && part <= 1)) return false;
+                packed = packed << 8 | static_cast<std::uint32_t>(static_cast<float>(part) * 255);
+            }
+            colors->push_back(static_cast<std::int32_t>(packed));
+        }
+    } else colors = numbers(dyes);
     if (!floats || !flags || !strings || !colors) return false;
     out.varint(static_cast<std::int32_t>(floats->size()));
     for (const auto v : *floats) out.f32(static_cast<float>(v));
@@ -334,7 +355,8 @@ bool load_pages(const Tag* value, Writer& out, const TextForm* text) {
     const auto pages = entries(value);
     if (!pages) return false;
     out.varint(static_cast<std::int32_t>(pages->size()));
-    for (const auto& page : *pages) {
+    for (const auto& held : *pages) {
+        const auto& page = nbt::list_element(held);
         if (!text) {
             // A book and quill's page holds up to 1024 characters.
             if (!load_words(&page, out, 1024)) return false;
@@ -421,8 +443,12 @@ std::optional<Tag> save_profile(Reader& in) {
     if (*count) out.set("properties", std::move(properties));
     return out;
 }
+bool player_name(std::string_view name) {
+    return name.size() <= 16 && std::ranges::all_of(name, [](char c) { return c > 32 && c < 127; });
+}
 bool load_profile(const Tag& value, Writer& out) {
     if (value.type() == TagType::string) {
+        if (!player_name(value.text())) return false;
         out.boolean(true).string(value.text()).boolean(false).varint(0);
         return true;
     }
@@ -430,10 +456,11 @@ bool load_profile(const Tag& value, Writer& out) {
     const auto* name = value.find("name");
     const auto* id = value.find("id");
     const auto properties = entries(value.find("properties"));
-    if ((name && name->type() != TagType::string) || !properties ||
+    if ((name && name->type() != TagType::string) || !properties || (name && !player_name(name->text())) ||
         (id && (id->type() != TagType::int_array || id->array().size() != 4))) return false;
-    out.boolean(name != nullptr);
-    if (name) out.string(name->text());
+    // A profile with an id alone has an empty name.
+    out.boolean(name || id);
+    if (name || id) out.string(name ? name->text() : "");
     out.boolean(id != nullptr);
     if (id) {
         const auto join = [&](std::size_t at) {

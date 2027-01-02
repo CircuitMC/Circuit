@@ -1,0 +1,1 @@
+{"description": "zz", "supported_items": "minecraft:stick", "weight": 5, "max_level": 3, "min_cost": {"base": 1, "per_level_above_first": 5}, "max_cost": {"base": 21, "per_level_above_first": 5}, "anvil_cost": 2, "slots": ["any"]}

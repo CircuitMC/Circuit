@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/attributes.hpp>
+#include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <array>
 #include <cstdint>
@@ -87,13 +88,6 @@ struct DamageRequirement {
     // Damage of a type a player takes (no requirement on directness read).
     bool matches(std::string_view type) const { return matches(DamageContext{type}); }
 };
-// A value an enchantment adds (the effects minecraft:damage_protection,
-// minecraft:damage and minecraft:knockback with the value effect add) and
-// the damage it adds to.
-struct ValueEffect {
-    LevelValue value;
-    std::optional<DamageRequirement> requirement;
-};
 // The entity whose enchantment a post-attack effect is or whom it reaches:
 // the attacker or the victim (a player's melee attack is dealt by the
 // attacker, its damaging entity).
@@ -128,14 +122,6 @@ struct ItemRequirement {
     std::vector<ItemRequirement> terms; // all_of, any_of; inverted: the one inverted
     bool matches(std::string_view item) const;
 };
-// A change of the wear an enchanted item takes (minecraft:item_damage) of
-// the form remove_binomial: each point of it removed by a draw below
-// `chance` at the enchantment's level (unbreaking), for an item meeting the
-// requirement.
-struct ItemDamageEffect {
-    LevelValue chance;
-    std::optional<ItemRequirement> requirement;
-};
 // A value effect of any of the data's forms (minecraft.wiki "Enchantment
 // definition"), worked out in single precision on a value: a level-based
 // value added (add), a factor multiplied by (multiply), the value replaced
@@ -150,12 +136,30 @@ struct ValueOperation {
     std::vector<ValueOperation> parts; // all_of
     // `draw` gives uniform draws in [0, 1) for remove_binomial.
     float apply(float input, std::int32_t level, const std::function<float()>& draw) const;
+    // The same for an input that is known later. It must have no draws.
+    void apply(damage::Change& change, std::int32_t level) const;
+    [[nodiscard]] bool draws() const;
+};
+// A change of the wear an enchanted item takes (minecraft:item_damage), for
+// an item meeting the requirement. The usual form is remove_binomial: each
+// point of it removed by a draw below `chance` at the enchantment's level
+// (unbreaking). `change` holds any other form, whose result loses its
+// fraction (packs/effects).
+struct ItemDamageEffect {
+    LevelValue chance;
+    std::optional<ItemRequirement> requirement;
+    std::optional<ValueOperation> change;
 };
 // The durability an experience orb's points repair (minecraft:repair_with_xp,
 // mending), for an item meeting the requirement.
 struct RepairEffect {
     ValueOperation operation;
     std::optional<ItemRequirement> requirement;
+};
+// A value effect on damage, protection, knockback or armor.
+struct ValueEffect {
+    ValueOperation operation;
+    std::optional<DamageRequirement> requirement;
 };
 // A value effect on what an entity gives or takes, when the entity it
 // is about (the requirement's `this`) meets the requirement
@@ -189,7 +193,25 @@ struct WindBurst {
     float radius{}, minimum_fall{};
 };
 
+// What an enchantment does that Circuit carries out with commands: the
+// affected entity runs them at its place.
+struct ScriptCall {
+    std::int32_t level{};
+    std::string_view owner;    // identifier of the entity with the item
+    std::string_view category; // of the sounds of the affected entity
+    float width{}, height{};   // of the affected entity
+    std::function<float()> draw;
+};
+using Script = std::function<std::vector<std::string>(const ScriptCall&)>;
+struct AttackScript {
+    Party enchanted{}, affected{};
+    Script script;
+    std::optional<DamageRequirement> requirement;
+};
+
 struct Effects {
+    std::vector<Script> tick;
+    std::vector<AttackScript> attack_scripts;
     std::uint8_t slots{};
     std::vector<AttributeEffect> attributes;
     std::vector<ValueEffect> protection;
@@ -209,7 +231,7 @@ struct Effects {
     bool prevent_armor_change{};
     bool prevent_equipment_drop{};
     bool empty() const noexcept {
-        return attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty()
+        return tick.empty() && attack_scripts.empty() && attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty()
                && smash_per_block.empty() && armor_effectiveness.empty() && post_attack.empty()
                && item_damage.empty() && repair_with_xp.empty() && mob_experience.empty() && !prevent_armor_change && !prevent_equipment_drop && !ice_radius && !soul && !burst;
     }

@@ -1,0 +1,195 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Styles and contents of text components that are wrong in one place",
+  "families": [
+    "V03"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "cases": [
+    {
+      "name": "colours",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"color\":\"odd\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"RED\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"Red\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"#\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"#1234567\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"#ggg\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"#abc\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"#-1\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"minecraft:red\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"#0\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":\"reset\"}",
+        "> tellraw @a {\"text\":\"a\",\"color\":5}",
+        "> tellraw @a {\"text\":\"a\",\"color\":true}"
+      ]
+    },
+    {
+      "name": "flags",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"bold\":\"true\"}",
+        "> tellraw @a {\"text\":\"a\",\"bold\":1}",
+        "> tellraw @a {\"text\":\"a\",\"bold\":0}",
+        "> tellraw @a {\"text\":\"a\",\"bold\":\"no\"}",
+        "> tellraw @a {\"text\":\"a\",\"bold\":null}",
+        "> tellraw @a {text:\"a\",bold:1b}",
+        "> tellraw @a {text:\"a\",bold:2b}",
+        "> tellraw @a {text:\"a\",italic:true}",
+        "> tellraw @a {text:\"a\",underlined:\"yes\"}"
+      ]
+    },
+    {
+      "name": "names",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"insertion\":5}",
+        "> tellraw @a {\"text\":\"a\",\"insertion\":[\"a\"]}",
+        "> tellraw @a {\"text\":\"a\",\"font\":\"a b\"}",
+        "> tellraw @a {\"text\":\"a\",\"font\":\"odd\"}",
+        "> tellraw @a {\"text\":\"a\",\"font\":5}",
+        "> tellraw @a {\"text\":\"a\",\"shadow_color\":\"red\"}",
+        "> tellraw @a {\"text\":\"a\",\"shadow_color\":[1,0,0,0.5]}",
+        "> tellraw @a {\"text\":\"a\",\"shadow_color\":[1,0,0]}",
+        "> tellraw @a {\"text\":\"a\",\"shadow_color\":1.5}",
+        "> tellraw @a {\"text\":\"a\",\"shadow_color\":4294967295}"
+      ]
+    },
+    {
+      "name": "clicks",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"open_url\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"open_file\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"odd\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"change_page\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"copy_to_clipboard\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"open_url\",\"value\":\"https://example.invalid/\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"open_url\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":\"a\"}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"change_page\",\"value\":\"2\"}}",
+        "> tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"change_page\",\"value\":\"x\"}}"
+      ]
+    },
+    {
+      "name": "newer clicks",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"open_url\",\"url\":\"ftp://x.invalid\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"open_url\",\"url\":\"x\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"open_url\",\"url\":\"https://example.invalid/\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"open_url\",\"value\":\"https://example.invalid/\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"open_file\",\"path\":\"x\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"odd\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"run_command\",\"command\":\"say hi\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"run_command\",\"value\":\"/a\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"change_page\",\"page\":2}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"change_page\",\"page\":0}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"change_page\",\"page\":\"2\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"copy_to_clipboard\",\"value\":\"x\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"copy_to_clipboard\",\"value\":5}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"suggest_command\",\"command\":\"x\\ny\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"run_command\",\"command\":\"x\\u00a7y\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"custom\",\"id\":\"a:b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"custom\",\"id\":\"a:b\",\"payload\":{\"x\":1}}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"show_dialog\",\"dialog\":\"minecraft:server_links\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{\"action\":\"show_dialog\",\"dialog\":\"a:nope\"}}",
+        "> tellraw @a {\"text\":\"a\",\"click_event\":{}}"
+      ]
+    },
+    {
+      "name": "hovers",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"value\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"odd\",\"contents\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":\"minecraft:stick\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"count\":3}}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"value\":\"{id:\\\"minecraft:stick\\\",count:1}\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"components\":{\"minecraft:damage\":1}}}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000000-0000-0001-0000-000000000002\",\"name\":\"b\"}}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:nope\",\"id\":\"00000000-0000-0001-0000-000000000002\"}}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":[0,1,0,2]}}}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":\"a\"}",
+        "> tellraw @a {\"text\":\"a\",\"hoverEvent\":{}}"
+      ]
+    },
+    {
+      "name": "newer hovers",
+      "lines": [
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_text\",\"text\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_text\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"odd\",\"value\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_item\",\"id\":\"minecraft:stick\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_item\",\"id\":\"minecraft:stick\",\"count\":3}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_item\",\"id\":\"minecraft:nope\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_item\",\"id\":\"minecraft:stick\",\"count\":0}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_item\",\"id\":\"minecraft:stick\",\"components\":{\"minecraft:max_stack_size\":5}}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_entity\",\"id\":\"minecraft:pig\",\"uuid\":\"00000000-0000-0001-0000-000000000002\",\"name\":\"b\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_entity\",\"id\":\"minecraft:pig\",\"uuid\":[0,1,0,2]}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_entity\",\"id\":\"minecraft:nope\",\"uuid\":[0,1,0,2]}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_entity\",\"id\":\"minecraft:pig\"}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{\"action\":\"show_entity\",\"id\":\"minecraft:pig\",\"uuid\":[0,1]}}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":\"a\"}",
+        "> tellraw @a {\"text\":\"a\",\"hover_event\":{}}"
+      ]
+    },
+    {
+      "name": "kinds",
+      "lines": [
+        "> tellraw @a {\"type\":\"text\",\"text\":\"a\"}",
+        "> tellraw @a {\"type\":\"odd\",\"text\":\"a\"}",
+        "> tellraw @a {\"type\":\"translatable\",\"text\":\"a\"}",
+        "> tellraw @a {\"type\":\"translatable\",\"translate\":\"a\"}",
+        "> tellraw @a {\"text\":5}",
+        "> tellraw @a {\"text\":true}",
+        "> tellraw @a {\"text\":\"a\",\"translate\":\"b\"}",
+        "> tellraw @a {\"translate\":\"a\",\"with\":\"b\"}",
+        "> tellraw @a {\"translate\":\"a\",\"with\":[1,true,\"c\",{\"text\":\"d\"},2.5]}",
+        "> tellraw @a {\"translate\":\"a\",\"with\":[]}",
+        "> tellraw @a {\"translate\":5}",
+        "> tellraw @a {\"keybind\":\"key.odd\"}",
+        "> tellraw @a {\"keybind\":5}",
+        "> tellraw @a {\"text\":\"a\",\"extra\":[]}",
+        "> tellraw @a {\"text\":\"a\",\"extra\":\"b\"}",
+        "> tellraw @a {\"text\":\"a\",\"extra\":[\"b\",{\"text\":\"c\"}]}",
+        "> tellraw @a {\"text\":\"a\",\"extra\":{\"text\":\"c\"}}",
+        "> tellraw @a {\"extra\":[\"a\"]}",
+        "> tellraw @a [[[\"a\"]]]",
+        "> tellraw @a [\"a\",[\"b\",\"c\"]]",
+        "> tellraw @a a",
+        "> tellraw @a {\"object\":\"atlas\",\"sprite\":\"block/stone\"}"
+      ]
+    },
+    {
+      "name": "inherited places",
+      "lines": [
+        "> give @s stick[custom_name={text:\"a\",color:\"odd\"}]",
+        "> give @s stick[custom_name='{\"text\":\"a\",\"color\":\"odd\"}']",
+        "> title @a title {\"text\":\"a\",\"color\":\"odd\"}",
+        "> bossbar add a:b {\"text\":\"a\",\"color\":\"odd\"}",
+        "> team add t1 {\"text\":\"a\",\"color\":\"odd\"}",
+        "> scoreboard objectives add o1 dummy {\"text\":\"a\",\"color\":\"odd\"}",
+        "> summon pig ~ ~ ~ {CustomName:{text:\"a\",color:\"odd\"},Tags:[\"q\"]}",
+        "> data get entity @e[tag=q,limit=1] CustomName",
+        "> summon pig ~ ~ ~ {CustomName:'{\"text\":\"a\",\"color\":\"odd\"}',Tags:[\"r\"]}",
+        "> data get entity @e[tag=r,limit=1] CustomName"
+      ]
+    }
+  ]
+}

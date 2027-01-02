@@ -1,0 +1,526 @@
+# commands/talk_item_tests, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# a worn sword
+~ item replace entity @s weapon.mainhand with diamond_sword[damage=3,enchantments={sharpness:3,looting:1},custom_data={a:1,b:{c:[1,2]}},custom_name='"x"']
+> execute if items entity @s weapon.mainhand diamond_sword
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand #minecraft:swords
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand stick
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand #minecraft:nope
+= -
+< {color:"red",extra:[{translate:"arguments.item.tag.unknown",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand #minecraft:nope"},color:"gray",extra:[{"":"..."},{"":"craft:nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[damage]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[!damage]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[damage=3]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage=4]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[damage=4|damage=3]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage=4|damage=5]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[damage=3,!enchantments]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[!damage=4]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage~{damage:3}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage~{damage:{min:1,max:3}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage~{durability:{min:1558}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage~{durability:{max:3}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[damage~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:"minecraft:sharpness",levels:{min:2}}]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:"sharpness",levels:2}]]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[enchantments~[{levels:3}]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:["looting","smite"]}]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:"sharpness"},{enchantments:"smite"}]]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[enchantments~[]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[stored_enchantments~[]]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[enchantments~{}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:enchantments","Not a list: {}"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[enchantments~{}]"},color:"gray",extra:[{"":"..."},{"":"ntments~{}"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data~{a:1}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[custom_data~{a:2}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data~{b:{c:[2]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[custom_data={a:1}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data~{d:1}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data~"{a:1}"]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[count=1]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[count=2]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[count~{min:1}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[count~{max:0}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[count~1]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[!count=1]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[count=1|count=2]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage=3,count=1]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[max_damage=1561]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[max_damage]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[minecraft:max_stack_size=1]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[lore]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[custom_name]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[nope]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[nope]"},color:"gray",extra:[{"":"..."},{"":"and *[nope"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[nope=1]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.unknown",with:["minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[nope=1]"},color:"gray",extra:[{"":"..."},{"":"and *[nope"},{color:"red",text:"=1]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[damage~]
+= -
+< {color:"red",extra:[{translate:"argument.nbt.expected.value"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[damage~]"},color:"gray",extra:[{"":"..."},{"":" *[damage~"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[damage=]
+= -
+< {color:"red",extra:[{translate:"argument.nbt.expected.value"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[damage=]"},color:"gray",extra:[{"":"..."},{"":" *[damage="},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[damage=x]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:damage","Not a number"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[damage=x]"},color:"gray",extra:[{"":"..."},{"":"*[damage=x"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[damage
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["="]}],text:""}
+> execute if items entity @s weapon.mainhand *[,damage]
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[,damage]"},color:"gray",extra:[{"":"..."},{"":"ainhand *["},{color:"red",text:",damage]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[damage,]
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[damage,]"},color:"gray",extra:[{"":"..."},{"":" *[damage,"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[damage~{nope:1}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[max_damage~{}]
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["="]}],text:""}
+> execute if items entity @s weapon.mainhand *[!!damage]
+= -
+< {color:"red",extra:[{translate:"argument.id.invalid"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[!!damage]"},color:"gray",extra:[{"":"..."},{"":"inhand *[!"},{color:"red",text:"!damage]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[ damage = 3 , ! lore ]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand diamond_sword{a:1}
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand diamond_sword{a:1}"},color:"gray",extra:[{"":"..."},{"":"mond_sword"},{color:"red",text:"{a:1}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[custom_data~[1]]
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:custom_data","Failed to parse either. First: Not a string; Second: Not a compound tag: [I;1]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[custom_data~[1]]"},color:"gray",extra:[{"":"..."},{"":"m_data~[1]"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[trim~{}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# a stack
+~ item replace entity @s weapon.mainhand with stick 5
+> execute if items entity @s weapon.mainhand stick[count=5]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand stick[count~{min:3}]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand stick[count~{min:6}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[count~{min:2,max:5}]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[count=3|count~{min:5}]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[item_name]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[rarity=common]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[rarity="common"]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[item_model=stick]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[item_model="minecraft:stick"]
+= 1 5
+< {translate:"commands.execute.conditional.pass_count",with:[I;5]}
+> execute if items entity @s weapon.mainhand *[tooltip_style]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[damage]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[damage~{}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# a potion
+~ item replace entity @s weapon.mainhand with potion[potion_contents={potion:"minecraft:swiftness"}]
+> execute if items entity @s weapon.mainhand *[potion_contents~"minecraft:swiftness"]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[potion_contents~swiftness]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[potion_contents~["minecraft:healing","minecraft:swiftness"]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[potion_contents~"minecraft:healing"]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[potion_contents={potion:"swiftness"}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[potion_contents~"#minecraft:nope"]
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:potion_contents","Missing tag: 'minecraft:nope' in 'minecraft:potion'"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[potion_contents~\"#minecraft:nope\"]"},color:"gray",extra:[{"":"..."},{"":"raft:nope\""},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[potion_contents~"nope"]
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:potion_contents","Failed to parse either. First: Not a tag id; Second: Failed to parse either. First: Not a list: \"nope\"; Second: Failed to get element minecraft:nope"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[potion_contents~\"nope\"]"},color:"gray",extra:[{"":"..."},{"":"nts~\"nope\""},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[potion_contents]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a plain bottle
+~ item replace entity @s weapon.mainhand with potion
+> execute if items entity @s weapon.mainhand *[potion_contents]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[potion_contents~"minecraft:water"]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[potion_contents={}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a book of spells
+~ item replace entity @s weapon.mainhand with enchanted_book[stored_enchantments={mending:1}]
+> execute if items entity @s weapon.mainhand *[stored_enchantments~[{enchantments:"minecraft:mending"}]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[stored_enchantments~[{enchantments:"#minecraft:treasure"}]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[stored_enchantments~[{levels:{min:2}}]]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:"mending"}]]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[stored_enchantments={mending:1}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a filled box
+~ item replace entity @s weapon.mainhand with shulker_box[container=[{slot:0,item:{id:stick,count:3}},{slot:5,item:{id:dirt,count:2}}]]
+> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:"minecraft:stick"}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:"stick",count:{min:4}}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:"stick"},{items:"dirt"}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:"stone"}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[container~{items:{size:2}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{items:{size:{max:1}}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[container~{items:{count:[{test:{items:"dirt"},count:1}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{items:{count:[{test:{items:"dirt"},count:2}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[container~{items:{count:[{test:{items:"stone"},count:0}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container=[{slot:0,item:{id:stick,count:3}},{slot:5,item:{id:dirt,count:2}}]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# an empty box
+~ item replace entity @s weapon.mainhand with shulker_box
+> execute if items entity @s weapon.mainhand *[container~{items:{size:0}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container=[]]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a bundle
+~ item replace entity @s weapon.mainhand with bundle[bundle_contents=[{id:stick,count:3}]]
+> execute if items entity @s weapon.mainhand *[bundle_contents~{items:{size:1}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[bundle_contents~{items:{contains:[{items:"stick",count:3}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[bundle_contents~{items:{contains:[{}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[container~{}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# a star
+~ item replace entity @s weapon.mainhand with firework_star[firework_explosion={shape:star,has_twinkle:1b}]
+> execute if items entity @s weapon.mainhand *[firework_explosion~{shape:"star"}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[firework_explosion~{shape:star,has_trail:true}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[firework_explosion~{has_twinkle:true}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[firework_explosion~{shape:"odd"}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.predicate.malformed",with:["minecraft:firework_explosion","Unknown element name:odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items entity @s weapon.mainhand *[firework_explosion~{shape:\"odd\"}]"},color:"gray",extra:[{"":"..."},{"":"ape:\"odd\"}"},{color:"red",text:"]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items entity @s weapon.mainhand *[firework_explosion~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a rocket
+~ item replace entity @s weapon.mainhand with firework_rocket[fireworks={flight_duration:2,explosions:[{shape:burst,has_trail:1b}]}]
+> execute if items entity @s weapon.mainhand *[fireworks~{flight_duration:2}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[fireworks~{flight_duration:{min:3}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{size:1}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{contains:[{shape:burst}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{contains:[{has_trail:false}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{count:[{test:{has_trail:true},count:{min:1}}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a book
+~ item replace entity @s weapon.mainhand with writable_book[writable_book_content={pages:["a","b"]}]
+> execute if items entity @s weapon.mainhand *[writable_book_content~{pages:{contains:["a"]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[writable_book_content~{pages:{contains:["c"]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[writable_book_content~{pages:{size:2}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[written_book_content~{}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# armor
+~ item replace entity @s weapon.mainhand with iron_helmet[trim={material:iron,pattern:coast},attribute_modifiers={modifiers:[{type:armor,id:"a:b",amount:2.0,operation:add_value,slot:head}]}]
+> execute if items entity @s weapon.mainhand *[trim~{material:"minecraft:iron"}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[trim~{material:iron,pattern:[coast,dune]}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[trim~{pattern:dune}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[trim~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{size:1}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{attribute:armor}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{attribute:armor,id:"a:b",amount:2,operation:add_value,slot:head}]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{amount:{min:3}}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{slot:feet}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{operation:add_multiplied_base}]}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+# a disc
+~ item replace entity @s weapon.mainhand with music_disc_cat
+> execute if items entity @s weapon.mainhand *[jukebox_playable~{song:"minecraft:cat"}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[jukebox_playable~{song:blocks}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[jukebox_playable~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[jukebox_playable]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# a written book
+~ item replace entity @s weapon.mainhand with written_book[written_book_content={author:"alice",title:"t",generation:1,resolved:1b,pages:['"a"']}]
+> execute if items entity @s weapon.mainhand *[written_book_content~{author:alice}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[written_book_content~{title:t,generation:1}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[written_book_content~{title:u}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[written_book_content~{generation:{min:2}}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[written_book_content~{resolved:true}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[written_book_content~{resolved:false}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if items entity @s weapon.mainhand *[written_book_content~{pages:{size:1}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[written_book_content~{pages:{contains:["a"]}}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if items entity @s weapon.mainhand *[written_book_content~{}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+# clear and chests
+~ clear @s
+~ give @s stick[damage=1,max_damage=5,max_stack_size=1]
+~ give @s stick 7
+> clear @s stick[damage~{damage:1}] 0
+= 1 1
+< {translate:"commands.clear.test.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> clear @s stick[!damage] 0
+= 1 7
+< {translate:"commands.clear.test.single",with:[{"":7},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> clear @s *[count~{min:5}] 0
+= 1 7
+< {translate:"commands.clear.test.single",with:[{"":7},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> clear @s #minecraft:planks|stick 0
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run clear @s #minecraft:planks|stick 0"},color:"gray",extra:[{"":"..."},{"":"aft:planks"},{color:"red",text:"|stick 0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> clear @s stick[damage~{damage:{min:1}}]
+= 1 1
+< {translate:"commands.clear.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> clear @s *
+= 1 7
+< {translate:"commands.clear.success.single",with:[{"":7},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> clear @s *
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+~ setblock 2 -60 0 chest{Items:[{id:"minecraft:stick",count:3,Slot:0b},{id:"minecraft:dirt",count:2,Slot:4b}]}
+> execute if items block 2 -60 0 container.* *[count~{min:3}]
+= 1 3
+< {translate:"commands.execute.conditional.pass_count",with:[I;3]}
+> execute if items block 2 -60 0 container.* stick|dirt
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if items block 2 -60 0 container.* stick|dirt"},color:"gray",extra:[{"":"..."},{"":"er.* stick"},{color:"red",text:"|dirt",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if items block 2 -60 0 container.4 *[!count=3]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[I;2]}
+~ setblock 2 -60 0 air

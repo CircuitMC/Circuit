@@ -21,6 +21,7 @@ struct Line {
         return std::string_view(text).substr(slot.start + 2, slot.end - slot.start - 3);
     }
 };
+constexpr std::size_t max_source = 2000000;
 [[nodiscard]] std::optional<Line> compile(std::string_view text);
 [[nodiscard]] bool valid_parameter(std::string_view name);
 

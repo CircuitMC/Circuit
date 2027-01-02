@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:impossible"}, "b": {"trigger": "minecraft:impossible"}, "c": {"trigger": "minecraft:impossible"}}, "requirements": [["a", "b", "c"], []]}

@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/damage.hpp>
 #include <string_view>
 #include <functional>
 #include <circuit/gameplay/physics.hpp>
@@ -9,7 +10,9 @@
 
 namespace circuit::gameplay::animal {
 struct WeaponBonus {
-    float extra{}, knockback{}, ignite{}, density{}, armor_adjustment{};
+    damage::Change extra{};
+    float knockback{}, ignite{}, density{};
+    damage::Change armor_adjustment{};
     std::uint8_t bane{};
     float wind_radius{}, wind_strength{};
     bool reflected{};

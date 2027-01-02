@@ -13,6 +13,8 @@ CIRCUIT_TEST("legacy text saves preserve translations, keybinds and mixed style 
     const auto& codec = *ComponentCodec::for_protocol(769);
     const auto type = codec.type_id("custom_name").value();
     for (auto json : {R"({"fallback":"fall","translate":"x:key","with":["ok"]})",
+                      R"({"translate":"a","with":[1,2]})", R"({"translate":"a","with":[1,200]})",
+                      R"({"translate":"a","with":[5000000000]})", R"({"translate":"a","with":[1.5,"b",70000]})",
                       R"({"keybind":"key.jump"})", R"({"translate":"block.minecraft.stone"})",
                       R"({"extra":["tail",{"bold":true,"text":"B"}],"text":"head"})"}) {
         const auto tag = Tag::string(json);
@@ -20,7 +22,7 @@ CIRCUIT_TEST("legacy text saves preserve translations, keybinds and mixed style 
         require(bytes && codec.to_save(type, *bytes, {}) == tag, "JSON saved as one string");
     }
     for (auto invalid : {R"({"text":"a","translate":"b"})", R"({"fallback":"b","text":"a"})",
-                         R"({"keybind":4})", R"({"translate":"a","with":[42]})", R"({"extra":[],"text":"x"})"})
+                         R"({"keybind":4})", R"({"extra":[],"text":"x"})"})
         require(!codec.from_save(type, Tag::string(invalid), {}), "unrepresentable JSON");
 }
 

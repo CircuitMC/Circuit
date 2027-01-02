@@ -335,7 +335,7 @@ class Dry(unittest.TestCase):
                 circuit = server.CircuitServer.__new__(server.CircuitServer)
                 server.Server.__init__(circuit, version, Path(tmp) / "server", world, port=25565)
                 circuit.binary, circuit.jar, circuit.packs = "unused", "unused", []
-                circuit.builtin, circuit.turns = None, False
+                circuit.builtin, circuit.turns = [], False
                 circuit.launch = Mock()
                 circuit.start()
                 config = (circuit.directory / "circuit.properties").read_text().splitlines()

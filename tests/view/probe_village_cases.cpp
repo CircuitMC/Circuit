@@ -159,6 +159,9 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
     const bool wide = job == "librarian" || (job == "mason" && tier == 4) || (job == "shepherd" && (tier == 2 || tier == 3));
     const bool widest = (job == "fletcher" && tier == 5) || (job == "shepherd" && tier == 4);
     const int samples = trader ? 400 : widest ? 600 : wide ? 300 : 60;
+    // The rows count the offers of 400 recorded traders, all with as many.
+    double stock{};
+    for (const auto& [_, row] : value.members()) stock += row.items().at(0).as_number();
     std::set<std::string> seen;
     std::string problem;
     for (int n = 0; n < samples; n += 20) {
@@ -187,7 +190,7 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
             if (e.kind != (trader ? EntityKind::wandering_trader : EntityKind::villager)) return;
             ++count;
             const auto& offers = e.resident().profile.offers;
-            if (trader && offers.size() != (h.bundle.protocol == 769 ? 6U : 9U)) problem = "wrong number of trader offers";
+            if (trader && static_cast<double>(offers.size()) * 400 != stock) problem = std::format("{} trader offers for {}", offers.size(), stock / 400);
             for (const auto& offer : offers) {
                 const auto id = [](ItemStack stack) { return std::string(items::info(stack.item)->name).substr(10); };
                 const auto potion = [&](const ItemStack& stack) {
@@ -248,6 +251,18 @@ void offers(const std::string& version) {
     });
 }
 
+CIRCUIT_TEST("villager offers probe with the trade rebalance compares every village type on both releases") {
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay("java-" + version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_experimental_server_data(bundle, {jar, {}}, "trade_rebalance").value();
+        replay_probe("villages/offers_rebalance", version, [&](const std::string& name, const auth::Json& value) {
+            Hall h(bundle, data);
+            return catalogue(h, name, value);
+        });
+    }
+}
 CIRCUIT_TEST("the offers probe compares the stock of each job, level and village type (1.21.4)") { offers("1.21.4"); }
 CIRCUIT_TEST("the offers probe compares the stock of each job, level and village type (1.21.8)") { offers("1.21.8"); }
 

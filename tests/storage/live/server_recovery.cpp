@@ -1484,8 +1484,8 @@ CIRCUIT_TEST("built-in pack selection and deferred startup cannot publish an unv
     c.set("builtin-pack", "trade_rebalance");
     require(refuses_start([&] { c.set("builtin-pack", "trade_rebalance"); }) &&
             refuses_start([] { (void)app::parse_config("builtin-pack=\n"); }) &&
-            refuses_start([] { (void)app::parse_config("builtin-pack=trade_rebalance\nbuiltin-pack=minecart_improvements\n"); }),
-            "a built-in selection is explicit and singular across settings");
+            refuses_start([] { (void)app::parse_config("builtin-pack=trade_rebalance\nbuiltin-pack=trade_rebalance\n"); }),
+            "a built-in selection is explicit and names each pack once across settings");
     const auto regular = server::load_server_data(c.bundle(), {}).value();
     require(refuses_start([&] { World missing(c, World::Open::play); }) &&
             refuses_start([&] { World substituted(c, regular, World::Open::play); }) &&

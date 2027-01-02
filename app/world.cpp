@@ -91,7 +91,7 @@ bool interrupted_creation(const fs::path& root) {
             if (!std::ranges::all_of(holder, [](char c) { return (c >= '0' && c <= '9') || c == '\n' || !c; })) return false;
             continue;
         }
-        if (name == "manifest.tmp") continue;
+        if (name == "manifest.tmp" || (name == "datapacks" && !entry.is_symlink() && entry.is_directory())) continue;
         // The owner may put the lists of an official server here first.
         if (std::ranges::contains(access_lists, name)) continue;
         if (name == std::format("wal-{}.log", first)) {
@@ -114,8 +114,8 @@ void check_directory(const fs::path& root, bool creating) {
     if (creating) throw std::invalid_argument("import requires an empty or missing destination");
     for (const auto& entry : fs::directory_iterator(root)) {
         const auto name = entry.path().filename();
-        // Structure files, see World::keep_templates.
-        if (name == "generated" && !entry.is_symlink() && entry.is_directory()) continue;
+        // Structure files, see World::keep_templates, and packs, see World::adopt_packs.
+        if ((name == "generated" || name == "datapacks") && !entry.is_symlink() && entry.is_directory()) continue;
         if (name == "level.dat" || name == "level.dat_old" || name == "region" || entry.is_symlink() ||
             !entry.is_regular_file() || entry.hard_link_count() != 1)
             throw std::invalid_argument("unsafe world entry: " + entry.path().string());
@@ -423,7 +423,7 @@ void check_selection(const Config& config, const VersionBundle& bundle, const se
     if (data.experiment() != config.builtin_pack || (data.packs && data.packs->builtin_experiment() != data.experiment()))
         throw std::invalid_argument("built-in pack and prepared data disagree");
     if (!config.builtin_pack.empty() &&
-        (config.packs.vanilla_jar.empty() || !config.packs.packs.empty() || data.experiment_protocol() != bundle.protocol ||
+        (config.packs.vanilla_jar.empty() || data.experiment_protocol() != bundle.protocol ||
          data.registry_packets().empty()))
         throw std::invalid_argument("built-in pack requires the matching verified configuration");
 }
@@ -431,8 +431,10 @@ void check_selection(const Config& config, const VersionBundle& bundle, const se
 
 std::shared_ptr<const server::ServerData> load_world_data(const Config& config) {
     const auto& bundle = config.bundle();
-    auto loaded = config.builtin_pack.empty() ? server::load_server_data(bundle, config.packs)
-        : server::load_experimental_server_data(bundle, config.packs, config.builtin_pack);
+    auto packs = config.packs;
+    if (!config.world.empty()) packs.numbered = server::restore_numbered(storage::PosixFilesystem(), config.world);
+    auto loaded = config.builtin_pack.empty() ? server::load_server_data(bundle, packs)
+        : server::load_experimental_server_data(bundle, packs, config.builtin_pack);
     if (!loaded) throw std::runtime_error("data packs: " + loaded.error());
     return std::make_shared<server::ServerData>(std::move(*loaded));
 }
@@ -566,7 +568,7 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
             return std::unexpected("unexpected flat generator in spatial experiment");
         const auto flag = r.string(64);
         if (!flag || !server::world_experiment(*flag) ||
-            (!config_.builtin_pack.empty() && config_.builtin_pack != *flag))
+            (!config_.builtin_pack.empty() && !data::same_experiments(config_.builtin_pack, *flag)))
             return std::unexpected("wrong experimental data pack for spatial recovery");
         config_.builtin_pack = *flag;
     }
@@ -611,13 +613,15 @@ std::expected<gameplay::Terrain::Handle, std::string> World::read_terrain(Recipe
 // A compact column can need its source before restore() sees the
 // checkpoint. A retry on the fallback can select a different stack.
 void World::recover_selection(const std::string& fingerprint) {
-    if (!directory_ || !config_.builtin_pack.empty() || (data_ && !loaded_)) return;
+    if (!directory_ || (data_ && !loaded_)) return;
     if (loaded_ && loaded_->fingerprint() == fingerprint) return;
     terrain_.reset();
     generator_tags_.clear();
     data_ = nullptr;
     loaded_.reset();
-    config_.packs = server::restore_pack_list(fs_, config_.world, fingerprint, launch_.packs);
+    auto saved = server::restore_pack_list(bundle_, fs_, config_.world, fingerprint, launch_.packs);
+    config_.packs = std::move(saved.options);
+    disabled_packs_ = std::move(saved.disabled);
 }
 
 std::shared_ptr<const World::Generators> World::generators() const {
@@ -943,6 +947,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
         }
     } else {
         creating_ = directory_ != nullptr;
+        config_.packs = server::find_packs(bundle_, config_.packs);
         config_.apply_survival_defaults();
         if (config_.host_rules.hardcore) config_.difficulty = max_difficulty;
         density_preset_.swap(config_.density_preset);
@@ -995,6 +1000,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
         }
         engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
     }
+    if (saved && mode != Open::existing) adopt_packs();
     shared_home_ = engine_->globals().world_spawn;
     prepared_ = mode != Open::existing;
     if (mode == Open::play) start();
@@ -1234,7 +1240,7 @@ void World::restore(storage::Recovery& recovery, bool play) {
     config_.flat_features = trees;
     config_.flat_type = empty || !layers.empty();
     config_.flat_layers = std::move(layers);
-    if (!config_.builtin_pack.empty() && config_.builtin_pack != experiment)
+    if (!config_.builtin_pack.empty() && !data::same_experiments(config_.builtin_pack, experiment))
         throw std::invalid_argument("built-in pack conflicts with the saved world");
     config_.builtin_pack = std::move(experiment);
     recover_selection(fingerprint);
@@ -1272,7 +1278,8 @@ void World::restore(storage::Recovery& recovery, bool play) {
         if (independent_spawn_ != detached) throw std::runtime_error("inconsistent saved generator spawn");
     }
     if (fingerprint != data_->fingerprint()) {
-        if (!config_.builtin_pack.empty()) throw std::runtime_error("saved experiment requires the original data packs");
+        if (!config_.builtin_pack.empty() && launch_.packs.packs.empty())
+            throw std::runtime_error("saved experiment requires the original data packs");
         if (!recovery.inputs.empty()) throw std::runtime_error("replaying the world log requires the original data packs");
         // An open window's choice is saved as a position in a list the
         // packs decide: a recipe or, for a loom, a pattern. A server that
@@ -1296,6 +1303,40 @@ void World::restore(storage::Recovery& recovery, bool play) {
     } catch (const std::runtime_error& e) {
         refuse(e.what());
     }
+    // Numbers of pack entries mean nothing without the file that names them.
+    const auto paintings = [&](auto&& visit) {
+        for (auto& level : recovery.checkpoint.state.levels)
+            for (auto& e : level.entities)
+                if (e.kind == gameplay::EntityKind::painting) visit(e);
+    };
+    if (directory_ && !server::has_numbered(fs_, config_.world) && !server::numbered_entries(bundle_, *data_).empty()) {
+        const auto own = server::game_components(bundle_, *data_);
+        std::string found;
+        paintings([&](const auto& e) { if (!own.painting_name(e.wall().object.painting())) found = "a painting"; });
+        try {
+            check_items(server::Wire(bundle_.protocol, own), recovery, data_->game.get(), interrupt_);
+        } catch (const std::runtime_error& e) {
+            found = e.what();
+        }
+        if (!found.empty())
+            throw std::runtime_error(std::format("registry-entries.txt is missing in the world directory, and the world uses what it "
+                "numbers ({}). Restore the file from a backup. With an empty file in its place, entries of data packs are numbered "
+                "anew and can turn into others", found));
+    }
+    // A painting follows its definition. Without one, it becomes the first
+    // painting of the registry, as on the official servers.
+    paintings([&](auto& e) {
+        auto& d = e.wall().object;
+        const auto& context = data_->components;
+        if (!context.painting_name) return;
+        const auto name = context.painting_name(d.painting());
+        if (!name) refuse("it has a painting of a data pack that neither the configured packs nor registry-entries.txt name");
+        const auto now = context.painting(*name);
+        // A log is replayed on the state it was written for.
+        if (now == d.painting() || !recovery.inputs.empty()) return;
+        d.hang(now);
+        e.position = d.center(true);
+    });
     // A client using a minimal registry cannot switch layouts later.
     // Check even sleeping columns before accepting the first connection.
     for (const auto& level : recovery.checkpoint.state.levels) {
@@ -1580,8 +1621,9 @@ void World::start() {
     // Likewise after setting an input aside: no fallback may replay it.
     prepared_ = false;
     const auto handover = std::make_shared<Handover>();
-    if (directory_ && config_.packs.packs != launch_.packs.packs)
-        require(server::save_pack_list(fs_, config_.world, data_->fingerprint(), server::pack_names(config_.packs)));
+    if (directory_ && data_) require(server::save_numbered(fs_, config_.world, server::numbered_entries(bundle_, *data_)));
+    if (directory_ && data_ && (config_.packs.packs != launch_.packs.packs || !disabled_packs_.empty()))
+        require(server::save_pack_list(fs_, config_.world, data_->fingerprint(), server::pack_names(config_.packs), disabled_packs_));
     if (directory_) {
         auto settings = launch_;
         settings.packs = config_.packs;
@@ -1682,21 +1724,43 @@ void World::request_save(std::uint64_t next_ticket, ForcedSaves selection) {
     changed_columns_ = false;
 }
 
-std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& selection) {
+// Packs that were put into the folder since the last run join the others, as
+// on the official servers. The world goes on without one it cannot use.
+void World::adopt_packs() {
+    if (launch_.packs.folder.empty() || !data_ || !data_->packs) return;
+    auto names = server::pack_names(config_.packs);
+    auto found = server::pack_names(server::find_packs(bundle_, launch_.packs));
+    std::erase_if(found, [&](const auto& name) { return std::ranges::contains(names, name) || std::ranges::contains(disabled_packs_, name); });
+    if (found.empty()) return;
+    const auto add = [&](std::span<const std::string> more) {
+        auto wanted = names;
+        wanted.insert(wanted.end(), more.begin(), more.end());
+        auto result = prepare_reload(wanted, true).get()(ticket_, {});
+        if (result) names = std::move(wanted);
+        return result;
+    };
+    if (add(found)) return;
+    for (const auto& name : found)
+        if (const auto result = add({&name, 1}); !result)
+            std::cerr << "The new data pack " << name << " stays disabled. " << result.error() << '\n';
+}
+
+std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& selection, bool starting) {
     // Capture only immutable input. The worker never reads the live world,
     // the command queue or a client. Its result runs on the owner.
     return std::async(std::launch::async,
-        [this, &bundle = bundle_, active = data_, keep = loaded_, settings = launch_, selection,
+        [this, &bundle = bundle_, active = data_, keep = loaded_, settings = launch_, selection, starting,
          tags = generator_tags_, sources = generators()]() mutable -> ApplyPacks {
             const auto failed = [](std::string reason) -> ApplyPacks {
                 return [reason = std::move(reason)](auto, const auto&) -> storage::Status { return std::unexpected(reason); };
             };
-            if (bundle.rules->id != portal_rules || !active->experiment().empty())
+            if (bundle.rules->id != portal_rules)
                 return failed("This world requires its original data packs.");
-            auto packs = server::select_packs(settings.packs, selection);
+            auto packs = server::select_readable(bundle, settings.packs, selection);
             if (!packs) return failed(packs.error());
             settings.packs = std::move(*packs);
-            auto result = server::reload_data(bundle, settings.packs, *active, tags);
+            settings.packs.numbered = server::numbered_entries(bundle, *active);
+            auto result = server::reload_data(bundle, settings.packs, *active, tags, starting);
             if (!result) return failed(result.error());
             auto next = std::move(*result);
             // Identical inputs and no load functions need no new history.
@@ -1720,10 +1784,10 @@ std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& sel
                 }
                 sources = std::move(changed);
             }
-            return [this, active, keep, settings = std::move(settings), next = std::move(next),
+            return [this, active, keep, starting, settings = std::move(settings), next = std::move(next),
                     sources = std::move(sources)](std::uint64_t ticket, const PreparePacks& prepare) mutable -> storage::Status {
                 if (active != data_ || !next) return std::unexpected("The active packs changed during reload.");
-                return install_packs(std::move(settings), std::move(next), std::move(sources), ticket, prepare);
+                return install_packs(std::move(settings), std::move(next), std::move(sources), ticket, prepare, starting);
             };
         });
 }
@@ -1734,16 +1798,29 @@ storage::Status World::reload(const server::PackList& selection, std::uint64_t n
 
 storage::Status World::install_packs(Config settings, std::shared_ptr<const server::ServerData> next,
                                      std::shared_ptr<const Generators> shared, std::uint64_t next_ticket,
-                                     const PreparePacks& prepare) {
-    if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
+                                     const PreparePacks& prepare, bool starting) {
+    if (starting) {
+        if (prepared_ || writer_ || lifecycle_ != runtime::ChunkLifecycle::live)
+            return std::unexpected("The saved world needs one start with its own data packs.");
+    } else if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
         return std::unexpected("Data packs can only change between completed ticks.");
-    if (directory_ && !writer_) return std::unexpected("World opened for reading.");
+    if (directory_ && !writer_ && !starting) return std::unexpected("World opened for reading.");
     // A check can start another check of a newer save. Drain both under
     // the old packs before changing the checker. Even an unchanged reload
     // must see a save or log failure before preparing a client reply.
     finish_check();
     try {
-        if (next == loaded_) return prepare ? prepare(next) : storage::Status{};
+        // What is not chosen now waits for a player to enable it.
+        auto disabled = server::pack_names(server::find_packs(bundle_, launch_.packs));
+        std::erase_if(disabled, [chosen = server::pack_names(settings.packs)](const auto& name) { return std::ranges::contains(chosen, name); });
+        if (launch_.packs.folder.empty() || starting) disabled = disabled_packs_;
+        if (next == loaded_) {
+            if (directory_ && !starting && disabled != disabled_packs_)
+                if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs), disabled); !ok)
+                    return ok;
+            disabled_packs_ = std::move(disabled);
+            return prepare ? prepare(next) : storage::Status{};
+        }
         // Validate against the tick that actually finished, even if other
         // columns or scheduled calls arrived during compilation.
         World candidate(Probe{}, settings, *next);
@@ -1760,9 +1837,10 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
             bonus_chest_, structures_, revision_);
         candidate.restore(recovery, true);
         if (prepare) if (auto ok = prepare(next); !ok) return ok;
-        if (directory_ && settings.packs.packs != launch_.packs.packs)
-            if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs)); !ok)
+        if (directory_ && !starting && (settings.packs.packs != launch_.packs.packs || !disabled.empty()))
+            if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs), disabled); !ok)
                 return ok;
+        disabled_packs_ = std::move(disabled);
 
         engine_ = std::move(candidate.engine_);
         programs_ = std::move(candidate.programs_);
@@ -1777,7 +1855,7 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
     // replay new inputs against the old data, even for a change at tick zero.
     // As with save(), a storage error from publication is fatal to this owner.
     config_.packs = settings.packs;
-    if (directory_) {
+    if (directory_ && !starting) {
         directory_->check_generations(generation_check(settings, *data_, loaded_, generators(), {}));
         save(next_ticket);
         if (!directory_->settle_fallback()) throw std::runtime_error("Cannot reopen the data pack checkpoint");
@@ -2202,6 +2280,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     if (has_open_tick()) throw std::logic_error("cannot export an open command phase");
     if (config_.passive_spawning.value_or(false))
         throw std::runtime_error("Anvil cannot preserve the experimental passive spawning mode");
+    if (!config_.builtin_pack.empty() && !config_.packs.packs.empty())
+        throw std::runtime_error("Anvil conversion supports built-in packs without external ones");
     check_export_paths(config_.world, target);
     server::anvil::ExportOptions out;
     out.level_name = server::anvil::export_destination(config_.world).filename().string();
@@ -2261,6 +2341,8 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
                                         bool activate_mobs, std::optional<contracts::PlayerKey> local_player) {
     if (config.passive_spawning.value_or(false))
         throw std::invalid_argument("experimental-passive-spawning is only available for new native worlds");
+    if (!config.builtin_pack.empty() && !config.packs.packs.empty())
+        throw std::invalid_argument("Anvil conversion supports built-in packs without external ones");
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
     const auto revision = bundle.rules->id == portal_rules ? config.newest_generator : server::GeneratorRevision::original;

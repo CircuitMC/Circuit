@@ -12,6 +12,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <ranges>
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -24,7 +25,7 @@ namespace fs = std::filesystem;
 // nothing in this server, and the operator is told so.
 constexpr std::string_view ineffective[]{
     "enable-jmx-monitoring", "enable-rcon", "function-permission-level", "initial-disabled-packs",
-    "initial-enabled-packs", "max-tick-time", "prevent-proxy-connections", "rcon.password", "rcon.port",
+    "max-tick-time", "prevent-proxy-connections", "rcon.password", "rcon.port",
     "region-file-compression", "text-filtering-config",
 };
 
@@ -50,6 +51,19 @@ fs::path level(const fs::path& directory, const std::string& name) {
         relative.lexically_normal() == ".")
         throw std::invalid_argument("level-name must name a directory inside the server directory. Use --world for another place");
     return directory / relative.lexically_normal();
+}
+
+// The names in initial-enabled-packs, in their order.
+std::vector<std::string> pack_names(std::string_view list) {
+    std::vector<std::string> names;
+    for (const auto part : std::views::split(list, ',')) {
+        std::string_view name(part.begin(), part.end());
+        const auto first = name.find_first_not_of(' ');
+        if (first == std::string_view::npos) continue;
+        name = name.substr(first, name.find_last_not_of(' ') - first + 1);
+        if (!std::ranges::contains(names, name)) names.emplace_back(name);
+    }
+    return names;
 }
 
 std::uint16_t port(const server::Properties& values, std::string_view key) {
@@ -144,7 +158,7 @@ Config PropertiesFile::config() {
             trial.url = "x";
             trial.*field = value;
             try {
-                return trial.resolve().has_value();
+                return trial.resolve(c.protocol()).has_value();
             } catch (const std::invalid_argument&) {
                 return false;
             }
@@ -159,6 +173,9 @@ Config PropertiesFile::config() {
         if (const auto& prompt = v.text("resource-pack-prompt"); usable(&Pack::prompt, prompt)) c.client_pack.prompt = prompt;
         else notes_.push_back(std::format("Failed to parse resource pack prompt '{}'", prompt));
     }
+    for (const auto& name : pack_names(v.text("initial-enabled-packs")))
+        if (name != "vanilla" && !std::ranges::contains(data::experiment_names, name))
+            notes_.push_back(std::format("initial-enabled-packs: no built-in pack {}. Use data-pack in --config for your own packs", name));
     for (const auto key : ineffective)
         if (!v.is_default(key)) notes_.push_back(std::format("{} has no effect yet", key));
     c.inherited = {"white-list", "player-idle-timeout", "resource-pack", "resource-pack-id", "resource-pack-sha1",
@@ -178,6 +195,9 @@ void PropertiesFile::create_world(Config& c) {
         }
         c.set("level-seed", seed);
     }
+    if (c.builtin_pack.empty())
+        for (const auto& name : pack_names(values_.text("initial-enabled-packs")))
+            if (std::ranges::contains(data::experiment_names, name)) c.set("builtin-pack", name);
     if (!c.flat_type && c.density_preset.empty() && !c.explicit_floor && !c.void_preset && c.flat_layers.empty())
         select_generator(c);
     // Choosing the terrain in --config leaves the other properties in force.

@@ -1,0 +1,800 @@
+# commands/talk_triggers, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# bare 1
+> advancement grant @s only lab:bare/allay_drop_item_on_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/allay_drop_item_on_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/any_block_use a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/any_block_use"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/avoid_vibration a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/avoid_vibration"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/bee_nest_destroyed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/bee_nest_destroyed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/bred_animals a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/bred_animals"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/brewed_potion a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/brewed_potion"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/changed_dimension a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/changed_dimension"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/channeled_lightning a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/channeled_lightning"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/construct_beacon a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/construct_beacon"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/consume_item a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/consume_item"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/crafter_recipe_crafted a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:bare/crafter_recipe_crafted"]}],text:""}
+> advancement grant @s only lab:bare/cured_zombie_villager a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/cured_zombie_villager"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/default_block_use a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/default_block_use"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/effects_changed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/effects_changed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/enchanted_item a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/enchanted_item"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/enter_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/enter_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/entity_hurt_player a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/entity_hurt_player"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/entity_killed_player a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/entity_killed_player"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# bare 2
+> advancement grant @s only lab:bare/fall_after_explosion a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/fall_after_explosion"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/fall_from_height a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/fall_from_height"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/filled_bucket a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/filled_bucket"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/fishing_rod_hooked a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/fishing_rod_hooked"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/hero_of_the_village a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/hero_of_the_village"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/impossible a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/impossible"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/inventory_changed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/inventory_changed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/item_durability_changed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/item_durability_changed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/item_used_on_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/item_used_on_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/kill_mob_near_sculk_catalyst a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/kill_mob_near_sculk_catalyst"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/killed_by_arrow a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/killed_by_arrow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/levitation a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/levitation"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/lightning_strike a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/lightning_strike"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/location a
+= 0 0
+< {color:"red",extra:[{translate:"commands.advancement.grant.criterion.to.one.failure",with:[{"":"a"},{"":"lab:bare/location"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}],text:""}
+> advancement grant @s only lab:bare/nether_travel a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/nether_travel"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/placed_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/placed_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/player_generates_container_loot a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:bare/player_generates_container_loot"]}],text:""}
+> advancement grant @s only lab:bare/player_hurt_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/player_hurt_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# bare 3
+> advancement grant @s only lab:bare/player_interacted_with_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/player_interacted_with_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/player_killed_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/player_killed_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/player_sheared_equipment a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:bare/player_sheared_equipment"]}],text:""}
+> advancement grant @s only lab:bare/recipe_crafted a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:bare/recipe_crafted"]}],text:""}
+> advancement grant @s only lab:bare/recipe_unlocked a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:bare/recipe_unlocked"]}],text:""}
+> advancement grant @s only lab:bare/ride_entity_in_lava a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/ride_entity_in_lava"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/shot_crossbow a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/shot_crossbow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/slept_in_bed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/slept_in_bed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/slide_down_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/slide_down_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/started_riding a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/started_riding"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/summoned_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/summoned_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/target_hit a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/target_hit"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/thrown_item_picked_up_by_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/thrown_item_picked_up_by_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/thrown_item_picked_up_by_player a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/thrown_item_picked_up_by_player"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/tick a
+= 0 0
+< {color:"red",extra:[{translate:"commands.advancement.grant.criterion.to.one.failure",with:[{"":"a"},{"":"lab:bare/tick"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}],text:""}
+> advancement grant @s only lab:bare/used_ender_eye a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/used_ender_eye"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/used_totem a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/used_totem"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/using_item a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/using_item"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# bare 4
+> advancement grant @s only lab:bare/villager_trade a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/villager_trade"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:bare/voluntary_exile a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:bare/voluntary_exile"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# full 1
+> advancement grant @s only lab:full/allay_drop_item_on_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/allay_drop_item_on_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/any_block_use a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/any_block_use"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/default_block_use a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/default_block_use"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/avoid_vibration a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/avoid_vibration"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/bee_nest_destroyed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/bee_nest_destroyed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/bred_animals a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/bred_animals"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/brewed_potion a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/brewed_potion"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/changed_dimension a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/changed_dimension"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/channeled_lightning a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/channeled_lightning"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/construct_beacon a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/construct_beacon"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/consume_item a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/consume_item"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/crafter_recipe_crafted a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/crafter_recipe_crafted"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/cured_zombie_villager a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/cured_zombie_villager"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/effects_changed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/effects_changed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/enchanted_item a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/enchanted_item"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/enter_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/enter_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/entity_hurt_player a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/entity_hurt_player"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/entity_killed_player a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/entity_killed_player"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# full 2
+> advancement grant @s only lab:full/fall_after_explosion a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/fall_after_explosion"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/fall_from_height a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/fall_from_height"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/filled_bucket a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/filled_bucket"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/fishing_rod_hooked a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/fishing_rod_hooked"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/hero_of_the_village a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/hero_of_the_village"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/inventory_changed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/inventory_changed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/item_durability_changed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/item_durability_changed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/item_used_on_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/item_used_on_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/kill_mob_near_sculk_catalyst a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/kill_mob_near_sculk_catalyst"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/killed_by_arrow a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/killed_by_arrow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/levitation a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/levitation"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/lightning_strike a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/lightning_strike"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/location a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/location"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/nether_travel a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/nether_travel"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/placed_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/placed_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/player_generates_container_loot a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/player_generates_container_loot"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/player_hurt_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/player_hurt_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/player_interacted_with_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/player_interacted_with_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# full 3
+> advancement grant @s only lab:full/player_killed_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/player_killed_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/player_sheared_equipment a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:full/player_sheared_equipment"]}],text:""}
+> advancement grant @s only lab:full/recipe_crafted a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/recipe_crafted"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/recipe_unlocked a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/recipe_unlocked"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/ride_entity_in_lava a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/ride_entity_in_lava"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/shot_crossbow a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/shot_crossbow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/slept_in_bed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/slept_in_bed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/slide_down_block a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/slide_down_block"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/started_riding a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/started_riding"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/summoned_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/summoned_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/target_hit a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/target_hit"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/thrown_item_picked_up_by_entity a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/thrown_item_picked_up_by_entity"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/thrown_item_picked_up_by_player a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/thrown_item_picked_up_by_player"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/tick a
+= 0 0
+< {color:"red",extra:[{translate:"commands.advancement.grant.criterion.to.one.failure",with:[{"":"a"},{"":"lab:full/tick"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}],text:""}
+> advancement grant @s only lab:full/used_ender_eye a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/used_ender_eye"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/used_totem a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/used_totem"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/using_item a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/using_item"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:full/villager_trade a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/villager_trade"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# full 4
+> advancement grant @s only lab:full/voluntary_exile a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:full/voluntary_exile"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# junk 1
+> advancement grant @s only lab:junk/allay_drop_item_on_block a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/allay_drop_item_on_block"]}],text:""}
+> advancement grant @s only lab:junk/any_block_use a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/any_block_use"]}],text:""}
+> advancement grant @s only lab:junk/avoid_vibration a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/avoid_vibration"]}],text:""}
+> advancement grant @s only lab:junk/bee_nest_destroyed a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/bee_nest_destroyed"]}],text:""}
+> advancement grant @s only lab:junk/bred_animals a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/bred_animals"]}],text:""}
+> advancement grant @s only lab:junk/brewed_potion a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/brewed_potion"]}],text:""}
+> advancement grant @s only lab:junk/changed_dimension a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/changed_dimension"]}],text:""}
+> advancement grant @s only lab:junk/channeled_lightning a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/channeled_lightning"]}],text:""}
+> advancement grant @s only lab:junk/construct_beacon a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/construct_beacon"]}],text:""}
+> advancement grant @s only lab:junk/consume_item a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/consume_item"]}],text:""}
+> advancement grant @s only lab:junk/crafter_recipe_crafted a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/crafter_recipe_crafted"]}],text:""}
+> advancement grant @s only lab:junk/cured_zombie_villager a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/cured_zombie_villager"]}],text:""}
+> advancement grant @s only lab:junk/default_block_use a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/default_block_use"]}],text:""}
+> advancement grant @s only lab:junk/effects_changed a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/effects_changed"]}],text:""}
+> advancement grant @s only lab:junk/enchanted_item a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/enchanted_item"]}],text:""}
+> advancement grant @s only lab:junk/enter_block a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/enter_block"]}],text:""}
+> advancement grant @s only lab:junk/entity_hurt_player a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/entity_hurt_player"]}],text:""}
+> advancement grant @s only lab:junk/entity_killed_player a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/entity_killed_player"]}],text:""}
+# junk 2
+> advancement grant @s only lab:junk/fall_after_explosion a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/fall_after_explosion"]}],text:""}
+> advancement grant @s only lab:junk/fall_from_height a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/fall_from_height"]}],text:""}
+> advancement grant @s only lab:junk/filled_bucket a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/filled_bucket"]}],text:""}
+> advancement grant @s only lab:junk/fishing_rod_hooked a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/fishing_rod_hooked"]}],text:""}
+> advancement grant @s only lab:junk/hero_of_the_village a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/hero_of_the_village"]}],text:""}
+> advancement grant @s only lab:junk/impossible a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:junk/impossible"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:junk/inventory_changed a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/inventory_changed"]}],text:""}
+> advancement grant @s only lab:junk/item_durability_changed a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/item_durability_changed"]}],text:""}
+> advancement grant @s only lab:junk/item_used_on_block a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/item_used_on_block"]}],text:""}
+> advancement grant @s only lab:junk/kill_mob_near_sculk_catalyst a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/kill_mob_near_sculk_catalyst"]}],text:""}
+> advancement grant @s only lab:junk/killed_by_arrow a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/killed_by_arrow"]}],text:""}
+> advancement grant @s only lab:junk/levitation a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/levitation"]}],text:""}
+> advancement grant @s only lab:junk/lightning_strike a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/lightning_strike"]}],text:""}
+> advancement grant @s only lab:junk/location a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/location"]}],text:""}
+> advancement grant @s only lab:junk/nether_travel a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/nether_travel"]}],text:""}
+> advancement grant @s only lab:junk/placed_block a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/placed_block"]}],text:""}
+> advancement grant @s only lab:junk/player_generates_container_loot a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/player_generates_container_loot"]}],text:""}
+> advancement grant @s only lab:junk/player_hurt_entity a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/player_hurt_entity"]}],text:""}
+# junk 3
+> advancement grant @s only lab:junk/player_interacted_with_entity a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/player_interacted_with_entity"]}],text:""}
+> advancement grant @s only lab:junk/player_killed_entity a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/player_killed_entity"]}],text:""}
+> advancement grant @s only lab:junk/player_sheared_equipment a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/player_sheared_equipment"]}],text:""}
+> advancement grant @s only lab:junk/recipe_crafted a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/recipe_crafted"]}],text:""}
+> advancement grant @s only lab:junk/recipe_unlocked a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/recipe_unlocked"]}],text:""}
+> advancement grant @s only lab:junk/ride_entity_in_lava a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/ride_entity_in_lava"]}],text:""}
+> advancement grant @s only lab:junk/shot_crossbow a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/shot_crossbow"]}],text:""}
+> advancement grant @s only lab:junk/slept_in_bed a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/slept_in_bed"]}],text:""}
+> advancement grant @s only lab:junk/slide_down_block a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/slide_down_block"]}],text:""}
+> advancement grant @s only lab:junk/started_riding a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/started_riding"]}],text:""}
+> advancement grant @s only lab:junk/summoned_entity a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/summoned_entity"]}],text:""}
+> advancement grant @s only lab:junk/target_hit a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/target_hit"]}],text:""}
+> advancement grant @s only lab:junk/thrown_item_picked_up_by_entity a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/thrown_item_picked_up_by_entity"]}],text:""}
+> advancement grant @s only lab:junk/thrown_item_picked_up_by_player a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/thrown_item_picked_up_by_player"]}],text:""}
+> advancement grant @s only lab:junk/tick a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/tick"]}],text:""}
+> advancement grant @s only lab:junk/used_ender_eye a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/used_ender_eye"]}],text:""}
+> advancement grant @s only lab:junk/used_totem a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/used_totem"]}],text:""}
+> advancement grant @s only lab:junk/using_item a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/using_item"]}],text:""}
+# junk 4
+> advancement grant @s only lab:junk/villager_trade a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/villager_trade"]}],text:""}
+> advancement grant @s only lab:junk/voluntary_exile a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:junk/voluntary_exile"]}],text:""}
+# other files
+> advancement grant @s only lab:lone/parent
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:lone/parent"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:lone/loop_a
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:lone/loop_a"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:lone/loop_b
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:lone/loop_b"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:lone/none
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:lone/none"]}],text:""}
+> advancement grant @s only lab:lone/empty
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:lone/empty"]}],text:""}
+> advancement grant @s only lab:lone/trigger
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:lone/trigger"]}],text:""}
+> advancement grant @s only lab:lone/extra
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:lone/extra"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:lone/telemetry
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:lone/telemetry"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:need/any
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:need/any"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:need/mixed
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:need/mixed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:need/missing
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:need/missing"]}],text:""}
+> advancement grant @s only lab:need/unknown
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:need/unknown"]}],text:""}
+> advancement grant @s only lab:need/empty
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:need/empty"]}],text:""}
+> advancement grant @s only lab:need/hollow
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:need/hollow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# display
+> advancement grant @s only lab:show/root
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/task
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{color:"red",hoverEvent:{action:"show_text",contents:{color:"red",extra:[{"":"\n"},{translate:"item.minecraft.stick"}],text:"Task"}},text:"Task"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{color:"red",hoverEvent:{action:"show_text",contents:{color:"red",extra:[{"":"\n"},{translate:"item.minecraft.stick"}],text:"Task"}},text:"Task"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/goal
+= 1 1
+< {translate:"chat.type.advancement.goal",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"Goal"}},text:"Goal"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"Goal"}},text:"Goal"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/challenge
+= 1 1
+< {translate:"chat.type.advancement.challenge",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"dark_purple",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"dark_purple",extra:["\n","D"],text:"Dare"}},text:"Dare"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"dark_purple",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"dark_purple",extra:["\n","D"],text:"Dare"}},text:"Dare"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/silent
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/hidden
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"Hidden"}},text:"Hidden"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"Hidden"}},text:"Hidden"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/component
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only lab:show/frame
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:show/frame"]}],text:""}
+> advancement grant @s only lab:show/untitled
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:show/untitled"]}],text:""}
+> advancement grant @s only lab:show/noicon
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:show/noicon"]}],text:""}
+> advancement grant @s only lab:show/count
+= 1 1
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]}]}
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"T"}},text:"T"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement revoke @s from lab:show/task
+= 1 5
+< {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":5},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+- advancement grant @s through lab:show/task
+= 1 5
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{color:"red",hoverEvent:{action:"show_text",contents:{color:"red",extra:[{"":"\n"},{translate:"item.minecraft.stick"}],text:"Task"}},text:"Task"}]}]}
+< {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"Hidden"}},text:"Hidden"}]}]}
+< {translate:"chat.type.advancement.goal",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:["\n","D"],text:"Goal"}},text:"Goal"}]}]}
+< {translate:"chat.type.advancement.challenge",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"dark_purple",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"dark_purple",extra:["\n","D"],text:"Dare"}},text:"Dare"}]}]}
+< {translate:"commands.advancement.grant.many.to.one.success",with:[{"":6},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement revoke @s until lab:show/goal
+= 1 3
+< {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":3},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# rewards
+> advancement grant @s only lab:gain/xp
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/xp"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 0
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":0}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["log"]}],text:""}
+~ clear @s
+> advancement grant @s only lab:gain/loot
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/loot"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 0
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":0}]}
+> data get entity @s Inventory
+= 1 1
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:apple"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> data get storage lab:gift log
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["log"]}],text:""}
+~ clear @s
+> advancement grant @s only lab:gain/recipe
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/recipe"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 0
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":0}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["log"]}],text:""}
+~ clear @s
+> advancement grant @s only lab:gain/function
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/function"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 0
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":0}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:gift"},{extra:[{"":"["},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"]"}],text:""}]}
+~ clear @s
+> advancement grant @s only lab:gain/all
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/all"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 3
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":3}]}
+> data get entity @s Inventory
+= 1 1
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:apple"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
+> data get storage lab:gift log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"lab:gift"},{extra:[{"":"["},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"]"}],text:""}]}
+~ clear @s
+> advancement grant @s only lab:gain/no_loot
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/no_loot"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 3
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":3}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"lab:gift"},{extra:[{"":"["},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"]"}],text:""}]}
+~ clear @s
+> advancement grant @s only lab:gain/no_recipe
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/no_recipe"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 3
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":3}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"lab:gift"},{extra:[{"":"["},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"]"}],text:""}]}
+~ clear @s
+> advancement grant @s only lab:gain/no_function
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/no_function"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 3
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":3}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"lab:gift"},{extra:[{"":"["},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"]"}],text:""}]}
+~ clear @s
+> advancement grant @s only lab:gain/minus
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"lab:gain/minus"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+> experience query @s points
+= 1 0
+< {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":0}]}
+> data get entity @s Inventory
+= 1 0
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
+> data get storage lab:gift log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"lab:gift"},{extra:[{"":"["},{color:"gold",text:"1"},{color:"red",text:"b"},{"":", "},{color:"gold",text:"1"},{color:"red",text:"b"},{"":"]"}],text:""}]}
+~ clear @s
+> recipe take @s minecraft:stick
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe take @s minecraft:chest
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe take @s minecraft:torch
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# requirements
+~ advancement revoke @s only lab:need/any
+> advancement grant @s only lab:need/any a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:need/any"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/any=true}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> advancement grant @s only lab:need/any b
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"b"},{"":"lab:need/any"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/any=true}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+~ advancement revoke @s only lab:need/mixed
+> advancement grant @s only lab:need/mixed a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:need/mixed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/mixed=true}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> advancement grant @s only lab:need/mixed c
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"c"},{"":"lab:need/mixed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/mixed=true}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> advancement grant @s only lab:need/mixed b
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"b"},{"":"lab:need/mixed"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/mixed=true}]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+~ advancement revoke @s only lab:need/hollow
+> advancement grant @s only lab:need/hollow a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"lab:need/hollow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/hollow=true}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> advancement grant @s only lab:need/hollow b
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"b"},{"":"lab:need/hollow"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> execute if entity @s[advancements={lab:need/hollow=true}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+~ advancement revoke @s only lab:need/empty
+> advancement grant @s only lab:need/empty a
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["lab:need/empty"]}],text:""}
+> execute if entity @s[advancements={lab:need/empty=true}]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}

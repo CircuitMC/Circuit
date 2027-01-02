@@ -1,0 +1,1 @@
+{"type": "minecraft:crafting_shaped", "key": {"a": "minecraft:cocoa_beans"}, "pattern": ["aa"], "result": {"id": "minecraft:suspicious_stew", "components": {"minecraft:suspicious_stew_effects": [{"id": "minecraft:speed", "duration": 40}, {"id": "minecraft:jump_boost"}]}}}

@@ -182,15 +182,18 @@ inline void settle_line(std::string& line) {
     line = std::regex_replace(line, stamp, "");
     static const std::regex ticks(R"re((text:"LastExecution"\},\{"[#]?":": "\},\{color:"gold",text:")\d+)re");
     line = std::regex_replace(line, ticks, "$1N");
+    // The protocol library used by tools/probe prints a long as two words.
+    static const std::regex words(R"re(\[0, (\d+)\]L)re");
+    line = std::regex_replace(line, words, "$1L");
     if (line.contains("commands.schedule.created")) {
-        // The protocol library used by tools/probe prints a long as two words.
-        static const std::regex words(R"re(\[0, (\d+)\]L)re");
-        line = std::regex_replace(line, words, "$1L");
         static const std::regex time(R"re(\d+(\]\}\]\}|"\},\{color:"red",text:"L"))re");
         line = std::regex_replace(line, time, "N$1");
     }
     static const std::regex uuid("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
     line = std::regex_replace(line, uuid, "U");
+    // The same player has one UUID in the recordings and another one here.
+    static const std::regex numbers("1089854291|-1909943975|-1535495186|540293654|-1309222130|-1766219866|551476948|931433275");
+    line = std::regex_replace(line, numbers, "N");
 }
 
 struct Server {
@@ -228,6 +231,7 @@ struct Server {
               all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
               all.dialogs = all.waypoints = all.transfer = all.administration = all.operations = true;
               all.packs = bool(setup);
+              all.minecart_improvements = data && data::selects_experiment(data->experiment(), "minecart_improvements");
               config.command_help = view::operator_menu(bundle, 2, true, true, all).help;
               for (std::uint8_t level = 0; level < 5; ++level) {
                   all.permission = level;
@@ -240,6 +244,8 @@ struct Server {
               config.command_blocks = true;
               config.local_seed = 1;
               config.max_players = 20;
+              // This client sends no positions: it may hang over ground that a talk took away.
+              config.allow_flight = true;
               if (setup) setup(config);
               return config;
           }(), queue), wire(bundle.protocol) {
@@ -273,6 +279,8 @@ struct Server {
         clients[name].id = peer->id();
         network.admit({peer, {uuid.text(), name, false, {}}, "en_us", 2, 127, 1});
         network.receive(peer->id(), play("accept_teleportation").varint(1).take());
+        // The recorded clients stand on the ground and say so.
+        network.receive(peer->id(), play("move_player_status_only").u8(1).take());
         return peer->id();
     }
     // Another player of the recording, who joins at their first command.
@@ -331,6 +339,7 @@ struct Server {
                 network.receive(client.id, this->play("keep_alive").i64(in.i64().value()).take());
             } else if (kind == moved) {
                 network.receive(client.id, this->play("accept_teleportation").varint(in.varint().value()).take());
+                network.receive(client.id, this->play("move_player_status_only").u8(1).take());
             } else if (kind == offered) {
                 require(in.varint().value() == 77, "transaction");
                 offer.start = in.varint().value();
@@ -439,6 +448,7 @@ inline void replay(Server& server, const std::string& name) {
     constexpr std::string_view witch_replies[]{
         "execute if entity @e[type=witch]", "tag @e[type=witch,limit=1] list"
     };
+    bool at_once{}; // the dead come back without a screen
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
         auto text = lines[i].substr(2);
@@ -518,9 +528,23 @@ inline void replay(Server& server, const std::string& name) {
         }
         if (server.system_only)
             require(server.sessions.find(server.id) != nullptr, std::format("{} #{}: recorder disconnected", name, ordinal));
+        // The recorder's client asks for its respawn by itself. Only a talk
+        // that wants to see the dead player spells it out.
+        at_once |= text == "gamerule doImmediateRespawn true";
+        if (at_once && kind != '!') {
+            const auto user = server.engine->player(PlayerKey{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
+            if (user && user->avatar && user->avatar->living.dead) {
+                server.network.receive(server.id, server.play("client_command").varint(0).take());
+                server.tick(3);
+                (void)server.messages();
+            }
+        }
         if (kind == '~') {
             // The recorder is slower than the turn that looks at worn items.
             if (name.starts_with("talk_attributes")) server.tick();
+            if (std::getenv("CIRCUIT_TALK_GAPS"))
+                for (const auto& line : actual)
+                    if (line.contains("color:\"red\"")) std::cerr << std::format("{} setup #{} {}\n  circuit  {}\n", name, ordinal, text, line);
             for (const auto& line : actual)
                 if (line.contains("color:\"red\"")) refused += "\nrefused " + text + "\n  " + line;
             continue;

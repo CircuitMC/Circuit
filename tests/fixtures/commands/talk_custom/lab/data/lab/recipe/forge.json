@@ -1,0 +1,1 @@
+{"type": "minecraft:smithing_transform", "template": "minecraft:paper", "base": "minecraft:stick", "addition": "minecraft:iron_ingot", "result": {"id": "minecraft:blaze_rod"}}

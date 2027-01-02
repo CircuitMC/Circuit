@@ -162,16 +162,17 @@ CIRCUIT_TEST("template function placement stages clocks and rejects late unloade
         };
         const auto sparse = run("function probe:late");
         require(!sparse && sparse.error().contains("loaded") && !run("function probe:stale") &&
-                !run("function probe:many") && !run("function probe:outer", 2) && !run("function probe:outer", 3, 4),
+                !run("function probe:many") && !run("function probe:outer", 2) && !run("function probe:outer", 3, 6),
                 "failed checks never expose a partial function");
         queue = CommandQueue(5, 2);
         const auto full = run("function probe:outer");
         require(!full && full.error().contains("queue") && queue.next_admission() == 2 && !queue.size(),
                 "a rejected final write preserves admission and clock state");
         queue = CommandQueue(6, 2);
-        const auto ok = run("function probe:outer", 3, 5);
+        // Two calls, one modifier and four lines.
+        const auto ok = run("function probe:outer", 3, 7);
         require(ok && ok->steps == 5 && ok->writes == 5 && ok->admissions == 6 && ok->clocks.size() == 1 &&
-                ok->clocks.front().admission == 2, "nested template uses one plan at the exact limits");
+                ok->clocks.front().admission == 2, (ok ? std::format("{} steps {} writes {} admissions: ", ok->steps, ok->writes, ok->admissions) : "refused: " + ok.error() + " ") + "nested template uses one plan at the exact limits");
         const auto rows = queue.drain();
         require(rows.size() == 6 && contracts::get<SetDayTime>(rows.front().body).time == 1000 &&
                 contracts::get<SetBlock>(rows[1].body).pos == BlockPos{2,3,2} &&

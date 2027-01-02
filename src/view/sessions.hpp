@@ -37,6 +37,8 @@ namespace circuit::runtime { struct BlockEffects; }
 namespace circuit::auth { class ChatTrust; }
 namespace circuit::server::access { class Book; }
 
+namespace circuit::server { enum class NewPack; }
+
 namespace circuit::view {
 
 struct AvatarView;
@@ -138,7 +140,11 @@ public:
         // here, once per kind, and the affected clients get the current
         // state. Without it the mismatch is thrown, as tests need it.
         std::function<void(std::string_view)> presentation_fault{};
-        std::vector<std::string> pack_catalogue{};
+        // Names and descriptions of the packs there are now, active or not.
+        std::function<std::vector<std::pair<std::string, std::string>>()> find_packs{};
+        std::vector<std::string> disabled_packs{}; // turned off by a player
+        // Writes a new pack of that name into the folder of the world.
+        std::function<server::NewPack(const std::string& name, const std::string& mcmeta)> create_pack{};
         std::function<std::future<ApplyPacks>(const std::vector<std::string>&)> reload{};
     };
 
@@ -358,11 +364,17 @@ private:
     std::optional<PackRequest> pack_request_{};
     bool packs_changed_{};
     std::map<std::string, std::string> pack_descriptions_{};
+    std::vector<std::string> pack_catalogue_{};
+    bool packs_scanned_{};
+    void scan_packs();
     struct PackAnswer;
-    PackAnswer plan_pack(std::string_view text, std::size_t at);
+    PackAnswer plan_pack(std::string_view text, std::size_t at, int permission, const server::text::Source* texts = nullptr);
     void request_packs(net::ConnId, std::vector<std::string>, net::Outbox&);
-    void pack_command(const Player&, std::string_view, net::Outbox&);
+    // False when the command has to read the world first.
+    bool pack_command(const Player&, std::string_view, net::Outbox&);
     [[nodiscard]] std::vector<std::string> pack_list(bool enabled) const;
+    // The description of an enchantment that a pack adds or replaces.
+    [[nodiscard]] std::optional<protocol::nbt::Tag> pack_enchantment(const std::string& name) const;
     std::optional<int> resuming_{}; // the turns of the one that runs now
     const WaitingCommand* suspended_{}; // likewise, if it has begun already
     void settle_births(const runtime::Engine&);
@@ -389,8 +401,8 @@ private:
     void data_storage(Player&, std::string_view, std::span<const std::string_view>,
                       const server::CommandSource&, net::Outbox&);
     void storage_commit(const runtime::StorageUpdate&);
-    void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
-    void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
+    void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&, const runtime::Engine* = nullptr);
+    void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&, const runtime::Engine* = nullptr);
     void complete_command(net::ConnId, const server::Wire::Completion&, const runtime::Engine*, net::Outbox&);
     void suggest_command(const Player&, const CommandHint&, const runtime::Engine*, net::Outbox&);
     struct NamesRead {
@@ -415,7 +427,7 @@ private:
     // command set keep the short English texts.
     [[nodiscard]] bool official_scores() const;
     [[nodiscard]] protocol::nbt::Tag holder_name(std::string_view holder, const runtime::Engine* engine) const;
-    void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
+    void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&, const runtime::Engine*) const;
     bool extra_command(Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     [[nodiscard]] bool experience_settled() const;
     // Leaves a component that reads the world to the command planner.
@@ -637,6 +649,7 @@ private:
         // A key change is immediate for movement. The eye height on an
         // entity use is sampled before this entire inbound prefix.
         std::optional<bool> sneak_before_key{}, reported_sneak{};
+        std::uint8_t held_keys{}; // see input::Sneak::keys
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
         struct Hit {
@@ -883,8 +896,8 @@ private:
     bool attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
     void spectate_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
                           net::Outbox&);
-    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, bool* preview = nullptr);
-    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, bool* preview = nullptr);
+    void advancement_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, std::int32_t* preview = nullptr);
+    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, std::int32_t* preview = nullptr);
     bool book_action(const Player&, const server::Intent&, net::Outbox&);
     void recipe_event(const contracts::TraceRecord&, net::Outbox&);
     void book_tick(const Player&, Client&, net::Outbox&, const runtime::Engine&);
@@ -1462,6 +1475,7 @@ private:
         [[nodiscard]] bool covers(const contracts::TraceRecord& e) const { return e.key.phase == phase && e.key.root == root; }
         std::optional<protocol::nbt::Tag> attacker{};
         std::optional<contracts::Vec3> origin{}; // of a block's blast
+        const gameplay::GameData::PackDamage* own{}; // the type of a pack
     };
     std::optional<CommandWound> command_wound_{};
     // The same by victim, until its death is announced after the events.

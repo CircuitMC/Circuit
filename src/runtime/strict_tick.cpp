@@ -5,6 +5,7 @@
 #include "../gameplay/player_section.hpp"
 #include "../gameplay/end_arena.hpp"
 #include <circuit/gameplay/avatars.hpp>
+#include "../gameplay/effect_commands.hpp"
 #include "../gameplay/entity_turn.hpp"
 #include "../gameplay/fishing.hpp"
 #include "../gameplay/arrow_clock.hpp"
@@ -304,6 +305,11 @@ gameplay::command_cell::Reply StrictWorld::run_command_block(BlockPos pos, const
 // The due functions are the first roots of the overworld's block ticks.
 std::uint64_t StrictWorld::scheduled_functions() {
     std::uint64_t index{};
+    if (!enchanting.empty()) {
+        enter(DimensionId::overworld);
+        root(Phase::block_ticks, index++);
+        command_program().run_effects(enchanting);
+    }
     for (const auto& command : std::exchange(running, {})) {
         enter(DimensionId::overworld);
         root(Phase::block_ticks, index);
@@ -679,6 +685,11 @@ void StrictWorld::tick_entities() {
             if (!e->returns) order.push_back(e->id);
     }
     std::ranges::sort(order);
+    gameplay::detail::effect_commands::each_tick(*this, order);
+    if (!enchanting.empty()) {
+        root(Phase::entities, UINT64_MAX);
+        command_program().run_effects(enchanting);
+    }
     bool return_ready = false;
     const bool carried = bundle().rules->id == contracts::portal_rules;
     for (std::size_t slot = 0; slot < order.size(); ++slot) {
@@ -698,6 +709,7 @@ void StrictWorld::take_turn(const std::vector<EntityId>& order, std::size_t slot
     if (e && (gameplay::detail::transferring_item(*this, *e) || gameplay::detail::travel::departs(*this, id, false)))
         return change_level(id, return_ready);
     gameplay::detail::run_entity_turn(*this, id, {slot, header.started});
+    if (!enchanting.empty()) command_program().run_effects(enchanting);
     if (gameplay::detail::travel::departs(*this, id, true)) return change_level(id, return_ready);
     if (bundle().rules->id != contracts::portal_rules || !(e = lv.find(id))) return;
     // Those it carries now follow at once. One that sat down after its own

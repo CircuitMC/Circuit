@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:avoid_vibration", "conditions": {"player": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"flags": {"is_sneaking": false}}}]}}}}

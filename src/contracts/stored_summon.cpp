@@ -58,7 +58,7 @@ bool LootGrant::valid_request() const noexcept {
     }
     return slots && mode == Mode::replace_entity && destination == Vec3{} &&
         !std::signbit(destination.x) && !std::signbit(destination.y) && !std::signbit(destination.z) &&
-        tables.size() == 1 && valid_storage_id(tables.front()) && slots->first <= 600 &&
+        (own ? tables.empty() : tables.size() == 1 && valid_storage_id(tables.front())) && slots->first <= 600 &&
         distinct_actors(slots->targets) &&
         slots->count.value_or(1) <= StoredPlacement::max_cells / slots->targets.size();
 }

@@ -77,13 +77,13 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
             require(!world.reload({"file/../base"}, world.next_ticket()) &&
                     !world.reload({"file/base", "file/base"}, world.next_ticket()), "only distinct configured names");
             // Broken recipes, loot tables, modifiers and predicates are left out instead (the cases below).
-            for (const auto& name : {"advancement", "tags/enchantment"}) {
+            for (const auto& name : {"tags/enchantment"}) {
                 const auto path = std::string("base/data/t/") + name + "/bad.json";
                 files.write(path, "{");
                 require(!reload(), name);
                 fs::remove(files.root / path);
             }
-            files.write("base/data/t/function/later.mcfunction", "nope");
+            files.write("base/data/t/function/later.mcfunction", "perf start");
             require(!reload() && world.loaded_data() == old && world.engine().dump() == before, "an invalid program changes nothing");
             files.write("base/data/t/function/later.mcfunction", "time set 789");
             files.write("base/data/t/tags/block/ignored.json", "{");
@@ -223,27 +223,104 @@ CIRCUIT_TEST("a malformed advancement replacement masks the lower definition on 
     require(book.advancements.at(book.advancement_ids.at("t:value")).criteria.size() == 2, "repair the override");
 }
 
-CIRCUIT_TEST("unsupported pack functions and conditions fail reload with a Circuit diagnostic") {
+CIRCUIT_TEST("names with selectors and tests of a sneaking player load at a start and at a reload") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;
         const auto config = files.config(version);
         const auto active = app::load_world_data(config);
-        const auto refused = [&](std::string path, std::string_view text, std::string_view reason) {
-            files.write("more/data/t/" + path, text);
-            const auto loaded = server::load_server_data(config.bundle(), config.packs);
-            const auto next = server::reload_data(config.bundle(), config.packs, *active);
-            require(!loaded && !next && loaded.error() == next.error() && next.error().contains("Circuit") &&
-                    next.error().contains("file/more") && next.error().contains(path) && next.error().contains(reason),
-                    next ? "unexpected success" : next.error());
-            fs::remove(files.root / "more/data/t" / path);
-        };
-        refused("item_modifier/name.json", R"({"function":"set_name","name":{"selector":"@s"}})", "dynamic item text");
-        refused("predicate/sneaking.json",
-                R"({"condition":"entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}})", "is_sneaking");
-        refused("loot_table/gift.json",
-                R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple","functions":[{"function":"set_name","name":{"selector":"@s"}}]}]}]})",
-                "dynamic item text");
+        files.write("more/data/t/item_modifier/name.json", R"({"function":"set_name","name":{"selector":"@s"}})");
+        files.write("more/data/t/predicate/sneaking.json",
+                    R"({"condition":"entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}})");
+        files.write("more/data/t/loot_table/gift.json",
+                    R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple","functions":[{"function":"set_name","name":{"selector":"@s"}}]}]}]})");
+        const auto loaded = server::load_server_data(config.bundle(), config.packs);
+        require(loaded.has_value(), loaded ? "" : loaded.error());
+        const auto next = server::reload_data(config.bundle(), config.packs, *active);
+        require(next.has_value(), next ? "" : next.error());
+        for (const auto* data : {&*loaded, next->get()})
+            require(data->packs->notes().empty() && data->game->item_modifiers.contains("t:name") &&
+                    data->game->reward_tables.contains("t:gift") && data->packs->resources("predicate")->contains("t:sneaking"),
+                    "all three are in use");
     }
+}
+
+CIRCUIT_TEST("packs in the folder of a world join it at a start and keep the choice of a player") {
+    using app::World;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        auto config = files.config(version);
+        config.packs.packs = {files.root / "base"};
+        config.packs.folder = config.world / "datapacks";
+        const auto put = [&](const std::string& name, std::string_view text = "say a", bool described = true) {
+            if (described) files.write("world/datapacks/" + name + "/pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})");
+            files.write("world/datapacks/" + name + "/data/t/function/" + name + ".mcfunction", text);
+        };
+        const auto names = [](const World& world) {
+            std::string out;
+            for (const auto& pack : world.loaded_data()->packs->packs()) out += pack.name + " ";
+            return out;
+        };
+        const auto stop = [](World& world) {
+            world.advance();
+            world.save(world.next_ticket(), World::SavePoint::shutdown);
+        };
+        put("mmm");
+        put("bare", "say a", false);
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "base mmm ", "a new world takes what its folder holds: " + names(world));
+            stop(world);
+        }
+        put("zzz");
+        put("aaa");
+        put("odd", "perf start"); // Circuit cannot run it
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "base mmm aaa zzz ", "new packs follow the others by name, but for one that Circuit cannot use: " + names(world));
+            stop(world);
+        }
+        fs::remove_all(config.packs.folder / "odd");
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "base mmm aaa zzz ", "the same packs again: " + names(world));
+            world.advance();
+            put("kkk");
+            world.reload({"file/mmm", "file/base", "file/zzz"}, world.next_ticket()).value();
+            require(names(world) == "mmm base zzz " && world.disabled_packs() == std::vector<std::string>{"file/aaa", "file/kkk"},
+                    "a choice turns off all that it leaves out: " + names(world));
+            stop(world);
+        }
+        put("new");
+        fs::remove_all(config.packs.folder / "zzz");
+        {
+            World world(config, World::Open::play);
+            require(names(world) == "mmm base new " && world.disabled_packs() == std::vector<std::string>{"file/aaa", "file/kkk"},
+                    "the order and the choice last, and a pack that is gone stops nothing: " + names(world));
+            // A player asks for one that has just gone.
+            world.advance();
+            world.reload({"file/mmm", "file/base", "file/gone"}, world.next_ticket()).value();
+            require(names(world) == "mmm base " && !world.reload({"file/../base"}, world.next_ticket()), names(world));
+        }
+    }
+}
+
+CIRCUIT_TEST("the packs that clients can choose follow the folder") {
+    const Packs files;
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    server::PackFolder folder(bundle, {{}, {files.root / "base"}, {}, {}, files.root / "world"});
+    using Entries = std::vector<server::PackFolder::Entry>;
+    require(folder.list() == Entries{{"file/base", "x"}}, "no folder");
+    files.write("world/b/pack.mcmeta", R"({"pack":{"pack_format":81,"description":"B"}})");
+    files.write("world/a/pack.mcmeta", R"({"pack":{"pack_format":4,"description":"A"}})");
+    files.write("world/base/pack.mcmeta", R"({"pack":{"pack_format":81,"description":"hidden"}})");
+    files.write("world/torn/pack.mcmeta", "{");
+    files.write("world/notes/readme.txt", "x");
+    files.write("world/fake.zip", "x");
+    files.write("world/plain.txt", "x");
+    fs::create_directory_symlink(files.root / "more", files.root / "world/link");
+    require(folder.list() == Entries{{"file/base", "x"}, {"file/a", "A"}, {"file/b", "B"}}, "readable packs by name");
+    fs::remove_all(files.root / "world/a");
+    require(folder.list() == Entries{{"file/base", "x"}, {"file/b", "B"}}, "a pack that is gone");
 }
 
 CIRCUIT_TEST("pack reload finishes a later save under the old packs before preparing clients") {

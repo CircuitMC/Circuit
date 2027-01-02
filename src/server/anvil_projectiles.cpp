@@ -315,7 +315,9 @@ std::optional<Tag> record(const Entity& e, const VersionBundle& bundle, const Pr
             const auto index = d.face == contracts::Direction::south ? 0 : d.face == contracts::Direction::west ? 1 :
                                d.face == contracts::Direction::north ? 2 : 3;
             out.set("facing",Tag::byte(index));
-            out.set("variant",Tag::string(std::string(contracts::paintings[d.variant].name)));
+            const auto variant = fields.painting_name ? fields.painting_name(d.painting()) : std::nullopt;
+            if (!variant) return {};
+            out.set("variant",Tag::string(*variant));
         } else {
             out.set("Facing",Tag::byte(std::to_underlying(d.face)));
             out.set("Fixed",Tag::boolean(d.fixed));
@@ -511,7 +513,8 @@ std::optional<Tag> write(const Entity& e, const VersionBundle& bundle, Dimension
             auto out = stacks.state(state);
             if (stacks.block(out) != state) return {};
             return out;
-        }
+        },
+        stacks.painting_name
     });
 }
 
@@ -690,9 +693,10 @@ std::optional<Entity> read(const Tag& source, entity::Uuid identity, std::option
             const auto index = number("facing",TagType::byte_);
             const auto* variant = source.find("variant");
             if (index < 0 || index > 3 || !variant || variant->type() != TagType::string) return {};
-            const auto key = contracts::painting_index(variant->text(),bundle.protocol);
-            if (!key) return {};
-            d.variant = *key;
+            if (!stacks.painting || !stacks.painting_name) return {};
+            d.hang(stacks.painting(variant->text()));
+            // A painting that no pack defines is not replaced by another.
+            if (stacks.painting_name(d.painting()) != variant->text()) return {};
             d.face = faces[index];
         } else {
             d.face = static_cast<contracts::Direction>(number("Facing",TagType::byte_));

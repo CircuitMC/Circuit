@@ -250,6 +250,7 @@ struct Chat {
 struct Sneak {
     bool sneaking{};
     std::optional<std::uint8_t> directions{};
+    std::uint8_t keys{}; // all of them: forward, backward, left, right, jump, sneak, sprint
 };
 struct Flying {
     bool flying{};
@@ -395,6 +396,9 @@ public:
     Bytes feature_flags(const std::vector<std::string_view>& flags) const;
     Bytes known_packs(std::string_view version) const;
     Bytes known_packs(std::string_view version, std::string_view experiment) const;
+    // Only some entries with their definitions.
+    Bytes registry_data(std::string_view registry,
+                        const std::vector<std::pair<std::string_view, std::optional<protocol::nbt::Tag>>>& entries) const;
     Bytes registry_data(std::string_view registry, const std::vector<std::string_view>& entries) const;
     Bytes registry_data(std::string_view registry,
                         const std::vector<std::pair<std::string_view, protocol::nbt::Tag>>& entries) const;

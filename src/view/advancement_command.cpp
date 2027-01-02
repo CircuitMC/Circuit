@@ -11,7 +11,7 @@ namespace circuit::view {
 using namespace command_feedback;
 
 void Sessions::advancement_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
-                                   net::Outbox& out, bool* preview) {
+                                   net::Outbox& out, std::int32_t* preview) {
     if (permission(p) < 2 || !has_book() || !current_roster(p) || illegal_chat_text(text)) return;
     const auto& book = *config_.data->recipe_book;
     if (!book.journal) return;
@@ -67,6 +67,7 @@ void Sessions::advancement_command(const Player& p, std::string_view text, const
     std::vector<Change> changes;
     const Player* first{};
     std::size_t admissions{};
+    std::int32_t altered{};
     // Plan each target before the first visible change. A partial
     // multi-player grant cannot be rolled back once packets are sent.
     for (const auto key : selected) {
@@ -77,19 +78,19 @@ void Sessions::advancement_command(const Player& p, std::string_view text, const
         server::Unlocks recipes;
         bool changed = false;
         for (auto i : ids)
-            if (server::change_advancement(book, next, grant, i, criterion, recipes)) changed = true;
+            if (server::change_advancement(book, next, grant, i, criterion, recipes)) changed = true, ++altered;
         if (!changed) continue;
         ++admissions;
         for (auto a : next.earned) {
             const auto& award = book.advancements[a];
-            if (award.experience > 0) ++admissions;
+            if (award.experience) ++admissions;
             if (!award.loot.empty()) ++admissions;
         }
         if (!commands_.can_admit(admissions) || !server::save_book(book, next))
             return fail({Tag::string("Cannot queue all advancement changes.")});
         changes.push_back({&target, std::move(next), std::move(recipes)});
     }
-    if (preview) { *preview = !changes.empty(); return; }
+    if (preview) { *preview = altered; return; }
     for (auto& change : changes) {
         books_.at(change.player->profile.uuid) = std::move(change.book);
         unlocks(*change.player, change.recipes, out, !(grant && everything));

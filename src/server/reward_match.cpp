@@ -36,7 +36,7 @@ std::optional<Tag> saved(const Kit& kit, const ItemStack& stack, std::string_vie
         // Contents nobody wrote are the empty ones of the item.
         if (!std::ranges::contains(stack.components.added(), *kit.codec.type_id(name), &contracts::ComponentPatch::Added::type))
             return Tag::compound();
-        auto tag = potion_to_tag(kit.codec, stack.components, {*kit.codec.type_id(name), *value}, potion_form(stack.item, true));
+        auto tag = potion_to_tag(kit.codec, stack.components, {*kit.codec.type_id(name), *value}, PotionForm::saved);
         require(tag.has_value());
         return std::move(*tag);
     }
@@ -62,6 +62,59 @@ bool part_of(const Tag& asked, const Tag& data) {
         });
     }
     return asked == data;
+}
+
+// A list which holds certain elements, a number of some, or a number in all.
+// An element answers for more than one test.
+template<class T>
+std::function<bool(const std::vector<T>&)> gathered(const Json& node, const std::function<std::function<bool(const T&)>(const Json&)>& compile) {
+    fields(node, {"contains", "count", "size"});
+    std::vector<std::function<bool(const T&)>> wanted;
+    std::vector<std::pair<std::function<bool(const T&)>, Range>> counted;
+    if (const auto* list = node.find("contains")) {
+        require(list->kind() == Json::Kind::array);
+        for (const auto& v : list->items()) wanted.push_back(compile(v));
+    }
+    if (const auto* list = node.find("count")) {
+        require(list->kind() == Json::Kind::array);
+        for (const auto& v : list->items()) {
+            fields(v, {"test", "count"});
+            counted.emplace_back(compile(field(v, "test")), Range(&field(v, "count")));
+        }
+    }
+    return [wanted = std::move(wanted), counted = std::move(counted), size = Range(node.find("size"))](const std::vector<T>& all) {
+        return size.has(static_cast<double>(all.size())) &&
+               std::ranges::all_of(wanted, [&](const auto& test) { return std::ranges::any_of(all, test); }) &&
+               std::ranges::all_of(counted, [&](const auto& entry) {
+                   return entry.second.has(static_cast<double>(std::ranges::count_if(all, entry.first)));
+               });
+    };
+}
+
+std::vector<Tag> elements(const Tag* list) {
+    std::vector<Tag> out;
+    if (list) for (const auto& item : list->items()) out.push_back(storage_element(item));
+    return out;
+}
+
+std::string text_of(const Tag* value) {
+    return value && value->type() == TagType::string ? std::string(value->text()) : std::string{};
+}
+
+// A page is its text, or the text and what the filter left of it.
+const Tag* page(const Tag& value) {
+    const auto* raw = value.type() == TagType::compound ? value.find("raw") : nullptr;
+    return raw ? raw : &value;
+}
+
+std::function<bool(const Tag&)> explosion_test(const Json& node) {
+    fields(node, {"shape", "has_twinkle", "has_trail"});
+    const auto want = [&](std::string_view name) { return node.find(name) ? std::optional(flag(node, name)) : std::nullopt; };
+    const auto* shape = node.string("shape");
+    return [shape = shape ? std::optional(*shape) : std::nullopt, twinkle = want("has_twinkle"), trail = want("has_trail")](const Tag& v) {
+        const auto is = [&](std::string_view name) { const auto* f = v.find(name); return f && f->integer() != 0; };
+        return (!shape || text_of(v.find("shape")) == *shape) && (!twinkle || is("has_twinkle") == *twinkle) && (!trail || is("has_trail") == *trail);
+    };
 }
 
 bool listed(const std::set<std::string, std::less<>>& allowed, const Tag* value) {
@@ -159,6 +212,100 @@ Match Compiler::component_test(std::string_view raw, const Json& node, bool part
                 as = pattern ? std::optional(set("trim_pattern", *pattern)) : std::nullopt](const ItemStack& stack) {
             const auto tag = saved(*parts, stack, "trim");
             return tag && (!of || listed(*of, tag->find("material"))) && (!as || listed(*as, tag->find("pattern")));
+        };
+    }
+    if (name == "container" || name == "bundle_contents") {
+        fields(node, {"items"});
+        const auto* items = node.find("items");
+        std::function<bool(const std::vector<ItemStack>&)> test;
+        if (items) test = gathered<ItemStack>(*items, [&](const Json& v) -> std::function<bool(const ItemStack&)> {
+            return [inner = stack_test(v, depth + 1), &game = data](const ItemStack& stack) {
+                const RewardContext nowhere;
+                Draw draw{game, {}, nowhere};
+                return inner(draw, stack, stack.count);
+            };
+        });
+        const auto& read = name == "container" ? data.container_of : data.bundle_of;
+        return [parts, name, test = std::move(test), read](const ItemStack& stack) {
+            if (!component_of(*parts, stack, name)) return false;
+            if (!test) return true;
+            auto content = std::vector<ItemStack>{};
+            if (std::ranges::contains(stack.components.added(), *parts->codec.type_id(name), &contracts::ComponentPatch::Added::type)) {
+                require(static_cast<bool>(read));
+                auto found = read(stack.components);
+                require(found.has_value());
+                content = std::move(*found);
+                std::erase_if(content, [](const ItemStack& s) { return s.empty(); });
+            }
+            return test(content);
+        };
+    }
+    if (name == "firework_explosion")
+        return [parts, test = explosion_test(node)](const ItemStack& stack) {
+            const auto tag = saved(*parts, stack, "firework_explosion");
+            return tag && test(*tag);
+        };
+    if (name == "fireworks") {
+        fields(node, {"explosions", "flight_duration"});
+        std::function<bool(const std::vector<Tag>&)> bursts;
+        if (const auto* v = node.find("explosions")) bursts = gathered<Tag>(*v, explosion_test);
+        return [parts, bursts = std::move(bursts), flight = Range(node.find("flight_duration"))](const ItemStack& stack) {
+            const auto tag = saved(*parts, stack, "fireworks");
+            if (!tag) return false;
+            const auto* time = tag->find("flight_duration");
+            return flight.has(time ? static_cast<double>(time->integer()) : 0) && (!bursts || bursts(elements(tag->find("explosions"))));
+        };
+    }
+    if (name == "writable_book_content" || name == "written_book_content") {
+        const bool signed_one = name == "written_book_content";
+        if (signed_one) fields(node, {"pages", "author", "title", "generation", "resolved"});
+        else fields(node, {"pages"});
+        std::function<bool(const std::vector<Tag>&)> pages;
+        if (const auto* v = node.find("pages"))
+            pages = gathered<Tag>(*v, [&](const Json& text) -> std::function<bool(const Tag&)> {
+                if (signed_one) return [parts, want = plain_text(text, tables), &tables = tables](const Tag& at) {
+                    const auto& shown = *page(at);
+                    // The older release keeps each page as the JSON of its text.
+                    if (parts->codec.protocol() != 769 || shown.type() != TagType::string) return shown == want;
+                    const auto form = Json::parse(shown.text());
+                    return form && plain_text(*form, tables) == want;
+                };
+                require(text.kind() == Json::Kind::string);
+                return [want = text.as_string()](const Tag& at) { return text_of(page(at)) == want; };
+            });
+        const auto word = [&](std::string_view key) { const auto* v = node.string(key); return v ? std::optional(*v) : std::nullopt; };
+        return [parts, name, pages = std::move(pages), author = word("author"), title = word("title"), copies = Range(node.find("generation")),
+                done = node.find("resolved") ? std::optional(flag(node, "resolved")) : std::nullopt](const ItemStack& stack) {
+            const auto tag = saved(*parts, stack, name);
+            if (!tag) return false;
+            const auto number = [&](std::string_view key) { const auto* v = tag->find(key); return v ? v->integer() : 0; };
+            return (!author || text_of(tag->find("author")) == *author) && (!title || (tag->find("title") && text_of(page(*tag->find("title"))) == *title)) &&
+                   copies.has(static_cast<double>(number("generation"))) && (!done || (number("resolved") != 0) == *done) &&
+                   (!pages || pages(elements(tag->find("pages"))));
+        };
+    }
+    if (name == "attribute_modifiers") {
+        fields(node, {"modifiers"});
+        std::function<bool(const std::vector<Tag>&)> test;
+        if (const auto* v = node.find("modifiers"))
+            test = gathered<Tag>(*v, [&](const Json& entry) -> std::function<bool(const Tag&)> {
+                fields(entry, {"attribute", "id", "amount", "operation", "slot"});
+                const auto* of = entry.find("attribute");
+                const auto word = [&](std::string_view key) { const auto* w = entry.string(key); return w ? std::optional(*w) : std::nullopt; };
+                const auto* id = entry.find("id");
+                return [of = of ? std::optional(set("attribute", *of)) : std::nullopt, id = id ? std::optional(key(*id)) : std::nullopt,
+                        amount = Range(entry.find("amount")), operation = word("operation"), slot = word("slot")](const Tag& at) {
+                    const auto* number = at.find("amount");
+                    const auto* place = at.find("slot");
+                    return (!of || listed(*of, at.find("type"))) && (!id || key(text_of(at.find("id"))) == *id) &&
+                           amount.has(number ? number->real() : 0) && (!operation || text_of(at.find("operation")) == *operation) &&
+                           (!slot || (place ? text_of(place) : "any") == *slot);
+                };
+            });
+        return [parts, test = std::move(test)](const ItemStack& stack) {
+            const auto tag = saved(*parts, stack, "attribute_modifiers");
+            if (!tag) return false;
+            return !test || test(elements(tag->type() == TagType::list ? &*tag : tag->find("modifiers")));
         };
     }
     throw Unavailable{};

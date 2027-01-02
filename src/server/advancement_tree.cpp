@@ -10,8 +10,8 @@ using Index = std::size_t;
 void link(RecipeBook& book) {
     auto& nodes = book.advancements;
     std::vector<std::uint8_t> valid(nodes.size());
-    // Resolve parent chains before assigning any new indices so a loop
-    // or absent parent cannot introduce an orphaned display tab.
+    // An advancement in a loop or below an absent parent is in no tab and no
+    // client hears of it, but commands and triggers still know it.
     for (Index a = 0; a < nodes.size(); ++a) {
         if (valid[a]) continue;
         std::vector<Index> path;
@@ -34,16 +34,8 @@ void link(RecipeBook& book) {
         }
         for (auto i : path) valid[i] = resolved ? 2 : 3;
     }
-    Index size = 0;
-    book.advancement_ids.clear();
     for (Index i = 0; i < nodes.size(); ++i) {
         if (valid[i] != 2) continue;
-        if (size != i) nodes[size] = std::move(nodes[i]);
-        book.advancement_ids.emplace(nodes[size].id, size);
-        ++size;
-    }
-    nodes.resize(size);
-    for (Index i = 0; i < size; ++i) {
         if (nodes[i].parent.empty()) book.roots.push_back(i);
         else {
             const auto parent = book.advancement_ids.at(nodes[i].parent);

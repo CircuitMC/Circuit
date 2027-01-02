@@ -14,5 +14,7 @@ struct OperationLabels {
     bool broadcast{};
     // The finished sentence of an action on listed actors.
     std::optional<protocol::nbt::Tag> success{};
+    // The name that a pack gives its enchantment.
+    std::optional<protocol::nbt::Tag> enchantment{};
 };
 } // namespace circuit::view::command_feedback

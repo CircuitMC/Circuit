@@ -1,0 +1,234 @@
+# commands/talk_arguments, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# json
+> tellraw @a {"translate":"a","with":[1]}
+= 1 1
+< {translate:"a",with:[1]}
+> tellraw @a {"translate":"a","with":[1,2]}
+= 1 1
+< {translate:"a",with:[1,2]}
+> tellraw @a {"translate":"a","with":[1,2,300]}
+= 1 1
+< {translate:"a",with:[1,2,300]}
+> tellraw @a {"translate":"a","with":[300]}
+= 1 1
+< {translate:"a",with:[300]}
+> tellraw @a {"translate":"a","with":[300,400]}
+= 1 1
+< {translate:"a",with:[300,400]}
+> tellraw @a {"translate":"a","with":[70000]}
+= 1 1
+< {translate:"a",with:[70000]}
+> tellraw @a {"translate":"a","with":[70000,80000]}
+= 1 1
+< {translate:"a",with:[70000,80000]}
+> tellraw @a {"translate":"a","with":[5000000000]}
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["."]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":[5000000000]}"},color:"gray",extra:[{"":"..."},{"":"5000000000"},{color:"red",text:"]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"translate":"a","with":[5000000000,6000000000]}
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["."]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":[5000000000,6000000000]}"},color:"gray",extra:[{"":"..."},{"":"5000000000"},{color:"red",text:",6000000000]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"translate":"a","with":[1.5]}
+= 1 1
+< {translate:"a",with:[1.5d]}
+> tellraw @a {"translate":"a","with":[1.5,2.5]}
+= 1 1
+< {translate:"a",with:[1.5d,2.5d]}
+> tellraw @a {"translate":"a","with":[0.1]}
+= 1 1
+< {translate:"a",with:[0.1d]}
+> tellraw @a {"translate":"a","with":[0.1,0.2]}
+= 1 1
+< {translate:"a",with:[0.1d,0.2d]}
+> tellraw @a {"translate":"a","with":[1.5,0.1]}
+= 1 1
+< {translate:"a",with:[1.5d,0.1d]}
+> tellraw @a {"translate":"a","with":[true]}
+= 1 1
+< {translate:"a",with:[1b]}
+> tellraw @a {"translate":"a","with":[true,false]}
+= 1 1
+< {translate:"a",with:[1b,0b]}
+> tellraw @a {"translate":"a","with":[true,1]}
+= 1 1
+< {translate:"a",with:[{"":1b},{"":1}]}
+> tellraw @a {"translate":"a","with":[1,2.5]}
+= 1 1
+< {translate:"a",with:[{"":1},{"":2.5d}]}
+> tellraw @a {"translate":"a","with":["a",1]}
+= 1 1
+< {translate:"a",with:[{"":"a"},{"":1}]}
+> tellraw @a {"translate":"a","with":["a","b",true]}
+= 1 1
+< {translate:"a",with:[{"":"a"},{"":"b"},{"":1b}]}
+> tellraw @a {"translate":"a","with":[{"text":"d"},1]}
+= 1 1
+< {translate:"a",with:[{"":"d"},{"":1}]}
+> tellraw @a {"translate":"a","with":[{"text":"d","color":"red"},1]}
+= 1 1
+< {translate:"a",with:[{color:"red",text:"d"},{"":1}]}
+> tellraw @a {"translate":"a","with":[{"text":"d"},{"text":"e"}]}
+= 1 1
+< {translate:"a",with:["d","e"]}
+> tellraw @a {"translate":"a","with":[{"text":"d","bold":true},{"text":"e"}]}
+= 1 1
+< {translate:"a",with:[{bold:1b,text:"d"},{"":"e"}]}
+> tellraw @a {"translate":"a","with":[1,{"text":"d","color":"red"}]}
+= 1 1
+< {translate:"a",with:[{"":1},{color:"red",text:"d"}]}
+> tellraw @a {"translate":"a","with":[-1]}
+= 1 1
+< {translate:"a",with:[-1]}
+> tellraw @a {"translate":"a","with":[-129]}
+= 1 1
+< {translate:"a",with:[-129]}
+> tellraw @a {"translate":"a","with":[1e3]}
+= 1 1
+< {translate:"a",with:[1000d]}
+> tellraw @a {"translate":"a","with":[1.0]}
+= 1 1
+< {translate:"a",with:[1d]}
+> tellraw @a {"translate":"a","with":[2147483648]}
+= -
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:["."]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":[2147483648]}"},color:"gray",extra:[{"":"..."},{"":"2147483648"},{color:"red",text:"]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"translate":"a","with":[null]}
+= 1 1
+< {translate:"a",with:["null"]}
+> tellraw @a {"translate":"a","with":[[1,2]]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {translate:\"a\",with:[[1,2]]}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":[[1,2]]}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{\"translate\":\"a\",\"with\":[[1,2]]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"translate":"a","with":[["a",1]]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {translate:\"a\",with:[[\"a\",1]]}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":[[\"a\",1]]}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{\"translate\":\"a\",\"with\":[[\"a\",1]]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"translate":"a","with":[{"translate":"b","with":[1]}]}
+= 1 1
+< {translate:"a",with:[{translate:"b",with:[1]}]}
+> tellraw @a {"translate":"a","with":[{"text":5}]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {translate:\"a\",with:[{text:5}]}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":[{\"text\":5}]}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{\"translate\":\"a\",\"with\":[{\"text\":5}]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# snbt
+> tellraw @a {translate:"a",with:[1b]}
+= 1 1
+< {translate:"a",with:[1b]}
+> tellraw @a {translate:"a",with:[1b,2b]}
+= 1 1
+< {translate:"a",with:[1b,2b]}
+> tellraw @a {translate:"a",with:[1b,2]}
+= 1 1
+< {translate:"a",with:[{"":1b},{"":2}]}
+> tellraw @a {translate:"a",with:[1s]}
+= 1 1
+< {translate:"a",with:[1s]}
+> tellraw @a {translate:"a",with:[1L]}
+= 1 1
+< {translate:"a",with:[[0, 1]L]}
+> tellraw @a {translate:"a",with:[1L,2L]}
+= 1 1
+< {translate:"a",with:[[0, 1]L,[0, 2]L]}
+> tellraw @a {translate:"a",with:[1.5f]}
+= 1 1
+< {translate:"a",with:[1.5f]}
+> tellraw @a {translate:"a",with:[1.5f,2.5]}
+= 1 1
+< {translate:"a",with:[{"":1.5f},{"":2.5d}]}
+> tellraw @a {translate:"a",with:[1.5d]}
+= 1 1
+< {translate:"a",with:[1.5d]}
+> tellraw @a {translate:"a",with:[I;1,2]}
+= 1 1
+< {translate:"a",with:[1,2]}
+> tellraw @a {translate:"a",with:[B;1b,2b]}
+= 1 1
+< {translate:"a",with:[1b,2b]}
+> tellraw @a {translate:"a",with:[L;1L]}
+= 1 1
+< {translate:"a",with:[[0, 1]L]}
+> tellraw @a {translate:"a",with:[true,2b]}
+= 1 1
+< {translate:"a",with:[1b,2b]}
+> tellraw @a {translate:"a",with:["a",[1,2]]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {translate:\"a\",with:[\"a\",[1,2]]}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {translate:\"a\",with:[\"a\",[1,2]]}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{translate:\"a\",with:[\"a\",[1,2]]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {translate:"a",with:[{a:1}]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string; Second: Not a list: {translate:\"a\",with:[{a:1}]}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run tellraw @a {translate:\"a\",with:[{a:1}]}"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"{translate:\"a\",with:[{a:1}]}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {translate:"a",with:['a',1b]}
+= 1 1
+< {translate:"a",with:[{"":"a"},{"":1b}]}
+# elsewhere
+> title @a title {"translate":"a","with":[1,2]}
+= 1 1
+< {translate:"commands.title.show.title.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> title @a actionbar {"translate":"a","with":[1,"b"]}
+= 1 1
+< {translate:"commands.title.show.actionbar.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> bossbar add a:b {"translate":"a","with":[1,2]}
+= 1 1
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hover_event:{action:"show_text",value:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[1,2]}]}]}
+> bossbar get a:b max
+= 1 100
+< {translate:"commands.bossbar.get.max",with:[{color:"white",hover_event:{action:"show_text",value:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[1,2]}]},{"":100}]}
+> bossbar list
+= 1 1
+< {translate:"commands.bossbar.list.bars.some",with:[{"":1},{color:"white",hover_event:{action:"show_text",value:"a:b"},insertion:"a:b",translate:"chat.square_brackets",with:[{translate:"a",with:[1,2]}]}]}
+> team add t {"translate":"a","with":[1,2]}
+= 1 1
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t"},insertion:"t",translate:"a",with:[1,2]}]}]}
+> team list t
+= 1 0
+< {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t"},insertion:"t",translate:"a",with:[1,2]}]}]}
+> scoreboard objectives add o dummy {"translate":"a","with":[1,2.5]}
+= 1 3
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},translate:"a",with:[{"":1},{"":2.5d}]}]}]}
+> scoreboard objectives list
+= 1 3
+< {translate:"commands.scoreboard.objectives.list.success",with:[{"":3},{extra:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"o"},translate:"a",with:[{"":1},{"":2.5d}]}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zR"},text:"zR"}]}],text:""}]}
+> give @s stone[custom_name='{"translate":"a","with":[1,2]}']
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",components:{"minecraft:custom_name":"{\"translate\":\"a\",\"with\":[1,2]}"},count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:["{\"translate\":\"a\",\"with\":[1,2]}"],italic:1b,text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Inventory[0]
+= 1 4
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:custom_name"},{"":"\""}],text:"\""},{"":": "},{"":"'"},{color:"green",text:"{\"translate\":\"a\",\"with\":[1,2]}"},{"":"'"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+~ clear @s
+> give @s stone[custom_name={translate:"a",with:[1,2]}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",components:{"minecraft:custom_name":{translate:"a",with:[1,2]}},count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"a",with:[1,2]}],italic:1b,text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Inventory[0]
+= 1 4
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:custom_name"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{color:"gold",text:"1"},{"":", "},{color:"gold",text:"2"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+~ clear @s
+> give @s stone[lore=['{"translate":"a","with":[1,"b"]}']]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":["{\"translate\":\"a\",\"with\":[1,\"b\"]}"]},count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Inventory[0]
+= 1 4
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"'"},{color:"green",text:"{\"translate\":\"a\",\"with\":[1,\"b\"]}"},{"":"'"},{"":"]"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+~ clear @s
+> give @s stone[lore=[{translate:"a",with:[1,"b"]}]]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{translate:"a",with:[{"":1},{"":"b"}]}]},count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Inventory[0]
+= 1 4
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{color:"gold",text:"1"},{"":", "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":"}"},{"":"]"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
+~ clear @s
+> give @s written_book[written_book_content={title:"t",author:"a",pages:['{"translate":"a","with":[1,2]}']}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",components:{"minecraft:written_book_content":{author:"a",pages:[{raw:"{\"translate\":\"a\",\"with\":[1,2]}"}],title:{raw:"t"}}},count:1,id:"minecraft:written_book"},translate:"chat.square_brackets",with:[{extra:["t"],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Inventory[0]
+= 1 4
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:written_book_content"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"pages"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"raw"},{"":": "},{"":"'"},{color:"green",text:"{\"translate\":\"a\",\"with\":[1,2]}"},{"":"'"},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"author"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"title"},{"":": "},{"":"{"},{color:"aqua",text:"raw"},{"":": "},{"":"\""},{color:"green",text:"t"},{"":"\""},{"":"}"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:written_book"},{"":"\""},{"":"}"}],text:""}]}
+~ clear @s
+> give @s written_book[written_book_content={title:"t",author:"a",pages:[{translate:"a",with:[1,2]}]}]
+= 1 1
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",components:{"minecraft:written_book_content":{author:"a",pages:[{raw:{translate:"a",with:[1,2]}}],title:{raw:"t"}}},count:1,id:"minecraft:written_book"},translate:"chat.square_brackets",with:[{extra:["t"],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s Inventory[0]
+= 1 4
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:written_book_content"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"pages"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"raw"},{"":": "},{"":"{"},{color:"aqua",text:"with"},{"":": "},{"":"["},{color:"gold",text:"1"},{"":", "},{color:"gold",text:"2"},{"":"]"},{"":", "},{color:"aqua",text:"translate"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":"}"},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"author"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"title"},{"":": "},{"":"{"},{color:"aqua",text:"raw"},{"":": "},{"":"\""},{color:"green",text:"t"},{"":"\""},{"":"}"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:written_book"},{"":"\""},{"":"}"}],text:""}]}
+~ clear @s

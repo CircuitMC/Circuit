@@ -60,10 +60,13 @@ inline int integer(const Json& v, int lo, int hi) {
     require(f >= lo && f <= hi);
     return static_cast<int>(f);
 }
+// Fields of other forms, and those which Circuit cannot run everywhere. A name
+// that no form has is passed over, as both official servers do.
+[[nodiscard]] bool format_field(std::string_view name);
 inline void fields(const Json& v, std::initializer_list<std::string_view> names) {
     if (v.kind() != Json::Kind::object) invalid("expected an object");
     for (const auto& [name, value] : v.members())
-        if (std::ranges::find(names, name) == names.end()) unsupported("field " + name);
+        if (std::ranges::find(names, name) == names.end() && format_field(name)) unsupported("field " + name);
 }
 
 struct Draw {
@@ -163,6 +166,9 @@ struct Compiler {
     const GameData& data;
     std::map<std::string, std::shared_ptr<const Table>, std::less<>> cache{};
     Condition entity(const Json&, std::string_view target, int depth);
+    // The tests that a roll answers from its own fields.
+    Condition known_entity(const Json&, std::string_view target, int depth);
+    Condition known_location(const Json&, int depth);
     int remaining{};
     using Bounds = std::pair<std::optional<Number>, std::optional<Number>>;
     Bounds bounds(const Json&, int depth);
@@ -174,6 +180,7 @@ struct Compiler {
     Number number(const Json&, int depth);
     LevelValue level_value(const Json&, int depth);
     Condition condition(const Json&, int depth);
+    std::vector<std::string> referring{}; // The predicates that led to this one.
     Conditions conditions(const Json&, int depth);
     Modifiers modifiers(const Json&, int depth);
     Modifier modifier(const Json&, int depth);
@@ -188,6 +195,13 @@ struct Compiler {
     StackTest stack_test(const Json&, int depth);
     // A component as a table of components in JSON gives it.
     protocol::Bytes component_value(std::string_view name, const Json&);
+    // A table of components ("!name" removes one) as changes of a stack.
+    struct ComponentChange {
+        std::string key;
+        std::optional<protocol::Bytes> value;
+        std::optional<std::int32_t> damage;
+    };
+    std::vector<ComponentChange> component_changes(const Json& components);
     // A test of one component: its value, or a predicate on parts of it.
     std::function<bool(const ItemStack&)> component_test(std::string_view name, const Json&, bool partial, int depth);
     std::shared_ptr<const Kit> kit();
@@ -198,6 +212,8 @@ struct Compiler {
     std::string_view checking_file{}; // validate one external file before linking references
 };
 
+// False when the components do not go together; the stack stays as it was.
+bool change_components(const Kit&, ItemStack&, const std::vector<Compiler::ComponentChange>&);
 [[nodiscard]] std::expected<void, std::string> check_files(data::DataPacks&, const GameData&,
     const protocol::ContentTables&, const protocol::ComponentCodec&, const protocol::ComponentContext&,
     std::string_view release);
@@ -207,8 +223,18 @@ struct Compiler {
 [[nodiscard]] gameplay::RewardSource entity_role(std::string_view name);
 [[nodiscard]] protocol::nbt::Tag read_tag(std::span<const std::byte>);
 // Text of a pack that needs no entity to resolve.
-[[nodiscard]] protocol::nbt::Tag plain_text(const Json&, std::int32_t protocol);
+[[nodiscard]] protocol::nbt::Tag plain_text(const Json&, const protocol::ContentTables&);
+// Text that may name an entity, a score or data: they are read for an entity
+// of the roll each time.
+struct ItemText {
+    protocol::nbt::Tag form{};
+    std::optional<gameplay::RewardSource> reader{};
+    [[nodiscard]] protocol::nbt::Tag shown(Draw&) const;
+};
+[[nodiscard]] ItemText item_text(const Json& text, const Json* entity, const protocol::ContentTables&);
 [[nodiscard]] protocol::nbt::Tag literal(const Json&);
+// A number or an array that a command wrote with its type.
+[[nodiscard]] std::optional<protocol::nbt::Tag> typed_value(const Json&);
 // Data as an item keeps it: 1.21.4 turns a list of one integer type into an
 // array.
 [[nodiscard]] protocol::nbt::Tag stored_data(const protocol::nbt::Tag&, bool modern);

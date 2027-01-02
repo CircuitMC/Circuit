@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reward_attributes.hpp"
 #include "reward_program.hpp"
+#include "text_component.hpp"
 #include "instrument_argument.hpp"
 #include "item_argument.hpp"
+#include "item_defaults.hpp"
 #include "item_metadata.hpp"
 #include "item_text.hpp"
 #include "nested_argument.hpp"
 #include <circuit/gameplay/bundle.hpp>
+#include <circuit/protocol/nbt_list.hpp>
 #include <limits>
 
 // Loot functions which edit the data of a stack. The rules follow what both
@@ -92,24 +95,16 @@ std::optional<Bytes> default_component(const Kit& kit, std::uint16_t item, std::
         require(key != "use_remainder");
         return zeros(1);
     }
-    return item_metadata::default_value(item, key, version);
+    if (auto value = item_metadata::default_value(item, key, version)) return value;
+    return item_defaults::value(item, key, kit.codec, kit.context);
 }
 
-// Whether removing the component of this item leaves a mark. The defaults of
-// some components are not known here.
+// Whether removing the component of this item leaves a mark.
 bool has_default(const Kit& kit, std::uint16_t item, std::string_view key) {
-    static constexpr std::string_view open_question[]{
-        "equippable", "enchantable", "tool", "weapon", "repairable", "map_color", "map_decorations", "recipes",
-        "debug_stick_state", "pot_decorations", "break_sound", "blocks_attacks", "provides_banner_patterns",
-        "provides_trim_material", "chicken/variant", "use_remainder", "consumable", "death_protection"};
     if (key == "damage") return items::info(item)->max_damage != 0;
     if (instrument_argument::accepts(key)) return instrument_argument::has_default(item, key, kit.codec.protocol());
-    if (std::ranges::contains(open_question, key)) {
-        require(items::info(item)->max_damage == 0 && !nested_argument::has_default(item, key) &&
-                !item_metadata::has_default(item, key, kit.codec.protocol()));
-        return false;
-    }
-    return default_component(kit, item, key).has_value();
+    return item_defaults::present(item, key, kit.codec.protocol()) || nested_argument::has_default(item, key) ||
+           default_component(kit, item, key).has_value();
 }
 
 std::string component_key(const Kit& kit, std::string_view raw) {
@@ -343,6 +338,7 @@ Tag data_value(const Json& v, bool modern) {
         return Tag::long_(n);
     }
     case Json::Kind::object: {
+        if (auto number = typed_value(v)) return std::move(*number);
         auto out = Tag::compound();
         for (const auto& [name, value] : v.members()) out.set(name, data_value(value, modern));
         return out;
@@ -429,38 +425,88 @@ void settle_components(const Kit& kit, ItemStack& stack) {
     require(close(kit, stack, parts));
 }
 
-Tag plain_text(const Json& v, std::int32_t protocol) {
-    const auto plain = [](const auto& self, const Json& node) -> bool {
-        if (node.kind() == Json::Kind::array)
-            return std::ranges::all_of(node.items(), [&](const Json& part) { return self(self, part); });
-        if (node.kind() != Json::Kind::object) return node.kind() != Json::Kind::null;
-        // Parts to resolve, and events whose forms are checked elsewhere.
-        for (auto key : {"selector", "score", "nbt", "hoverEvent", "clickEvent", "hover_event", "click_event", "shadow_color"})
-            if (node.find(key)) return false;
-        for (auto key : {"extra", "with"})
-            if (const auto* parts = node.find(key); parts && !self(self, *parts)) return false;
-        return node.find("text") || node.find("translate") || node.find("keybind");
-    };
-    if (!plain(plain, v)) unsupported("dynamic item text");
-    return item_metadata::display_text(v, protocol);
+ItemText item_text(const Json& v, const Json* entity, const protocol::ContentTables& tables) {
+    auto form = item_metadata::pack_text(v, tables.protocol());
+    if (!form) form = text::read(v, tables);
+    if (!form) unsupported("item text");
+    // Without an entity the parts stay in the item as they are written.
+    if (!entity || !text::dynamic(*form)) return {std::move(*form)};
+    require(entity->kind() == Json::Kind::string);
+    return {std::move(*form), entity_role(entity->as_string())};
 }
+
+Tag ItemText::shown(Draw& d) const {
+    if (!reader) return form;
+    require(static_cast<bool>(d.context.queries.text));
+    Writer w;
+    protocol::nbt::write_network(w, form);
+    const auto bytes = d.context.queries.text(*reader, w.bytes());
+    require(bytes.has_value());
+    return read_tag(*bytes);
+}
+
+Tag plain_text(const Json& v, const protocol::ContentTables& tables) { return item_text(v, nullptr, tables).form; }
 
 Bytes Compiler::component_value(std::string_view name, const Json& value) {
     const auto type = codec.type_id(name);
     require(type && name != "damage");
     std::optional<Bytes> out;
     if (item_metadata::text(name) && name != "lore") {
-        out = item_metadata::text_value(codec, *type, plain_text(value, codec.protocol()), context, false);
+        // In a table of components 1.21.4 has text as a string of JSON.
+        if (!modern(*kit()) && value.kind() != Json::Kind::string) invalid("text that is not a string");
+        out = item_metadata::text_value(codec, *type, literal(value), context, false);
+        if (!out && !modern(*kit())) invalid("text that is not JSON");
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
-        const bool data = name == "custom_data";
-        auto saved = codec.from_save(*type, data ? stored_data(data_value(value, modern(*kit())), modern(*kit()))
-                                                 : literal(value), context);
-        if (saved) out = std::move(*saved);
+        const auto data = [&] {
+            // Data may also be written as its text.
+            auto read = value.kind() == Json::Kind::string ? storage_literal(value.as_string(), modern(*kit())) : data_value(value, modern(*kit()));
+            require(read.has_value());
+            return stored_data(*read, modern(*kit()));
+        };
+        out = component_argument(*type, name == "custom_data" ? data() : literal(value), tables, codec, context);
     }
     require(out.has_value());
     return std::move(*out);
+}
+
+std::vector<Compiler::ComponentChange> Compiler::component_changes(const Json& components) {
+    if (components.kind() != Json::Kind::object) invalid("components are not an object");
+    std::vector<ComponentChange> changes;
+    for (const auto& [name, value] : components.members()) {
+        const bool remove = name.starts_with('!');
+        const auto full = key(std::string_view(name).substr(remove));
+        if (!full.starts_with("minecraft:") || !codec.type_id(full.substr(10))) invalid("unknown component " + full);
+        auto& change = changes.emplace_back(full.substr(10));
+        if (remove) continue; // whatever the value is
+        if (change.key == "damage") {
+            const auto typed = typed_value(value);
+            const bool whole = typed && typed->type() >= TagType::byte_ && typed->type() <= TagType::long_;
+            const bool real = typed && (typed->type() == TagType::float_ || typed->type() == TagType::double_);
+            if (!whole && !real && value.kind() != Json::Kind::number) invalid("damage that is not a number");
+            // The fraction is cut off.
+            const auto n = whole ? static_cast<double>(typed->integer()) : std::trunc(real ? typed->real() : value.as_number());
+            if (n < 0) invalid("negative damage");
+            require(n <= std::numeric_limits<std::int32_t>::max());
+            change.damage = static_cast<std::int32_t>(n);
+        } else change.value = component_value(change.key, value);
+    }
+    return changes;
+}
+
+bool change_components(const Kit& kit, ItemStack& stack, const std::vector<Compiler::ComponentChange>& changes) {
+    auto next = open(kit, stack);
+    for (const auto& [name, value, damage] : changes) {
+        const auto type = *kit.codec.type_id(name);
+        next.added.erase(type);
+        next.removed.erase(type);
+        if (name == "damage") next.damage = damage;
+        if (!value && !damage) {
+            if (has_default(kit, stack.item, name)) next.removed.insert(type);
+        } else if (value && default_component(kit, stack.item, name) != value) next.added.emplace(type, *value);
+    }
+    return close(kit, stack, next);
 }
 
 Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
@@ -481,9 +527,11 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
     }
     if (kind == "set_lore") {
         fields(node, {"function", "conditions", "lore", "mode", "offset", "size", "entity"});
-        std::vector<Tag> lines;
-        for (const auto& line : array(field(node, "lore"))) lines.push_back(plain_text(line, codec.protocol()));
-        return [parts, lines = std::move(lines), join = splice(node)](Draw&, Draft& s) {
+        std::vector<ItemText> texts;
+        for (const auto& line : array(field(node, "lore"))) texts.push_back(item_text(line, node.find("entity"), tables));
+        return [parts, texts = std::move(texts), join = splice(node)](Draw& d, Draft& s) {
+            std::vector<Tag> lines;
+            for (const auto& text : texts) lines.push_back(text.shown(d));
             std::vector<Tag> lore;
             if (const auto old = component_of(*parts, s.item, "lore")) {
                 Reader in(*old);
@@ -491,10 +539,10 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
             }
             join.apply(lore, lines);
             require(lore.size() <= 256);
-            Writer w;
-            w.varint(static_cast<std::int32_t>(lore.size()));
-            for (const auto& line : lore) protocol::nbt::write_network(w, line);
-            set_component(*parts, s.item, "lore", w.take());
+            auto value = item_metadata::text_value(parts->codec, *parts->codec.type_id("lore"), protocol::nbt::list_elements(std::move(lore)),
+                                                   parts->context, true);
+            require(value.has_value());
+            set_component(*parts, s.item, "lore", std::move(*value));
         };
     }
     if (kind == "set_attributes") {
@@ -586,7 +634,7 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
         std::vector<Filterable<Tag>> pages;
         for (const auto& v : array(field(node, "pages")))
             pages.push_back(filterable<Tag>(v, [&](const Json& page) {
-                return written ? plain_text(page, codec.protocol()) : Tag::string(words(page));
+                return written ? plain_text(page, tables) : Tag::string(words(page));
             }));
         return [parts, written, pages = std::move(pages), join = splice(node)](Draw&, Draft& s) {
             const auto name = written ? "written_book_content" : "writable_book_content";
@@ -799,35 +847,7 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
     if (kind == "set_components") {
         fields(node, {"function", "conditions", "components"});
         const auto& components = field(node, "components");
-        require(components.kind() == Json::Kind::object);
-        struct Change {
-            std::string key;
-            std::optional<Bytes> value;
-        };
-        std::vector<Change> changes;
-        for (const auto& [name, value] : components.members()) {
-            const bool remove = name.starts_with('!');
-            auto& change = changes.emplace_back(component_key(*parts, std::string_view(name).substr(remove)));
-            if (remove) {
-                require(value.kind() == Json::Kind::object && value.members().empty());
-                continue;
-            }
-            change.value = component_value(change.key, value);
-        }
-        return [parts, changes = std::move(changes)](Draw&, Draft& s) {
-            auto next = open(*parts, s.item);
-            for (const auto& [name, value] : changes) {
-                const auto type = *parts->codec.type_id(name);
-                next.added.erase(type);
-                next.removed.erase(type);
-                if (name == "damage") next.damage.reset();
-                if (!value) {
-                    if (has_default(*parts, s.item.item, name)) next.removed.insert(type);
-                } else if (default_component(*parts, s.item.item, name) != value) next.added.emplace(type, *value);
-            }
-            // Components that do not go together leave the stack as it was.
-            (void)close(*parts, s.item, next);
-        };
+        return [parts, changes = component_changes(components)](Draw&, Draft& s) { (void)change_components(*parts, s.item, changes); };
     }
     return copy(node, kind, depth);
 }

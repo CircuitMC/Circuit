@@ -185,7 +185,7 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
     auto& state = books_.at(p.profile.uuid);
     for (const auto a : std::exchange(state.earned, {})) {
         const auto& entry = config_.data->recipe_book->advancements.at(a);
-        if (entry.experience > 0) admit(ChangeExperience{p.key(), entry.experience}, {p.id});
+        if (entry.experience) admit(ChangeExperience{p.key(), entry.experience}, {p.id});
         if (!entry.loot.empty()) admit(LootGrant{p.key(), entry.loot}, {p.id});
         if (!entry.function.empty()) pending_reward_functions_.emplace_back(p.key(), a);
         announce_advancement(p, entry, out);
@@ -194,7 +194,7 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
 }
 
 void Sessions::recipe_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
-                              net::Outbox& out, bool* preview) {
+                              net::Outbox& out, std::int32_t* preview) {
     using namespace command_feedback;
     if (!has_book() || permission(p) < 2) return;
     const bool expanded = config_.command_help && recipe_commands(*config_.command_help);
@@ -268,24 +268,24 @@ void Sessions::recipe_command(const Player& p, std::string_view text, const std:
             };
             if (give) {
                 for (const auto& group : server::award(book, next, ids)) {
-                    if (preview && !group.empty()) *preview = true;
+                    if (preview) *preview += static_cast<std::int32_t>(group.size());
                     account(group);
                 }
             } else {
                 const auto removed = server::forget(next, ids);
-                if (preview && !removed.empty()) *preview = true;
+                if (preview) *preview += static_cast<std::int32_t>(removed.size());
                 account(removed);
             }
             const bool named = book.journal && next.dirty;
             if (count || named) ++admissions;
             for (auto a : next.earned) {
                 const auto& grant = book.advancements.at(a);
-                if (grant.experience > 0) ++admissions;
+                if (grant.experience) ++admissions;
                 if (!grant.loot.empty()) ++admissions;
             }
             if (count > max_known_recipes || !commands_.can_admit(admissions) ||
                 (named && !server::save_book(book, next))) {
-                if (preview) { *preview = false; return; }
+                if (preview) { *preview = 0; return; }
                 out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Cannot queue all recipe changes.", "red")));
                 return;
             }

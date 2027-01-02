@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "entity_test.hpp"
 #include "reward_program.hpp"
 
 namespace circuit::server::rewards {
@@ -26,7 +27,29 @@ void text(Filters& filters, const Json& p, std::string_view name, std::string_vi
 }
 } // namespace
 
+// A caller with a settled world answers everything. Without one only the
+// fields of the roll count, and a test of anything else fails the roll.
 Condition Compiler::entity(const Json& p, std::string_view target, int depth) {
+    if (const auto reason = broken_entity_test(p, packs, tables.protocol())) invalid(*reason);
+    const auto role = entity_role(target);
+    Condition known;
+    try {
+        known = known_entity(p, target, depth);
+    } catch (const Invalid&) {
+        throw;
+    } catch (const Unavailable&) {
+    }
+    return [known = std::move(known), role, asked = std::make_shared<const Json>(p)](Draw& d) {
+        const auto* who = entity_in(d.context, role);
+        if (!who || who->type.empty()) return false;
+        if (d.context.queries.entity)
+            if (const auto answer = d.context.queries.entity(role, *asked)) return *answer;
+        require(static_cast<bool>(known));
+        return known(d);
+    };
+}
+
+Condition Compiler::known_entity(const Json& p, std::string_view target, int depth) {
     consume(depth);
     fields(p, {"type", "type_specific", "flags", "components", "vehicle", "equipment"});
     auto subject = &RewardContext::subject;

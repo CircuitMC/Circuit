@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:construct_beacon", "conditions": {"level": {"min": 4}}}}}

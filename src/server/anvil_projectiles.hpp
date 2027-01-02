@@ -12,6 +12,9 @@ struct Stacks {
     std::function<std::optional<protocol::nbt::Tag>(const contracts::ItemStack&)> save;
     std::function<std::optional<gameplay::BlockState>(const protocol::nbt::Tag&)> block;
     std::function<protocol::nbt::Tag(gameplay::BlockState)> state;
+    // The paintings of the world's packs, as in protocol::ComponentContext.
+    std::function<contracts::Hung(std::string_view)> painting{};
+    std::function<std::optional<std::string>(contracts::Hung)> painting_name{};
 };
 
 // Project an active actor for read-only commands. A live stack can be
@@ -20,6 +23,7 @@ struct Stacks {
 struct Projection {
     std::function<std::optional<protocol::nbt::Tag>(const contracts::ItemStack&)> item;
     std::function<std::optional<protocol::nbt::Tag>(gameplay::BlockState)> block;
+    std::function<std::optional<std::string>(contracts::Hung)> painting_name{};
 };
 struct Record {
     protocol::nbt::Tag fields;

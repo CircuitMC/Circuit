@@ -189,7 +189,7 @@ The following bounds apply even if a command requests the largest integer. They 
 
 | Setting or command | What limits the work |
 | --- | --- |
-| `maxCommandChainLength`, `/summon` in functions | The rule limits a walk through chain blocks to 65,536 links. Pack loading rejects recursive calls. Planning allows 32 nested calls and 4,096 steps. Functions running line by line share a budget of 65,536 lines a tick, with room to finish the current call. |
+| `maxCommandChainLength`, `/summon` in functions | The rule limits a walk through chain blocks to 65,536 links. A function may call itself. Its lines run until the rule's number is used up, or 65,536 if the rule is higher. All functions of a tick share a budget of 65,536 lines, with room to finish the current call. |
 | `maxCommandForkCount` | Each expansion of a selector group is limited to 4,096 branches. |
 | `maxEntityCramming` | A threshold compared with the number of nearby bodies. Only actual occupants are counted. |
 | `commandModificationBlockLimit`, `/fill`, `/clone`, `/fillbiome` | The rule normally permits 32,768 blocks and can be raised or lowered. Whatever it says, one command changes at most 4,194,304 blocks and the commands of one tick at most 16,777,216. A command that is refused changes nothing. For biomes the corners are first rounded down to multiples of four. |
@@ -253,9 +253,9 @@ With `player-rules=v15` and local commands, players, functions and command block
 
 `worldborder` also works inside `execute`, functions and command blocks, but not yet from the console. The border is saved in checkpoints and in `level.dat`.
 
-`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players. A player can also use `execute store` with `debug start` and gets the usual error and zero scores for a duplicate start or an inactive stop. A successful stop through a store is still unsupported. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. The command tree includes `debug function <name>` at level 3 and above, and `datapack create <id> <description>` at level 4 on 1.21.8. Missing functions and `return run debug function` report errors. Function tracing and pack creation remain unavailable.
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players. A player can also use `execute store` with `debug start` and gets the usual error and zero scores for a duplicate start or an inactive stop. A successful stop through a store is still unsupported. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. The command tree includes `debug function <name>` at level 3 and above, and `datapack create <id> <description>` at level 4 on 1.21.8. Missing functions and `return run debug function` report errors. Function tracing remains unavailable.
 
-**Needs a recording.** On 1.21.8 as level 4, run `datapack create "demo" "Test pack"` on an empty world, then repeat it and try an invalid id. Capture the replies, result and success counts, directory tree and exact metadata bytes. List enabled and available packs before and after reload and restart. On both releases as level 3, run `debug function lab:outer` with a nested call, a failing command and an explicit return. Repeat with a function tag, a missing function and a macro. Capture the trace filename and contents, side effects, sender and operator messages and command results. Also start profiling, advance 40 ticks, then run `execute store result score r zR store success score s zS run debug stop` with both objectives present. Record the two scores and the stop message together.
+**Needs a recording.** On both releases as level 3, run `debug function lab:outer` with a nested call, a failing command and an explicit return. Repeat with a function tag, a missing function and a macro. Capture the trace filename and contents, side effects, sender and operator messages and command results. Also start profiling, advance 40 ticks, then run `execute store result score r zR store success score s zS run debug stop` with both objectives present. Record the two scores and the stop message together.
 
 On 1.21.8 with v15, the command tree and `/help test` show the 17 game test subcommands at level 2 and above. A root suggestion request for `t` also lists `test` at lower levels. Only operators at level 2 or above get suggestions after `test `. The 1.21.4 tree has no such command. Circuit still rejects attempts to run game tests.
 
@@ -263,9 +263,9 @@ On 1.21.8 with v15, the command tree and `/help test` show the 17 game test subc
 
 On 1.21.8 record `test create lab:box 3 4 5` beside a chunk boundary. Compare `pos`, `locate`, `run`, `runmultiple`, `verify`, `runfailed` and `stop` with no instance, a passing instance and a failing one. With two instances in view, aim at the farther one and compare `runthat`, `runclosest`, `runthese`, the three reset commands, `clearthat`, `clearthese` and `clearall 8`. Record block changes, block entity data, tickets and player packets each tick. Unload and reload the column, change dimension and restart mid-run to check which state survives.
 
-On a v15 server with data packs and no built-in experiment, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
+On a v15 server with data packs, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
 
-Use `/reload` to read the selected packs again. Changes require saving enabled, a completed tick and unchanged [generation inputs](DATA_PACKS.md#what-the-generator-keeps). See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). The player commands also work behind `execute store`. A list returns the number of packs listed. A selection returns the new enabled count and a reload returns zero on acceptance. A later failure is reported separately. The list shows plain-text pack descriptions when available, including those of previously enabled packs. Circuit does not discover new directories on reload.
+Use `/reload` to read the selected packs again. Changes require saving enabled, a completed tick and unchanged [generation inputs](DATA_PACKS.md#what-the-generator-keeps). See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). The player commands also work behind `execute store`. A list returns the number of packs listed. A selection returns the new enabled count and a reload returns zero on acceptance. A later failure is reported separately. The list shows plain-text pack descriptions when available, including those of previously enabled packs. Packs that appear in the `datapacks` folder of the world are found by `/reload` and `/datapack list`. On 1.21.8 a level 4 operator can create an empty one with `/datapack create <name> <description>`; the next `/reload` enables it. Names take lowercase letters, digits, `_`, `-` and `.`.
 
 Players can also store results from `recipe give @s <recipe>`, `recipe take @s <recipe>` and `advancement grant|revoke @s only <advancement> [criterion]`. The store sees whether that single entry changed. A player can directly call a function containing only `advancement grant @s only <advancement> <criterion>` lines for that player. Circuit stages the changes in order and applies the rewards together. This form does not support macros, nested calls or storing the return of the function.
 
@@ -442,7 +442,7 @@ The argument source may also be `with entity <target> [path]` or `with block <x>
 
 Start a macro line with `$` and refer to a field with `$(name)`. Names use letters, decimal digits and underscores, checked one UTF-16 unit at a time. Integers lose their type suffixes. Floating-point values use up to 15 decimal places. Lists, arrays and compounds use compact SNBT. Strings are inserted verbatim, once, without added quotes or automatic escaping. A replacement can change command syntax. Use trusted inputs. The entire function is expanded and parsed before its first instruction runs. Missing arguments or malformed replacements fail that call. Earlier members of a tag keep their changes and later members are skipped. A failed nested call can leave the caller free to continue.
 
-Expansion uses the existing command parser and records the resulting operations in the replay. The 1,024-byte source line limit still applies. One expanded line may occupy up to 65,535 bytes. Across a command and its forks, expansion allows 4,096 lines, 65,536 substitutions, 65,536 bound fields and 1 MiB of expanded text. Static call chains retain their 32-level limit. Calls with dynamic bodies also check a 64-level execution depth. The ordinary command, score and storage budgets apply throughout. Exceeding a limit cancels the plan before admission.
+Expansion uses the existing command parser and records the resulting operations in the replay. A line of a function file holds up to 2,000,000 characters after its continued lines are joined. One expanded line may occupy up to 65,535 bytes. Across a command and its forks, expansion allows 4,096 lines, 65,536 substitutions, 65,536 bound fields and 1 MiB of expanded text. A function in an `if function` condition may nest up to 64 levels deep. Other calls have no limit of depth. The ordinary command, score and storage budgets apply throughout. Exceeding a limit cancels the plan before admission.
 
 ### Returning values from functions
 
@@ -669,7 +669,7 @@ The server remembers which criteria each player earned and when, along with reci
 
 Under v15 with local commands enabled and compatible tables loaded, use `/loot give <players> loot <table>`, `/loot spawn <x> <y> <z> loot <table>` or `/loot insert <x> <y> <z> loot <table>`. The give form rolls once and distributes a copy to each selected player in the same dimension. Insertion addresses the physical chest or barrel. A double chest has two independently addressable halves. Command feedback counts the stacks accepted. A partial player insertion keeps the items that fit, but only a whole stack contributes to the result. In a chest, even a full compatible slot counts as a match. An incompatible full chest returns zero stacks and still succeeds.
 
-Functions and enabled command blocks can use these three destinations, including after an execution frame changes position or actor. Use execute store result for the stack count and execute store success for the outcome. The empty inline table is also available there. Other inline tables remain unavailable.
+Functions and enabled command blocks can use these three destinations, including after an execution frame changes position or actor. Use execute store result for the stack count and execute store success for the outcome. A whole table can also take the place of the name, as in `/loot give @s loot {pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone"}]}]}`. The world reads such a table when it runs the command.
 
 At permission level 2, `/loot spawn 0 -58 0 mine 0 -60 2 diamond_pickaxe` rolls the drops of a supported block at the source position. It leaves the block and its inventory in place. A named chest gives its name to the item. A shulker box can also copy its slots or its sealed table and seed. A decorated pot keeps its sides. This form requires a plain, explicit diamond pickaxe.
 
@@ -880,9 +880,9 @@ game-rule.spawnChunkRadius=1
 | `resource-pack` | Empty | Client resource pack URL offered at login |
 | `resource-pack-id` | Derived | Nonzero lowercase UUID in dashed form |
 | `resource-pack-sha1` | Empty | Optional 40-character hexadecimal digest |
-| `resource-pack-prompt` | Empty | Optional JSON string or object with a single string field named `text` |
+| `resource-pack-prompt` | Empty | Optional text component in JSON |
 | `require-resource-pack` | `false` | Disconnect a client that explicitly declines the offer |
-| `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
+| `builtin-pack` | Unset | A [built-in experiment](#built-in-experiments) from the matching official jar. Repeat the line for several |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 | `biome-reports` | Unset | Directory containing the selected version's generated biome reports for named climate sources |
 
@@ -915,8 +915,9 @@ As on the official server, a missing file is created with the defaults, and ever
 | `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |
 | `max-chained-neighbor-updates` | Neighbor updates one change may cause, 0–1,000,000. Circuit uses 1,000,000 for larger or negative values in this file and reports it at startup. |
 | `resource-pack` and its companions | A usable offer is sent. Unusable parts are reported and left out. |
+| `initial-enabled-packs` | The [built-in experiments](#built-in-experiments) of a new world, after `vanilla`. Other names are reported and left out. |
 
-These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `initial-enabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
+These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
 
 The file can hold passwords. Circuit creates it readable by its owner only and keeps the permissions of an existing file.
 
@@ -1203,7 +1204,7 @@ Each column receives its part of every touching crown, including the leaves of t
 
 ### Custom terrain profiles
 
-With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports`, and leave `generator-settings` unset. The unmodified data packs of 1.21.4 and 1.21.8 load with all their carvers, features and structures, so `generate-structures=true` works. External packs can lie above the built-in one. They replace its files, and a part of the resulting generator that Circuit does not support stops creation. An external pack cannot be combined with a built-in experiment, and conversion from Anvil accepts only the original archive.
+With v15, Circuit also recognizes the built-in preset IDs `minecraft:normal`, `minecraft:large_biomes` and `minecraft:amplified`. Use the matching `vanilla-server-jar` and `biome-reports`, and leave `generator-settings` unset. The unmodified data packs of 1.21.4 and 1.21.8 load with all their carvers, features and structures, so `generate-structures=true` works. External packs can lie above the built-in one. They replace its files, and a part of the resulting generator that Circuit does not support stops creation. Conversion from Anvil accepts only the original archive.
 
 The generated world is close to the official one and not yet equal to it. Biomes agree. On the recorded areas, noise, caves and surface agree, and most remaining differences lie where the decorations of neighbouring columns overlap: dense Nether features and foliage. Circuit decorates each column against undecorated neighbours, so its result does not depend on the order in which columns load. The rooms of Nether fortresses follow recorded ones. The interiors of strongholds, monuments, mansions and temples follow Circuit's own layouts. `tools/worldgen` holds the tools for this comparison. Two official runs of one seed also disagree where the decorations of neighbouring columns overlap.
 
@@ -2092,7 +2093,7 @@ Export includes the external worldgen JSON and any referenced fossil templates u
 
 ### Built-in experiments
 
-For either supported release, select one of `minecart_improvements`, `redstone_experiments` and `trade_rebalance` when creating a world or importing an experimental Anvil world. Use the unmodified server jar of the same release. Set the name once, either in the file or with `--builtin-pack`. Server and conversion commands refuse external packs with this option.
+For either supported release, select any of `minecart_improvements`, `redstone_experiments` and `trade_rebalance` when creating a world or importing an experimental Anvil world. Use the unmodified server jar of the same release. Name each one in `initial-enabled-packs` of `server.properties`, in a `builtin-pack` line of the configuration or with `--builtin-pack`. External packs can lie above them. Conversion commands refuse external packs with this option.
 
 ```bash
 "$server" --serve --offline --vanilla-jar /path/to/server.jar --builtin-pack trade_rebalance --world "$PWD/worlds/trade"
@@ -2102,7 +2103,7 @@ For either supported release, select one of `minecart_improvements`, `redstone_e
 
 Stop the server before exporting. When you restart or export a Circuit world, supply the same jar. Circuit restores the selection from the save. It refuses a different experiment, a change from a regular save to an experiment, or an import without a matching selection. Checking `--data-report` has no effect on the world.
 
-The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). Worlds with a built-in experiment keep their original pack stack. Circuit disables `/datapack` and `/reload` in these worlds.
+The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). A world keeps the experiments it was created with. `/datapack` and `/reload` work on its external packs.
 
 - `minecart_improvements` changes cart placement and motion. Use `/gamerule minecartMaxSpeed` to read the speed limit or supply a value from 1 to 1,000 blocks per second to change it. The default is 8. In v15, viewers receive movement steps along the track.
 - `redstone_experiments` changes how dust propagates power and notifies nearby blocks. The recordings cover dust shapes, steps and quasi-connectivity. The order of random draws remains open.

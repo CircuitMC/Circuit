@@ -13,7 +13,7 @@ namespace circuit::server {
 // text to keep, or nothing when the release refuses it.
 //
 // Slot admission and presentation are separate. A selector with options
-// becomes its pattern. A legacy item string, an inline dialog and item
+// becomes its pattern. A legacy item string and item
 // components without a verified network form can lose their event.
 [[nodiscard]] std::optional<protocol::nbt::Tag> admit_text(const protocol::nbt::Tag& text,
                                                            const protocol::ComponentCodec& codec,

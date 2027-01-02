@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "registry_projection.hpp"
+#include "item_argument.hpp"
+#include "density_preset.hpp"
 #include "wire.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/framing.hpp>
@@ -28,7 +30,7 @@ enum class Kind {
     biome, ambience, track, music, mood, additions, particle, typed,
     chat, decoration, style, translation, colored, trim_pattern, trim_material, overrides,
     wolf, assets, sounds, model, variant, painting, dimension, light, damage, banner,
-    enchantment, cost, components, modifier, charging, conditional, immunity, effect, level, pitch,
+    enchantment, cost, levels, components, modifier, charging, conditional, immunity, effect, level, pitch,
     condition, predicate, flag, motion, minimum, block, tag, location, state, block_state, properties,
     position_provider, velocity, horizontal_velocity, song, instrument, environment, instance, dialog, button,
 };
@@ -90,8 +92,46 @@ using Fields = std::initializer_list<Field>;
 Field optional(std::string_view name, Kind kind) { return {name, kind, true}; }
 Field list(std::string_view name, Kind kind, bool optional = false) { return {name, kind, optional, true}; }
 
+// Any JSON as NBT. Clients read every numeric tag as the number they need.
+Result any(const Json& node) {
+    switch (node.kind()) {
+    case Value::boolean: return Tag::boolean(node.as_bool());
+    case Value::string:
+        if (protocol::nbt::to_modified_utf8(node.as_string()).size() > std::numeric_limits<std::uint16_t>::max())
+            return std::unexpected("NBT string too long");
+        return Tag::string(node.as_string());
+    case Value::number: {
+        const auto n = node.as_number();
+        if (std::trunc(n) == n && std::abs(n) <= std::numeric_limits<std::int32_t>::max()) return Tag::int_(static_cast<std::int32_t>(n));
+        return Tag::double_(n);
+    }
+    case Value::object: {
+        auto out = Tag::compound();
+        for (const auto& [key, child] : node.members()) {
+            if (child.kind() == Value::null) continue;
+            auto tag = any(child);
+            if (!tag) return tag;
+            out.set(key, std::move(*tag));
+        }
+        return out;
+    }
+    case Value::array: {
+        std::vector<Tag> items;
+        for (const auto& child : node.items()) {
+            auto tag = any(child);
+            if (!tag) return tag;
+            items.push_back(std::move(*tag));
+        }
+        return storage_list(std::move(items));
+    }
+    case Value::null: break;
+    }
+    return std::unexpected("expected a value");
+}
+
 struct Projection {
     bool modern;
+    bool lenient{}; // for external packs (project_pack_entry)
     Result project(const Json& node, Kind kind) const;
 
     Result sequence(const Json& node, Kind kind) const {
@@ -113,17 +153,24 @@ struct Projection {
         std::size_t used = 0;
         for (const auto& field : fields) {
             const auto* value = node.find(field.name);
+            if (lenient && field.kind == Kind::absent) continue;
             if (!value) {
                 if (field.optional) continue;
+                if (lenient && field.name == "decal") {
+                    out.set("decal", Tag::boolean(false));
+                    continue;
+                }
                 return std::unexpected(std::format("missing {}", field.name));
             }
             ++used;
             if (field.kind == Kind::omitted) continue;
+            // The official servers leave out a default that a pack spells out.
+            if (field.name == "death_message_type" && value->kind() == Value::string && value->as_string() == "default") continue;
             auto tag = field.list ? sequence(*value, field.kind) : project(*value, field.kind);
             if (!tag) return std::unexpected(std::format("{}: {}", field.name, tag.error()));
             out.set(std::string(field.name), std::move(*tag));
         }
-        if (used != node.members().size()) return std::unexpected("unexpected field in object");
+        if (used != node.members().size() && !lenient) return std::unexpected("unexpected field in object");
         return out;
     }
 
@@ -138,6 +185,7 @@ struct Projection {
             if (selected) return std::unexpected("ambiguous object shape");
             selected = &fields;
         }
+        if (!selected && lenient) return any(node);
         if (!selected) return std::unexpected("unsupported object shape");
         return compound(node, *selected);
     }
@@ -152,6 +200,16 @@ Result Projection::project(const Json& node, Kind kind) const {
     const auto fields = [&](Fields members) { return compound(node, members); };
     const auto choice = [&](std::initializer_list<Fields> options) { return alternative(node, options); };
     const double number = node.as_number();
+    if (lenient) {
+        if (kind == colored || kind == translation) {
+            // A text without style is sent as plain words.
+            const auto* words = node.members().size() == 1 ? node.string("text") : nullptr;
+            return words ? Result(Tag::string(*words)) : any(node);
+        }
+        // A list of entries, a sound with a range, damage by level, every key of a map.
+        if (((kind == identifier || kind == reference || kind == text) && node.kind() != Value::string) ||
+            (kind == real && node.kind() == Value::object) || kind == overrides || kind == state || kind == style || kind == light) return any(node);
+    }
     switch (kind) {
     case boolean:
         if (node.kind() == Value::boolean) return Tag::boolean(node.as_bool());
@@ -160,6 +218,9 @@ Result Projection::project(const Json& node, Kind kind) const {
         if (!is_integer(node) || number < std::numeric_limits<std::int32_t>::min() || number > std::numeric_limits<std::int32_t>::max())
             return std::unexpected("expected signed 32-bit integer");
         return Tag::int_(static_cast<std::int32_t>(number));
+    case levels: // as the game data counts them
+        if (!is_integer(node)) return std::unexpected("expected an integer");
+        return Tag::int_(static_cast<std::int32_t>(std::clamp(number, -double(1 << 22), double(1 << 22))));
     case wide:
         // JSON numbers use double. Reject ambiguous large integers before conversion.
         if (!is_integer(node) || std::abs(number) >= 0x1p53) return std::unexpected("expected exact integer");
@@ -234,7 +295,7 @@ Result Projection::project(const Json& node, Kind kind) const {
                        {"whine_sound", identifier}, {"pant_sound", identifier}, {"growl_sound", identifier}});
     case model: return fields({optional("model", text), {"asset_id", identifier}, optional("spawn_conditions", omitted)});
     case variant: return fields({{"asset_id", identifier}, optional("spawn_conditions", omitted)});
-    case painting: return fields({optional("author", colored), {"width", integer}, {"asset_id", identifier}, {"title", colored}, {"height", integer}});
+    case painting: return fields({optional("author", colored), {"width", integer}, {"asset_id", identifier}, optional("title", colored), {"height", integer}});
     case dimension:
         return fields({{"piglin_safe", boolean}, {"natural", boolean}, {"ambient_light", real}, {"monster_spawn_block_light_limit", integer},
                        {"infiniburn", reference}, {"respawn_anchor_works", boolean}, {"has_skylight", boolean}, {"bed_works", boolean},
@@ -263,7 +324,7 @@ Result Projection::project(const Json& node, Kind kind) const {
         return fields({list("slots", text), optional("primary_items", reference), optional("effects", components), {"max_cost", cost},
                        {"min_cost", cost}, {"supported_items", reference}, {"max_level", integer}, {"description", translation},
                        {"anvil_cost", integer}, {"weight", integer}, optional("exclusive_set", reference)});
-    case cost: return fields({{"per_level_above_first", integer}, {"base", integer}});
+    case cost: return fields({{"per_level_above_first", levels}, {"base", levels}});
     case components: {
         const auto effects = [](std::string_view name, Kind item = conditional) { return list(name, item, true); };
         return fields({
@@ -331,9 +392,9 @@ Result Projection::project(const Json& node, Kind kind) const {
             {list("predicates", predicate), {"type", identifier}}, {list("tags", tag)}, {{"type", reference}},
             {{"type", identifier}, {"fluids", reference}}, {{"vehicle", empty}},
         });
-    case position_provider: return fields({{"offset", real}, {"type", identifier}});
-    case velocity: return fields({{"base", real}});
-    case horizontal_velocity: return fields({{"movement_scale", real}});
+    case position_provider: return fields({optional("offset", real), {"type", identifier}});
+    case velocity: return fields({optional("base", real)});
+    case horizontal_velocity: return fields({optional("movement_scale", real)});
     case flag: return fields({optional("is_flying", boolean), optional("is_on_ground", boolean)});
     case motion: return choice({{{"horizontal_speed", minimum}}, {{"fall_distance", minimum}}});
     case minimum: return fields({{"min", precise}});
@@ -347,7 +408,7 @@ Result Projection::project(const Json& node, Kind kind) const {
     return std::unexpected("unsupported field");
 }
 
-Result parse_entry(bool modern, const Registry& registry, std::string_view name, std::string_view json) {
+Result parse_entry(bool modern, const Registry& registry, std::string_view name, std::string_view json, bool lenient = false) {
     const auto fail = [&](std::string_view error) {
         return std::unexpected(std::format("{} {}: {}", registry.key, name.substr(0, 128), error));
     };
@@ -358,7 +419,7 @@ Result parse_entry(bool modern, const Registry& registry, std::string_view name,
     if (!parsed) return fail(parsed.error());
     auto remaining = max_nodes;
     if (auto ok = validate(*parsed, remaining); !ok) return fail(ok.error());
-    auto result = Projection{modern}.project(*parsed, registry.kind);
+    auto result = Projection{modern, lenient}.project(*parsed, registry.kind);
     if (!result) return fail(result.error());
     return result;
 }
@@ -371,6 +432,54 @@ Result project_registry_entry(std::int32_t version, std::string_view registry, s
     if (item == std::end(definitions) || (item->newer && version != 772))
         return std::unexpected("unsupported configuration registry");
     return parse_entry(version == 772, *item, entry, json);
+}
+
+Result project_pack_entry(std::int32_t version, std::string_view registry, std::string_view entry, std::string_view json) {
+    const auto item = std::ranges::find(definitions, registry, &Registry::key);
+    if (item == std::end(definitions) || (item->newer && version != 772))
+        return std::unexpected("unsupported configuration registry");
+    return parse_entry(version == 772, *item, entry, json, true);
+}
+
+std::expected<PackRegistries, std::string> project_pack_registries(
+    std::int32_t version, const data::DataPacks& packs, std::span<const RegistryEntries> registries,
+    std::span<const std::byte> dialogs, std::span<const std::byte> own_dialogs) {
+    const Wire wire(version);
+    PackRegistries out{packs.fingerprint(), {registries.begin(), registries.end()}, {}, {}};
+    std::size_t total = 0;
+    const auto keep = [&](std::vector<protocol::Bytes>& list, protocol::Bytes packet) {
+        total += packet.size();
+        const bool fits = packet.size() <= max_packet && total <= 2 * max_total;
+        list.push_back(std::move(packet));
+        return fits;
+    };
+    for (const auto& registry : registries) {
+        const auto kind = registry.registry.substr(registry.registry.find(':') + 1);
+        const auto definition = std::ranges::find(definitions, registry.registry, &Registry::key);
+        const auto* resources = packs.resources(kind);
+        if (definition == std::end(definitions) || !resources)
+            return std::unexpected(std::format("{}: no definitions", registry.registry));
+        if (registry.registry == "minecraft:dialog") {
+            const protocol::Bytes packet(dialogs.begin(), dialogs.end());
+            if (!keep(out.full, packet) || !keep(out.shared, protocol::Bytes(own_dialogs.begin(), own_dialogs.end())))
+                return std::unexpected("dialog configuration budget exceeded");
+            continue;
+        }
+        std::vector<std::pair<std::string_view, std::optional<Tag>>> known;
+        RegistryData all{registry.registry, {}};
+        for (const auto name : registry.entries) {
+            const auto found = resources->find(std::string(name));
+            if (found == resources->end()) return std::unexpected(std::format("{}: missing entry {}", registry.registry, name));
+            const bool own = packs.external(kind, name);
+            auto tag = parse_entry(version == 772, *definition, name, found->second, own);
+            if (!tag) return std::unexpected(tag.error());
+            known.emplace_back(name, own ? std::optional(*tag) : std::nullopt);
+            all.entries.emplace_back(name, std::move(*tag));
+        }
+        if (!keep(out.full, wire.registry_data(all.registry, all.entries)) || !keep(out.shared, wire.registry_data(registry.registry, known)))
+            return std::unexpected(std::format("{}: configuration packet budget exceeded", registry.registry));
+    }
+    return out;
 }
 
 std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
@@ -388,8 +497,7 @@ std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
         ? "1066970b09e9c671844572291c4a871cc1ac2b85838bf7004fa0e778e10f1358"
         : "2349d9a8f0d4be2c40e7692890ef46a4b07015e7955b075460d02793be7fbbe7";
     const auto& stack = packs.packs();
-    if (stack.size() != (experiment.empty() ? 1U : 2U) || stack.front().name != "vanilla" || stack.front().sha256 != expected ||
-        packs.builtin_experiment() != experiment || (!experiment.empty() && stack.back().name != experiment))
+    if (packs.builtin_experiment() != experiment || !builtin_stack(packs) || stack.front().sha256 != expected)
         return std::unexpected("complete configuration requires the selected built-in packs from the verified jar");
     const bool modern = version == 772;
     const Wire wire(version);

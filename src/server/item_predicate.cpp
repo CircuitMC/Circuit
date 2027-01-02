@@ -86,10 +86,19 @@ std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
 }
 bool ItemMatcher::matches(const ItemStack& stack) const {
     if (stack.empty() || (item && *item != stack.item) || (count && *count != stack.count)) return false;
-    if (filter && !filter->accept(stack)) return false;
+    if (filter && !filter->accept(stack, parts)) return false;
     if (!members) return true;
     const auto* info = items::info(stack.item);
     return info && std::binary_search(members->begin(), members->end(), info->name);
+}
+
+CommandFailure ItemPredicate::unbound(std::size_t start, std::size_t end) const {
+    if (tag.empty() && filter && !filter->faults.empty()) {
+        auto out = filter->faults.front();
+        if (out.cursor) *out.cursor += start;
+        return out;
+    }
+    return {"arguments.item.tag.unknown", {tag}, end};
 }
 
 std::optional<ItemMatcher> ItemPredicate::bind(const data::DataPacks* packs,
@@ -100,6 +109,14 @@ std::optional<ItemMatcher> ItemPredicate::bind(const data::DataPacks* packs,
             if (!context || !context->id_of || context->id_of(registry, name) != id) return {};
         for (const auto& key : filter->block_tags)
             if (!context || !context->has_block_tag || !context->has_block_tag(key)) return {};
+        for (const auto& [component, value] : filter->parts) {
+            static const data::DataPacks none;
+            // Functions are checked before the data is complete.
+            auto& part = matcher.parts.emplace_back([](const ItemStack&) { return false; });
+            if (!context || !context->part_test) continue;
+            part = context->part_test(component, value, packs ? *packs : none);
+            if (!part) return {};
+        }
         matcher.filter = filter;
     }
     if (!tag.empty()) {
@@ -110,11 +127,24 @@ std::optional<ItemMatcher> ItemPredicate::bind(const data::DataPacks* packs,
     return matcher;
 }
 
+CommandFailure ItemPredicateError::at(std::size_t start) const {
+    auto out = failure;
+    if (out.key.empty()) {
+        out = {std::string(key), {}, offset};
+        if (!name.empty()) out.arguments.push_back(name);
+    }
+    if (out.cursor) *out.cursor += start;
+    return out;
+}
+
 std::expected<ItemPredicate, ItemPredicateError>
 parse_item_predicate(std::string_view word, const protocol::ContentTables& tables) {
     ItemPredicate result;
     const auto bracket = word.find('[');
     auto id = word.substr(0, bracket);
+    const auto end_of_name = id.starts_with('*') ? 1 : id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-:/", id.starts_with('#'));
+    if (end_of_name < id.size() && end_of_name > std::size_t(id.starts_with('#')))
+        return std::unexpected(ItemPredicateError{"command.expected.separator", end_of_name});
     if (bracket != word.npos) {
         auto filter = word.substr(bracket);
         const auto invalid = std::unexpected(ItemPredicateError{"command.unknown.argument", bracket});

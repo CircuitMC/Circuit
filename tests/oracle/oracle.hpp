@@ -257,6 +257,7 @@ private:
     gameplay::TraderSchedule traders_{};
     gameplay::FunctionSchedule schedule_{};
     std::vector<contracts::RunCommand> running_{};
+    std::vector<gameplay::RuleContext::EffectCommand> enchanting_{};
     std::uint16_t insomnia_delay_{};
     gameplay::SiegeState siege_{};
     std::uint16_t patrol_delay_{};

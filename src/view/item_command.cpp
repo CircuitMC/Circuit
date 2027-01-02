@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "inventory_line.hpp"
+#include "../server/item_name.hpp"
 #include "avatar.hpp"
 #include "command_error.hpp"
 #include "command_point.hpp"
 #include "data_command.hpp"
 #include "command_feedback.hpp"
+#include "operation_feedback.hpp"
 #include "../server/command_target.hpp"
 #include "entity_data.hpp"
 #include "../server/server_data.hpp"
@@ -79,14 +81,11 @@ std::expected<ClearRequest, CommandError> parse_clear(std::string_view text, Fie
         ? server::parse_item_filter(text.substr(at(2)), tables, context, consumed)
         : server::parse_item_predicate(args[2], tables);
     if (!predicate) {
-        const auto& error = predicate.error();
-        auto message = translated(std::string(error.key), error.name.empty() ? Tag{} : strings({error.name}));
-        return std::unexpected(CommandError{std::move(message), at(2) + error.offset});
+        return std::unexpected(command_failure(predicate.error().at(at(2)), modern));
     }
     const auto filter = predicate->bind(packs, context);
     if (!filter)
-        return std::unexpected(CommandError{translated("arguments.item.tag.unknown", strings({predicate->tag})),
-                                            at(2) + consumed});
+        return std::unexpected(command_failure(predicate->unbound(at(2), at(2) + consumed), modern));
     query.matcher = *filter;
     if (const auto gap = text.find("  ", at(2) + consumed); gap != text.npos) return unexpected(gap + 1);
     std::size_t amount_index = 3;
@@ -118,6 +117,11 @@ std::expected<Quantity, CommandError> read_item(std::string_view text, std::size
             const auto id = input.substr(0, input.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._:/-"));
             const auto name = (id.contains(':') ? "" : "minecraft:") + std::string(id);
             return std::unexpected(CommandError{translated("argument.item.id.invalid", strings({name})), start});
+        }
+        if (!error.failure.key.empty()) {
+            auto failure = error.failure;
+            if (failure.cursor) *failure.cursor += start;
+            return std::unexpected(command_failure(failure, tables.protocol() == 772));
         }
         auto reason = error.kind == server::ItemArgumentError::separator
             ? translated("command.expected.separator")
@@ -249,15 +253,13 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
     const std::string id(stack.empty() ? "minecraft:air" : items::info(stack.item)->name);
     auto label = Tag::compound();
     auto extra = Tag::list(TagType::compound);
-    const auto prefix = tables.block_id(id) ? "block.minecraft." : "item.minecraft.";
-    std::string key = prefix + id.substr(id.find(':') + 1);
-    if (wire && (stack.item == items::tipped_arrow || stack.item == items::potion ||
-                 stack.item == items::splash_potion || stack.item == items::lingering_potion)) {
-        key += ".effect.";
-        key += server::potion_suffix(wire->components(), stack.components);
-    }
-    extra.push(translated(std::move(key)));
+    server::ItemName name;
+    if (wire) name = server::item_name(stack, tables, wire->components(), wire->component_context());
+    else name.text = translated((tables.block_id(id) ? "block.minecraft." : "item.minecraft.") + id.substr(id.find(':') + 1));
+    if (name.text.type() == TagType::string) extra = Tag::list(TagType::string);
+    extra.push(std::move(name.text));
     label.set("extra", std::move(extra));
+    if (name.custom) label.set("italic", Tag::boolean(true));
     label.set("text", Tag::string(""));
     auto args = Tag::list(TagType::compound);
     args.push(std::move(label));
@@ -281,9 +283,7 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
     }
     result.set("with", std::move(args));
     if (!stack.empty()) {
-        const bool enchanted = wire && !wire->components().enchantments_of(stack.components, false).empty();
-        const auto color = stack.item == items::experience_bottle ? "yellow" : "white";
-        result.set("color", Tag::string(enchanted ? "aqua" : color));
+        result.set("color", Tag::string(std::string(stack.item == items::experience_bottle ? "yellow" : name.color)));
         if (modern) result.set("hover_event", std::move(hover));
     }
     result.set("translate", Tag::string("chat.square_brackets"));
@@ -310,7 +310,7 @@ std::optional<InventoryLine> inventory_line(std::string_view line, const server:
     if (!tables || args.empty()) return {};
     if (args.front() == "give" && args.size() >= 3) {
         auto item = read_item(line, args[2].data() - line.data(), INT32_MAX, *tables, wire);
-        if (!item || item->count > 100 * (item->stack.empty() ? 1 : items::max_stack(item->stack))) return {};
+        if (!item) return {};
         if (!item->stack.empty()) item->stack.count = 1;
         return InventoryLine{std::move(item->stack), {}, item->count};
     }
@@ -319,6 +319,24 @@ std::optional<InventoryLine> inventory_line(std::string_view line, const server:
         if (filter) return InventoryLine{{}, std::move(filter->matcher), filter->limit};
     }
     return {};
+}
+
+std::optional<CommandError> inventory_fault(std::string_view command, std::size_t start, const server::Wire& wire,
+                                            const data::DataPacks* packs) {
+    const auto line = command.substr(start);
+    const auto args = server::command_words(line);
+    const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
+    if (!tables || args.empty()) return {};
+    std::optional<CommandError> fault;
+    if (args.front() == "give" && args.size() >= 3) {
+        if (auto item = read_item(command, args[2].data() - command.data(), INT32_MAX, *tables, wire); !item) fault = std::move(item.error());
+    } else if (args.front() == "clear") {
+        if (auto filter = parse_clear(line, args, wire.protocol() == 772, *tables, packs, &wire.component_context()); !filter) {
+            fault = std::move(filter.error());
+            if (fault->cursor) *fault->cursor += start;
+        }
+    }
+    return fault;
 }
 
 void Sessions::replace_slot(const Player& player, std::uint8_t slot, const ItemStack& stack, std::optional<SlotRead> read) {
@@ -498,8 +516,11 @@ void Sessions::loot_command(Player& sender, std::string_view text, Fields args, 
     auto& table = body.tables.emplace_back(id.contains(':') ? std::string(id) : "minecraft:" + std::string(id));
     if (!valid_storage_id(table)) return wrong(i);
     if (!config_.data->game->reward_tables.contains(table)) {
-        return fail({translated("argument.resource_or_id.no_such_element", strings({table, "minecraft:loot_table"})),
-                     static_cast<std::size_t>(args[i].data() - text.data())});
+        const auto end = static_cast<std::size_t>(args[i].data() - text.data()) + args[i].size();
+        if (bundle_.protocol == 772)
+            return fail({translated("argument.resource_or_id.no_such_element", strings({table, "minecraft:loot_table"})), end});
+        return fail({translated("argument.resource_or_id.failed_to_parse",
+                                strings({"Failed to get element ResourceKey[minecraft:loot_table / " + table + "]"})), end});
     }
     if (!body.valid() || !commands_.can_admit(1)) return fail({Tag::string("Cannot queue loot command.")});
     Action request{sender.id};

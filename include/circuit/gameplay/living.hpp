@@ -218,7 +218,7 @@ struct Defense {
     bool enabled{true};       // the world's game rule for this cause
     bool immune{};            // resolved by the owner's equipment and enchantments
     float protection{};       // effective enchantment protection for this hit
-    float armor_adjustment{};
+    damage::Change armor_adjustment{};
 };
 
 // Award units come from the individual damage operations. Health lost

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "effect_commands.hpp"
 #include "bees.hpp"
 #include "guardians.hpp"
 #include "armor_reply.hpp"
@@ -635,7 +636,7 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
         weapon.knockback += static_cast<float>(attacker.attribute(force, 0.));
     const auto bearing = weapon.knockback > 0 ? (attacker.undead_family() ? attacker.undead().yaw :
                                                  attacker.hostile_mob().yaw) * std::numbers::pi / 180. : 0.;
-    if (armed) amount = melee_strength(ctx, attacker, amount) + weapon.extra;
+    if (armed) amount = weapon.extra(melee_strength(ctx, attacker, amount));
     if (!amount) {
         ctx.record(event, contracts::block_of(attacker.position), attacker.id.value, 0, 0);
         return;
@@ -729,8 +730,11 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
                    contracts::double_bits((motion.y - .08) * .98f), contracts::double_bits(motion.z * drag));
     }
     if (sting && !(flags & contracts::hurt_event::blocked)) bees::sting(ctx, attacker_id);
-    if (armed && !(flags & contracts::hurt_event::blocked))
+    if (armed && !(flags & contracts::hurt_event::blocked)) {
         armor_reply::on_player(ctx, inv, attacker_id);
+        if (const auto* body = ctx.peek_entity(attacker_id))
+            effect_commands::after_attack(ctx, effect_commands::Actor{*body}, effect_commands::Actor{inv}, "minecraft:mob_attack");
+    }
     if (a.living.dead) {
         player_death(ctx, victim, a);
         ctx.remove_dead_player(victim);

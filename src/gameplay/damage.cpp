@@ -20,11 +20,11 @@ float smash_bonus(float fall, float density) noexcept {
 // fifth of the armor and 20, over 25 (client/fire: 13 armor and 5
 // toughness leave 0.49230766 of 1; 10 and 2 leave 0.616 of 1; 13 and 5
 // leave 2.1169229 of 4, to the float).
-float after_armor(float damage, float armor, float toughness, float adjustment) noexcept {
+float after_armor(float damage, float armor, float toughness, Change adjustment) noexcept {
     const float effective = std::clamp(armor - 4.0f * damage / (toughness + 8.0f), armor / 5.0f, 20.0f);
     // Breach subtracts from the fraction stopped, after the toughness
     // calculation and before protection and resistance.
-    return damage * (1.0f - std::clamp(effective / 25.0f + adjustment, 0.f, 1.f));
+    return damage * (1.0f - std::clamp(adjustment(effective / 25.0f), 0.f, 1.f));
 }
 
 // client/fire: resistance II leaves 0.6 of 1.
@@ -138,8 +138,8 @@ float melee_damage(float charged, float enchanted, float charge, bool critical) 
 }
 // client/ench_combat: sweeping edge III (0.75) and sharpness V at a charge
 // of 0.96 swept 7.889047622680664 off 20 (this order of the floats).
-float sweep_damage(float charged, double ratio, float enchanted, float charge) noexcept {
-    return (1.0f + static_cast<float>(ratio) * charged + enchanted) * charge;
+float sweep_damage(float charged, double ratio, Change enchanted, float charge) noexcept {
+    return enchanted(1.0f + static_cast<float>(ratio) * charged) * charge;
 }
 
 // client/combat: a standing player (velocity (0, -0.0784, 0)) hit from the

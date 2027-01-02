@@ -1,0 +1,1 @@
+{"wild_texture": "lab:entity/wolf/blue", "tame_texture": "lab:entity/wolf/blue_tame", "angry_texture": "lab:entity/wolf/blue_angry", "biomes": "minecraft:the_void", "assets": {"wild": "lab:entity/wolf/blue", "tame": "lab:entity/wolf/blue_tame", "angry": "lab:entity/wolf/blue_angry"}, "spawn_conditions": [{"priority": 0}]}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_records.hpp"
+#include "component_extras.hpp"
 #include "component_tools.hpp"
 #include "component_schema.hpp"
 #include "block_item_data.hpp"
@@ -14,6 +15,7 @@
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/protocol/nbt_list.hpp>
+#include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -772,7 +774,8 @@ bool text_769(const Tag& text, unsigned depth) {
     if (depth > 32) return false;
     if (text.type() == TagType::string) return true;
     if (text.type() != TagType::compound ||
-        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) != 1) return false;
+        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) + bool(text.find("selector")) +
+        bool(text.find("score")) + bool(text.find("nbt")) != 1) return false;
     if ((text.find("fallback") || text.find("with")) && !text.find("translate")) return false;
     for (std::size_t i = 0; i < text.keys().size(); ++i) {
         const auto& key = text.keys()[i];
@@ -780,14 +783,25 @@ bool text_769(const Tag& text, unsigned depth) {
         if (text_string(key) && value.type() == TagType::string) continue;
         if (text_flag(key) && value.type() == TagType::byte_ && (value.integer() == 0 || value.integer() == 1)) continue;
         if (key == "shadow_color" && value.type() == TagType::int_) continue;
+        // Parts that nobody has resolved yet.
+        if ((key == "selector" || key == "nbt") && value.type() == TagType::string) continue;
+        if (text.find("nbt")) {
+            if ((key == "block" || key == "entity" || key == "storage") && value.type() == TagType::string) continue;
+            if (key == "interpret" && value.type() == TagType::byte_) continue;
+        }
+        if (key == "separator" && (text.find("selector") || text.find("nbt")) && text_769(value, depth + 1)) continue;
+        if (key == "score" && value.type() == TagType::compound && value.keys().size() == 2) {
+            const auto* name = value.find("name");
+            const auto* objective = value.find("objective");
+            if (name && objective && name->type() == TagType::string && objective->type() == TagType::string) continue;
+        }
         if (key == "clickEvent" || key == "hoverEvent") {
             if (!event_769(value, key == "clickEvent", depth)) return false;
+        } else if (key == "with" && text_numbers::array(value)) {
         } else if ((key == "extra" || key == "with") && value.type() == TagType::list && !value.items().empty()) {
             for (const auto& entry : value.items()) {
                 const auto& child = nbt::list_element(entry);
-                // The recorded mixed translation arguments wrap integers
-                // alongside strings. An all-numeric list has no such form.
-                if (key == "with" && value.element() == TagType::compound && child.type() == TagType::int_) continue;
+                if (key == "with" && text_numbers::number(child)) continue;
                 if (!text_769(child, depth + 1)) return false;
             }
         } else return false;
@@ -819,6 +833,16 @@ std::optional<Tag> text_part_769(const Json& text, bool uuid = false) {
     auto out = Tag::compound();
     for (const auto& [key, value] : text.members()) {
         if (key.empty() || out.find(key)) return {};
+        if (key == "with" && value.kind() == Json::Kind::array) {
+            std::vector<Tag> parts;
+            for (const auto& part : value.items()) {
+                auto child = part.kind() == Json::Kind::number ? std::optional(text_numbers::smallest(part.as_number())) : text_part_769(part);
+                if (!child) return {};
+                parts.push_back(std::move(*child));
+            }
+            out.set(key, text_numbers::arguments(std::move(parts)));
+            continue;
+        }
         auto child = text_part_769(value, key == "id");
         if (!child) return {};
         out.set(key, std::move(*child));
@@ -842,11 +866,13 @@ void quote_text(std::string& out, std::string_view text) {
     out += '"';
 }
 
-void append_part_769(std::string& out, const Tag& value) {
+void append_part_769(std::string& out, const Tag& value, bool argument = false) {
     if (value.type() == TagType::string) quote_text(out, value.text());
+    else if (argument && (value.type() == TagType::float_ || value.type() == TagType::double_)) out += std::format("{}", value.real());
+    else if (argument && text_numbers::number(value)) out += std::to_string(value.integer());
     else if (value.type() == TagType::byte_) out += value.integer() ? "true" : "false";
     else if (value.type() == TagType::int_) out += std::to_string(value.integer());
-    else if (value.type() == TagType::int_array) {
+    else if (text_numbers::array(value)) {
         out += '[';
         for (std::size_t i = 0; i < value.array().size(); ++i) {
             if (i) out += ',';
@@ -862,7 +888,8 @@ void append_part_769(std::string& out, const Tag& value) {
                 quote_text(out, value.keys()[i]);
                 out += ':';
             }
-            append_part_769(out, list ? nbt::list_element(value.items()[i]) : value.items()[i]);
+            if (list) append_part_769(out, nbt::list_element(value.items()[i]), argument);
+            else append_part_769(out, value.items()[i], value.keys()[i] == "with");
         }
         out += list ? ']' : '}';
     }
@@ -1045,6 +1072,11 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
         if (!saved) return std::unexpected(name + ": invalid value");
         return std::move(*saved);
     }
+    if (detail::extra_component(protocol(), type_name(type))) {
+        auto saved = detail::save_extra(type_name(type), value, ctx);
+        if (!saved) return std::unexpected(name + " has an invalid value");
+        return std::move(*saved);
+    }
     if (detail::tool_component(type_name(type))) {
         auto saved = detail::save_tool(protocol(), type_name(type), value);
         if (!saved) return std::unexpected(name + ": invalid or unsupported value");
@@ -1096,9 +1128,15 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     case Named::trim: {
         // {material: "minecraft:gold", pattern: "minecraft:coast"}
         auto out = nbt::Tag::compound();
-        auto material = holder_name(r, "trim_material", ctx);
+        const auto part = [&](bool material) -> std::expected<Tag, std::string> {
+            const auto registry = material ? "trim_material" : "trim_pattern";
+            if (s.protocol == 769) return holder_name(r, registry, ctx);
+            auto saved = detail::save_trim_part(r, material, ctx);
+            return saved ? std::expected<Tag, std::string>(std::move(*saved)) : std::unexpected(std::format("invalid {}", registry));
+        };
+        auto material = part(true);
         if (!material) return failed(material.error());
-        auto pattern = holder_name(r, "trim_pattern", ctx);
+        auto pattern = part(false);
         if (!pattern) return failed(pattern.error());
         out.set("material", std::move(*material));
         out.set("pattern", std::move(*pattern));
@@ -1344,6 +1382,11 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         if (!encoded) return bad();
         return canonical_value(type, *encoded, ctx);
     }
+    if (detail::extra_component(protocol(), type_name(type))) {
+        const auto encoded = detail::load_extra(type_name(type), value, ctx);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
     if (detail::tool_component(type_name(type))) {
         const auto encoded = detail::load_tool(protocol(), type_name(type), value);
         if (!encoded) return bad();
@@ -1390,15 +1433,18 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     case Named::trim: {
         const auto* material = value.find("material");
         const auto* pattern = value.find("pattern");
+        if (s.protocol == 772) {
+            if (value.type() != nbt::TagType::compound || value.keys().size() != 2 || !material || !pattern ||
+                !detail::load_trim_part(w, *material, true, ctx) || !detail::load_trim_part(w, *pattern, false, ctx)) return bad();
+            return canonical_value(type, w.bytes(), ctx);
+        }
         const auto m = material ? holder_id(*material, "trim_material", ctx) : std::nullopt;
         const auto p = pattern ? holder_id(*pattern, "trim_pattern", ctx) : std::nullopt;
         if (value.type() != nbt::TagType::compound || !m || !p) return bad();
         w.varint(*m).varint(*p);
-        if (s.protocol == 769) {
-            const auto show = tooltip_769(value, "material", "pattern");
-            if (!show) return bad();
-            w.boolean(*show);
-        } else if (value.keys().size() != 2) return bad();
+        const auto show = tooltip_769(value, "material", "pattern");
+        if (!show) return bad();
+        w.boolean(*show);
         return canonical_value(type, w.bytes(), ctx);
     }
     case Named::banner_patterns: {
@@ -2179,8 +2225,7 @@ namespace {
 // Both call sites decode the same potion layout. The historical effects
 // projection skips hidden levels and ignores the display suffix. Arrows
 // need the complete component and cannot represent a hidden chain.
-std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict,
-                                                          ComponentCodec::PotionUse use = ComponentCodec::PotionUse::projectile) {
+std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict) {
     ComponentCodec::PotionContents out;
     const auto has = r.boolean();
     if (!has) return {};
@@ -2209,8 +2254,7 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
             const auto icon = r.boolean();
             const auto hidden = r.boolean();
             if (!amplifier || !duration || !ambient || !particles || !icon || !hidden) return {};
-            if (strict && (*amplifier < 0 || *amplifier > 255 || *hidden ||
-                           (use == ComponentCodec::PotionUse::projectile && *duration <= 0))) return {};
+            if (strict && (*amplifier < 0 || *amplifier > 255 || *hidden)) return {};
             if (first) out.effects.push_back({*id, *amplifier, *duration, *ambient, *particles, *icon});
             if (!*hidden) break;
         }
@@ -2230,7 +2274,7 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
 } // namespace
 
 std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of(
-    const contracts::ComponentPatch& patch, PotionUse use) const {
+    const contracts::ComponentPatch& patch) const {
     if (patch.empty()) return PotionContents{};
     const auto type = type_id("potion_contents");
     if (patch.protocol() != protocol() || !type) return {};
@@ -2239,7 +2283,7 @@ std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of
         const auto checked = canonical_value(*type, a.value, {});
         if (!checked || *checked != a.value) return {};
         Reader r(a.value);
-        return read_potion(r, true, use);
+        return read_potion(r, true);
     }
     return PotionContents{};
 }

@@ -55,6 +55,20 @@ void BlockProgramState::run_command(const RunCommand& command) {
     (void)interpreter(source, memory);
 }
 
+void BlockProgramState::run_effects(std::vector<gameplay::RuleContext::EffectCommand>& waiting) {
+    // A command can hurt somebody and so cause further effects.
+    for (int round = 0; round < 8 && !waiting.empty() && !work.empty(); ++round)
+        for (const auto& effect : std::exchange(waiting, {})) {
+            const gameplay::CommandActorLevel scope(ctx, effect.dimension);
+            CommandMemory memory;
+            memory.command = effect.text;
+            memory.track = false;
+            BlockSource source{ctx, effect.at, rules, board, bars, tickets, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true};
+            (void)interpreter(source, memory);
+        }
+    waiting.clear();
+}
+
 BlockSource::Result BlockProgramState::apply(const Command& command) {
     const auto& body = command.body;
     if (!supports_extension(command, portal_rules, ctx.bundle().id)) return {};

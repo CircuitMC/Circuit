@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:killed_by_arrow", "conditions": {"player": 5}}}}

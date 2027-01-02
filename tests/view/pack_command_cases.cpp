@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "command_exchange.hpp"
 #include "../../src/server/pack_reload.hpp"
+#include "../../src/server/text_component.hpp"
 #include "../../src/server/world_generator.hpp"
 #include "../../src/view/command_node.hpp"
 #include <circuit/gameplay/physics.hpp>
@@ -30,6 +31,36 @@ struct Catalogue {
         fs::remove_all(root, error);
     }
 };
+
+// Recorded on 1.21.8 by tools/probe commands/create_names.
+CIRCUIT_TEST("new data packs take the names and descriptions of the official server") {
+    for (const auto name : {"a_b", "a-b", "a.b", "1", ".a", "-", "_", "un_quoted"}) require(server::new_pack_fault(name).empty(), name);
+    for (const auto name : {"A", "a:b", "a/b", "é", "a+b", "", "with space"})
+        require(server::new_pack_fault(name) == "commands.datapack.create.invalid_name", name);
+    for (const auto name : {".", "..", "a.", "con"})
+        require(server::new_pack_fault(name) == "commands.datapack.create.invalid_full_name", name);
+    const auto& tables = *protocol::ContentTables::for_protocol(772);
+    const auto meta = [&](std::string_view json) {
+        const auto text = server::text::read(auth::Json::parse(json).value(), tables);
+        require(text.has_value(), json);
+        const auto out = server::new_pack_meta(*text, 81);
+        const std::string_view head = "{\n  \"pack\": {\n    \"description\": ", tail = ",\n    \"pack_format\": 81\n  }\n}";
+        require(out.starts_with(head) && out.ends_with(tail), out);
+        return out.substr(head.size(), out.size() - head.size() - tail.size());
+    };
+    const auto same = [&](std::string_view json, std::string_view want) { require(meta(json) == want, std::string(json) + " gives " + meta(json)); };
+    same(R"("x")", R"("x")");
+    same(R"({"text":"x","odd":1})", R"("x")");
+    same(R"("\u00e9<&\"\\\n")", R"("é<&\"\\\n")");
+    same(R"({"text":"x","color":"red","bold":true})", "{\n      \"text\": \"x\",\n      \"bold\": true,\n      \"color\": \"red\"\n    }");
+    same(R"(["a",{"text":"b"}])", "{\n      \"text\": \"a\",\n      \"extra\": [\n        \"b\"\n      ]\n    }");
+    same(R"({"translate":"item.minecraft.stick","with":["a"]})",
+         "{\n      \"translate\": \"item.minecraft.stick\",\n      \"with\": [\n        \"a\"\n      ]\n    }");
+    same(R"({"text":"x","click_event":{"action":"open_url","url":"https://example.invalid/"}})",
+         "{\n      \"text\": \"x\",\n      \"click_event\": {\n        \"url\": \"https://example.invalid/\",\n        \"action\": \"open_url\"\n      }\n    }");
+    same(R"({"text":"x","hover_event":{"action":"show_text","value":"y"}})",
+         "{\n      \"text\": \"x\",\n      \"hover_event\": {\n        \"value\": \"y\",\n        \"action\": \"show_text\"\n      }\n    }");
+}
 
 CIRCUIT_TEST("minecart speed completion follows the permission tree and keeps the value numeric") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -107,7 +138,7 @@ CIRCUIT_TEST("execute if predicate uses the winning pack and the release's missi
                 require(lines.size() == 2 && lines[0].contains(reason) && lines[0].contains("minecraft:predicate") &&
                         lines[0].contains("t:value") && lines[1].contains("te t:value"), "diagnostic at the end of the id");
                 (void)host.command("execute store result score r zR run execute unless predicate t:half");
-                require(!host.score("r", "zR"), "an unsupported chance cannot become a stored result");
+                require(host.score("r", "zR").has_value(), "a chance gives one of both results");
             }
         };
         check({{}, {root / "one", root / "two"}}, 0);
@@ -153,7 +184,11 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         bool hold = true;
         Server* running{};
         Server host(version, data, {}, false, [&](view::Sessions::Config& config) {
-            config.pack_catalogue = server::pack_names(files.options);
+            config.find_packs = [&files] {
+                std::vector<std::pair<std::string, std::string>> found;
+                for (auto& name : server::pack_names(files.options)) found.emplace_back(std::move(name), "x");
+                return found;
+            };
             const auto apply = [&](const server::PackList& names, const view::Sessions::PreparePacks& prepare) -> storage::Status {
                 const auto selection = server::select_packs(files.options, names);
                 require(selection.has_value(), "valid pack name");
@@ -214,7 +249,7 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
                 if (packet == replace) require(settings_count == 1, "book settings precede the replacement list");
                 seen.insert(packet);
             }
-            require(settings_count == success, "send settings once on a successful pack change");
+            require(settings_count == success, std::format("send settings once on a successful pack change, not {} times", settings_count));
             host.receive(client);
             require(prepared == before + success, line);
             for (auto packet : {"update_tags", "update_recipes", "recipe_book_add", "update_advancements", "commands"})
@@ -237,7 +272,7 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         require(listed.size() == 1 && listed.front().contains("file/tpack"), "available names");
         change("datapack enable \"file/tpack\" before \"file/base\"", true);
         require(data->packs->packs().front().name == "tpack", "changed precedence");
-        const auto dir = files.root / "base/data/t/advancement"; // a broken recipe would only be left out
+        const auto dir = files.root / "base/data/t/enchantment"; // broken recipes and advancements are only left out
         fs::create_directories(dir);
         std::ofstream(dir / "bad.json") << "{";
         const auto before = data;

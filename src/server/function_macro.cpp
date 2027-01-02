@@ -80,7 +80,7 @@ bool valid_parameter(std::string_view name) {
 }
 
 std::optional<Line> compile(std::string_view text) {
-    if (!text.starts_with('$') || text.size() > 1024 || !contracts::utf16_length(text) ||
+    if (!text.starts_with('$') || text.size() > max_source || !contracts::utf16_length(text) ||
         text.find_first_of("\r\n\0", 0, 3) != text.npos) return {};
     text.remove_prefix(1);
     Line line{std::string(text), {}};

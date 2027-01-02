@@ -1,0 +1,388 @@
+# commands/talk_joined, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# joined
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:none
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:none"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:space"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:indent
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:indent"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:space_indent
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:space_indent"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:tab
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tab"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:slash_space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:slash_space"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:slash_tab
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:slash_tab"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:crlf
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:crlf"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:trail
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:trail"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"ab c"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:three
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:three"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"abc"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:double
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:double"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:double_space
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:double_space"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:blank
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:blank"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:blank_next
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:blank_next"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"x"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"y"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:comment_next
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:comment_next"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a# b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:comment_two
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:comment_two"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"c"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:comment_plain
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:comment_plain"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:comment_space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:comment_space"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:slash_next
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:slash_next"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a/b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:dollar_next
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:dollar_next"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:macro {x:q}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"qq"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:macro_name {x:q}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_name"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"q"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:macro_third {x:q}
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:macro_third"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a$(x)"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:lead
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:lead"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:tail
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:tail"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:vertical
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:vertical"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:unit
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:unit"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:wide_space
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:wide_space"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a　b"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:wide_end
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:wide_end"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:end
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:end"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:end_text
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:end_text"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:end_crlf
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:end_crlf"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:end_comment
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:end_comment"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:cr_only
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:cr_only"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:missing
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:missing"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:bad
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:bad"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:missing_tag
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:missing_tag"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"b"},{"":"\""},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:missing_store
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:missing_store"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"w"},{"":": "},{color:"gold",text:"0"},{"":"}"}],text:""}]}
+~ data modify storage lab:s v set value old
+~ data modify storage lab:s w set value old
+> function lab:missing_return
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:missing_return"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+# results
+> execute store result storage lab:s v int 1 run function lab:missing_return
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:missing_return"]}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+> execute store result storage lab:s v int 1 run function lab:none_such
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:none_such"]}],text:""}
+> data get storage lab:s
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"{"},{color:"aqua",text:"v"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"w"},{"":": "},{"":"\""},{color:"green",text:"old"},{"":"\""},{"":"}"}],text:""}]}
+# longest
+~ data modify storage lab:s v set value old
+- function lab:below
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:below"]}
+- execute store result storage lab:s w int 1 run data get storage lab:s v
+= 1 1999961
+< {color:"red",translate:"multiplayer.message_not_delivered",with:[{color:"yellow",text:"Storage lab:s has the following contents: \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"}]}
+- data get storage lab:s w
+= 1 1999961
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"1999961"}],text:""}]}
+~ data modify storage lab:s v set value old
+- function lab:at
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:at"]}
+- execute store result storage lab:s w int 1 run data get storage lab:s v
+= 1 1999962
+< {color:"red",translate:"multiplayer.message_not_delivered",with:[{color:"yellow",text:"Storage lab:s has the following contents: \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"}]}
+- data get storage lab:s w
+= 1 1999962
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"1999962"}],text:""}]}
+~ data modify storage lab:s v set value old
+> function lab:above
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:above"]}],text:""}
+> execute store result storage lab:s w int 1 run data get storage lab:s v
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"\""},{color:"green",text:"old"},{"":"\""}],text:""}]}
+> data get storage lab:s w
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"3"}],text:""}]}
+~ data modify storage lab:s v set value old
+- function lab:parts
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:parts"]}
+- execute store result storage lab:s w int 1 run data get storage lab:s v
+= 1 1999001
+< {color:"red",translate:"multiplayer.message_not_delivered",with:[{color:"yellow",text:"Storage lab:s has the following contents: \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"}]}
+- data get storage lab:s w
+= 1 1999001
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"1999001"}],text:""}]}
+~ data modify storage lab:s v set value old
+> function lab:parts_above
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:parts_above"]}],text:""}
+> execute store result storage lab:s w int 1 run data get storage lab:s v
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"\""},{color:"green",text:"old"},{"":"\""}],text:""}]}
+> data get storage lab:s w
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"3"}],text:""}]}
+~ data modify storage lab:s v set value old
+> function lab:far
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["lab:far"]}],text:""}
+> execute store result storage lab:s w int 1 run data get storage lab:s v
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{"":"\""},{color:"green",text:"old"},{"":"\""}],text:""}]}
+> data get storage lab:s w
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"lab:s"},{extra:[{color:"gold",text:"3"}],text:""}]}

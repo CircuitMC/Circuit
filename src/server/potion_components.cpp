@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "potion_components.hpp"
 #include "consumption_actions.hpp"
-#include <circuit/gameplay/items.hpp>
 #include "storage_order.hpp"
 #include <circuit/contracts/text.hpp>
 #include <circuit/gameplay/effects.hpp>
@@ -37,18 +36,13 @@ std::optional<bool> flag(const Tag& effect, std::string_view key, bool fallback)
 
 } // namespace
 
-PotionForm potion_form(std::uint16_t item, bool saved) noexcept {
-    using namespace gameplay::items;
-    if (item == splash_potion || item == lingering_potion || item == tipped_arrow || item == arrow || item == spectral_arrow)
-        return saved ? PotionForm::saved : PotionForm::command;
-    return saved ? PotionForm::drink_saved : PotionForm::drink_command;
-}
-
 std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
-    const bool saved = form == PotionForm::saved || form == PotionForm::drink_saved;
-    const bool drink = form == PotionForm::drink_command || form == PotionForm::drink_saved;
+    const bool saved = form == PotionForm::saved;
     const bool shorthand = !saved && input.type() == TagType::string;
-    if (!shorthand && !fields(input, {"potion", "custom_color", "custom_effects", "custom_name"})) return {};
+    // Commands read over fields that they do not know. A saved stack must
+    // come back as it was.
+    if (!shorthand && (input.type() != TagType::compound ||
+                       (saved && !fields(input, {"potion", "custom_color", "custom_effects", "custom_name"})))) return {};
     Writer w;
     const auto* base = shorthand ? &input : input.find("potion");
     w.boolean(base != nullptr);
@@ -70,24 +64,18 @@ std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
         w.varint(static_cast<std::int32_t>(list->items().size()));
         for (const auto& raw : list->items()) {
             std::optional<Tag> normalized;
-            if (form == PotionForm::drink_command) {
+            if (!saved) {
                 normalized = item_consumption::potion_level(raw);
                 if (!normalized) return {};
             }
             const auto& item = normalized ? *normalized : raw;
-            if (!fields(item, {"id", "amplifier", "duration", "ambient", "show_particles", "show_icon"})) return {};
+            if (!item.find("id") || !fields(item, {"id", "amplifier", "duration", "ambient", "show_particles", "show_icon"})) return {};
             const auto* name = item.find("id");
             const auto* ticks = item.find("duration");
             const auto* level = item.find("amplifier");
-            if (!name || name->type() != TagType::string || (ticks && ticks->type() != TagType::int_) ||
-                (!drink && (!ticks || ticks->integer() <= 0))) return {};
-            int amplifier{};
-            if (level) {
-                if ((saved || drink) && level->type() == TagType::byte_) amplifier = static_cast<std::uint8_t>(level->integer());
-                else if (form == PotionForm::command && level->type() == TagType::int_ && std::in_range<std::uint8_t>(level->integer()))
-                    amplifier = static_cast<int>(level->integer());
-                else return {};
-            }
+            if (name->type() != TagType::string || (ticks && ticks->type() != TagType::int_) ||
+                (level && level->type() != TagType::byte_)) return {};
+            const int amplifier = level ? static_cast<std::uint8_t>(level->integer()) : 0;
             const auto id = gameplay::effects::id(name->text());
             const auto ambient = flag(item, "ambient", false);
             const auto particles = flag(item, "show_particles", true);
@@ -111,10 +99,8 @@ std::optional<Bytes> potion_from_tag(const Tag& input, PotionForm form) {
 std::optional<Tag> potion_to_tag(const ComponentCodec& codec, const ComponentPatch& patch,
                                  const ComponentPatch::Added& part, PotionForm form) {
     if (part.type != codec.type_id("potion_contents")) return {};
-    const bool saved = form == PotionForm::saved || form == PotionForm::drink_saved;
-    const bool drink = form == PotionForm::drink_command || form == PotionForm::drink_saved;
-    const auto contents = codec.potion_contents_of(patch, drink ? ComponentCodec::PotionUse::drink
-                                                              : ComponentCodec::PotionUse::projectile);
+    const bool saved = form == PotionForm::saved;
+    const auto contents = codec.potion_contents_of(patch);
     if (!contents) return {};
     auto result = Tag::compound();
     if (contents->potion) {

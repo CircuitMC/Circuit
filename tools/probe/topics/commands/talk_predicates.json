@@ -1,0 +1,1884 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Predicates asked by commands of players, creatures and places, in every field the format has",
+  "families": [
+    "V30",
+    "V04"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "lab": {
+        "predicate:lab/type": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "type": [
+              "minecraft:zombie",
+              "minecraft:pig"
+            ]
+          }
+        },
+        "predicate:lab/hand": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "equipment": {
+              "mainhand": {
+                "items": "minecraft:stick"
+              }
+            }
+          }
+        },
+        "predicate:lab/not_hand": {
+          "condition": "minecraft:inverted",
+          "term": {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "equipment": {
+                "mainhand": {
+                  "items": "minecraft:stick"
+                }
+              }
+            }
+          }
+        },
+        "predicate:lab/ground": {
+          "condition": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "flags": {
+              "is_on_ground": true
+            }
+          }
+        },
+        "predicate:lab/never": {
+          "condition": "minecraft:killed_by_player"
+        },
+        "predicate:lab/always": {
+          "condition": "minecraft:random_chance",
+          "chance": 1
+        },
+        "predicate:lab/near": {
+          "condition": "minecraft:location_check",
+          "predicate": {
+            "block": {
+              "blocks": "minecraft:grass_block"
+            }
+          },
+          "offsetY": -1
+        },
+        "predicate:lab/nested_ref": {
+          "condition": "minecraft:survives_explosion"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a bare player 1",
+      "lines": [
+        "~ scoreboard objectives add o dummy",
+        "~ scoreboard players set #x o 3",
+        "~ team add red",
+        "~ setblock 2 -61 2 stone",
+        "~ tp @s 2.5 -60 2.5 0 0",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_ground\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_fire\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_sneaking\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_sprinting\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_swimming\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_baby\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_flying\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"mainhand\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"offhand\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"head\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"chest\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"legs\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"feet\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"body\":{\"items\":\"minecraft:stick\"}}}}",
+        [
+          "tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"saddle\":{\"items\":\"minecraft:saddle\"}}}}"
+        ],
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"attacker\",\"predicate\":{\"type\":\"minecraft:zombie\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"direct_attacker\",\"predicate\":{\"type\":\"minecraft:zombie\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"attacking_player\",\"predicate\":{\"type\":\"minecraft:zombie\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":\"#minecraft:undead\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":[\"minecraft:zombie\",\"minecraft:pig\"]}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"distance\":{\"absolute\":{\"min\":1,\"max\":5},\"horizontal\":{\"min\":1},\"x\":{\"max\":3},\"y\":3,\"z\":{\"min\":0}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"location\":{\"position\":{\"x\":{\"min\":0}},\"biomes\":\"minecraft:plains\",\"dimension\":\"minecraft:overworld\",\"light\":{\"light\":{\"min\":3}}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"stepping_on\":{\"block\":{\"blocks\":\"minecraft:stone\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"movement_affected_by\":{\"block\":{\"blocks\":\"minecraft:soul_sand\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"movement\":{\"speed\":{\"min\":1},\"horizontal_speed\":{\"max\":2},\"vertical_speed\":{\"max\":1},\"fall_distance\":{\"min\":1},\"x\":{\"min\":0},\"y\":{\"max\":0},\"z\":0}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"effects\":{\"minecraft:speed\":{\"amplifier\":{\"min\":1},\"duration\":{\"max\":30},\"ambient\":true,\"visible\":false}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"nbt\":\"{Tags:[\\\"a\\\"]}\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"periodic_tick\":20}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"team\":\"red\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"passenger\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"vehicle\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"targeted_entity\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"slots\":{\"weapon.mainhand\":{\"items\":\"minecraft:stick\"},\"hotbar.*\":{\"count\":{\"min\":2}}}}}",
+        [
+          "tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"components\":{\"minecraft:custom_name\":\"x\"}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"predicates\":{\"minecraft:custom_data\":\"{a:1}\"}}}"
+        ],
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"survival\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"creative\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"adventure\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"spectator\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"level\":{\"min\":3}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"advancements\":{\"minecraft:story/root\":true,\"minecraft:story/mine_stone\":{\"get_stone\":false}}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"recipes\":{\"minecraft:stick\":true}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"stats\":[{\"type\":\"minecraft:custom\",\"stat\":\"minecraft:jump\",\"value\":{\"min\":1}},{\"type\":\"minecraft:mined\",\"stat\":\"minecraft:stone\",\"value\":{\"min\":1}}]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"looking_at\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"input\":{\"forward\":true,\"jump\":false,\"sneak\":false,\"sprint\":true,\"left\":false,\"right\":false,\"backward\":false}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ]
+      ]
+    },
+    {
+      "name": "a bare player 2",
+      "lines": [
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:value_check\",\"value\":{\"type\":\"minecraft:score\",\"target\":{\"type\":\"minecraft:fixed\",\"name\":\"#x\"},\"score\":\"o\"},\"range\":{\"min\":1}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_scores\",\"entity\":\"this\",\"scores\":{\"o\":{\"min\":1,\"max\":{\"type\":\"minecraft:uniform\",\"min\":1,\"max\":3}}}}"
+      ]
+    },
+    {
+      "name": "a dressed player 1",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with stick 3",
+        "~ item replace entity @s weapon.offhand with stick",
+        "~ item replace entity @s armor.head with stick",
+        "~ item replace entity @s armor.chest with stick",
+        "~ item replace entity @s armor.legs with stick",
+        "~ item replace entity @s armor.feet with stick",
+        "~ team join red @s",
+        "~ tag @s add a",
+        "~ effect give @s speed 1 1 true",
+        "~ scoreboard players set @s o 2",
+        "~ advancement grant @s only minecraft:story/root",
+        "~ recipe give @s minecraft:stick",
+        "~ experience set @s 4 levels",
+        "~ gamemode creative @s",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_ground\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_fire\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_sneaking\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_sprinting\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_swimming\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_baby\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_flying\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"mainhand\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"offhand\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"head\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"chest\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"legs\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"feet\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"body\":{\"items\":\"minecraft:stick\"}}}}",
+        [
+          "tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"saddle\":{\"items\":\"minecraft:saddle\"}}}}"
+        ],
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"attacker\",\"predicate\":{\"type\":\"minecraft:zombie\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"direct_attacker\",\"predicate\":{\"type\":\"minecraft:zombie\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"attacking_player\",\"predicate\":{\"type\":\"minecraft:zombie\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":\"#minecraft:undead\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":[\"minecraft:zombie\",\"minecraft:pig\"]}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"distance\":{\"absolute\":{\"min\":1,\"max\":5},\"horizontal\":{\"min\":1},\"x\":{\"max\":3},\"y\":3,\"z\":{\"min\":0}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"location\":{\"position\":{\"x\":{\"min\":0}},\"biomes\":\"minecraft:plains\",\"dimension\":\"minecraft:overworld\",\"light\":{\"light\":{\"min\":3}}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"stepping_on\":{\"block\":{\"blocks\":\"minecraft:stone\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"movement_affected_by\":{\"block\":{\"blocks\":\"minecraft:soul_sand\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"movement\":{\"speed\":{\"min\":1},\"horizontal_speed\":{\"max\":2},\"vertical_speed\":{\"max\":1},\"fall_distance\":{\"min\":1},\"x\":{\"min\":0},\"y\":{\"max\":0},\"z\":0}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"effects\":{\"minecraft:speed\":{\"amplifier\":{\"min\":1},\"duration\":{\"max\":30},\"ambient\":true,\"visible\":false}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"nbt\":\"{Tags:[\\\"a\\\"]}\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"periodic_tick\":20}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"team\":\"red\"}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"passenger\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"vehicle\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"targeted_entity\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"slots\":{\"weapon.mainhand\":{\"items\":\"minecraft:stick\"},\"hotbar.*\":{\"count\":{\"min\":2}}}}}",
+        [
+          "tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"components\":{\"minecraft:custom_name\":\"x\"}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"predicates\":{\"minecraft:custom_data\":\"{a:1}\"}}}"
+        ],
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"survival\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"creative\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"adventure\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"gamemode\":[\"spectator\"]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"level\":{\"min\":3}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"advancements\":{\"minecraft:story/root\":true,\"minecraft:story/mine_stone\":{\"get_stone\":false}}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"recipes\":{\"minecraft:stick\":true}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"stats\":[{\"type\":\"minecraft:custom\",\"stat\":\"minecraft:jump\",\"value\":{\"min\":1}},{\"type\":\"minecraft:mined\",\"stat\":\"minecraft:stone\",\"value\":{\"min\":1}}]}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"looking_at\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:player\",\"input\":{\"forward\":true,\"jump\":false,\"sneak\":false,\"sprint\":true,\"left\":false,\"right\":false,\"backward\":false}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}"
+      ]
+    },
+    {
+      "name": "a dressed player 2",
+      "lines": [
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:value_check\",\"value\":{\"type\":\"minecraft:score\",\"target\":{\"type\":\"minecraft:fixed\",\"name\":\"#x\"},\"score\":\"o\"},\"range\":{\"min\":1}}",
+        "> execute as @s at @s if predicate {\"condition\":\"minecraft:entity_scores\",\"entity\":\"this\",\"scores\":{\"o\":{\"min\":1,\"max\":{\"type\":\"minecraft:uniform\",\"min\":1,\"max\":3}}}}"
+      ]
+    },
+    {
+      "name": "a place",
+      "lines": [
+        "~ time set 6000",
+        "~ setblock 2 -60 2 oak_log[axis=x]",
+        "~ setblock 3 -60 2 water",
+        "~ setblock 4 -60 2 chest",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"structures\":\"#minecraft:village\"}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"block\":{\"blocks\":[\"minecraft:oak_log\"],\"state\":{\"axis\":\"x\"},\"nbt\":\"{}\"}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"fluid\":{\"fluids\":\"#minecraft:water\",\"state\":{\"level\":\"8\"}}}}",
+        [
+          "tooltip_display_component",
+          "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"block\":{\"components\":{\"minecraft:lock\":{}}}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"block\":{\"predicates\":{\"minecraft:custom_data\":\"{a:1}\"}}}}"
+        ],
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"can_see_sky\":true,\"smokey\":false},\"offsetX\":1}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:damage_source_properties\",\"predicate\":{\"tags\":[{\"id\":\"minecraft:is_fire\",\"expected\":true}],\"is_direct\":true,\"source_entity\":{\"type\":\"minecraft:zombie\"},\"direct_entity\":{\"type\":\"minecraft:arrow\"}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"items\":[\"minecraft:stick\",\"minecraft:dirt\"],\"count\":{\"min\":1}}}",
+        [
+          "tooltip_display_component",
+          "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"components\":{\"minecraft:damage\":3,\"minecraft:custom_name\":\"x\"}}}"
+        ],
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1},\"damage\":{\"max\":3}}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"minecraft:sharpness\",\"levels\":{\"min\":1}}]}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:stored_enchantments\":[{\"enchantments\":\"#minecraft:curse\"}]}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:potion_contents\":\"minecraft:swiftness\"}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:custom_data\":\"{a:1}\"}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:container\":{\"items\":{\"contains\":[{\"items\":\"minecraft:stick\"}],\"count\":[{\"test\":{\"items\":\"minecraft:dirt\"},\"count\":2}],\"size\":{\"min\":1}}}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:bundle_contents\":{\"items\":{\"size\":1}}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:firework_explosion\":{\"shape\":\"star\",\"has_twinkle\":true}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:fireworks\":{\"explosions\":{\"size\":1},\"flight_duration\":{\"min\":1}}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:writable_book_content\":{\"pages\":{\"contains\":[\"a\"]}}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:written_book_content\":{\"pages\":{\"size\":1},\"author\":\"a\",\"title\":\"b\",\"generation\":{\"max\":1},\"resolved\":true}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\",\"id\":\"a:b\",\"amount\":{\"min\":1},\"operation\":\"add_value\",\"slot\":\"head\"}]}}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:iron\",\"pattern\":\"minecraft:coast\"}}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:cat\"}}}}",
+        [
+          "tooltip_display_component",
+          "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:match_tool\",\"predicate\":{\"predicates\":{\"minecraft:damage\":{}}}}"
+        ],
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:any_of\",\"terms\":[{\"condition\":\"minecraft:inverted\",\"term\":{\"condition\":\"minecraft:killed_by_player\"}},{\"condition\":\"minecraft:reference\",\"name\":\"lab:nested_ref\"}]}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:survives_explosion\"}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:killed_by_player\",\"odd\":1}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:random_chance_with_enchanted_bonus\",\"enchantment\":\"minecraft:looting\",\"unenchanted_chance\":0,\"enchanted_chance\":{\"type\":\"minecraft:linear\",\"base\":0.1,\"per_level_above_first\":0.1}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:random_chance_with_enchanted_bonus\",\"enchantment\":\"minecraft:looting\",\"unenchanted_chance\":0,\"enchanted_chance\":{\"type\":\"minecraft:lookup\",\"values\":[0.1,0.2],\"fallback\":0.5}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:random_chance_with_enchanted_bonus\",\"enchantment\":\"minecraft:looting\",\"unenchanted_chance\":0,\"enchanted_chance\":{\"type\":\"minecraft:clamped\",\"value\":{\"type\":\"minecraft:linear\",\"base\":0.1,\"per_level_above_first\":0.1},\"min\":0,\"max\":1}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:random_chance_with_enchanted_bonus\",\"enchantment\":\"minecraft:looting\",\"unenchanted_chance\":0,\"enchanted_chance\":{\"type\":\"minecraft:fraction\",\"numerator\":1,\"denominator\":{\"type\":\"minecraft:linear\",\"base\":2,\"per_level_above_first\":1}}}",
+        "> execute positioned 2 -60 2 if predicate {\"condition\":\"minecraft:random_chance_with_enchanted_bonus\",\"enchantment\":\"minecraft:looting\",\"unenchanted_chance\":0,\"enchanted_chance\":{\"type\":\"minecraft:levels_squared\",\"added\":1}}",
+        "> execute positioned 3 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"structures\":\"#minecraft:village\"}}",
+        "> execute positioned 3 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"block\":{\"blocks\":[\"minecraft:oak_log\"],\"state\":{\"axis\":\"x\"},\"nbt\":\"{}\"}}}",
+        "> execute positioned 3 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"fluid\":{\"fluids\":\"#minecraft:water\",\"state\":{\"level\":\"8\"}}}}",
+        [
+          "tooltip_display_component",
+          "> execute positioned 3 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"block\":{\"components\":{\"minecraft:lock\":{}}}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> execute positioned 3 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"block\":{\"predicates\":{\"minecraft:custom_data\":\"{a:1}\"}}}}"
+        ],
+        "> execute positioned 3 -60 2 if predicate {\"condition\":\"minecraft:location_check\",\"predicate\":{\"can_see_sky\":true,\"smokey\":false},\"offsetX\":1}",
+        "~ setblock 2 -60 2 air",
+        "~ setblock 3 -60 2 air"
+      ]
+    },
+    {
+      "name": "a dressed zombie",
+      "lines": [
+        "~ time set 18000",
+        "~ summon zombie 8 -60 8 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:[\"x\",\"a\"],IsBaby:1b,HandItems:[{id:\"minecraft:stick\",count:1},{id:\"minecraft:stick\",count:2}],active_effects:[{id:\"minecraft:speed\",amplifier:1,duration:25,ambient:1b,show_particles:0b}]}",
+        "~ team join red @e[tag=x]",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_ground\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_fire\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_sneaking\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_sprinting\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_swimming\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_baby\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_flying\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"mainhand\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"offhand\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"head\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"chest\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"legs\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"feet\":{\"items\":\"minecraft:stick\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"body\":{\"items\":\"minecraft:stick\"}}}}",
+        [
+          "tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"equipment\":{\"saddle\":{\"items\":\"minecraft:saddle\"}}}}"
+        ],
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":\"#minecraft:undead\"}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":[\"minecraft:zombie\",\"minecraft:pig\"]}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"distance\":{\"absolute\":{\"min\":1,\"max\":5},\"horizontal\":{\"min\":1},\"x\":{\"max\":3},\"y\":3,\"z\":{\"min\":0}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"location\":{\"position\":{\"x\":{\"min\":0}},\"biomes\":\"minecraft:plains\",\"dimension\":\"minecraft:overworld\",\"light\":{\"light\":{\"min\":3}}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"stepping_on\":{\"block\":{\"blocks\":\"minecraft:stone\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"movement_affected_by\":{\"block\":{\"blocks\":\"minecraft:soul_sand\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"movement\":{\"speed\":{\"min\":1},\"horizontal_speed\":{\"max\":2},\"vertical_speed\":{\"max\":1},\"fall_distance\":{\"min\":1},\"x\":{\"min\":0},\"y\":{\"max\":0},\"z\":0}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"effects\":{\"minecraft:speed\":{\"amplifier\":{\"min\":1},\"duration\":{\"max\":30},\"ambient\":true,\"visible\":false}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"nbt\":\"{Tags:[\\\"a\\\"]}\"}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"periodic_tick\":20}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"team\":\"red\"}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"passenger\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"vehicle\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"targeted_entity\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"slots\":{\"weapon.mainhand\":{\"items\":\"minecraft:stick\"},\"hotbar.*\":{\"count\":{\"min\":2}}}}}",
+        [
+          "tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"components\":{\"minecraft:custom_name\":\"x\"}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"predicates\":{\"minecraft:custom_data\":\"{a:1}\"}}}"
+        ],
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:value_check\",\"value\":{\"type\":\"minecraft:score\",\"target\":{\"type\":\"minecraft:fixed\",\"name\":\"#x\"},\"score\":\"o\"},\"range\":{\"min\":1}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_scores\",\"entity\":\"this\",\"scores\":{\"o\":{\"min\":1,\"max\":{\"type\":\"minecraft:uniform\",\"min\":1,\"max\":3}}}}",
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a rider",
+      "lines": [
+        "~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:[\"y\"],Passengers:[{id:\"minecraft:pig\",Tags:[\"x\"],NoAI:1b}]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"vehicle\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"passenger\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":[\"minecraft:zombie\",\"minecraft:pig\"]}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_ground\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_baby\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"distance\":{\"absolute\":{\"min\":1,\"max\":5},\"horizontal\":{\"min\":1},\"x\":{\"max\":3},\"y\":3,\"z\":{\"min\":0}}}}",
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a mount",
+      "lines": [
+        "~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"],Passengers:[{id:\"minecraft:pig\",NoAI:1b}]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"vehicle\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"passenger\":{\"type\":\"minecraft:pig\"}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type\":[\"minecraft:zombie\",\"minecraft:pig\"]}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_on_ground\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"flags\":{\"is_baby\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"distance\":{\"absolute\":{\"min\":1,\"max\":5},\"horizontal\":{\"min\":1},\"x\":{\"max\":3},\"y\":3,\"z\":{\"min\":0}}}}",
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a sheep",
+      "lines": [
+        "~ summon sheep 8 -60 8 {Sheared:1b,Color:14b,NoAI:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a slime",
+      "lines": [
+        "~ summon slime 8 -60 8 {Size:1,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a axolotl",
+      "lines": [
+        "~ summon axolotl 8 -60 8 {Variant:0,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a cat",
+      "lines": [
+        "~ summon cat 8 -60 8 {variant:\"minecraft:tabby\",NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a fox",
+      "lines": [
+        "~ summon fox 8 -60 8 {Type:\"red\",NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a frog",
+      "lines": [
+        "~ summon frog 8 -60 8 {variant:\"minecraft:cold\",NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a horse",
+      "lines": [
+        "~ summon horse 8 -60 8 {Variant:0,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a llama",
+      "lines": [
+        "~ summon llama 8 -60 8 {Variant:1,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a mooshroom",
+      "lines": [
+        "~ summon mooshroom 8 -60 8 {Type:\"red\",NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a parrot",
+      "lines": [
+        "~ summon parrot 8 -60 8 {Variant:0,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a rabbit",
+      "lines": [
+        "~ summon rabbit 8 -60 8 {RabbitType:0,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a salmon",
+      "lines": [
+        "~ summon salmon 8 -60 8 {type:\"small\",NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a villager",
+      "lines": [
+        "~ summon villager 8 -60 8 {VillagerData:{type:\"minecraft:desert\",profession:\"minecraft:none\",level:1},NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a wolf",
+      "lines": [
+        "~ summon wolf 8 -60 8 {variant:\"minecraft:pale\",NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "a pillager",
+      "lines": [
+        "~ summon pillager 8 -60 8 {PatrolLeader:1b,NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:slime\",\"size\":{\"min\":1}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:lightning\",\"blocks_set_on_fire\":{\"min\":1},\"entity_struck\":{\"type\":\"minecraft:pig\"}}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fishing_hook\",\"in_open_water\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:raider\",\"has_raid\":false,\"is_captain\":true}}}",
+        "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"sheared\":true}}}",
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:sheep\",\"color\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:axolotl\",\"variant\":\"lucy\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:cat\",\"variant\":\"minecraft:tabby\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:fox\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:frog\",\"variant\":\"minecraft:cold\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:horse\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:llama\",\"variant\":\"white\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:mooshroom\",\"variant\":\"red\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:painting\",\"variant\":\"minecraft:kebab\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:parrot\",\"variant\":\"red_blue\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:rabbit\",\"variant\":\"brown\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:salmon\",\"variant\":\"small\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:tropical_fish\",\"variant\":\"kob\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:villager\",\"variant\":\"minecraft:desert\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:wolf\",\"variant\":\"minecraft:pale\"}}}"
+        ],
+        [
+          "!tooltip_display_component",
+          "> execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"
+        ],
+        "~ tp @e[tag=x] 0 -300 0",
+        "~ kill @e[tag=x]",
+        ". 2"
+      ]
+    },
+    {
+      "name": "selectors",
+      "lines": [
+        "~ gamemode survival @s",
+        "~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"]}",
+        "~ time set 18000",
+        "~ summon zombie 9 -60 8 {NoAI:1b,Silent:1b,Tags:[\"x\"],HandItems:[{id:\"minecraft:stick\",count:1},{}]}",
+        "> execute if entity @e[tag=x,predicate=lab:type]",
+        "> execute if entity @e[tag=x,predicate=lab:hand]",
+        "> execute if entity @e[tag=x,predicate=lab:not_hand]",
+        "> execute if entity @e[tag=x,predicate=lab:ground]",
+        "> execute if entity @e[tag=x,predicate=lab:never]",
+        "> execute if entity @e[tag=x,predicate=lab:always]",
+        "> execute if entity @e[tag=x,predicate=lab:none]",
+        "> execute if entity @e[tag=x,predicate=lab:near]",
+        "> execute if entity @s[predicate=lab:hand]",
+        "> execute if entity @s[predicate=!lab:hand]"
+      ]
+    },
+    {
+      "name": "chances",
+      "lines": [
+        "~ scoreboard objectives add n dummy",
+        "> execute if predicate {\"condition\": \"minecraft:random_chance\", \"chance\": 0}",
+        "> execute if predicate {\"condition\": \"minecraft:random_chance\", \"chance\": 1}",
+        "> execute if predicate {\"condition\": \"minecraft:random_chance\", \"chance\": -1}",
+        "> execute if predicate {\"condition\": \"minecraft:random_chance\", \"chance\": 2}"
+      ]
+    },
+    {
+      "name": "more than the format has",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with stick",
+        "> item modify entity @s weapon.mainhand {\"function\":\"minecraft:set_count\",\"count\":3,\"odd\":1}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_count\",\"count\":{\"min\":4,\"max\":4,\"odd\":2}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_count\",\"count\":\"x\"}",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_count\"}",
+        "> loot give @s loot {pools:[{rolls:1,odd:1,entries:[{type:\"minecraft:item\",name:\"minecraft:dirt\",odd:2}]}],odd:3}",
+        "> loot give @s loot {pools:[{rolls:1,entries:[{type:\"minecraft:dynamic\",name:\"minecraft:contents\"}]}]}",
+        "> loot give @s loot {pools:[]}",
+        "> loot give @s loot {}"
+      ]
+    },
+    {
+      "name": "texts of an item",
+      "lines": [
+        "~ scoreboard players set @s o 7",
+        "~ data merge storage lab:x {a:{b:5}}",
+        "~ item replace entity @s weapon.mainhand with stick",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"selector\":\"@s\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"score\":{\"name\":\"@s\",\"objective\":\"o\"}},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"score\":{\"name\":\"@s\",\"objective\":\"o\"}}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"score\":{\"name\":\"@s\",\"objective\":\"o\"}},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"a.b\",\"storage\":\"lab:x\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"a.b\",\"storage\":\"lab:x\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"nbt\":\"a.b\",\"storage\":\"lab:x\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"Pos\",\"entity\":\"@s\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"nbt\":\"Pos\",\"entity\":\"@s\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"nbt\":\"Pos\",\"entity\":\"@s\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":[{\"text\":\"a\"},{\"selector\":\"@s\"}],\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":[{\"text\":\"a\"},{\"selector\":\"@s\"}]}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[[{\"text\":\"a\"},{\"selector\":\"@s\"}],\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"translate\":\"x\",\"with\":[{\"selector\":\"@s\"}]},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"translate\":\"x\",\"with\":[{\"selector\":\"@s\"}]}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"translate\":\"x\",\"with\":[{\"selector\":\"@s\"}]},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"keybind\":\"key.jump\"},\"entity\":\"this\"}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"keybind\":\"key.jump\"}}",
+        "> data get entity @s SelectedItem",
+        "> item modify entity @s weapon.mainhand {\"function\":\"set_lore\",\"lore\":[{\"keybind\":\"key.jump\"},\"b\"],\"entity\":\"this\",\"mode\":\"replace_all\"}",
+        "> data get entity @s SelectedItem",
+        [
+          "!tooltip_display_component",
+          "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"text\":\"x\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":\"y\"}}}"
+        ],
+        [
+          "tooltip_display_component",
+          "> item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"text\":\"x\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"y\"}}}"
+        ],
+        "> data get entity @s SelectedItem"
+      ]
+    }
+  ]
+}

@@ -229,10 +229,10 @@ int main() {
         require(gameplay::harvests(dirt_state, iron, d->game.get()) && !gameplay::harvests(dirt_state, stone, d->game.get()) &&
                     gameplay::harvests(dirt_state, stone),
                 "harvesting follows the data");
-        // Packs must define the vanilla enchantments, no more and no fewer.
+        // Packs may add enchantments, not take one of the game away.
         std::filesystem::remove(dir / "pack/data/minecraft/enchantment/mending.json");
         const auto fewer = server::load_server_data(bundle, {{}, {dir / "pack"}});
-        require(!fewer && fewer.error().find("add or remove enchantments") != std::string::npos, "changed enchantments refused");
+        require(!fewer && fewer.error().contains("remove enchantments"), "a missing enchantment is refused");
         std::filesystem::remove_all(dir);
     });
 
@@ -428,8 +428,10 @@ int main() {
         recipe("repair", R"({"type": "minecraft:crafting_special_repairitem", "category": "equipment"})");
         recipe("stew", R"({"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:bowl", ["minecraft:poppy", "minecraft:dandelion"]],
             "result": {"id": "minecraft:suspicious_stew", "components": {"minecraft:suspicious_stew_effects": []}}})");
-        recipe("named", R"({"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:bowl", "minecraft:stick"],
-            "result": {"id": "minecraft:bowl", "components": {"minecraft:custom_name": "Ladle"}}})");
+        recipe("blade", R"({"type": "minecraft:smithing_transform", "base": "minecraft:iron_sword", "addition": "minecraft:diamond",
+            "result": {"id": "minecraft:diamond_sword", "components": {"minecraft:custom_name": {"text": "x"}, "minecraft:repair_cost": 3}}})");
+        recipe("bad_component", R"({"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:stick"], "result": {"id": "minecraft:stick",
+            "components": {"minecraft:no_such_component": 1}}})");
         recipe("smelt", R"({"type": "minecraft:smelting", "category": "food", "ingredient": "minecraft:porkchop", "result": {"id": "minecraft:cooked_porkchop"},
             "experience": 0.35, "cookingtime": 200})");
         recipe(nested, R"({"type": "minecraft:smelting", "ingredient": "minecraft:beef", "result": {"id": "minecraft:cooked_beef"}})");
@@ -457,9 +459,18 @@ int main() {
         std::vector<std::string> crafted;
         for (const auto& r : d->game->crafting) crafted.push_back(r.id);
         require(crafted == std::vector<std::string>{"test:box", "test:planks", "test:shears", "test:stew"}, "crafting recipes in id order");
-        require(d->recipes.not_crafted == std::map<std::string, std::size_t>{{"result components", 1}}, "valid, not crafted");
+        require(d->recipes.not_crafted.empty(), "every valid recipe is crafted");
+        // What a recipe gives its result lies over what the base brought along.
+        require(d->game->smithing.size() == 1 && d->game->smithing[0].result.components.added().size() == 2, "a smithed name and repair cost");
+        const auto& blade = d->game->smithing[0].result;
+        contracts::ItemStack sword{*gameplay::items::by_name("minecraft:iron_sword"), 1};
+        sword.damage = 7;
+        sword.components = contracts::ComponentPatch::make(bundle.schema.component_schema, {blade.components.added()[0]}, {}, {});
+        const auto smithed = gameplay::recipes::made_from(sword, blade);
+        require(smithed.item == blade.item && smithed.damage == 7 && smithed.components == blade.components, "over the sword's own");
         require((d->game->special == std::vector<gameplay::recipes::Special>{{gameplay::recipes::Special::Kind::repair_item, "test:repair"}}), "the special recipe");
         require(d->recipes.invalid == std::map<std::string, std::size_t>{{"air", 1}, {"invalid identifier", 1}, {"key symbol not in the pattern", 1}, {"no trim pattern", 1},
+                                                                         {"result: unknown component minecraft:no_such_component", 1},
                                                                          {"pattern rows of different widths", 1}, {"result count above the item's stack size", 1},
                                                                          {"unknown item", 1}, {"unknown item tag", 1}, {"unknown type minecraft:crafting_magic", 1}},
                 "invalid recipes by reason");
@@ -483,6 +494,33 @@ int main() {
         const auto d4 = server::load_server_data(**contracts::BundleRegistry::find("java-1.21.4"), {{}, {old}});
         require(d4 && d4->game->crafting.size() == 1 && d4->recipes.invalid.contains("result is not an item id"), "1.21.4 transmute results");
         std::filesystem::remove_all(dir);
+    });
+
+    suite.run("official suspicious stews are crafted with the effect of their flower", [] {
+        for (const auto& [id, variable] : {std::pair{"java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8"}, std::pair{"java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4"}}) {
+            const char* jar = official_jar(variable);
+            if (!jar) continue;
+            const auto d = server::load_server_data(**contracts::BundleRegistry::find(id), {jar, {}});
+            require(d.has_value(), d ? "" : d.error());
+            const auto item = [](const char* name) { return contracts::ItemStack{gameplay::items::by_name(name).value(), 1}; };
+            std::size_t stews{};
+            for (const auto& recipe : d->game->crafting) {
+                if (recipe.result.item != gameplay::items::suspicious_stew) continue;
+                ++stews;
+                require(recipe.result.count == 1 && recipe.result.components.added().size() == 1, recipe.id);
+            }
+            require(stews == 16, std::format("{} stews", stews));
+            const auto brew = [&](const char* flower) {
+                std::array<contracts::ItemStack, 9> grid{};
+                grid[0] = item("minecraft:brown_mushroom"), grid[1] = item("minecraft:red_mushroom");
+                grid[4] = item("minecraft:bowl"), grid[8] = item(flower);
+                const auto made = gameplay::recipes::match(d->game->crafting, {3, 3, grid});
+                require(made && made->result.item == gameplay::items::suspicious_stew, flower);
+                return made->result.components;
+            };
+            require(brew("minecraft:dandelion") == brew("minecraft:blue_orchid") && brew("minecraft:dandelion") != brew("minecraft:poppy"),
+                    "saturation from two flowers, and night vision");
+        }
     });
 
     suite.run("built-in experiments are confined to data reports", [] {

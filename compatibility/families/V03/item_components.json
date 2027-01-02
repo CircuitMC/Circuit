@@ -12,7 +12,7 @@
     "client/creative_components",
     "anvil/components"
   ],
-  "note": "The item codec validates component patches and stores them in canonical form. Official stack fixtures cover 65 of 67 types on 1.21.4 and 93 of 96 on 1.21.8. With the matching vanilla data and player rules, the creative inventory retains the tested custom name, potion contents and stored enchantment across reconnect and restart.",
+  "note": "The item codec validates component patches and stores them in canonical form. Official stack fixtures cover 65 of 67 types on 1.21.4 and 93 of 96 on 1.21.8. With the matching vanilla data and player rules, the creative inventory retains the tested custom name, potion contents and stored enchantment across reconnect and restart. Conversations with both official servers (commands/talk_places, talk_components) replay every component in a command, a loot table, an item test, a container, an inventory and a dropped item.",
   "deviations": [
     "A registry index must resolve to an entry in the server's component context. The creative inventory comparison covers the tested registry configuration only.",
     "Preserving an item on the network and in a native checkpoint does not establish all gameplay effects or an Anvil conversion for that component.",

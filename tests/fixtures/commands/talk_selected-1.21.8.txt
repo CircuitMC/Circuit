@@ -1,0 +1,446 @@
+# commands/talk_selected, Java 1.21.8, official server; tools/probe/recording_fixture.py writes this file.
+# setting
+~ gamemode survival @s
+~ team add red
+~ scoreboard objectives add n dummy
+~ scoreboard players set @s n 2
+~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:["x"]}
+~ time set 18000
+~ summon zombie 9 -60 8 {NoAI:1b,Silent:1b,Tags:["x"],HandItems:[{id:"minecraft:stick",count:1},{}]}
+~ team join red @e[type=pig]
+# of others
+> execute if entity @e[tag=x,predicate=lab:type]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=!lab:type]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:hand]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:hand]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:not_hand]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=!lab:not_hand]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:ground]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:ground]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:never]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:never]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:always]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=!lab:always]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:near]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:near]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:nested_ref]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:nested_ref]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:ref_missing]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:ref_missing]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:ref_loop]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:ref_loop]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:list]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:list]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:empty_list]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=!lab:empty_list]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:odd]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=!lab:odd]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:scores]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:scores]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:tool]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:tool]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:broken]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:broken]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:bad_field]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:bad_field]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:team]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[tag=x,predicate=!lab:team]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if entity @e[tag=x,predicate=lab:attacker]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:attacker]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=lab:nbt]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+> execute if entity @e[tag=x,predicate=!lab:nbt]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:block]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=!lab:block]
+= 1 2
+< {translate:"commands.execute.conditional.pass_count",with:[2]}
+# of oneself
+> execute if predicate lab:type
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:type
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if entity @s[predicate=!lab:type]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:hand
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:hand
+= 0 0
+> execute if entity @s[predicate=!lab:hand]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:not_hand
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:not_hand
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if entity @s[predicate=!lab:not_hand]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:ground
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:ground
+= 0 0
+> execute if entity @s[predicate=!lab:ground]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:never
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:never
+= 0 0
+> execute if entity @s[predicate=!lab:never]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:always
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:always
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if entity @s[predicate=!lab:always]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:near
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:near
+= 0 0
+> execute if entity @s[predicate=!lab:near]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:nested_ref
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:nested_ref
+= 0 0
+> execute if entity @s[predicate=!lab:nested_ref]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:ref_missing
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:ref_missing
+= 0 0
+> execute if entity @s[predicate=!lab:ref_missing]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:ref_loop
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:ref_loop
+= 0 0
+> execute if entity @s[predicate=!lab:ref_loop]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:list
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:list
+= 0 0
+> execute if entity @s[predicate=!lab:list]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:empty_list
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:empty_list
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if entity @s[predicate=!lab:empty_list]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:odd
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:odd
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if entity @s[predicate=!lab:odd]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:scores
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:scores
+= 0 0
+> execute if entity @s[predicate=!lab:scores]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:tool
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:tool
+= 0 0
+> execute if entity @s[predicate=!lab:tool]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:broken
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["lab:broken","minecraft:predicate"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate lab:broken"},color:"gray",extra:[{"":"..."},{"":"lab:broken"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:broken
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["lab:broken","minecraft:predicate"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute as @e[type=zombie,tag=x] at @s if predicate lab:broken"},color:"gray",extra:[{"":"..."},{"":"lab:broken"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[predicate=!lab:broken]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:bad_field
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["lab:bad_field","minecraft:predicate"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate lab:bad_field"},color:"gray",extra:[{"":"..."},{"":":bad_field"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:bad_field
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["lab:bad_field","minecraft:predicate"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute as @e[type=zombie,tag=x] at @s if predicate lab:bad_field"},color:"gray",extra:[{"":"..."},{"":":bad_field"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[predicate=!lab:bad_field]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate lab:team
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:team
+= 0 0
+> execute if entity @s[predicate=!lab:team]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:attacker
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:attacker
+= 0 0
+> execute if entity @s[predicate=!lab:attacker]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:nbt
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:nbt
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> execute if entity @s[predicate=!lab:nbt]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+> execute if predicate lab:block
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[type=zombie,tag=x] at @s if predicate lab:block
+= 0 0
+> execute if entity @s[predicate=!lab:block]
+= 1 1
+< {translate:"commands.execute.conditional.pass_count",with:[1]}
+# names
+> execute if predicate lab:nope
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["lab:nope","minecraft:predicate"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate lab:nope"},color:"gray",extra:[{"":"..."},{"":"e lab:nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[predicate=lab:nope]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @s[predicate=!lab:nope]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if predicate nope
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.no_such_element",with:["minecraft:nope","minecraft:predicate"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate nope"},color:"gray",extra:[{"":"..."},{"":"icate nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if predicate LAB:x
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to parse either. First: Not a map: \"LAB\"; Second: Not a list: \"LAB\""]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if predicate LAB:x"},color:"gray",extra:[{"":"..."},{"":"dicate LAB"},{color:"red",text:":x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[predicate=]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @s[predicate=Bad!]
+= -
+< {color:"red",extra:[{translate:"argument.entity.options.unterminated"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run execute if entity @s[predicate=Bad!]"},color:"gray",extra:[{"":"..."},{"":"predicate="},{color:"red",text:"Bad!]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute if entity @s[predicate=lab:always,predicate=lab:list]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @e[tag=x,predicate=lab:hand,predicate=!lab:hand]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @e[tag=x,predicate=lab:hand] run say me
+= -
+> function lab:ask
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ask"]}
+~ give @s stick
+> function lab:ask
+= -
+< {translate:"commands.function.scheduled.single",with:["lab:ask"]}
+> kill @e[predicate=lab:hand,type=zombie]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+# lore
+~ item replace entity @s weapon.mainhand with stick
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"selector":"@s"}],"entity":"this","mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"click_event"},{"":": "},{"":"{"},{color:"aqua",text:"action"},{"":": "},{"":"\""},{color:"green",text:"suggest_command"},{"":"\""},{"":", "},{color:"aqua",text:"command"},{"":": "},{"":"\""},{color:"green",text:"/tell alice "},{"":"\""},{"":"}"},{"":", "},{color:"aqua",text:"insertion"},{"":": "},{"":"\""},{color:"green",text:"alice"},{"":"\""},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"alice"},{"":"\""},{"":", "},{color:"aqua",text:"hover_event"},{"":": "},{"":"{"},{color:"aqua",text:"name"},{"":": "},{"":"\""},{color:"green",text:"alice"},{"":"\""},{"":", "},{color:"aqua",text:"action"},{"":": "},{"":"\""},{color:"green",text:"show_entity"},{"":"\""},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:player"},{"":"\""},{"":", "},{color:"aqua",text:"uuid"},{"":": "},{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1089854291"},{"":","},{"":" "},{color:"gold",text:"-1535495186"},{"":","},{"":" "},{color:"gold",text:"-1309222130"},{"":","},{"":" "},{color:"gold",text:"551476948"},{"":"]"},{"":"}"},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"selector":"@s"}],"mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{selector:"@s"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"@s"},{"":"\""},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"score":{"name":"@s","objective":"n"}}],"entity":"this","mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":["2"]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"2"},{"":"\""},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"score":{"name":"@s","objective":"n"}}],"mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{score:{name:"@s",objective:"n"}}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"score"},{"":": "},{"":"{"},{color:"aqua",text:"name"},{"":": "},{"":"\""},{color:"green",text:"@s"},{"":"\""},{"":", "},{color:"aqua",text:"objective"},{"":": "},{"":"\""},{color:"green",text:"n"},{"":"\""},{"":"}"},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"text":"a"},{"selector":"@s"}],"entity":"this","mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{"":"a"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"{"},{color:"aqua",text:"click_event"},{"":": "},{"":"{"},{color:"aqua",text:"action"},{"":": "},{"":"\""},{color:"green",text:"suggest_command"},{"":"\""},{"":", "},{color:"aqua",text:"command"},{"":": "},{"":"\""},{color:"green",text:"/tell alice "},{"":"\""},{"":"}"},{"":", "},{color:"aqua",text:"insertion"},{"":": "},{"":"\""},{color:"green",text:"alice"},{"":"\""},{"":", "},{color:"aqua",text:"text"},{"":": "},{"":"\""},{color:"green",text:"alice"},{"":"\""},{"":", "},{color:"aqua",text:"hover_event"},{"":": "},{"":"{"},{color:"aqua",text:"name"},{"":": "},{"":"\""},{color:"green",text:"alice"},{"":"\""},{"":", "},{color:"aqua",text:"action"},{"":": "},{"":"\""},{color:"green",text:"show_entity"},{"":"\""},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:player"},{"":"\""},{"":", "},{color:"aqua",text:"uuid"},{"":": "},{"":"["},{color:"red",text:"I"},{"":";"},{"":" "},{color:"gold",text:"1089854291"},{"":","},{"":" "},{color:"gold",text:"-1535495186"},{"":","},{"":" "},{color:"gold",text:"-1309222130"},{"":","},{"":" "},{color:"gold",text:"551476948"},{"":"]"},{"":"}"},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"text":"a"},{"selector":"@s"}],"mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{"":"a"},{selector:"@s"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"@s"},{"":"\""},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"nbt":"Pos","entity":"@s"}],"entity":"this","mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":["[2.5d,-60.0d,-7.5d]"]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"[2.5d,-60.0d,-7.5d]"},{"":"\""},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"nbt":"Pos","entity":"@s"}],"mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{entity:"@s",nbt:"Pos"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"nbt"},{"":": "},{"":"\""},{color:"green",text:"Pos"},{"":"\""},{"":", "},{color:"aqua",text:"entity"},{"":": "},{"":"\""},{color:"green",text:"@s"},{"":"\""},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"selector":"@e[tag=nobody]"}],"entity":"this","mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[""]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:""},{"":"\""},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"selector":"@e[tag=nobody]"}],"mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{selector:"@e[tag=nobody]"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"@e[tag=nobody]"},{"":"\""},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"selector":"bad["}],"entity":"this","mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[""]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:""},{"":"\""},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"selector":"bad["}],"mode":"replace_all"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{selector:"bad["}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"bad["},{"":"\""},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_name","name":{"selector":"@s"},"entity":"attacker"}
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:custom_name":{selector:"@s"},"minecraft:lore":[{selector:"bad["}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{selector:"@s"}],italic:1b,text:""}]}]}
+> data get entity @s SelectedItem.components
+= 1 2
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"bad["},{"":"\""},{"":"}"},{"":"]"},{"":", "},{extra:[{color:"aqua",text:"minecraft:custom_name"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"@s"},{"":"\""},{"":"}"},{"":"}"}],text:""}]}
+> item modify entity @s weapon.mainhand {"function":"set_name","name":{"selector":"@s"},"entity":"odd"}
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Unknown element name:odd"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run item modify entity @s weapon.mainhand {\"function\":\"set_name\",\"name\":{\"selector\":\"@s\"},\"entity\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":"ty\":\"odd\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

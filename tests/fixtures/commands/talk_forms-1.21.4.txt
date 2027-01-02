@@ -184,15 +184,15 @@
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.deflect_arrow.description"}],translate:"advancements.story.deflect_arrow.title"}},translate:"advancements.story.deflect_arrow.title"}]}]}
 < {translate:"commands.advancement.grant.many.to.one.success",with:[{"":16},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement revoke @s everything
-- advancement grant @s until story/root
+> advancement grant @s until story/root
 = 1 1
 < {translate:"commands.advancement.grant.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-- advancement revoke @s everything
+> advancement revoke @s everything
 = 1 1481
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":1481},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-- advancement revoke @s from story/root
+> advancement revoke @s from story/root
 = 1 16
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":16},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
@@ -204,11 +204,11 @@
 = 1 1
 < {translate:"commands.advancement.revoke.criterion.to.one.success",with:[{"":"crafting_table"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-- advancement revoke @s through story/root
+> advancement revoke @s through story/root
 = 1 16
 < {translate:"commands.advancement.revoke.many.to.one.success",with:[{"":16},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ advancement grant @s everything
-- advancement revoke @s until story/root
+> advancement revoke @s until story/root
 = 1 1
 < {translate:"commands.advancement.revoke.one.to.one.success",with:[{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.root.description"}],translate:"advancements.story.root.title"}},translate:"advancements.story.root.title"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 # attribute
@@ -1783,10 +1783,10 @@
 > experience add @s 5 points
 = 1 1
 < {translate:"commands.experience.add.points.success.single",with:[{"":5},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
-- experience query @s levels
+> experience query @s levels
 = 1 70
 < {translate:"commands.experience.query.levels",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":70}]}
-- experience query @s points
+> experience query @s points
 = 1 121
 < {translate:"commands.experience.query.points",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":121}]}
 > experience set @s 5
@@ -2518,7 +2518,7 @@
 ~ setblock 2 -60 2 air
 ~ setblock 2 -60 2 chest
 ~ recipe take @s *
-- recipe give @s *
+> recipe give @s *
 = 1 1358
 < {translate:"commands.recipe.give.success.single",with:[{"":1370},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ recipe take @s *
@@ -2526,7 +2526,7 @@
 = 1 1
 < {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ recipe give @s *
-- recipe take @s *
+> recipe take @s *
 = 1 1358
 < {translate:"commands.recipe.take.success.single",with:[{"":1370},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
 ~ recipe give @s *

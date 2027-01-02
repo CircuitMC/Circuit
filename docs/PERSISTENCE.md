@@ -383,8 +383,25 @@ The directory holds:
 | `ckpt-<tick>-<generation>.bin` | A checkpoint: the canonical engine state at the end of `<tick>` |
 | `wal-<tick>-<generation>.log` | Log segment: one record per tick after `<tick>`, each with its length and CRC-32 |
 | `session.lock` | Ownership of the directory; holds the owner's process id |
+| `registry-entries.txt` | The [entries that data packs add](#entries-of-data-packs) to the registries, in the order of their numbers |
 
 Each checkpoint has a new generation number, so no file that the durable manifest names is ever rewritten.
+
+### Entries of data packs
+
+Saved items and paintings hold the numbers of enchantments, trims, songs, painting variants and other registry entries. The game's own entries keep their fixed numbers. Entries of data packs follow them. `registry-entries.txt` keeps the order of these, one line for each entry with the registry and the name, such as `enchantment lab:frost`. The server writes the file before it publishes its first checkpoint with new entries. Back it up with the world.
+
+- **The order of the packs changes, or packs add entries:** the lines of the file count first, and new entries get the next numbers. Lines are never removed.
+- **An entry has no definition any more:** it keeps its number and its name, and the log names it. An enchantment of this kind has no effects. A painting becomes the first painting of the registry, as on the official servers, and does not turn back when the pack returns.
+- **A painting has another size than before:** it takes the new size when the world opens, with the middle that belongs to it.
+- **The file is missing:** the start is refused if the world uses such entries, and no file changes. Restore the file from a backup. With an empty file in its place the server numbers the entries anew by name. That gives the same numbers only if the packs never changed.
+
+A painting of a data pack uses two bytes of the wall object record that exist in every format with wall objects. Both values are new, so an older build refuses a world with such a painting.
+
+| Byte | Painting of the game | Painting of a data pack |
+| --- | --- | --- |
+| Variant | 0 through 50, the index in the union of both releases | 51 and up in the order of `registry-entries.txt`, or the index of the variant that the pack replaces |
+| Rotation | 0 | Width minus one in the low four bits, height minus one in the high four bits. 0 for a new variant stands for one block by one. |
 
 ### Ownership
 

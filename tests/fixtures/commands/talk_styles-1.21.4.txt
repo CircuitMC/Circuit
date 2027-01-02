@@ -1,0 +1,447 @@
+# commands/talk_styles, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# colours
+> tellraw @a {"text":"a","color":"odd"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"odd\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"RED"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: RED"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"RED\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"RED\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"Red"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: Red"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"Red\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"Red\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"#"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color value: #"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"#\"}"},color:"gray",extra:[{"":"..."},{"":"olor\":\"#\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"#1234567"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Color value out of range: #1234567"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"#1234567\"}"},color:"gray",extra:[{"":"..."},{"":"#1234567\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"#ggg"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color value: #ggg"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"#ggg\"}"},color:"gray",extra:[{"":"..."},{"":"r\":\"#ggg\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"#abc"}
+= 1 1
+< {color:"#000ABC",text:"a"}
+> tellraw @a {"text":"a","color":"#-1"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Color value out of range: #-1"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"#-1\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"#-1\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"minecraft:red"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: minecraft:red"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"minecraft:red\"}"},color:"gray",extra:[{"":"..."},{"":"raft:red\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":""}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: "]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"\"}"},color:"gray",extra:[{"":"..."},{"":"color\":\"\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":"#0"}
+= 1 1
+< {color:"#000000",text:"a"}
+> tellraw @a {"text":"a","color":"reset"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: reset"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":\"reset\"}"},color:"gray",extra:[{"":"..."},{"":"\":\"reset\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":5}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a string: 5"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":5}"},color:"gray",extra:[{"":"..."},{"":"\"color\":5}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","color":true}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a string: true"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"color\":true}"},color:"gray",extra:[{"":"..."},{"":"lor\":true}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# flags
+> tellraw @a {"text":"a","bold":"true"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a boolean: \"true\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"bold\":\"true\"}"},color:"gray",extra:[{"":"..."},{"":"d\":\"true\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","bold":1}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a boolean: 1"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"bold\":1}"},color:"gray",extra:[{"":"..."},{"":",\"bold\":1}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","bold":0}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a boolean: 0"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"bold\":0}"},color:"gray",extra:[{"":"..."},{"":",\"bold\":0}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","bold":"no"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a boolean: \"no\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"bold\":\"no\"}"},color:"gray",extra:[{"":"..."},{"":"old\":\"no\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","bold":null}
+= 1 1
+< "a"
+> tellraw @a {text:"a",bold:1b}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 3 path $.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {text:\"a\",bold:1b}"},color:"gray",extra:[{"":"..."},{"":"lraw @a {t"},{color:"red",text:"ext:\"a\",bold:1b}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {text:"a",bold:2b}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 3 path $.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {text:\"a\",bold:2b}"},color:"gray",extra:[{"":"..."},{"":"lraw @a {t"},{color:"red",text:"ext:\"a\",bold:2b}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {text:"a",italic:true}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 3 path $.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {text:\"a\",italic:true}"},color:"gray",extra:[{"":"..."},{"":"lraw @a {t"},{color:"red",text:"ext:\"a\",italic:true}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {text:"a",underlined:"yes"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 3 path $.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {text:\"a\",underlined:\"yes\"}"},color:"gray",extra:[{"":"..."},{"":"lraw @a {t"},{color:"red",text:"ext:\"a\",underlined:\"yes\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# names
+> tellraw @a {"text":"a","insertion":5}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a string: 5"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"insertion\":5}"},color:"gray",extra:[{"":"..."},{"":"ertion\":5}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","insertion":["a"]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a string: [\"a\"]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"insertion\":[\"a\"]}"},color:"gray",extra:[{"":"..."},{"":"on\":[\"a\"]}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","font":"a b"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a valid resource location: a b Non [a-z0-9/._-] character in path of location: minecraft:a b"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"font\":\"a b\"}"},color:"gray",extra:[{"":"..."},{"":"nt\":\"a b\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","font":"odd"}
+= 1 1
+< {font:"minecraft:odd",text:"a"}
+> tellraw @a {"text":"a","font":5}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a string: 5"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"font\":5}"},color:"gray",extra:[{"":"..."},{"":",\"font\":5}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","shadow_color":"red"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Not a number: \"red\"; Second: Not a json array: \"red\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"shadow_color\":\"red\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"red\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","shadow_color":[1,0,0,0.5]}
+= 1 1
+< {shadow_color:2147418112,text:"a"}
+> tellraw @a {"text":"a","shadow_color":[1,0,0]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Not a number: [1,0,0]; Second: Input is not a list of 4 elements"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"shadow_color\":[1,0,0]}"},color:"gray",extra:[{"":"..."},{"":"\":[1,0,0]}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","shadow_color":1.5}
+= 1 1
+< {shadow_color:1,text:"a"}
+> tellraw @a {"text":"a","shadow_color":4294967295}
+= 1 1
+< {shadow_color:-1,text:"a"}
+# clicks
+> tellraw @a {"text":"a","clickEvent":{"action":"open_url","value":"/a"}}
+= 1 1
+< {clickEvent:{action:"open_url",value:"/a"},text:"a"}
+> tellraw @a {"text":"a","clickEvent":{"action":"open_file","value":"/a"}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Action not allowed: OPEN_FILE"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"open_file\",\"value\":\"/a\"}}"},color:"gray",extra:[{"":"..."},{"":"ue\":\"/a\"}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","clickEvent":{"action":"odd","value":"/a"}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Unknown element name:odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"odd\",\"value\":\"/a\"}}"},color:"gray",extra:[{"":"..."},{"":"ue\":\"/a\"}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","clickEvent":{"action":"run_command","value":"/a"}}
+= 1 1
+< {clickEvent:{action:"run_command",value:"/a"},text:"a"}
+> tellraw @a {"text":"a","clickEvent":{"action":"change_page","value":"/a"}}
+= 1 1
+< {clickEvent:{action:"change_page",value:"/a"},text:"a"}
+> tellraw @a {"text":"a","clickEvent":{"action":"copy_to_clipboard","value":"/a"}}
+= 1 1
+< {clickEvent:{action:"copy_to_clipboard",value:"/a"},text:"a"}
+> tellraw @a {"text":"a","clickEvent":{"action":"open_url","value":"https://example.invalid/"}}
+= 1 1
+< {clickEvent:{action:"open_url",value:"https://example.invalid/"},text:"a"}
+> tellraw @a {"text":"a","clickEvent":{"action":"open_url"}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["No key value in MapLike[{\"action\":\"open_url\"}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"clickEvent\":{\"action\":\"open_url\"}}"},color:"gray",extra:[{"":"..."},{"":"pen_url\"}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","clickEvent":{}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["No key value in MapLike[{}]; No key action in MapLike[{}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"clickEvent\":{}}"},color:"gray",extra:[{"":"..."},{"":"Event\":{}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","clickEvent":"a"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a JSON object: \"a\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"clickEvent\":\"a\"}"},color:"gray",extra:[{"":"..."},{"":"vent\":\"a\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","clickEvent":{"action":"change_page","value":"2"}}
+= 1 1
+< {clickEvent:{action:"change_page",value:"2"},text:"a"}
+> tellraw @a {"text":"a","clickEvent":{"action":"change_page","value":"x"}}
+= 1 1
+< {clickEvent:{action:"change_page",value:"x"},text:"a"}
+# newer clicks
+> tellraw @a {"text":"a","click_event":{"action":"open_url","url":"ftp://x.invalid"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"open_url","url":"x"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"open_url","url":"https://example.invalid/"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"open_url","value":"https://example.invalid/"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"open_file","path":"x"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"odd"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"run_command","command":"say hi"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"run_command","value":"/a"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"change_page","page":2}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"change_page","page":0}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"change_page","page":"2"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"copy_to_clipboard","value":"x"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"copy_to_clipboard","value":5}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"suggest_command","command":"x\ny"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"run_command","command":"x\u00a7y"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"custom","id":"a:b"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"custom","id":"a:b","payload":{"x":1}}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"show_dialog","dialog":"minecraft:server_links"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{"action":"show_dialog","dialog":"a:nope"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","click_event":{}}
+= 1 1
+< "a"
+# hovers
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_text","contents":"b"}}
+= 1 1
+< {hoverEvent:{action:"show_text",contents:"b"},text:"a"}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_text","value":"b"}}
+= 1 1
+< {hoverEvent:{action:"show_text",contents:"b"},text:"a"}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_text"}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: No key contents in MapLike[{\"action\":\"show_text\"}]; Second: No key value in MapLike[{\"action\":\"show_text\"}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\"}}"},color:"gray",extra:[{"":"..."},{"":"ow_text\"}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","hoverEvent":{"action":"odd","contents":"b"}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Unknown element name:odd; Second: Unknown element name:odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"odd\",\"contents\":\"b\"}}"},color:"gray",extra:[{"":"..."},{"":"nts\":\"b\"}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":"minecraft:stick"}}
+= 1 1
+< {hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},text:"a"}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:stick","count":3}}}
+= 1 1
+< {hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:stick"}},text:"a"}
+- tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:nope"}}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Unknown registry key in ResourceKey[minecraft:root / minecraft:item]: minecraft:nope; Second: Not a string: {\"id\":\"minecraft:nope\"}; Second: No key value in MapLike[{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}}"},color:"gray",extra:[{"":"..."},{"":"t:nope\"}}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_item","value":"{id:\"minecraft:stick\",count:1}"}}
+= 1 1
+< {hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},text:"a"}
+- tellraw @a {"text":"a","hoverEvent":{"action":"show_item","contents":{"id":"minecraft:stick","components":{"minecraft:damage":1}}}}
+= 1 1
+< {hoverEvent:{action:"show_item",contents:{components:{"minecraft:damage":1},count:1,id:"minecraft:stick"}},text:"a"}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_entity","contents":{"type":"minecraft:pig","id":"00000000-0000-0001-0000-000000000002","name":"b"}}}
+= 1 1
+< {hoverEvent:{action:"show_entity",contents:{id:U,name:"b",type:"minecraft:pig"}},text:"a"}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_entity","contents":{"type":"minecraft:nope","id":"00000000-0000-0001-0000-000000000002"}}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Unknown registry key in ResourceKey[minecraft:root / minecraft:entity_type]: minecraft:nope; Second: No key value in MapLike[{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:nope\",\"id\":\"00000000-0000-0001-0000-000000000002\"}}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:nope\",\"id\":\"00000000-0000-0001-0000-000000000002\"}}}"},color:"gray",extra:[{"":"..."},{"":"000002\"}}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","hoverEvent":{"action":"show_entity","contents":{"type":"minecraft:pig","id":[0,1,0,2]}}}
+= 1 1
+< {hoverEvent:{action:"show_entity",contents:{id:U,type:"minecraft:pig"}},text:"a"}
+> tellraw @a {"text":"a","hoverEvent":"a"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Not a JSON object: \"a\"; Second: Not a JSON object: \"a\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":\"a\"}"},color:"gray",extra:[{"":"..."},{"":"vent\":\"a\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","hoverEvent":{}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Input does not contain a key [action]: MapLike[{}]; Second: Input does not contain a key [action]: MapLike[{}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"hoverEvent\":{}}"},color:"gray",extra:[{"":"..."},{"":"Event\":{}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# newer hovers
+> tellraw @a {"text":"a","hover_event":{"action":"show_text","value":"b"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_text","text":"b"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_text"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"odd","value":"b"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"minecraft:stick"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"minecraft:stick","count":3}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"minecraft:nope"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"minecraft:stick","count":0}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_item","id":"minecraft:stick","components":{"minecraft:max_stack_size":5}}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_entity","id":"minecraft:pig","uuid":"00000000-0000-0001-0000-000000000002","name":"b"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_entity","id":"minecraft:pig","uuid":[0,1,0,2]}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_entity","id":"minecraft:nope","uuid":[0,1,0,2]}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_entity","id":"minecraft:pig"}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{"action":"show_entity","id":"minecraft:pig","uuid":[0,1]}}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":"a"}
+= 1 1
+< "a"
+> tellraw @a {"text":"a","hover_event":{}}
+= 1 1
+< "a"
+# kinds
+> tellraw @a {"type":"text","text":"a"}
+= 1 1
+< "a"
+> tellraw @a {"type":"odd","text":"a"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"type\":\"odd\",\"text\":\"a\"}; Second: Not a json array: {\"type\":\"odd\",\"text\":\"a\"}; Second: Unknown element name:odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"type\":\"odd\",\"text\":\"a\"}"},color:"gray",extra:[{"":"..."},{"":"text\":\"a\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"type":"translatable","text":"a"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"type\":\"translatable\",\"text\":\"a\"}; Second: Not a json array: {\"type\":\"translatable\",\"text\":\"a\"}; Second: No key translate in MapLike[{\"type\":\"translatable\",\"text\":\"a\"}]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"type\":\"translatable\",\"text\":\"a\"}"},color:"gray",extra:[{"":"..."},{"":"text\":\"a\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"type":"translatable","translate":"a"}
+= 1 1
+< {translate:"a"}
+> tellraw @a {"text":5}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"text\":5}; Second: Not a json array: {\"text\":5}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":5}"},color:"gray",extra:[{"":"..."},{"":"{\"text\":5}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":true}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"text\":true}; Second: Not a json array: {\"text\":true}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":true}"},color:"gray",extra:[{"":"..."},{"":"ext\":true}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","translate":"b"}
+= 1 1
+< "a"
+> tellraw @a {"translate":"a","with":"b"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"translate\":\"a\",\"with\":\"b\"}; Second: Not a json array: {\"translate\":\"a\",\"with\":\"b\"}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":\"a\",\"with\":\"b\"}"},color:"gray",extra:[{"":"..."},{"":"with\":\"b\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"translate":"a","with":[1,true,"c",{"text":"d"},2.5]}
+= 1 1
+< {translate:"a",with:[{"":1b},{"":1b},{"":"c"},{"":"d"},{"":2.5f}]}
+> tellraw @a {"translate":"a","with":[]}
+= 1 1
+< {translate:"a"}
+> tellraw @a {"translate":5}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"translate\":5}; Second: Not a json array: {\"translate\":5}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"translate\":5}"},color:"gray",extra:[{"":"..."},{"":"nslate\":5}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"keybind":"key.odd"}
+= 1 1
+< {keybind:"key.odd"}
+> tellraw @a {"keybind":5}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"keybind\":5}; Second: Not a json array: {\"keybind\":5}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"keybind\":5}"},color:"gray",extra:[{"":"..."},{"":"eybind\":5}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","extra":[]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["List must have contents"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"extra\":[]}"},color:"gray",extra:[{"":"..."},{"":"extra\":[]}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","extra":"b"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a json array: \"b\""]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"extra\":\"b\"}"},color:"gray",extra:[{"":"..."},{"":"xtra\":\"b\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"text":"a","extra":["b",{"text":"c"}]}
+= 1 1
+< {extra:["b","c"],text:"a"}
+> tellraw @a {"text":"a","extra":{"text":"c"}}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Not a json array: {\"text\":\"c\"}"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"text\":\"a\",\"extra\":{\"text\":\"c\"}}"},color:"gray",extra:[{"":"..."},{"":"ext\":\"c\"}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"extra":["a"]}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"extra\":[\"a\"]}; Second: Not a json array: {\"extra\":[\"a\"]}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"extra\":[\"a\"]}"},color:"gray",extra:[{"":"..."},{"":"ra\":[\"a\"]}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a [[["a"]]]
+= 1 1
+< "a"
+> tellraw @a ["a",["b","c"]]
+= 1 1
+< {extra:[{extra:["c"],text:"b"}],text:"a"}
+> tellraw @a a
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Use JsonReader.setStrictness(Strictness.LENIENT) to accept malformed JSON at line 1 column 1 path $\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a a"},color:"gray",extra:[{"":"..."},{"":"ellraw @a "},{color:"red",text:"a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tellraw @a {"object":"atlas","sprite":"block/stone"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Failed to parse either. First: Failed to parse either. First: Not a string: {\"object\":\"atlas\",\"sprite\":\"block/stone\"}; Second: Not a json array: {\"object\":\"atlas\",\"sprite\":\"block/stone\"}; Second: No matching codec found"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run tellraw @a {\"object\":\"atlas\",\"sprite\":\"block/stone\"}"},color:"gray",extra:[{"":"..."},{"":"ck/stone\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+# inherited places
+> give @s stick[custom_name={text:"a",color:"odd"}]
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:custom_name","Not a string"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s stick[custom_name={text:\"a\",color:\"odd\"}]"},color:"gray",extra:[{"":"..."},{"":"stom_name="},{color:"red",text:"{text:\"a\",color:\"odd\"}]",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> give @s stick[custom_name='{"text":"a","color":"odd"}']
+= -
+< {color:"red",extra:[{translate:"arguments.item.component.malformed",with:["minecraft:custom_name","Invalid color name: odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run give @s stick[custom_name='{\"text\":\"a\",\"color\":\"odd\"}']"},color:"gray",extra:[{"":"..."},{"":"stom_name="},{color:"red",text:"'{\"text\":\"a\",\"color\":\"odd\"}']",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> title @a title {"text":"a","color":"odd"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run title @a title {\"text\":\"a\",\"color\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"odd\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> bossbar add a:b {"text":"a","color":"odd"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run bossbar add a:b {\"text\":\"a\",\"color\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"odd\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team add t1 {"text":"a","color":"odd"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run team add t1 {\"text\":\"a\",\"color\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"odd\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add o1 dummy {"text":"a","color":"odd"}
+= -
+< {color:"red",extra:[{translate:"argument.component.invalid",with:["Invalid color name: odd"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run scoreboard objectives add o1 dummy {\"text\":\"a\",\"color\":\"odd\"}"},color:"gray",extra:[{"":"..."},{"":"or\":\"odd\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> summon pig ~ ~ ~ {CustomName:{text:"a",color:"odd"},Tags:["q"]}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=q,limit=1] CustomName
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["CustomName"]}],text:""}
+> summon pig ~ ~ ~ {CustomName:'{"text":"a","color":"odd"}',Tags:["r"]}
+= 1 1
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=r,limit=1] CustomName
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["CustomName"]}],text:""}

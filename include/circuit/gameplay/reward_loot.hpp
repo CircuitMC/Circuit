@@ -4,6 +4,11 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
+#include <cstddef>
+#include <span>
+#include <vector>
+
+namespace circuit::auth { class Json; }
 
 namespace circuit::gameplay {
 
@@ -41,6 +46,14 @@ struct RewardQueries {
     // The components a block entity gives the item it drops, and the custom
     // name (a patch with at most that component) of an entity or a block.
     std::function<std::optional<contracts::ComponentPatch>(RewardSource)> components{}, name{};
+    // An item text with its selectors, scores and data paths replaced, as the
+    // entity of the roll sees it. Both are network forms.
+    std::function<std::optional<std::vector<std::byte>>(RewardSource, std::span<const std::byte>)> text{};
+    // An entity predicate of a pack about one entity of the roll, and a
+    // location predicate about a block at an offset from the roll's place.
+    // No value: the caller cannot tell.
+    std::function<std::optional<bool>(RewardSource, const auth::Json&)> entity{};
+    std::function<std::optional<bool>(contracts::BlockPos offset, const auth::Json&)> location{};
 };
 struct RewardBlock {
     std::string_view id{};
@@ -98,6 +111,14 @@ public:
     virtual ~ItemModifier() = default;
     [[nodiscard]] virtual std::optional<contracts::ItemStack> apply(
         const GameData&, RewardRandom&, const RewardContext&, const contracts::ItemStack&) const = 0;
+};
+
+// A condition of a pack, or a list of which all have to hold. No value: a part
+// of it has no answer here.
+class RewardPredicate {
+public:
+    virtual ~RewardPredicate() = default;
+    [[nodiscard]] virtual std::optional<bool> test(const GameData&, RewardRandom&, const RewardContext&) const = 0;
 };
 
 namespace detail {

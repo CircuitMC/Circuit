@@ -212,6 +212,8 @@ public:
     [[nodiscard]] virtual std::int64_t inhabited_time(ChunkPos) const { return 0; }
     // Data-pack data, or nullptr: the rules then use the public registry data.
     [[nodiscard]] const GameData* data() const noexcept { return data_; }
+    // The name of the pack's damage type that a command deals at the moment.
+    std::string_view pack_damage{};
     [[nodiscard]] const recipes::Cooking* furnace_recipe(BlockState furnace, const ItemStack& input);
     NeighborUpdater& updater() noexcept { return updater_; }
     ReplacedBlocks& replaced() noexcept { return replaced_; }
@@ -619,6 +621,14 @@ public:
     // The players' commands that run line by line after this tick's inputs,
     // or null without an interpreter. Empty again when the tick ends.
     [[nodiscard]] virtual std::vector<contracts::RunCommand>* running_commands() noexcept { return nullptr; }
+    // The commands of enchantment effects that run after the current turn,
+    // or null without an interpreter. Empty again when the tick ends.
+    struct EffectCommand {
+        std::string text;
+        contracts::DimensionId dimension{};
+        contracts::BlockPos at{};
+    };
+    [[nodiscard]] virtual std::vector<EffectCommand>* effect_commands() noexcept { return nullptr; }
 
 protected:
     // A candidate in the current dimension, including temporarily

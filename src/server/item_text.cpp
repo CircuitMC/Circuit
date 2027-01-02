@@ -4,7 +4,9 @@
 #include "text_admission.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/nbt_list.hpp>
+#include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace circuit::server::item_metadata {
@@ -30,7 +32,7 @@ std::optional<std::string> color(std::string value) {
 
 // Decode JSON syntax for 769 commands without changing the strict
 // conversion of stored JSON. The latter must retain every field.
-std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 0) {
+std::optional<Tag> json_value(const Json& value, std::size_t& left, bool legacy, int depth = 0) {
     if (!left || depth > 16) return {};
     --left;
     switch (value.kind()) {
@@ -40,7 +42,7 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 
     case Json::Kind::array: {
         std::vector<Tag> values;
         for (const auto& item : value.items()) {
-            auto child = json_value(item, left, depth + 1);
+            auto child = json_value(item, left, legacy, depth + 1);
             if (!child) return {};
             values.push_back(std::move(*child));
         }
@@ -50,8 +52,27 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 
         auto result = Tag::compound();
         for (const auto& [key, item] : value.members()) {
             if (key.empty() || result.find(key)) return {};
-            auto child = json_value(item, left, depth + 1);
+            if (legacy && key == "with" && item.kind() == Json::Kind::array) {
+                std::vector<Tag> parts;
+                for (const auto& part : item.items()) {
+                    auto child = part.kind() == Json::Kind::number ? std::optional(protocol::text_numbers::smallest(part.as_number()))
+                                                                   : json_value(part, left, legacy, depth + 2);
+                    if (!child) return {};
+                    parts.push_back(std::move(*child));
+                }
+                result.set(key, protocol::text_numbers::arguments(std::move(parts)));
+                continue;
+            }
+            auto child = json_value(item, left, legacy, depth + 1);
             if (!child) return {};
+            // The id of an entity in an event is saved as four numbers.
+            if (legacy && key == "id" && item.kind() == Json::Kind::array && item.items().size() == 4) {
+                std::vector<std::int32_t> words;
+                for (const auto& word : item.items())
+                    if (const auto n = word.kind() == Json::Kind::number ? word.as_number() : .5; n == std::trunc(n) && std::abs(n) <= 2147483648.)
+                        words.push_back(static_cast<std::int32_t>(std::min(n, 2147483647.)));
+                if (words.size() == 4) child = Tag::int_array(std::move(words));
+            }
             result.set(key, std::move(*child));
         }
         return result;
@@ -64,7 +85,7 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, int depth = 
 std::optional<Tag> legacy_line(const Tag& value, std::size_t& left) {
     if (value.type() != TagType::string || !left) return {};
     const std::string_view raw(value.text());
-    if (auto parsed = Json::parse(raw)) return json_value(*parsed, left);
+    if (auto parsed = Json::parse(raw)) return json_value(*parsed, left, true);
     const auto first = raw.find_first_not_of(" \t\n\r");
     if (first == raw.npos) return {};
     const auto word = raw.substr(first, raw.find_last_not_of(" \t\n\r") - first + 1);
@@ -144,7 +165,7 @@ std::optional<Tag> normalized(const Tag& value, bool legacy, int depth = 0) {
 
 std::optional<Tag> pack_text(const auth::Json& source, std::int32_t protocol) {
     std::size_t budget = 4096;
-    const auto raw = json_value(source, budget);
+    const auto raw = json_value(source, budget, protocol == 769);
     if (!raw) return {};
     if (auto text = normalized(*raw, false)) return text;
     // Rich components outside item-name syntax can still carry translation
@@ -178,6 +199,8 @@ Tag text_fields(const Tag& tag) {
 
 std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type, const Tag& value,
                                 const ComponentContext& context, bool structured) {
+    // The tables of packs carry no reader for selectors, events and scores.
+    if (!context.admit) return text_value(codec, type, value, admission_context(codec, context), structured);
     const bool legacy = codec.protocol() == 769 && !structured;
     const bool lore = codec.type_name(type) == "lore";
     if (lore && (value.type() != TagType::list || value.items().size() > 256)) return {};
@@ -189,7 +212,9 @@ std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type,
         const auto& part = lore ? nbt::list_element(line) : line;
         const auto raw = legacy ? legacy_line(part, left) : std::optional{part};
         if (!raw) return {};
-        const auto tag = normalized(*raw, legacy);
+        auto tag = normalized(*raw, legacy);
+        // Events, selectors, scores and data are kept as they are written.
+        if (!tag) tag = admit_text(*raw, codec, context);
         if (!tag) return {};
         nbt::write_network(out, *tag);
         if (out.bytes().size() > 32767) return {};
@@ -197,7 +222,10 @@ std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type,
     auto bytes = codec.canonical_value(type, out.bytes(), context);
     if (!bytes) return {};
     const auto saved = codec.to_save(type, *bytes, context);
-    if (!saved || codec.from_save(type, *saved, context) != *bytes) return {};
+    if (!saved) return {};
+    // 1.21.4 saves text as JSON, which turns an array into a list.
+    if (structured && codec.protocol() == 769) return text_value(codec, type, *saved, context, false);
+    if (codec.from_save(type, *saved, context) != *bytes) return {};
     return std::move(*bytes);
 }
 

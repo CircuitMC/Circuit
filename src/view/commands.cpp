@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "command_echo.hpp"
 #include "pack_answer.hpp"
+#include "title.hpp"
 #include "waypoint_edit.hpp"
 #include "command_point.hpp"
 #include "zombie_summon.hpp"
@@ -371,13 +372,15 @@ void Sessions::track_summon(std::uint64_t admission, net::ConnId sender) {
 }
 
 namespace {
-// A call of a function without arguments, alone or behind "execute ... run".
+// A call of a function, alone or in "execute".
 bool splits_call(const server::Functions& functions, std::span<const std::string_view> args) {
-    if (args.size() < 2 || args[args.size() - 2] != "function" || (args.size() > 2 && args[args.size() - 3] != "run")) return false;
-    const auto id = args.back();
-    const bool tag = id.starts_with('#');
-    const auto name = id.substr(tag);
-    return functions.lines((tag ? "#" : "") + (name.contains(':') ? std::string(name) : "minecraft:" + std::string(name))) != nullptr;
+    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
+        if (args[i] != "function" || (i && args[i - 1] != "run" && args[i - 1] != "if" && args[i - 1] != "unless")) continue;
+        const bool tag = args[i + 1].starts_with('#');
+        const auto name = args[i + 1].substr(tag);
+        return functions.lines((tag ? "#" : "") + (name.contains(':') ? std::string(name) : "minecraft:" + std::string(name))) != nullptr;
+    }
+    return false;
 }
 } // namespace
 
@@ -446,8 +449,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (root == "transfer" && !reward) return transfer_command(&sender, text, out);
     if (!reward && profile_command(sender, text, out)) return;
     if (!reward && unknown_command(sender, text, out)) return;
-    if (!reward && config_.reload && (root == "reload" || root == "datapack"))
-        return pack_command(sender, text, out);
+    if (!reward && config_.reload && (root == "reload" || root == "datapack") && pack_command(sender, text, out)) return;
     auto args = server::command_words(text);
     if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help) &&
         refuse_target(sender, text, args, out)) return;
@@ -761,7 +763,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         server::Unlocks unlocked;
         bool start_debug{};
         if (source.spoken)
-            source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+            source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies,
+                                      const server::text::Source& texts) -> std::optional<std::int32_t> {
                 const auto verb = query.substr(0, query.find(' '));
                 if (verb == "debug") {
                     if (!replies || source.permission < 3) return {};
@@ -787,7 +790,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 }
                 if (verb == "datapack" || verb == "reload") {
                     if (!config_.reload || !has_book() || !config_.data->packs || !replies || !text.ends_with(query)) return {};
-                    auto answer = plan_pack(text, text.size() - query.size());
+                    auto answer = plan_pack(text, text.size() - query.size(), source.permission, &texts);
                     if (answer.failure) {
                         item_error.failure = std::move(answer.failure);
                         return {};
@@ -814,7 +817,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     std::size_t admissions = 1;
                     for (auto a : grants->earned) {
                         const auto& award = book.advancements[a];
-                        if (award.experience > 0) ++admissions;
+                        if (award.experience) ++admissions;
                         if (!award.loot.empty()) ++admissions;
                     }
                     if (!commands_.can_admit(admissions) || !server::save_book(book, *grants)) return {};
@@ -824,14 +827,14 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     if (!has_book() || !replies || !text.ends_with(query) ||
                         !commands_.can_admit(args.size() + 3)) return {};
                     const auto words = server::command_words(query);
-                    bool changed{};
+                    std::int32_t changed{};
                     if (verb == "recipe" && recipe_commands(*config_.command_help))
                         recipe_command(sender, query, words, out, &changed);
                     else if (verb == "advancement" && config_.data->recipe_book->journal)
                         advancement_command(sender, query, words, out, &changed);
                     else return {};
                     book_command = query;
-                    return changed ? 1 : 0;
+                    return changed;
                 }
                 if (query == "help" || query.starts_with("help ")) {
                     const auto& filtered = config_.permission_help.at(permission(sender));
@@ -1001,7 +1004,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.
-        if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out);
+        if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out, &engine);
         if (result && result->forced) {
             auto& marks = *result->forced;
             forced_ = std::move(marks.columns);
@@ -1035,6 +1038,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     labels.broadcast = true;
                 } else if (request.command.operation && request.mode != Mode::silent) {
                     labels = command_feedback::operation_labels(*request.command.operation, std::move(request.typed), actor_name, engine);
+                    if (const auto* enchant = std::get_if<contracts::EnchantAction>(&*request.command.operation))
+                        labels.enchantment = pack_enchantment(enchant->enchantment);
                     if (const auto* item = std::get_if<contracts::SetActorItem>(&*request.command.operation)) {
                         if (item->targets.size() == 1 && labels.names.size() == 1 && !item->stack.empty()) {
                             // A dropped item is named after its new stack.
@@ -1122,6 +1127,20 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                         return;
                     }
                 }
+                if (start && config_.data && config_.data->packs && (statement.starts_with("give ") || statement.starts_with("clear ")))
+                    if (const auto fault = inventory_fault(text, start, wire_, &*config_.data->packs)) {
+                        const auto reply = diagnostic(text, *fault, bundle_.protocol == 772);
+                        out.send(sender.id, wire_.system_chat(reply.message));
+                        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+                        return;
+                    }
+                if (start)
+                    if (const auto fault = message_fault(wire_, text, start)) {
+                        const auto reply = diagnostic(text, *fault, bundle_.protocol == 772);
+                        out.send(sender.id, wire_.system_chat(reply.message));
+                        if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+                        return;
+                    }
                 if (official_scores() && (statement.starts_with("scoreboard ") || statement.starts_with("team "))) {
                     const score_feedback::Names names{scores_->board(), {}, bundle_.protocol == 772, &tables_};
                     if (auto fault = score_feedback::misread(statement, names)) {
@@ -1308,7 +1327,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             read_hud(sender.id, std::move(data_reply), out);
             return;
         case Reply::score_read:
-            if (!result->last_score) read_hud(sender.id, *result->query, out);
+            if (!result->last_score) read_hud(sender.id, *result->query, out, &engine);
             return;
         case Reply::stored_placement:
         case Reply::score: return; // report success or failure only when committed
@@ -1650,6 +1669,8 @@ std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view exp
                 players.back().advancements = &it->second;
             }
         }
+        players.back().sneaking = player.sneaking;
+        players.back().keys = client.held_keys;
     }
     return players;
 }

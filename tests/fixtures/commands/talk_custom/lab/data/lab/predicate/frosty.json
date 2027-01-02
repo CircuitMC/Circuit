@@ -1,0 +1,1 @@
+{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"equipment": {"mainhand": {"predicates": {"minecraft:enchantments": [{"enchantments": "lab:frost", "levels": {"min": 2}}]}}}}}

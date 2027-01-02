@@ -1,0 +1,1 @@
+{"criteria": {"a": {"trigger": "minecraft:entity_killed_player", "conditions": {"player": 5}}}}

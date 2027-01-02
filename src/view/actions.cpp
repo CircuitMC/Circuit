@@ -501,6 +501,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         client.sprinting = sprint->sprinting;
         return;
     } else if (const auto* sneak = std::get_if<input::Sneak>(&intent)) {
+        if (sneak->directions) client.held_keys = sneak->keys;
         if (sneak->directions && bundle_.protocol < 770) return;
         moved_.insert(id);
         if (avatars()) {

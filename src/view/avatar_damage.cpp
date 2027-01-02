@@ -357,8 +357,14 @@ void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_sour
 Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const TraceRecord& e) const {
     if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
     CommandWound wound{e.key.phase, e.key.root, static_cast<Harm>(e.a & 255)};
+    if (const auto number = e.a >> 48) {
+        if (config_.data && config_.data->game)
+            for (const auto& [name, type] : config_.data->game->pack_damage)
+                if (type.number == number - 1) wound.own = &type;
+        if (!wound.own) throw std::logic_error("invalid damage type of a command wound");
+    }
     if (wound.type == Harm::bad_respawn_point) wound.origin = Vec3{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
-    if (const EntityId id{e.a >> 8}; id.value) {
+    if (const EntityId id{e.a << 16 >> 24}; id.value) {
         for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
             if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
                 wound.attacker = data_entity_name(*body, tables_);
@@ -548,7 +554,9 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     auto text = Tag::compound();
     text.set("with", std::move(with));
     const auto key = splash ? "indirectMagic" : keys[static_cast<unsigned>(harm)];
-    text.set("translate", Tag::string(fell ? "death.fell.accident.generic" : std::string("death.attack.") + key));
+    const auto* own = wound != named_wounds_.end() && wound->second.type == harm ? wound->second.own : nullptr;
+    text.set("translate", Tag::string(own ? own->message :
+                                      fell ? "death.fell.accident.generic" : std::string("death.attack.") + key));
     // Teams hide the message from the chat only, the rule also from the
     // victim's screen.
     const bool shown = config_.chunk_projection != ChunkProjection::current || rule_set("showDeathMessages");
@@ -615,7 +623,8 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
         const auto damage_id = [&](const auto& registry) {
             return server::registry_index(registry, "minecraft:damage_type", name).value_or(0);
         };
-        const auto index = config_.data ? damage_id(config_.data->registries) :
+        const auto* own = command_wound_ && command_wound_->type == harm ? command_wound_->own : nullptr;
+        const auto index = own ? own->number : config_.data ? damage_id(config_.data->registries) :
             bundle_.rules->id == portal_rules || harm == Harm::ender_pearl || harm == Harm::lightning_bolt ||
             harm == Harm::fly_into_wall || cauldron ?
             damage_id(*server::synced_registries(bundle_.protocol)) : 0;

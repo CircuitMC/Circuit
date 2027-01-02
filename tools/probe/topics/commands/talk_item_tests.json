@@ -1,0 +1,297 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Item predicates of commands: every component test, alternatives, negations, counts and broken forms",
+  "families": [
+    "V03"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "defaults": {},
+  "cases": [
+    {
+      "name": "a worn sword",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with diamond_sword[damage=3,enchantments={sharpness:3,looting:1},custom_data={a:1,b:{c:[1,2]}},custom_name='\"x\"']",
+        "> execute if items entity @s weapon.mainhand diamond_sword",
+        "> execute if items entity @s weapon.mainhand *",
+        "> execute if items entity @s weapon.mainhand #minecraft:swords",
+        "> execute if items entity @s weapon.mainhand stick",
+        "> execute if items entity @s weapon.mainhand #minecraft:nope",
+        "> execute if items entity @s weapon.mainhand *[damage]",
+        "> execute if items entity @s weapon.mainhand *[!damage]",
+        "> execute if items entity @s weapon.mainhand *[damage=3]",
+        "> execute if items entity @s weapon.mainhand *[damage=4]",
+        "> execute if items entity @s weapon.mainhand *[damage=4|damage=3]",
+        "> execute if items entity @s weapon.mainhand *[damage=4|damage=5]",
+        "> execute if items entity @s weapon.mainhand *[damage=3,!enchantments]",
+        "> execute if items entity @s weapon.mainhand *[!damage=4]",
+        "> execute if items entity @s weapon.mainhand *[damage~{damage:3}]",
+        "> execute if items entity @s weapon.mainhand *[damage~{damage:{min:1,max:3}}]",
+        "> execute if items entity @s weapon.mainhand *[damage~{durability:{min:1558}}]",
+        "> execute if items entity @s weapon.mainhand *[damage~{durability:{max:3}}]",
+        "> execute if items entity @s weapon.mainhand *[damage~{}]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:\"minecraft:sharpness\",levels:{min:2}}]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:\"sharpness\",levels:2}]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[{levels:3}]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:[\"looting\",\"smite\"]}]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:\"sharpness\"},{enchantments:\"smite\"}]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[]]",
+        "> execute if items entity @s weapon.mainhand *[stored_enchantments~[]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~{}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data~{a:1}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data~{a:2}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data~{b:{c:[2]}}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data~{}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data={a:1}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data~{d:1}]",
+        "> execute if items entity @s weapon.mainhand *[custom_data~\"{a:1}\"]",
+        "> execute if items entity @s weapon.mainhand *[count=1]",
+        "> execute if items entity @s weapon.mainhand *[count=2]",
+        "> execute if items entity @s weapon.mainhand *[count~{min:1}]",
+        "> execute if items entity @s weapon.mainhand *[count~{max:0}]",
+        "> execute if items entity @s weapon.mainhand *[count~1]",
+        "> execute if items entity @s weapon.mainhand *[!count=1]",
+        "> execute if items entity @s weapon.mainhand *[count=1|count=2]",
+        "> execute if items entity @s weapon.mainhand *[damage=3,count=1]",
+        "> execute if items entity @s weapon.mainhand *[max_damage=1561]",
+        "> execute if items entity @s weapon.mainhand *[max_damage]",
+        "> execute if items entity @s weapon.mainhand *[minecraft:max_stack_size=1]",
+        "> execute if items entity @s weapon.mainhand *[lore]",
+        "> execute if items entity @s weapon.mainhand *[custom_name]",
+        "> execute if items entity @s weapon.mainhand *[nope]",
+        "> execute if items entity @s weapon.mainhand *[nope=1]",
+        "> execute if items entity @s weapon.mainhand *[damage~]",
+        "> execute if items entity @s weapon.mainhand *[damage=]",
+        "> execute if items entity @s weapon.mainhand *[damage=x]",
+        "> execute if items entity @s weapon.mainhand *[]",
+        "> execute if items entity @s weapon.mainhand *[damage",
+        "> execute if items entity @s weapon.mainhand *[,damage]",
+        "> execute if items entity @s weapon.mainhand *[damage,]",
+        "> execute if items entity @s weapon.mainhand *[damage~{nope:1}]",
+        "> execute if items entity @s weapon.mainhand *[max_damage~{}]",
+        "> execute if items entity @s weapon.mainhand *[!!damage]",
+        "> execute if items entity @s weapon.mainhand *[ damage = 3 , ! lore ]",
+        "> execute if items entity @s weapon.mainhand diamond_sword{a:1}",
+        "> execute if items entity @s weapon.mainhand *[custom_data~[1]]",
+        "> execute if items entity @s weapon.mainhand *[trim~{}]"
+      ]
+    },
+    {
+      "name": "a stack",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with stick 5",
+        "> execute if items entity @s weapon.mainhand stick[count=5]",
+        "> execute if items entity @s weapon.mainhand stick[count~{min:3}]",
+        "> execute if items entity @s weapon.mainhand stick[count~{min:6}]",
+        "> execute if items entity @s weapon.mainhand *[count~{min:2,max:5}]",
+        "> execute if items entity @s weapon.mainhand *[count=3|count~{min:5}]",
+        "> execute if items entity @s weapon.mainhand *[item_name]",
+        "> execute if items entity @s weapon.mainhand *[rarity=common]",
+        "> execute if items entity @s weapon.mainhand *[rarity=\"common\"]",
+        "> execute if items entity @s weapon.mainhand *[item_model=stick]",
+        "> execute if items entity @s weapon.mainhand *[item_model=\"minecraft:stick\"]",
+        "> execute if items entity @s weapon.mainhand *[tooltip_style]",
+        "> execute if items entity @s weapon.mainhand *[damage]",
+        "> execute if items entity @s weapon.mainhand *[damage~{}]"
+      ]
+    },
+    {
+      "name": "a potion",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with potion[potion_contents={potion:\"minecraft:swiftness\"}]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~\"minecraft:swiftness\"]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~swiftness]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~[\"minecraft:healing\",\"minecraft:swiftness\"]]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~\"minecraft:healing\"]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents={potion:\"swiftness\"}]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~\"#minecraft:nope\"]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~\"nope\"]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents]"
+      ]
+    },
+    {
+      "name": "a plain bottle",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with potion",
+        "> execute if items entity @s weapon.mainhand *[potion_contents]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents~\"minecraft:water\"]",
+        "> execute if items entity @s weapon.mainhand *[potion_contents={}]"
+      ]
+    },
+    {
+      "name": "a book of spells",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with enchanted_book[stored_enchantments={mending:1}]",
+        "> execute if items entity @s weapon.mainhand *[stored_enchantments~[{enchantments:\"minecraft:mending\"}]]",
+        "> execute if items entity @s weapon.mainhand *[stored_enchantments~[{enchantments:\"#minecraft:treasure\"}]]",
+        "> execute if items entity @s weapon.mainhand *[stored_enchantments~[{levels:{min:2}}]]",
+        "> execute if items entity @s weapon.mainhand *[enchantments~[{enchantments:\"mending\"}]]",
+        "> execute if items entity @s weapon.mainhand *[stored_enchantments={mending:1}]"
+      ]
+    },
+    {
+      "name": "a filled box",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with shulker_box[container=[{slot:0,item:{id:stick,count:3}},{slot:5,item:{id:dirt,count:2}}]]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:\"minecraft:stick\"}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:\"stick\",count:{min:4}}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:\"stick\"},{items:\"dirt\"}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{contains:[{items:\"stone\"}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{size:2}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{size:{max:1}}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{count:[{test:{items:\"dirt\"},count:1}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{count:[{test:{items:\"dirt\"},count:2}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{count:[{test:{items:\"stone\"},count:0}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{}]",
+        "> execute if items entity @s weapon.mainhand *[container=[{slot:0,item:{id:stick,count:3}},{slot:5,item:{id:dirt,count:2}}]]"
+      ]
+    },
+    {
+      "name": "an empty box",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with shulker_box",
+        "> execute if items entity @s weapon.mainhand *[container~{items:{size:0}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{}]",
+        "> execute if items entity @s weapon.mainhand *[container]",
+        "> execute if items entity @s weapon.mainhand *[container=[]]"
+      ]
+    },
+    {
+      "name": "a bundle",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with bundle[bundle_contents=[{id:stick,count:3}]]",
+        "> execute if items entity @s weapon.mainhand *[bundle_contents~{items:{size:1}}]",
+        "> execute if items entity @s weapon.mainhand *[bundle_contents~{items:{contains:[{items:\"stick\",count:3}]}}]",
+        "> execute if items entity @s weapon.mainhand *[bundle_contents~{items:{contains:[{}]}}]",
+        "> execute if items entity @s weapon.mainhand *[container~{}]"
+      ]
+    },
+    {
+      "name": "a star",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with firework_star[firework_explosion={shape:star,has_twinkle:1b}]",
+        "> execute if items entity @s weapon.mainhand *[firework_explosion~{shape:\"star\"}]",
+        "> execute if items entity @s weapon.mainhand *[firework_explosion~{shape:star,has_trail:true}]",
+        "> execute if items entity @s weapon.mainhand *[firework_explosion~{has_twinkle:true}]",
+        "> execute if items entity @s weapon.mainhand *[firework_explosion~{shape:\"odd\"}]",
+        "> execute if items entity @s weapon.mainhand *[firework_explosion~{}]"
+      ]
+    },
+    {
+      "name": "a rocket",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with firework_rocket[fireworks={flight_duration:2,explosions:[{shape:burst,has_trail:1b}]}]",
+        "> execute if items entity @s weapon.mainhand *[fireworks~{flight_duration:2}]",
+        "> execute if items entity @s weapon.mainhand *[fireworks~{flight_duration:{min:3}}]",
+        "> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{size:1}}]",
+        "> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{contains:[{shape:burst}]}}]",
+        "> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{contains:[{has_trail:false}]}}]",
+        "> execute if items entity @s weapon.mainhand *[fireworks~{explosions:{count:[{test:{has_trail:true},count:{min:1}}]}}]"
+      ]
+    },
+    {
+      "name": "a book",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with writable_book[writable_book_content={pages:[\"a\",\"b\"]}]",
+        "> execute if items entity @s weapon.mainhand *[writable_book_content~{pages:{contains:[\"a\"]}}]",
+        "> execute if items entity @s weapon.mainhand *[writable_book_content~{pages:{contains:[\"c\"]}}]",
+        "> execute if items entity @s weapon.mainhand *[writable_book_content~{pages:{size:2}}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{}]"
+      ]
+    },
+    {
+      "name": "armor",
+      "lines": [
+        [
+          "!tooltip_display_component",
+          "~ item replace entity @s weapon.mainhand with iron_helmet[trim={material:iron,pattern:coast},attribute_modifiers={modifiers:[{type:armor,id:\"a:b\",amount:2.0,operation:add_value,slot:head}]}]"
+        ],
+        [
+          "tooltip_display_component",
+          "~ item replace entity @s weapon.mainhand with iron_helmet[trim={material:iron,pattern:coast},attribute_modifiers=[{type:armor,id:\"a:b\",amount:2.0,operation:add_value,slot:head}]]"
+        ],
+        "> execute if items entity @s weapon.mainhand *[trim~{material:\"minecraft:iron\"}]",
+        "> execute if items entity @s weapon.mainhand *[trim~{material:iron,pattern:[coast,dune]}]",
+        "> execute if items entity @s weapon.mainhand *[trim~{pattern:dune}]",
+        "> execute if items entity @s weapon.mainhand *[trim~{}]",
+        "> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{size:1}}]",
+        "> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{attribute:armor}]}}]",
+        "> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{attribute:armor,id:\"a:b\",amount:2,operation:add_value,slot:head}]}}]",
+        "> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{amount:{min:3}}]}}]",
+        "> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{slot:feet}]}}]",
+        "> execute if items entity @s weapon.mainhand *[attribute_modifiers~{modifiers:{contains:[{operation:add_multiplied_base}]}}]"
+      ]
+    },
+    {
+      "name": "a disc",
+      "lines": [
+        "~ item replace entity @s weapon.mainhand with music_disc_cat",
+        "> execute if items entity @s weapon.mainhand *[jukebox_playable~{song:\"minecraft:cat\"}]",
+        "> execute if items entity @s weapon.mainhand *[jukebox_playable~{song:blocks}]",
+        "> execute if items entity @s weapon.mainhand *[jukebox_playable~{}]",
+        "> execute if items entity @s weapon.mainhand *[jukebox_playable]"
+      ]
+    },
+    {
+      "name": "a written book",
+      "lines": [
+        [
+          "!tooltip_display_component",
+          "~ item replace entity @s weapon.mainhand with written_book[written_book_content={author:\"alice\",title:\"t\",generation:1,resolved:1b,pages:['\"a\"']}]"
+        ],
+        [
+          "tooltip_display_component",
+          "~ item replace entity @s weapon.mainhand with written_book[written_book_content={author:\"alice\",title:\"t\",generation:1,resolved:1b,pages:[\"a\"]}]"
+        ],
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{author:alice}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{title:t,generation:1}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{title:u}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{generation:{min:2}}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{resolved:true}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{resolved:false}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{pages:{size:1}}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{pages:{contains:[\"a\"]}}]",
+        "> execute if items entity @s weapon.mainhand *[written_book_content~{}]"
+      ]
+    },
+    {
+      "name": "clear and chests",
+      "lines": [
+        "~ clear @s",
+        "~ give @s stick[damage=1,max_damage=5,max_stack_size=1]",
+        "~ give @s stick 7",
+        "> clear @s stick[damage~{damage:1}] 0",
+        "> clear @s stick[!damage] 0",
+        "> clear @s *[count~{min:5}] 0",
+        "> clear @s #minecraft:planks|stick 0",
+        "> clear @s stick[damage~{damage:{min:1}}]",
+        "> clear @s *",
+        "> clear @s *",
+        "~ setblock 2 -60 0 chest{Items:[{id:\"minecraft:stick\",count:3,Slot:0b},{id:\"minecraft:dirt\",count:2,Slot:4b}]}",
+        "> execute if items block 2 -60 0 container.* *[count~{min:3}]",
+        "> execute if items block 2 -60 0 container.* stick|dirt",
+        "> execute if items block 2 -60 0 container.4 *[!count=3]",
+        "~ setblock 2 -60 0 air"
+      ]
+    }
+  ]
+}
