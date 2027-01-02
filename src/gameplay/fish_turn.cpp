@@ -6,6 +6,7 @@
 #include "entity_turn.hpp"
 #include "fish_hit.hpp"
 #include "cow_breeding.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/living.hpp>
@@ -233,11 +234,12 @@ void move_fish(RuleContext& ctx, EntityId id, InWater water) {
     }
     const auto size = fish::dimensions(e.kind, f);
     Vec3 moved{};
-    e.on_ground = move_entity(ctx, p, v, size.width, size.height, &e, &moved);
+    const double scale = creature_size(e);
+    e.on_ground = move_entity(ctx, p, v, size.width * scale, size.height * scale, &e, &moved);
     if (e.on_ground || water.inside) e.fall_distance = 0;
     else if (moved.y < 0) e.fall_distance = longer_fall(e.fall_distance, static_cast<float>(-moved.y));
     if (water.inside) e.velocity = {v.x * .9, v.y * .9 - .005, v.z * .9};
-    else e.velocity = {v.x * .91f, (v.y - (f.no_gravity ? 0. : .08)) * .98f, v.z * .91f};
+    else e.velocity = {v.x * .91f, (v.y - (f.no_gravity ? 0. : e.attribute(contracts::AttributeKey::gravity, .08))) * .98f, v.z * .91f};
     if (p == e.position) return;
     const auto from = contracts::chunk_of(contracts::block_of(e.position));
     const auto to = contracts::chunk_of(contracts::block_of(p));

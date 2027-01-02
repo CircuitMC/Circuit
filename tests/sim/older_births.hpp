@@ -17,7 +17,9 @@ namespace rt = circuit::runtime;
 inline constexpr std::array kinds{EntityKind::zombie, EntityKind::husk, EntityKind::drowned, EntityKind::zombified_piglin,
     EntityKind::zombie_villager, EntityKind::skeleton, EntityKind::stray, EntityKind::bogged, EntityKind::wither_skeleton,
     EntityKind::spider, EntityKind::cave_spider, EntityKind::piglin, EntityKind::pillager, EntityKind::vindicator,
-    EntityKind::illusioner, EntityKind::vex};
+    EntityKind::illusioner, EntityKind::vex,
+    // These open and close doors.
+    EntityKind::villager, EntityKind::piglin_brute};
 
 inline CommandBody born(EntityKind kind, Vec3 at) {
     using enum EntityKind;
@@ -27,8 +29,9 @@ inline CommandBody born(EntityKind kind, Vec3 at) {
         const auto species = skeleton_species(kind);
         return SpawnSkeleton{.species = species, .position = at, .health = skeleton_max_health(species), .natural = true};
     }
-    if (kind == zombie_villager) return SpawnResident{.position = at, .natural = true, .infected = true};
-    if (kind == piglin || kind == pillager || kind == vindicator || kind == illusioner || kind == vex) {
+    if (kind == zombie_villager || kind == villager)
+        return SpawnResident{.position = at, .natural = true, .infected = kind == zombie_villager};
+    if (kind == piglin || kind == piglin_brute || kind == pillager || kind == vindicator || kind == illusioner || kind == vex) {
         const auto species = ground_species(kind);
         return SpawnGroundMob{.species = species, .position = at, .health = ground_max_health(species), .natural = true,
                               .equipment = EquipmentProfile::initial(species)};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../src/view/sound_cue.hpp"
+#include <format>
 #include <circuit/gameplay/items.hpp>
 #include "../support/engine_under_test.hpp"
 #include <array>

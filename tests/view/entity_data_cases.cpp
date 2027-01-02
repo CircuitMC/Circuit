@@ -67,4 +67,35 @@ CIRCUIT_TEST("summoned kinds load their default data and write it back") {
         require(changed == kept, std::format("{}: changed{}", version, changed));
     }
 }
+
+CIRCUIT_TEST("villagers and their cures are summoned with the data that the village scenes give") {
+    constexpr std::string_view offers = "Offers:{Recipes:[{buy:{id:\"minecraft:emerald\",count:24},buyB:{id:\"book\",count:2},"
+        "sell:{id:\"minecraft:clock\"},uses:0,maxUses:16,xp:65,priceMultiplier:0.2f,rewardExp:1b}]}";
+    constexpr std::string_view job = "VillagerData:{profession:\"minecraft:librarian\",level:3}";
+    const std::array<std::pair<std::string_view, std::string>, 6> all{{
+        {"villager", std::format("{{Tags:[\"x\"],{},{}}}", job, offers)},
+        {"villager", std::format("{{Tags:[\"x\"],Xp:70,FoodLevel:5b,Inventory:[{{id:\"minecraft:bread\",count:2}}],"
+            "Gossips:[{{Target:[I;1,2,3,4],Type:\"minor_negative\",Value:30}}],{},{}}}", job, offers)},
+        {"zombie_villager", std::format("{{Xp:1,active_effects:[{{id:\"weakness\",duration:900}}],{},{}}}", job, offers)},
+        {"zombie_villager", "{active_effects:[{id:\"minecraft:weakness\",duration:900,amplifier:0b,show_icon:1b}]}"},
+        {"zombie", "{NoAI:1b,active_effects:[{id:\"minecraft:fire_resistance\",duration:2000}]}"},
+        {"wandering_trader", std::format("{{Tags:[\"x\"],DespawnDelay:2000,{}}}", offers)}}};
+    std::string wrong;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (const auto& [kind, data] : all) {
+            const auto body = host::anvil::read_entity(bundle, {}, DimensionId::overworld, complete(kind, data, bundle.protocol));
+            if (!body) {
+                wrong += std::format("\n{} {} {}: {}", version, kind, data, body.error());
+                continue;
+            }
+            if (data.contains("Offers")) {
+                const auto& sale = body->resident().profile.offers.at(0);
+                require(sale.sell.count == 1 && sale.second.count == 2 && sale.max_uses == 16 && sale.xp == 65 && sale.reward, "the offer is the one given");
+            }
+            if (data.contains("active_effects")) require(body->animal_effects().size() == 1, "the effect is on it");
+        }
+    }
+    require(wrong.empty(), wrong);
+}
 } // namespace

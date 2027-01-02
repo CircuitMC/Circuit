@@ -525,7 +525,7 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
             Writer out;
             wire_.begin_light(out, key.pos.x, key.pos.z);
             server::write_light(out, &column->light, bundle_.shape(key.dimension), changed, skylight);
-            updates.push_back({key, sent.generation, out.take()});
+            updates.push_back({key, sent.generation, out.take(), {}, {}, sent.fallback_sent});
             sent.sections = retain(std::move(column->light), skylight);
         }
         sent.fallback_sent = false;

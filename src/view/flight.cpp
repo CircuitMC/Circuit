@@ -16,7 +16,7 @@ constexpr double epsilon = 1.e-7;
 
 // The destination must be clear of blocks, including non-colliding cells.
 // A missing column does not establish clearance.
-bool clear(const VersionBundle& bundle, const runtime::Engine& engine, DimensionId level, Vec3 feet, std::int32_t pose) {
+bool clear(const VersionBundle& bundle, const runtime::Engine& engine, DimensionId level, Vec3 feet, gameplay::player::Stance pose) {
     const auto body = player::body(feet, pose).inflate(0.0625, 0.0625, 0.0625)
                           .expand_towards(0, -0.55, 0);
     const auto first = block_of({body.min_x, body.min_y, body.min_z});

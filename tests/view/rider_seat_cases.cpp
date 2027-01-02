@@ -78,7 +78,7 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                 else {
                     const auto riders = gameplay::detail::travel::riders(*low);
                     const bool rides = !riders.empty() && riders.front() == top->id;
-                    if (rides != seated) differ += std::format("\n{} | {}: {}", table->first, name, rides ? "rides" : "does not ride");
+                    if (rides != seated) differ += std::format("\n{} | {}: {} ({})", table->first, name, rides ? "rides" : "does not ride", t->said().substr(0, 300));
                     else if (rides) {
                         const auto foot = place(value.items()[0]), seat = place(value.items()[1].items()[0]);
                         const Vec3 want{seat.x - foot.x, seat.y - foot.y, seat.z - foot.z};
@@ -99,6 +99,29 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
         require(differ.empty(), version + differ);
         require(same > 400, std::format("{}: {} of {} pairs, unknown:{}", version, same, pairs, unknown));
     }
+}
+
+// A command seats a player on any body, also on one that is no mount.
+CIRCUIT_TEST("a command that moves a ridden body of any kind tells its angles") {
+    const Probes empty(std::map<std::string, std::pair<std::string, std::string>>{});
+    for (const char* version : {"java-1.21.4", "java-1.21.8"})
+        for (const char* kind : {"zombie", "skeleton", "creeper", "cow", "cod", "endermite", "slime", "armor_stand"}) {
+            auto t = Trial::open(version, empty);
+            if (!t) continue;
+            t->run(std::format("summon {} 2.5 0 2.5 {{NoAI:1b,Tags:[low]}}", kind));
+            t->run("ride @p mount @e[tag=low,limit=1]");
+            t->arrive();
+            require(t->h->engine->player(player)->avatar->vehicle.value != 0, std::format("{} {} carries the player: {}", version, kind, t->said()));
+            (void)t->h->selected({t->h->packet("teleport_entity")});
+            t->run("tp @e[tag=low] 5.5 0 5.5 90 10");
+            const auto sent = t->h->selected({t->h->packet("teleport_entity")});
+            require(!sent.empty(), std::format("{} {}: the rider is told: {}", version, kind, t->said()));
+            auto place = protocol::open_packet(sent.front())->fields;
+            (void)place.varint();
+            for (int i = 0; i < 6; ++i) (void)place.f64();
+            const auto yaw = place.f32().value(), pitch = place.f32().value();
+            require(yaw == 90 && pitch == 10, std::format("{} {} faces {} {}", version, kind, yaw, pitch));
+        }
 }
 
 } // namespace circuit::test::avatar

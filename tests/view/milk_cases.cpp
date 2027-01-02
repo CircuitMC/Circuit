@@ -842,7 +842,7 @@ CIRCUIT_TEST("a committed bucket and a later menu barrier share one frozen world
             }
             require(selected(alice).empty() && selected(bob).empty() && world.pending_commands() == 1,
                     "a long freeze neither consumes the prefix twice nor leaks equipment");
-            now = Clock::time_point{} + 10s;
+            now = Clock::time_point{} + 15s;
             require(!run(false) && selected(alice) == std::vector<Bytes>{wire.keep_alive(1)} &&
                     selected(bob) == std::vector<Bytes>{wire.keep_alive(2)}, "keepalives are independent of simulation time");
             network.receive(alice, play("keep_alive").i64(1).take());

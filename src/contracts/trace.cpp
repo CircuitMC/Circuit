@@ -611,6 +611,7 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::beacon_effects: return "beacon_effects";
     case TraceKind::command_wound: return "command_wound";
     case TraceKind::mob_voice: return "mob_voice";
+    case TraceKind::door_crack: return "door_crack";
     }
     return "unknown";
 }

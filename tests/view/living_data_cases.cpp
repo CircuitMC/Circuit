@@ -287,6 +287,22 @@ CIRCUIT_TEST("read-only fish data retains the official types and identity for co
     }
 }
 
+CIRCUIT_TEST("a cow hit without a wound shows its hurt clock") {
+    // A snowball leaves no wound but the clock of one (vehicles/targets).
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
+        const server::BlockPalette palette{tables, *evidence::ContentMapping::for_game_version(bundle.schema.content_release)};
+        const server::Wire wire(bundle.protocol);
+        Entity cow{EntityKind::cow};
+        cow.uuid = {3, 9};
+        cow.animal().timers.no_ai = cow.animal().no_gravity = true;
+        cow.animal().snow_contact = 7;
+        const auto hurt = view::entity_data_source(cow, "HurtTime", bundle, tables, wire, palette);
+        require(hurt && hurt->find("HurtTime") && *hurt->find("HurtTime") == Tag::short_(7), std::string(version));
+    }
+}
+
 CIRCUIT_TEST("player data exposes signed UUID words and only recoverable frozen and effect values") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
@@ -338,6 +354,9 @@ CIRCUIT_TEST("player data exposes signed UUID words and only recoverable frozen 
                 Tag::int_(30), "hidden levels are nested in order");
         living.effects.push_back({11, {{0, -1}}});
         require(!source("active_effects") && source("UUID"), "unrecoverable iteration order is field local");
+        const auto named = [&](const char* id) { return query(std::string("active_effects[{id:\"minecraft:") + id + "\"}].duration"); };
+        require(named("speed") != named("resistance") && named("resistance") != query("active_effects"),
+                "one of several effects can be read by its name");
     }
 }
 } // namespace

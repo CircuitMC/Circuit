@@ -95,6 +95,9 @@ public:
     const gameplay::StructureOrigins& structure_origins(contracts::DimensionId d) const override {
         return read([&]() -> auto& { return e_.structure_origins(d); });
     }
+    void find_place(contracts::DimensionId d, gameplay::places::Search& search) const override {
+        read([&] { e_.find_place(d, search); return 0; });
+    }
     std::optional<runtime::ColumnSnapshot> column(contracts::ChunkKey key) const override {
         return read([&] { return e_.column(key); });
     }

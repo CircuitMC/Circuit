@@ -85,7 +85,7 @@ bool attend(RuleContext& ctx, Entity& e, HostileProfile profile) {
         if (!survival_like(player.game_mode) || player.dimension != ctx.dimension() || player.awaiting_credits ||
             player.living.dead || player.living.health <= 0 || player.position != p.position) continue;
         const auto pose = ctx.player_pose(p.player);
-        const Vec3 eye{p.position.x,p.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f),p.position.z};
+        const Vec3 eye{p.position.x,p.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose),p.position.z};
         // A pumpkin changes the response only after the initial look.
         const bool seen = (!before.active || inv->slots[5].item != items::carved_pumpkin) &&
                           looks(ctx,*inv,eye,e.position,profile.eyes);
@@ -109,7 +109,7 @@ bool attend(RuleContext& ctx, Entity& e, HostileProfile profile) {
     const auto pos = selected->position;
     const Vec3 origin{e.position.x,e.position.y+profile.eyes,e.position.z};
     const auto pose = ctx.player_pose(next);
-    const Vec3 eye{pos.x,pos.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f),pos.z};
+    const Vec3 eye{pos.x,pos.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose),pos.z};
     m.head_yaw = arrow_angle(pos.x - origin.x,pos.z - origin.z) - 90.f;
     if (!a.attack_delay && entity_box(e).inflate(melee_reach_padding,0,melee_reach_padding)
         .intersects(player::body(pos,pose)) && !first_block(ctx,origin,eye,RayPurpose::item)) {

@@ -112,6 +112,24 @@ void owned_tickets(Host& h, DimensionId dimension, Vec3 position) {
     require(load == 1 && simulate == 1, "both ticket kinds survive");
 }
 
+// Recorded: official servers send both angles as relative zeros (seen/sessions).
+CIRCUIT_TEST("the console moves a player to another level without turning them") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.input(h.play("move_player_rot").f32(45).f32(-20).u8(1).take());
+        h.tick();
+        h.selected({});
+        h.queue.admit(PlayerTransport{player, PlayerTransport::Mode::teleport, {.5, 200, .5}, 0, 0, 24}, nether).value();
+        h.tick();
+        require(h.selected({h.packet("player_position")}) ==
+                std::vector<Bytes>{h.wire.player_position(2, {.5, 200, .5}, 0, 0, 24)}, "no angles in the packet");
+        const auto a = h.engine->player(player).value().avatar.value();
+        require(a.dimension == nether && a.yaw == 45 && a.pitch == -20, "nor in the world");
+    }
+}
+
 CIRCUIT_TEST("dimension teleport publishes one new camera, resolves a cold turn, and scales relative coordinates") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 1, true);
@@ -145,7 +163,7 @@ CIRCUIT_TEST("dimension teleport publishes one new camera, resolves a cold turn,
         p = h.sessions.find(h.id);
         require(p && p->position == back && p->dimension == level && p->awaiting_position, "Nether horizontal units scale by eight");
         const auto returned = h.selected(changes);
-        require(returned.size() == 2 && returned[1] == h.wire.player_position(3, back, 15, 6), "preserve facing");
+        require(returned.size() == 2 && returned[1] == h.wire.player_position(3, back, 0, 0, 24), "the client keeps its angles");
         h.confirm(3);
         h.tick();
         owned_tickets(h, level, back);

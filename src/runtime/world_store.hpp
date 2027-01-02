@@ -22,6 +22,7 @@
 
 namespace circuit::gameplay { struct GeneratedColumn; }
 namespace circuit::gameplay::detail { class PortalSearch; }
+namespace circuit::gameplay::places { class Search; }
 
 namespace circuit::runtime::detail {
 
@@ -269,6 +270,7 @@ public:
     [[nodiscard]] std::shared_ptr<const PackedColumns> snapshot(gameplay::LevelDump& level, contracts::Tick now) const;
     [[nodiscard]] bool empty() const { return columns_.empty() && pending_structures_.empty(); }
     [[nodiscard]] const auto& structure_origins() const { return structure_origins_; }
+    void find_place(gameplay::places::Search& search) const;
     bool claim_map_target(const contracts::VersionBundle&, const gameplay::StructureProgram&, const gameplay::MapTarget&);
     [[nodiscard]] const auto& pending_structures() const { return pending_structures_; }
     [[nodiscard]] std::size_t pending_bytes() const noexcept { return pending_bytes_; }

@@ -63,7 +63,7 @@ void bless(RuleContext& ctx, BlockPos core, int count) {
         const auto* inv = ctx.peek_player(who.player);
         if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->dimension != ctx.dimension() ||
             inv->avatar->game_mode == 3 || inv->avatar->awaiting_credits) continue;
-        const auto pose = inv->avatar->sleeping_at ? 2 : ctx.player_pose(who.player);
+        const auto pose = inv->avatar->sleeping_at ? player::Stance{2} : ctx.player_pose(who.player);
         if (!wet(ctx, player::body(who.position, pose), who.position)) continue;
         auto& living_state = ctx.player(who.player).avatar->living;
         const bool fresh = !living::amplifier(living_state, id);

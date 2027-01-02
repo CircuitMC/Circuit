@@ -78,8 +78,11 @@ struct GameData {
     // Named trial profiles are resolved against the selected pack stack.
     // Inline profiles in block records take no registry slot.
     std::map<std::string, contracts::trial::Config, std::less<>> trial_profiles;
-    // The crafting recipes the rules match, in recipe id order.
+    // The crafting recipes the rules match, in recipe id order. Saved worlds
+    // and logs hold positions in this list, so the recipes with components in
+    // their result, which older builds left out, follow the others.
     std::vector<recipes::Recipe> crafting;
+    std::size_t late_crafting{}; // how many follow, in id order of their own
     // The special crafting recipes of the data packs the rules make, in recipe
     // id order, the items armor dye takes (the item tag dyeable, ascending)
     // and those a decorated pot takes (decorated_pot_ingredients, ascending).
@@ -140,6 +143,9 @@ struct GameData {
     // 1.21.4: a book a grindstone makes of an enchanted book keeps an empty
     // stored_enchantments component (1.21.8 leaves it out).
     bool keeps_empty_book_enchantments{};
+    // The modifiers of a stack's attribute_modifiers component that a player
+    // can have: nullopt when it keeps the item's own. Set by the server.
+    std::function<std::optional<std::vector<attributes::ItemModifier>>(const contracts::ComponentPatch&)> attributes_of;
     // A stack's enchantments, or stored enchantments (`stored`), as (id,
     // level) pairs; and its components with them replaced (left out when
     // none, unless `keep_empty`) and its repair cost set. Set by the server,

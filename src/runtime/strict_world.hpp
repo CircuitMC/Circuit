@@ -173,9 +173,14 @@ public:
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
     void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
-    [[nodiscard]] gameplay::RandomSequence sequence_of(const std::string& id, const gameplay::SequenceIdHash& hash) const {
-        // Every dimension draws from the one set of the server (structloot/levels).
-        const auto& streams = level(DimensionId::overworld).sequences;
+    // Every dimension draws from the one set of the server (structloot/levels,
+    // commands/seq2). Older rule sets keep one for each dimension.
+    [[nodiscard]] StrictLevel& sequence_level() const {
+        return bundle().rules->id == contracts::portal_rules ? level(DimensionId::overworld) : active();
+    }
+    [[nodiscard]] gameplay::RandomSequence sequence_of(const StrictLevel& from, const std::string& id,
+                                                       const gameplay::SequenceIdHash& hash) const {
+        const auto& streams = from.sequences;
         if (const auto it = streams.find(id); it != streams.end()) return it->second;
         return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
     }
@@ -504,7 +509,7 @@ private:
             header.end_fight = gameplay::EndFight::initial(std::bit_cast<std::int64_t>(seed));
         return header.end_fight ? &*header.end_fight : nullptr;
     }
-    std::int32_t player_pose(PlayerKey) const override;
+    gameplay::player::Stance player_pose(PlayerKey) const override;
     std::optional<std::uint8_t> raised_shield(PlayerKey) const override;
     void disable_guard(PlayerKey) override;
     bool land_pearl(PlayerKey, contracts::Vec3, EntityId) override;
@@ -523,7 +528,7 @@ private:
     std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
-        return sequence_of(id, hash);
+        return sequence_of(sequence_level(), id, hash);
     }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
     Sequences sequences() noexcept override {

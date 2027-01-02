@@ -5,6 +5,7 @@
 #include "../gameplay/nether_travel.hpp"
 #include "../gameplay/entity_travel.hpp"
 #include "../gameplay/section_place.hpp"
+#include "../gameplay/places.hpp"
 #include "../gameplay/storm.hpp"
 #include <bit>
 #include <format>
@@ -430,6 +431,23 @@ void ColumnStore::find_portal(gameplay::detail::PortalSearch& search) const {
             for (const auto& entry : flat_.entries)
                 if (!column.blocks.find(entry.y)) inspect(entry);
         for (const auto& entry : column.blocks.entries) inspect(entry);
+    }
+}
+
+void ColumnStore::find_place(gameplay::places::Search& search) const {
+    const auto low = search.low(), high = search.high();
+    for (int x = low.x; x <= high.x; ++x) for (int z = low.z; z <= high.z; ++z) {
+        const ChunkPos pos{x, z};
+        visit(pos);
+        const auto found = columns_.find(pos);
+        if (found == columns_.end()) continue;
+        for (const auto& entry : found->second.blocks.entries) {
+            const auto origin = contracts::chunk_origin(pos, entry.y * 16);
+            const auto blocks = entry.section.view();
+            entry.section.visit([&](gameplay::BlockState s) { return search.wants(s); }, [&](std::uint32_t i) {
+                search.consider({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)}, blocks.at(i));
+            });
+        }
     }
 }
 

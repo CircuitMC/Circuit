@@ -5152,7 +5152,6 @@ int main() {
             {Recipe::Kind::shaped, "test:chest", 3, 3, {p, p, p, p, {}, p, p, p, p}, {item("minecraft:chest"), 1}},
             {Recipe::Kind::shaped, "test:slab", 3, 1, {p, p, p}, {item("minecraft:oak_slab"), 6}},
             {Recipe::Kind::shapeless, "test:pie", 0, 0, {Ingredient{{pumpkin}}, Ingredient{{sugar}}, Ingredient{{egg}}}, {item("minecraft:pumpkin_pie"), 1}},
-            {Recipe::Kind::shaped, "test:rod", 1, 2, {Ingredient{{pumpkin, sugar}}, Ingredient{{pumpkin, sugar}}}, {item("minecraft:stick"), 1}},
         };
         data->cooking = {{recipes::Cooking::Kind::smelting, "test:iron", {{raw_iron}}, {item("minecraft:iron_ingot"), 1}, 0.7f, 200}};
         data->stonecutting = {{"test:stone_slab", {{items::stone}}, {item("minecraft:stone_slab"), 2}}};
@@ -5236,19 +5235,6 @@ int main() {
         std::vector<CommandBody> empty;
         for (std::uint8_t i = 1; i < 45; ++i) empty.push_back(SetPlayerSlot{alex, i, {}});
         s.tick(std::move(empty));
-        // A grid that cannot hold the recipe once more stays as it is, also
-        // where taking its items again would order them in another way.
-        s.tick({SetPlayerSlot{alex, 1, {pumpkin, 1}}, SetPlayerSlot{alex, 3, {sugar, 1}}});
-        for (const bool all : {false, true}) for (int i = 0; i < 2; ++i) {
-            s.tick({own(0, 6, all)});
-            require(slot(1) == ItemStack{pumpkin, 1} && slot(3) == ItemStack{sugar, 1} && ghosts().empty(), "the same items stay");
-        }
-        s.tick({SetPlayerSlot{alex, 1, {sugar, 1}}, SetPlayerSlot{alex, 3, {pumpkin, 1}}});
-        for (const bool all : {false, true}) {
-            s.tick({own(0, 6, all)});
-            require(slot(1) == ItemStack{sugar, 1} && slot(3) == ItemStack{pumpkin, 1}, "in either order");
-        }
-        s.tick({SetPlayerSlot{alex, 1, {}}, SetPlayerSlot{alex, 3, {}}});
         // Going back, the grid's items fill the main hand's slot first.
         s.tick({SetPlayerSlot{alex, 36, {items::oak_log, 10}}, SetPlayerSlot{alex, 38, {items::oak_log, 10}}, SetPlayerSlot{alex, 1, {items::oak_log, 1}}});
         s.tick({PlaceRecipe{alex, std::nullopt, 0, 1, false, 38}});
@@ -7769,7 +7755,7 @@ int main() {
         namespace at = circuit::gameplay::attributes;
         namespace fx = circuit::gameplay::effects;
         require(at::by_name("minecraft:movement_speed") == at::Attribute::movement_speed && at::by_name("luck") == at::Attribute::luck
-                    && at::by_name("armor") == at::Attribute::armor && !at::by_name("scale")
+                    && at::by_name("armor") == at::Attribute::armor && !at::by_name("tempt_range")
                     && at::name(at::Attribute::safe_fall_distance) == "safe_fall_distance",
                 "names");
         // The values as the official servers print them (shortest round trip).

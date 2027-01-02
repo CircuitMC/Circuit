@@ -59,6 +59,7 @@ bool can_launch(RuleContext& ctx, Vec3 at) {
 }
 
 LevelRandom launch_stream(RuleContext& ctx) {
+    if (ctx.bundle().rules->id == contracts::portal_rules) return beside_level(ctx);
     return LevelRandom(ctx.random_draws([](LevelRandom& r) { return r.next_long(); }));
 }
 

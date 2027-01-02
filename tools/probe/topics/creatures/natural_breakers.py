@@ -16,7 +16,7 @@ def run(context):
     server.step(10)
 
     def sample(mode):
-        stage.setup("gamemode creative alice", "tp alice 8.5 -60 8.5", "effect give alice resistance infinite 4 true")
+        stage.setup("gamemode creative alice", "tp alice 8.5 -60 8.5", "?effect give alice resistance infinite 4 true")
         stage.players["alice"].look(0, 0)
         batches = []
         for _ in range(10):

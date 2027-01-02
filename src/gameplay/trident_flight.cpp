@@ -40,9 +40,9 @@ std::optional<Carrier> carrier(RuleContext& ctx, const TridentPayload& t) {
         if (a.dimension != ctx.dimension() || a.awaiting_credits) return {};
         const bool alive = a.living.health > 0 && !a.living.dead && a.game_mode != 3;
         if ((!t.returning || alive) && !ctx.presence_of(t.owner)) return {};
-        const auto pose = a.sleeping_at ? 2 : ctx.player_pose(t.owner);
+        const auto pose = a.sleeping_at ? player::Stance{2} : ctx.player_pose(t.owner);
         auto eye = a.position;
-        eye.y += pose == 2 ? 0.2f : pose == 3 || pose == 4 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+        eye.y += player::tall(pose == 2 ? 0.2f : pose == 3 || pose == 4 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
         return Carrier{eye, player::body(a.position, pose), alive};
     }
     const auto* mob = ctx.find_drowned(t.mob_owner);
