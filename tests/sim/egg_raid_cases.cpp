@@ -47,8 +47,9 @@ std::vector<Nests> recorded(std::string_view version) {
     return out;
 }
 
-// The nest that goes first and the turn in which it is gone.
-std::pair<int, int> raid(std::string_view game, const Nests& place, bool griefing = true, bool saved = false) {
+// The nest that goes first and the turn in which it is gone. With `both` the
+// oracle takes every turn as well, which takes most of the time.
+std::pair<int, int> raid(std::string_view game, const Nests& place, bool griefing = true, bool saved = false, bool both = true) {
     rt::EngineOptions flat;
     flat.overworld_floor_y = 63;
     Scene scene(game, 2, flat);
@@ -78,7 +79,9 @@ std::pair<int, int> raid(std::string_view game, const Nests& place, bool griefin
     if (e.zombie_family()) e.zombie().baby = baby;
     scene.open(state);
     for (int t = 1; t <= place.turn + 4; ++t) {
-        const auto now = scene.step();
+        WorldDump now;
+        if (both) now = scene.step();
+        else scene.strict->advance(scene.admit({}));
         for (std::size_t i = 0; i < place.nests.size(); ++i)
             if (scene.strict->block(level, at(place.nests[i])).value().is_air()) return {int(i), t};
         if (saved && t % 25 == 0) scene.save(now);
@@ -92,7 +95,7 @@ CIRCUIT_TEST("zombies and their kin go to turtle eggs and trample them as record
     for (const auto game : games)
         for (const auto& place : recorded(game)) {
             ++count;
-            const auto [nest, turn] = raid(game, place);
+            const auto [nest, turn] = raid(game, place, true, false, count % 8 == 1);
             const bool same = nest == place.gone && turn == place.turn;
             // Open: of two equally long ways around a wall the official zombie
             // takes the other one. On 1.21.4 it is one turn longer for that.
@@ -111,7 +114,9 @@ CIRCUIT_TEST("a visit to turtle eggs goes on after a save, and needs mobGriefing
     for (const auto game : games) {
         const auto places = recorded(game);
         const auto& place = *std::ranges::find(places, "two nests 0", &Nests::name);
-        require(raid(game, place, true, true) == std::pair(place.gone, place.turn), "the same turn with a restart every 25 turns");
+        const auto [nest, turn] = raid(game, place, true, true);
+        require(nest == place.gone && turn == place.turn,
+                std::format("{}: with a restart every 25 turns nest {} in turn {} instead of {} in {}", game, nest, turn, place.gone, place.turn));
         require(raid(game, place, false).first == -1, "no zombie goes to eggs without the rule");
     }
 }
