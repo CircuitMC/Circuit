@@ -118,7 +118,21 @@ CIRCUIT_TEST("the first command group of a world waits in the queue for a runnin
 // The files of a world whose process is killed now.
 struct Killed {
     Directory at;
-    explicit Killed(const app::Config& live) { fs::copy(live.world, at.path / "world", fs::copy_options::recursive); }
+    explicit Killed(const app::Config& live) {
+        // The cleanup may take a file away that the copy is about to read.
+        for (int again = 50;; --again) try {
+            fs::remove_all(at.path / "world");
+            fs::copy(live.world, at.path / "world", fs::copy_options::recursive);
+            // Files of one moment belong to one manifest.
+            const auto manifest = [](const fs::path& world) {
+                std::ifstream in(world / "manifest");
+                return std::string(std::istreambuf_iterator<char>(in), {});
+            };
+            if (!again || manifest(at.path / "world") == manifest(live.world)) return;
+        } catch (const fs::filesystem_error& e) {
+            if (!again || e.code() != std::errc::no_such_file_or_directory) throw;
+        }
+    }
 };
 
 CIRCUIT_TEST("a first command group after an exploration leaves the columns to a save beside the ticks") {
