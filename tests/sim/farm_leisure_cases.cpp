@@ -3,8 +3,8 @@
 // creatures/idlers, creatures/pasture and creatures/strolls).
 #include "../support/placement_scenes.hpp"
 #include "species_scene.hpp"
-#include "animal_environment.hpp"
-#include "farm_leisure.hpp"
+#include "../../src/gameplay/animal_environment.hpp"
+#include "../../src/gameplay/farm_leisure.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <map>
 #include <set>
