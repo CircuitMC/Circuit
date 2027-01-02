@@ -9,6 +9,7 @@
 #include "item_text.hpp"
 #include "nested_argument.hpp"
 #include <circuit/gameplay/bundle.hpp>
+#include <circuit/protocol/nbt_list.hpp>
 #include <limits>
 
 // Loot functions which edit the data of a stack. The rules follow what both
@@ -538,10 +539,10 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
             }
             join.apply(lore, lines);
             require(lore.size() <= 256);
-            Writer w;
-            w.varint(static_cast<std::int32_t>(lore.size()));
-            for (const auto& line : lore) protocol::nbt::write_network(w, line);
-            set_component(*parts, s.item, "lore", w.take());
+            auto value = item_metadata::text_value(parts->codec, *parts->codec.type_id("lore"), protocol::nbt::list_elements(std::move(lore)),
+                                                   parts->context, true);
+            require(value.has_value());
+            set_component(*parts, s.item, "lore", std::move(*value));
         };
     }
     if (kind == "set_attributes") {

@@ -6,6 +6,7 @@
 #include <circuit/protocol/nbt_list.hpp>
 #include <circuit/protocol/text_numbers.hpp>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace circuit::server::item_metadata {
@@ -64,6 +65,14 @@ std::optional<Tag> json_value(const Json& value, std::size_t& left, bool legacy,
             }
             auto child = json_value(item, left, legacy, depth + 1);
             if (!child) return {};
+            // The id of an entity in an event is saved as four numbers.
+            if (legacy && key == "id" && item.kind() == Json::Kind::array && item.items().size() == 4) {
+                std::vector<std::int32_t> words;
+                for (const auto& word : item.items())
+                    if (const auto n = word.kind() == Json::Kind::number ? word.as_number() : .5; n == std::trunc(n) && std::abs(n) <= 2147483648.)
+                        words.push_back(static_cast<std::int32_t>(std::min(n, 2147483647.)));
+                if (words.size() == 4) child = Tag::int_array(std::move(words));
+            }
             result.set(key, std::move(*child));
         }
         return result;
@@ -213,7 +222,10 @@ std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type,
     auto bytes = codec.canonical_value(type, out.bytes(), context);
     if (!bytes) return {};
     const auto saved = codec.to_save(type, *bytes, context);
-    if (!saved || codec.from_save(type, *saved, context) != *bytes) return {};
+    if (!saved) return {};
+    // 1.21.4 saves text as JSON, which turns an array into a list.
+    if (structured && codec.protocol() == 769) return text_value(codec, type, *saved, context, false);
+    if (codec.from_save(type, *saved, context) != *bytes) return {};
     return std::move(*bytes);
 }
 
