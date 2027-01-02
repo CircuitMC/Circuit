@@ -1521,6 +1521,26 @@ CIRCUIT_TEST("no list of attribute modifiers leaves a creature that cannot be sa
     }
 }
 
+CIRCUIT_TEST("a librarian of the fourth level can be saved whatever it asks for") {
+    for (auto game : games) {
+        Field f(game);
+        std::vector<CommandBody> group;
+        for (int i = 0; i < 40; ++i) {
+            SpawnResident seller{.position = {52.5 + i % 8, 64., 4.5 + i / 8}, .no_ai = true, .silent = true};
+            seller.profile.data = {.type = VillagerType::plains, .job = Profession::librarian, .level = 4, .xp = 300};
+            group.push_back(seller);
+        }
+        f.saved_step(std::move(group));
+        const auto state = f.saved_step();
+        int books{}, sellers{};
+        for (const auto& e : state.level(level).entities) if (e.kind == EntityKind::villager) {
+            ++sellers;
+            books += std::ranges::any_of(e.resident().profile.offers, [](const auto& o) { return o.buy == ItemStack{items::writable_book, 2}; });
+        }
+        require(sellers == 40 && books, std::format("{} librarians, {} ask for two writable books", sellers, books));
+    }
+}
+
 CIRCUIT_TEST("no list of attribute modifiers leaves a player who cannot be saved") {
     for (auto game : games) for (const auto excess : excesses) for (const bool floating : {false, true}) {
         Yard yard(game, {56.5, floating ? 90. : 64., 10.5});
