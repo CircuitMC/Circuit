@@ -557,4 +557,52 @@ CIRCUIT_TEST("a filled column holds the pools that its cells resolve one by one"
         require(ground.local == aquifer.fill(pos, field.column(pos)), "the survey asks for all it needs");
     }
 }
+
+CIRCUIT_TEST("a gradient that ends inside a noise cell keeps the rounding of its last step") {
+    // The sum at the end point can pass the constant above it: 1e-16 is solid.
+    int thin{};
+    for (int low = -30; low <= 30; ++low) for (int high = -30; high <= 30; ++high) {
+        const double a = low / 10., b = high / 10., end = a + (b - a);
+        if (end == b) continue;
+        const auto text = [](int tenths) { return std::to_string(tenths / 10.); };
+        const auto field = profile(binary("add", R"({"type":"y_clamped_gradient","from_y":0,"to_y":61,"from_value":)" + text(low) +
+                                                 R"(,"to_value":)" + text(high) + "}", text(-high)), {}, 1, 4, 8).value();
+        const auto whole = field.column({});
+        const auto ground = field.ground({}, {});
+        for (std::size_t i = 0; i < whole.size(); i += 256) require((whole[i] > 0.) == (ground[i] > 0.), "the same side of zero");
+        thin += whole[(61 + 64) * 256] > 0. && whole[(62 + 64) * 256] <= 0.;
+    }
+    require(thin > 0, "the last step alone is solid");
+}
+
+CIRCUIT_TEST("a sparse column tells the gap between the far islands") {
+    const auto field = profile(unary("interpolated", binary("mul", "0.4", R"({"type":"end_islands"})")), {}, 1, 4, 8, {-64, 128}).value();
+    server::BlockLevels wanted;
+    wanted.fill(server::LevelMask::range(0, 128));
+    const auto whole = field.column({23377, 0});
+    require(std::ranges::count(whole, -1.) > 0 && field.sparse({23377, 0}, wanted, -.4, .4) == whole,
+            "no island has a density outside the range of islands");
+}
+
+CIRCUIT_TEST("the corners of a noise cell settle it where the largest octaves do not") {
+    const auto terrain = R"({"type":"old_blended_noise","xz_scale":0.25,"y_scale":0.125,"xz_factor":80,"y_factor":160,"smear_scale_multiplier":8})";
+    const auto slope = R"({"type":"y_clamped_gradient","from_y":-64,"to_y":320,"from_value":0.5,"to_value":-0.5})";
+    const auto field = profile(unary("interpolated", binary("add", slope, terrain)), {}, 835017, 4, 8).value();
+    int settled{};
+    for (int n = 0; n < 4; ++n) {
+        const contracts::ChunkPos pos{n * 7, -n};
+        const auto whole = field.column(pos), ground = field.ground(pos, {});
+        // The corners of these cells lie inside the column.
+        for (int y = 0; y + 8 < 384; y += 8) for (int z = 0; z < 12; z += 4) for (int x = 0; x < 12; x += 4) {
+            int solid{};
+            for (int i = 0; i < 8; ++i) solid += whole[static_cast<std::size_t>(((y + (i & 1) * 8) * 16 + z + (i >> 1 & 1) * 4) * 16 + x + (i >> 2) * 4)] > 0.;
+            const auto first = ground[static_cast<std::size_t>((y * 16 + z) * 16 + x)];
+            if (solid == 0 || solid == 8) {
+                require(first == (solid ? 1. : -1.), "no value for each block");
+                ++settled;
+            }
+        }
+    }
+    require(settled > 1000, "most cells have one side");
+}
 } // namespace

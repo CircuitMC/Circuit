@@ -298,6 +298,29 @@ ServerInput server_input(std::string_view name, const VersionBundle& bundle, std
             }
             return out;
         };
+    } else if (name == "walk200" || name == "walk1000") {
+        // Animals that choose their own ways: two hundred in front of twenty
+        // clients, or a thousand over the whole view of them.
+        const bool spread = name == "walk1000";
+        input = flat();
+        input.game_mode = 1;
+        for (int i = 0; i < 20; ++i) input.clients.push_back({i % 5 * 3 + .5, 0, i / 5 * 3 + .5});
+        input.ticks = 800;
+        input.commands = [spread](Tick time) {
+            auto out = time == 0 ? quiet() : Commands{};
+            if (time != scene) return out;
+            constexpr std::array kinds{GroundSpecies::horse, GroundSpecies::goat, GroundSpecies::wolf, GroundSpecies::donkey};
+            const int count = spread ? 1000 : 200, side = spread ? 32 : 20;
+            const double gap = spread ? 4.5 : 2;
+            for (int i = 0; i < count; ++i) {
+                SpawnGroundMob body{.species = kinds[static_cast<std::size_t>(i) % kinds.size()]};
+                body.position = {(i % side - side / 2) * gap + .5, 0, (i / side - count / side / 2) * gap + .5};
+                body.natural = true;
+                body.health = body.equipment.emplace(EquipmentProfile::initial(body.species)).maximum(body.species);
+                out.push_back(std::move(body));
+            }
+            return out;
+        };
     } else {
         throw std::invalid_argument("unknown input: " + std::string(name));
     }

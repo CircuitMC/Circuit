@@ -59,6 +59,7 @@ CIRCUIT_TEST("every kind seats its riders where the official servers seat them")
                 // Null: the official server did not make this carrier.
                 if (value.items().empty()) continue;
                 if (++pairs % 12 == 0) renew();
+                t->h->answer(); // or the server sends the player away while the pairs go on
                 // A tag per pair: the children of a split slime keep those of their parent.
                 const auto low_tag = std::format("low{}", pairs), top_tag = std::format("top{}", pairs);
                 const auto summon = [&](const std::string& body, const std::string& tag) {
