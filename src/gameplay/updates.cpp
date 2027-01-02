@@ -106,6 +106,9 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     }
     ctx.write_block(pos, next);
     ctx.record(TraceKind::block_changed, pos, prev.raw(), next.raw());
+    // A rail in the place of another kind takes its shape before the one
+    // that went tells the neighbors (setting_rails).
+    const bool rails = replaced && prev.is(BlockType::rail) && next.is(BlockType::rail) && ctx.bundle().rules->id == contracts::portal_rules;
     // Removal and placement reactions come first, then the neighbor updates,
     // then the shape updates (the target version's order). A removed
     // container drops its contents.
@@ -118,12 +121,13 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         if (!book.empty()) drop_lectern_book(ctx, pos, prev, book);
         // A removed furnace gives the experience of what it cooked.
         if (!cooked.empty()) award_cooked(ctx, cooked, {pos.x + 0.5, pos.y + 0.5, pos.z + 0.5});
-        on_removed(ctx, pos, prev);
+        if (!rails) on_removed(ctx, pos, prev);
     }
     if (replaced) create_contents(ctx, pos, next);
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev, builder != contracts::PlayerKey{});
+    if (rails) on_removed(ctx, pos, prev);
     // A block that took another state as it was placed has told its neighbors
     // what there is to tell (random machines: a rail over a lightning rod set powered).
     if (ctx.bundle().rules->id == contracts::portal_rules && ctx.block(pos) != next) return true;

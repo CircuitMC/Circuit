@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A rail without support set in the place of another rail, dry and under water",
+  "families": ["V05"],
+  "needs": ["ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 47]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}
