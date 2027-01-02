@@ -226,6 +226,11 @@ struct SpatialDensity::Plan::Builder {
         case Op::offset_b: return {-4. * plan.noises[step.resource].limit(), 4. * plan.noises[step.resource].limit()};
         case Op::rarity_one: return {0., 2. * plan.noises[step.resource].limit()};
         case Op::rarity_two: return {0., 3. * plan.noises[step.resource].limit()};
+        case Op::gradient: {
+            // The sum at the end point can pass the value above it by a rounding.
+            const auto [low, high] = std::minmax({step.low, step.high, step.low + (step.high - step.low)});
+            return {low, high};
+        }
         default: return {-step.bound, step.bound};
         }
     }
@@ -589,6 +594,8 @@ std::vector<double> SpatialDensity::ground(contracts::ChunkPos pos, const TileLe
 std::vector<double> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const {
     std::vector<double> out(static_cast<std::size_t>(plan_->shape.height) * 256);
     const auto& plan = *plan_;
+    // An absent island has a density that no bounds tell.
+    if (plan.steps[plan.root].gap && !plan.grids.empty()) return column(pos);
     if (plan.grids.empty()) {
         // Every block stands for itself.
         density::Field field(plan, 0, 1);

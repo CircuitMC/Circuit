@@ -262,7 +262,7 @@ private:
         std::int32_t value{};
         bool visible{}, grounded{}, cloud_waiting{};
         std::int32_t air{gameplay::damage::max_air};
-        std::uint8_t coat{};
+        std::uint8_t coat{}, extras{};
         AnimalState animal{};
         std::unique_ptr<gameplay::AnimalName> name{};
         std::unique_ptr<Wound> wound{};
@@ -341,6 +341,7 @@ private:
     void wither_bar(Observer&, const gameplay::Entity&, net::Outbox&);
     void display_living(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*,
                          std::optional<Conversion> = {}, const Shooter& = {});
+    void show_extras(net::ConnId, Candidate&, const gameplay::Entity&, net::Outbox&);
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                  net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
                  std::vector<BirthUpdate>* family = nullptr, bool defer_updates = false,

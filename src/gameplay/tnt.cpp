@@ -119,7 +119,7 @@ void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e) {
     const auto start = e.position;
     auto v = e.velocity;
     auto p = e.position;
-    v.y -= gravity;
+    if (!e.extra(EntityExtras::weightless)) v.y -= gravity;
     Vec3 moved{};
     const bool landed = move_entity(ctx, p, v, size, size, &e, &moved);
     entity_fell(ctx, e, p, moved, landed);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 #include <type_traits>
 
 namespace circuit::server::density {
@@ -430,8 +431,8 @@ Bounds Line::bounds(int i, const Mask& want) {
     auto missing = want.without(row->done);
     row->done |= missing;
     if (exact) {
-        // A value is its own bound.
-        auto known = missing;
+        // A value is its own bound, also where an estimate stood before it.
+        auto known = want;
         known &= exact->done;
         known.runs([&](int first, int last) {
             std::copy(exact->values + first, exact->values + last, row->low + first);
@@ -459,8 +460,11 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
     using Ends = std::pair<double, double>;
     if (e.op == Op::gradient) {
         return set([&](int i) {
-            const double a = gradient(e, y_ + i * stride_), b = gradient(e, y_ + (i + 1) * stride_ - 1);
-            return Ends{std::min(a, b), std::max(a, b)};
+            const int first = y_ + i * stride_, last = first + stride_ - 1;
+            auto [least, most] = std::minmax({gradient(e, first), gradient(e, last)});
+            // The end point is a sum, which can pass the constant above it by a rounding.
+            if (e.to >= first && e.to <= last) std::tie(least, most) = std::minmax({least, most, gradient(e, static_cast<int>(e.to))});
+            return Ends{least, most};
         });
     }
     if (e.op == Op::blended && kind_ == Kind::point) {

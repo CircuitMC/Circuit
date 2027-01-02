@@ -333,7 +333,8 @@ struct Rules {
             limit = std::min(limit, stack.limit);
         }
         // Below this the stacks need not be followed any more.
-        const int quiet = scene.local.empty() || top ? 0 : std::min(still, limit - shape.min_y);
+        const int quiet = scene.local.empty() || top ? 0
+                          : limit == std::numeric_limits<int>::max() ? still : std::min(still, limit - shape.min_y);
         // Air clears the water line and the depth from above. Fluid
         // occupies a cavity without counting as another stone block.
         for (int level = (stacks == 256 && !scene.local.empty() ? std::max(top, highest(scene.local)) : shape.height) - 1; level >= 0; --level) {
@@ -813,7 +814,8 @@ gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::spa
         if (!badlands || !exposed || !plan_->solid(scene, exposed - 1, xz) || !plan_->badlands->enabled[slot(xz)]) continue;
         if (const auto peak = plan_->badlands->plateau(origin.x + xz % 16, origin.z + xz / 16)) {
             scene.exposed[at] = exposed;
-            scene.raised[at] = *peak - plan_->shape.min_y + 1;
+            // A pack can raise it above the world.
+            scene.raised[at] = std::min(*peak - plan_->shape.min_y + 1, plan_->shape.height);
         }
     }
     plan_->visit(scene, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); });

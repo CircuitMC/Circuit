@@ -844,7 +844,7 @@ std::expected<DataRead, std::string_view> parse_data(std::string_view text, std:
         return read;
     }
     const auto* first = args.front().data();
-    auto path = nbt_path::parse(text.substr(first - text.data()));
+    auto path = nbt_path::parse(text.substr(first - text.data()), true);
     // A filter on the root needs the whole of it, which a player does not have.
     if (!path || ((kind == Kind::player || (kind != Kind::storage && path->front().kind == nbt_path::Step::field)) && path->front().key.empty()))
         return std::unexpected("invalid data path");
