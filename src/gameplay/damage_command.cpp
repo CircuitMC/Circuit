@@ -237,6 +237,11 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
     const auto* own = pack_type(ctx, op.type);
     const auto type = own ? player::damage_type(own->like) : std::string_view(op.type);
     const auto wound = animal::named_wound(type);
+    // Recorded: an invulnerable thing of any kind takes none (commands/talk_flags).
+    const auto bare = type.starts_with("minecraft:") ? type.substr(10) : type;
+    const bool proof = body->kind == EntityKind::boat ? body->boat().fittings.invulnerable : body->extra(EntityExtras::invulnerable);
+    if (proof && bare != "out_of_world" && bare != "generic_kill")
+        return refused(OperationFault::invulnerable);
     if (!wound || !animal::woundable(*body)) return refused(OperationFault::unsupported);
     if (!animal::vulnerable(ctx, *body, *wound, op.amount)) return refused(OperationFault::invulnerable);
     // Only complete Resistance can leave a survivor that must remember

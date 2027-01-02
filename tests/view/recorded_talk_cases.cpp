@@ -214,6 +214,10 @@ CIRCUIT_TEST("edits of entities answer and leave what the official servers leave
     talk("talk_edits", "syntax", [](Server&, const server::ServerData&, bool) {});
 }
 
+CIRCUIT_TEST("flags of entities that are no monsters answer like the official servers") {
+    talk("talk_flags", "syntax", [](Server&, const server::ServerData&, bool) {});
+}
+
 CIRCUIT_TEST("scoreboard players set assigns negative scores to the walkers of the ways probe") {
     for (const bool modern : {false, true}) {
         const auto data = content(modern);

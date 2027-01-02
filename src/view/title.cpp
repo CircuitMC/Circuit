@@ -254,6 +254,10 @@ std::expected<std::size_t, CommandError> component_end(std::string_view text, st
 
 CommandError invalid_literal(const Json& value, std::string_view input, std::size_t start, bool modern) {
     const auto cursor = modern ? start : start + input.size();
+    if (value.kind() == Json::Kind::array && value.items().empty())
+        return component_failure(cursor, modern ?
+            "Failed to parse either. First: Failed to parse either. First: Not a string; Second: List must have contents; Second: Not a map: []" :
+            "Failed to parse either. First: Failed to parse either. First: Not a string: []; Second: List must have contents; Second: Not a JSON object: []");
     if (auto reason = server::text::refusal(value, *protocol::ContentTables::for_protocol(modern ? 772 : 769)))
         return component_failure(cursor, std::move(*reason));
     return {command_feedback::translated("argument.component.invalid"), cursor};

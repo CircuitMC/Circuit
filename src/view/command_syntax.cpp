@@ -208,6 +208,10 @@ private:
                 if (name && !nothing) in.fail("argument.item.id.invalid", {std::move(*name)}, start);
                 return;
             }
+            if (auto failure = item.error().failure; !failure.key.empty()) {
+                if (!failure.cursor) return in.refuse(std::move(failure.key), std::move(failure.arguments));
+                return in.fail(std::move(failure.key), std::move(failure.arguments), *failure.cursor + start);
+            }
             return components(in, false);
         }
         case Kind::stack_filter: {
@@ -216,10 +220,15 @@ private:
             if (!item) {
                 const auto& reason = item.error();
                 if (reason.key == "command.unknown.argument") return components(in, true);
-                return in.fail(std::string(reason.key), names(reason.name), start + reason.offset);
+                auto failure = reason.at(start);
+                if (!failure.cursor) return in.refuse(std::move(failure.key), std::move(failure.arguments));
+                return in.fail(std::move(failure.key), std::move(failure.arguments), failure.cursor);
             }
             in.skip(consumed);
-            if (!item->bind(at_.packs, at_.components)) in.fail("arguments.item.tag.unknown", {item->tag});
+            if (!item->bind(at_.packs, at_.components)) {
+                if (item->tag.empty()) return doubt(); // a tag within a component
+                in.fail("arguments.item.tag.unknown", {item->tag});
+            }
             return;
         }
         case Kind::component: return spoken(in);
@@ -514,6 +523,8 @@ private:
             if (value->type() != protocol::nbt::TagType::string || registry == "dialog") return doubt();
             if (value->text().find_first_of("\"\\") != std::string::npos) return doubt();
             const auto text = '"' + std::string(value->text()) + '"';
+            // Recorded (commands/talk_selected): an identifier with capitals.
+            if (!modern_ && in.cursor() < text_.size() && text_[in.cursor()] == ':') return in.fail("argument.resource_or_id.invalid", {}, start);
             if (registry == "loot_table") return in.fail("argument.resource_or_id.failed_to_parse", {"Not a map: " + text});
             return in.fail("argument.resource_or_id.failed_to_parse",
                            {"Failed to parse either. First: Not a map: " + text + "; Second: Not a list: " + text});
@@ -642,6 +653,7 @@ private:
     }
 
     [[nodiscard]] std::optional<bool> knows(std::string_view registry, const std::string& name) const {
+        if (at_.packs && at_.packs->external(registry.substr(registry.find(':') + 1), name)) return true;
         if (registry == "minecraft:entity_type") return at_.tables.entity_type(name).has_value();
         if (registry == "minecraft:attribute") {
             const auto key = contracts::attribute_key(name); // also one that players do not have

@@ -325,6 +325,7 @@ struct CommandReport {
     };
     std::vector<Call> calls{};
     std::optional<std::pair<bool, std::int32_t>> answer{}; // the line returned from its function
+    std::size_t answering{}; // or returns what this placement gives, counted from one
     bool stopped{}; // or ended it without a result
     bool cut{};     // the chain ended within the line
     struct FunctionResult {

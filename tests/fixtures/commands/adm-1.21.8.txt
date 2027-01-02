@@ -18,11 +18,13 @@
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:pillager",name:{translate:"entity.minecraft.pillager"},uuid:U},insertion:U,translate:"entity.minecraft.pillager"},{extra:[{color:"gold",text:"1"}],text:""}]}
 > summon tnt 8 -50 8 {Tags:["t1"],NoGravity:1b,fuse:80}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"}]}
-- data get entity @e[tag=t1,limit=1] NoGravity
+> data get entity @e[tag=t1,limit=1] NoGravity
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+# The recorded world was frozen, the replayed one is not: its TNT would go off.
+~ kill @e[tag=t1]
 > summon falling_block 10 -50 8 {Tags:["f1"],NoGravity:1b,Time:1}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
-- data get entity @e[tag=f1,limit=1] NoGravity
+> data get entity @e[tag=f1,limit=1] NoGravity
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon minecart 8 -60 12 {Tags:["m1"],Passengers:[{id:"minecraft:skeleton_horse",Passengers:[{id:"minecraft:skeleton"}]}]}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
@@ -157,11 +159,11 @@
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:sheep",name:{translate:"entity.minecraft.sheep"},uuid:U},insertion:U,translate:"entity.minecraft.sheep"},{extra:[{"":"["},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-50.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
 > execute in minecraft:overworld if entity @e[tag=p70,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
-- execute in minecraft:the_nether run tp @e[tag=m2] 5 64 5
+> execute in minecraft:the_nether run tp @e[tag=m2] 5 64 5
 < {translate:"commands.teleport.success.location.single",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{"":"5.500000"},{"":"64.000000"},{"":"5.500000"}]}
-- execute in minecraft:the_nether if entity @e[tag=mp,distance=0..]
+> execute in minecraft:the_nether if entity @e[tag=mp,distance=0..]
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
-- data get entity @e[tag=m2,limit=1] Passengers[0].id
+> data get entity @e[tag=m2,limit=1] Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:pig"},{"":"\""}],text:""}]}
 > summon item_frame 8 -50 8 {Tags:["i00"],Facing:1b,block_pos:[I;11,64,0],TileX:11,TileY:64,TileZ:0}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item_frame",name:{translate:"entity.minecraft.item_frame"},uuid:U},insertion:U,translate:"entity.minecraft.item_frame"}]}

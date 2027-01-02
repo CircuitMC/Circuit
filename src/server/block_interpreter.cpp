@@ -1028,6 +1028,10 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         using namespace view::command_feedback;
         const auto receipt = std::ranges::find(planned->placements, write.admission, &CommandReport::Placement::admission);
         const bool deferred = receipt != planned->placements.end();
+        if (from.result && deferred && planned->answering == static_cast<std::size_t>(receipt - planned->placements.begin()) + 1) {
+            const bool worked = result && result->assigned() && result->gate() != 0;
+            planned->answer = {worked, worked ? result->value(false) : 0};
+        }
         if (deferred && !receipt->function.name.empty()) {
             if (const auto value = result && result->assigned() ?
                     receipt->function.resolve(result->value(false), result->gate() != 0) : std::nullopt)

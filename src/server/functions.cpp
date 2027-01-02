@@ -844,7 +844,7 @@ std::expected<DataRead, std::string_view> parse_data(std::string_view text, std:
         return read;
     }
     const auto* first = args.front().data();
-    auto path = nbt_path::parse(text.substr(first - text.data()));
+    auto path = nbt_path::parse(text.substr(first - text.data()), true);
     // A filter on the root needs the whole of it, which a player does not have.
     if (!path || ((kind == Kind::player || (kind != Kind::storage && path->front().kind == nbt_path::Step::field)) && path->front().key.empty()))
         return std::unexpected("invalid data path");
@@ -5685,26 +5685,6 @@ struct Plan {
         return defer_operation(std::move(body), frame, top, fork);
     }
 
-    bool title_reply(std::string_view text, const Frame& frame, std::int32_t count) {
-        const auto words = command_words(text);
-        if (words.size() < 3) return true;
-        const bool modern = source.bundle.protocol == 772;
-        const auto verb = std::string(words[2]);
-        std::string key = "commands.title.";
-        key += verb == "clear" ? "cleared" : verb == "reset" || verb == "times" ? verb : "show." + verb;
-        auto who = Tag::int_(count);
-        if (count == 1) {
-            const auto players = player_group(frame, words[1]);
-            if (!players || players->empty()) return true;
-            const auto& one = *players->front();
-            who = view::player_label(source.scores, {one.key.hi, one.key.lo}, std::string(one.name), modern);
-        }
-        auto reply = view::command_feedback::typed_arguments(key + (count == 1 ? ".single" : ".multiple"), {std::move(who)}, modern);
-        if (!feedback_budget.spend(reply)) return false;
-        report.feedback.push_back(std::move(reply));
-        return true;
-    }
-
     std::expected<void, std::string> inventory_action(const InventoryLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.summon_wire || !source.open_inventory ||
             source.sender.online.size() > max_source_modifiers - inventory_work)
@@ -5795,17 +5775,6 @@ struct Plan {
                 remaining -= take;
                 if (!remaining) break;
             }
-        }
-        if ((top || fork) && source.spoken && request->give && !players->empty()) {
-            const bool modern = source.bundle.protocol == 772;
-            const auto& first = *players->front();
-            auto reply = view::command_feedback::typed_arguments("commands.give.success.single",
-                {Tag::int_(request->count),
-                 view::stack_label(*request->give, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire),
-                 players->size() == 1 ? view::player_label(source.scores, {first.key.hi, first.key.lo}, std::string(first.name), modern)
-                                      : Tag::int_(static_cast<std::int32_t>(players->size()))}, modern);
-            if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
-            report.feedback.push_back(std::move(reply));
         }
         if (top && source.spoken && !request->give && players->size() == 1) {
             const auto& target = *players->front();
@@ -6832,8 +6801,6 @@ struct Plan {
             const auto count = prepare_message(source, recipients, frame.entity, *call->text, report.notifications, &words, &failure);
             if (!count) return std::unexpected("Message capacity exceeded or invalid text.");
             if (!failure.key.empty()) return refuse(std::move(failure), frame, top, fork);
-            if ((top || fork) && source.spoken && *count > 0 && call->text->starts_with("title "))
-                if (!title_reply(*call->text, frame, *count)) return std::unexpected("Title reply too large.");
             if (top) report.reply = Reply::group;
             if (source.block_source && root_invocation == frame.invocation)
                 report.silent_return = !call->text->starts_with("title ");
@@ -7264,6 +7231,7 @@ std::expected<CommandReport, std::string> Functions::run(const Start& start, con
     }
     else if (invocation.answer && invocation.answer->failed_call) report.stopped = true;
     else if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
+    else if (invocation.answer) report.answering = invocation.answer->pending;
     // A storage-only destination needs no extra scoreboard marker.
     if (report.direct_score == report.last_score) report.direct_score = 0;
     if (report.reply == CommandReport::Reply::function) {

@@ -231,6 +231,7 @@ struct Server {
               all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
               all.dialogs = all.waypoints = all.transfer = all.administration = all.operations = true;
               all.packs = bool(setup);
+              all.minecart_improvements = data && data::selects_experiment(data->experiment(), "minecart_improvements");
               config.command_help = view::operator_menu(bundle, 2, true, true, all).help;
               for (std::uint8_t level = 0; level < 5; ++level) {
                   all.permission = level;
