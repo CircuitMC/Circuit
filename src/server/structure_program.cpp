@@ -22,6 +22,7 @@
 #include "structure_monument.hpp"
 #include "structure_city.hpp"
 #include "structure_mansion.hpp"
+#include "tile_cache.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/world_types.hpp>
@@ -321,6 +322,18 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
     // One start placed by request, which hides all natural ones.
     struct Only { std::string name; ChunkPos pos; jigsaw::Assembly layout; };
     std::shared_ptr<const Only> only_;
+    // The starts of one column, in the order of their sets. Each stage of each
+    // column looks at all columns within the radius of the catalog, and nearly
+    // all of those have none.
+    struct Begun { std::size_t set; std::string name; jigsaw::Assembly layout; };
+    using Starts = std::vector<Begun>;
+    struct StartCache {
+        static constexpr std::size_t budget = std::size_t{16} << 20;
+        CachePool pool{budget};
+        WeighedCache<const Starts, 64> columns{pool, budget};
+        TileCache<std::shared_ptr<const std::vector<ChunkPos>>, 16> around;
+    };
+    std::shared_ptr<const StartCache> starts_{std::make_shared<const StartCache>()};
     const gameplay::Terrain* terrain() const noexcept { return sites_ ? sites_->terrain() : nullptr; }
 
     // The start that a member of a set has at its site, if any. The caches know
@@ -389,30 +402,73 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
             root.settlement ? keep(districts_, name, assemble) : assemble();
     }
 
-    // Filter entire sets. Filtering individual members would let a
-    // fortress win a site that was already awarded to a bastion.
-    Plan placements(ChunkPos pos, const std::vector<bool>* selected = nullptr) const {
-        Plan result;
+    std::shared_ptr<const Starts> starts(ChunkPos pos) const {
+        if (auto known = starts_->columns.find(pos)) return known;
+        static const auto none = std::make_shared<const Starts>();
+        Starts found;
+        std::size_t bytes{};
         const auto sets = layout().sets();
-        if (only_) {
-            for (std::size_t n = 0; n < sets.size() && pos == only_->pos; ++n)
-                if ((!selected || selected->at(n)) && std::ranges::contains(sets[n].members, only_->name, &gameplay::StructureSet::Member::name))
-                    result.emplace(only_->name, only_->layout);
-            return result;
-        }
-        for (std::size_t n = 0; n < sets.size(); ++n) {
-            if (selected && !selected->at(n)) continue;
+        for (std::size_t n = 0; n < sets.size(); ++n)
             for (const auto m : layout().attempts(n, pos)) {
                 const auto& member = sets[n].members[m];
                 const auto it = catalog_.scripts.find(member.name);
                 if (it == catalog_.scripts.end() || !it->second.depth) continue;
                 auto start = begin(member, it->second, pos);
                 if (!start) continue;
-                result.emplace(member.name, std::move(*start));
+                // What a piece refers to belongs to the catalog or is small.
+                bytes += sizeof(Begun) + start->pieces.size() * (sizeof(jigsaw::Piece) + 128);
+                found.push_back({n, member.name, std::move(*start)});
                 break;
             }
-        }
+        auto result = found.empty() ? none : std::make_shared<const Starts>(std::move(found));
+        starts_->columns.keep(pos, result, bytes);
         return result;
+    }
+
+    // Filter entire sets. Filtering individual members would let a
+    // fortress win a site that was already awarded to a bastion.
+    static bool chosen(const std::vector<bool>* selected, std::size_t set) { return !selected || selected->at(set); }
+
+    Plan placements(ChunkPos pos, const std::vector<bool>* selected = nullptr) const {
+        Plan result;
+        if (only_) {
+            const auto sets = layout().sets();
+            for (std::size_t n = 0; n < sets.size() && pos == only_->pos; ++n)
+                if (chosen(selected, n) && std::ranges::contains(sets[n].members, only_->name, &gameplay::StructureSet::Member::name))
+                    result.emplace(only_->name, only_->layout);
+            return result;
+        }
+        const auto all = starts(pos);
+        for (const auto& start : *all)
+            if (chosen(selected, start.set)) result.emplace(start.name, start.layout);
+        return result;
+    }
+
+    // Call visit(origin, name, layout) for the starts of all columns within
+    // `range` of the target, by X and then Z, and by name in each column.
+    template<class Visit>
+    void nearby(ChunkPos target, int range, const std::vector<bool>* selected, Visit&& visit) const {
+        if (only_) {
+            if (std::abs(only_->pos.x - target.x) <= range && std::abs(only_->pos.z - target.z) <= range)
+                for (const auto& [name, layout] : placements(only_->pos, selected)) visit(only_->pos, name, layout);
+            return;
+        }
+        const auto origins = starts_->around.get(target, [&] {
+            std::vector<ChunkPos> found;
+            const int radius = catalog_.radius;
+            for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
+                const ChunkPos pos{target.x + x, target.z + z};
+                if (addressable(pos) && !starts(pos)->empty()) found.push_back(pos);
+            }
+            return std::make_shared<const std::vector<ChunkPos>>(std::move(found));
+        });
+        for (const auto pos : *origins) {
+            if (std::abs(pos.x - target.x) > range || std::abs(pos.z - target.z) > range) continue;
+            const auto all = starts(pos);
+            std::map<std::string_view, const jigsaw::Assembly*> named;
+            for (const auto& start : *all) if (chosen(selected, start.set)) named.emplace(start.name, &start.layout);
+            for (const auto& [name, layout] : named) visit(pos, name, *layout);
+        }
     }
 
     // Whether a column can hold the pieces of one more start. One that does
@@ -426,72 +482,56 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
 
     jigsaw::TrialSlices chambers(ChunkPos target, unsigned begin, unsigned end, bool mines) const {
         jigsaw::TrialSlices slices;
-        const auto radius = catalog_.radius;
-        for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
-            const ChunkPos pos{target.x+x, target.z+z};
-            if (!addressable(pos)) continue;
-            for (auto& [name, layout] : placements(pos)) {
-                const auto& script = catalog_.scripts.at(name);
-                if (!(mines ? script.mine : bool(script.trial)) || !layout.bounds.intersects(target)) continue;
-                const auto ordinal = mines ? script.order : script.trial->ordinal;
-                if (ordinal < begin || ordinal >= end || !fits(name, pos, layout, target, slices.size())) continue;
-                for (unsigned i = 0; i < layout.pieces.size(); ++i) {
-                    auto& piece = layout.pieces[i];
-                    if (!piece.box.intersects(target)) continue;
-                    slices.push_back({ordinal, pos, i, std::move(piece)});
-                }
+        nearby(target, catalog_.radius, nullptr, [&](ChunkPos pos, std::string_view name, const jigsaw::Assembly& layout) {
+            const auto& script = catalog_.scripts.at(std::string(name));
+            if (!(mines ? script.mine : bool(script.trial)) || !layout.bounds.intersects(target)) return;
+            const auto ordinal = mines ? script.order : script.trial->ordinal;
+            if (ordinal < begin || ordinal >= end || !fits(name, pos, layout, target, slices.size())) return;
+            for (unsigned i = 0; i < layout.pieces.size(); ++i) {
+                const auto& piece = layout.pieces[i];
+                if (piece.box.intersects(target)) slices.push_back({ordinal, pos, i, piece});
             }
-        }
+        });
         return slices;
     }
 
     jigsaw::TrialSlices bridges(ChunkPos target, jigsaw::SurfaceBand band) const {
         jigsaw::TrialSlices slices;
-        const int radius = catalog_.radius;
-        for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
-            const ChunkPos owner{target.x+x,target.z+z};
-            if (!addressable(owner)) continue;
-            for (auto& [key,layout] : placements(owner,&fortress_sets_)) {
-                const auto& root = catalog_.scripts.at(key);
-                if (!root.masonry() || root.stronghold != (band.kind == jigsaw::SurfaceBand::Kind::holds) ||
-                    (root.temple != jigsaw::Temple::none) != (band.kind == jigsaw::SurfaceBand::Kind::temples) ||
-                    bool(root.monument) != (band.kind == jigsaw::SurfaceBand::Kind::reefs) ||
-                    root.city != (band.kind == jigsaw::SurfaceBand::Kind::towers) ||
-                    bool(root.mansion) != (band.kind == jigsaw::SurfaceBand::Kind::manors) ||
-                    !band.contains(root) || !layout.bounds.intersects(target) ||
-                    !fits(key, owner, layout, target, slices.size())) continue;
-                for (unsigned i=0; i<layout.pieces.size(); ++i) {
-                    auto& piece = layout.pieces[i];
-                    if (!piece.box.intersects(target)) continue;
-                    if (piece.temple) jigsaw::settle_temple(piece);
-                    slices.push_back({root.order,owner,i,std::move(piece)});
-                }
+        nearby(target, catalog_.radius, &fortress_sets_, [&](ChunkPos owner, std::string_view key, const jigsaw::Assembly& layout) {
+            const auto& root = catalog_.scripts.at(std::string(key));
+            if (!root.masonry() || root.stronghold != (band.kind == jigsaw::SurfaceBand::Kind::holds) ||
+                (root.temple != jigsaw::Temple::none) != (band.kind == jigsaw::SurfaceBand::Kind::temples) ||
+                bool(root.monument) != (band.kind == jigsaw::SurfaceBand::Kind::reefs) ||
+                root.city != (band.kind == jigsaw::SurfaceBand::Kind::towers) ||
+                bool(root.mansion) != (band.kind == jigsaw::SurfaceBand::Kind::manors) ||
+                !band.contains(root) || !layout.bounds.intersects(target) ||
+                !fits(key, owner, layout, target, slices.size())) return;
+            for (unsigned i = 0; i < layout.pieces.size(); ++i) {
+                if (!layout.pieces[i].box.intersects(target)) continue;
+                auto piece = layout.pieces[i];
+                if (piece.temple) jigsaw::settle_temple(piece);
+                slices.push_back({root.order, owner, i, std::move(piece)});
             }
-        }
+        });
         return slices;
     }
 
     jigsaw::SettlementSlices districts(ChunkPos target, jigsaw::SurfaceBand band, unsigned stage) const {
         jigsaw::SettlementSlices slices;
-        const auto radius = catalog_.radius;
-        for (int x = -radius; x <= radius; ++x) for (int z = -radius; z <= radius; ++z) {
-            const ChunkPos pos{target.x+x, target.z+z};
-            if (!addressable(pos)) continue;
-            for (auto& [name, layout] : placements(pos, &settlement_sets_)) {
-                const auto& script = catalog_.scripts.at(name);
-                if (!script.settlement || script.step() != stage || !band.contains(script) || layout.pieces.empty() ||
-                    !layout.bounds.intersects(target) || !fits(name, pos, layout, target, slices.size())) continue;
-                const auto& root = layout.pieces.front().box;
-                const BlockPos reference{root.low.x + (root.high.x - root.low.x + 1) / 2, root.low.y,
-                                         root.low.z + (root.high.z - root.low.z + 1) / 2};
-                for (unsigned i = 0; i < layout.pieces.size(); ++i) {
-                    auto& piece = layout.pieces[i];
-                    if (!piece.box.intersects(target)) continue;
-                    if (!piece.element->settlement) throw std::invalid_argument("invalid settlement slice");
-                    slices.push_back({script.order, pos, i, std::move(piece), reference});
-                }
+        nearby(target, catalog_.radius, &settlement_sets_, [&](ChunkPos pos, std::string_view name, const jigsaw::Assembly& layout) {
+            const auto& script = catalog_.scripts.at(std::string(name));
+            if (!script.settlement || script.step() != stage || !band.contains(script) || layout.pieces.empty() ||
+                !layout.bounds.intersects(target) || !fits(name, pos, layout, target, slices.size())) return;
+            const auto& root = layout.pieces.front().box;
+            const BlockPos reference{root.low.x + (root.high.x - root.low.x + 1) / 2, root.low.y,
+                                     root.low.z + (root.high.z - root.low.z + 1) / 2};
+            for (unsigned i = 0; i < layout.pieces.size(); ++i) {
+                const auto& piece = layout.pieces[i];
+                if (!piece.box.intersects(target)) continue;
+                if (!piece.element->settlement) throw std::invalid_argument("invalid settlement slice");
+                slices.push_back({script.order, pos, i, piece, reference});
             }
-        }
+        });
         return slices;
     }
 
@@ -500,32 +540,28 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
         jigsaw::ShipSlices slices;
         if (surface_sets_.empty()) return slices;
         const int range = std::min(catalog_.radius, 5);
-        for (int x = -range; x <= range; ++x) for (int z = -range; z <= range; ++z) {
-            const ChunkPos pos{target.x + x, target.z + z};
-            if (!addressable(pos)) continue;
-            for (const auto& [name, item] : placements(pos, &surface_sets_)) {
-                const auto& script = catalog_.scripts.at(name);
-                const bool cover = script.portal && ground_cover && jigsaw::portal_affects(item.bounds,target);
-                if (!script.sliced() || !band.contains(script) || (!cover && !item.bounds.intersects(target)))
-                    continue;
-                const auto ordinal = script.surface_ordinal();
-                const auto prior = slices.size();
-                for (unsigned i = 0; i < item.pieces.size(); ++i) {
-                    const auto& piece = item.pieces[i];
-                    if (!cover && !piece.box.intersects(target)) continue;
-                    if (slices.size() >= ColumnStructures::max_pieces)
-                        throw std::invalid_argument("excessive surface slices");
-                    slices.push_back({name, ordinal, piece, 0, {}, pos, i});
-                }
-                // A reference uses the cluster envelope, including
-                // columns which fall entirely between the buildings.
-                if (script.ruin && slices.size() == prior) {
-                    if (slices.size() >= ColumnStructures::max_pieces)
-                        throw std::invalid_argument("excessive surface references");
-                    slices.push_back({name, ordinal, item.pieces.front(), 0, {}, pos, 0, true});
-                }
+        nearby(target, range, &surface_sets_, [&](ChunkPos pos, std::string_view key, const jigsaw::Assembly& item) {
+            const std::string name(key);
+            const auto& script = catalog_.scripts.at(name);
+            const bool cover = script.portal && ground_cover && jigsaw::portal_affects(item.bounds,target);
+            if (!script.sliced() || !band.contains(script) || (!cover && !item.bounds.intersects(target))) return;
+            const auto ordinal = script.surface_ordinal();
+            const auto prior = slices.size();
+            for (unsigned i = 0; i < item.pieces.size(); ++i) {
+                const auto& piece = item.pieces[i];
+                if (!cover && !piece.box.intersects(target)) continue;
+                if (slices.size() >= ColumnStructures::max_pieces)
+                    throw std::invalid_argument("excessive surface slices");
+                slices.push_back({name, ordinal, piece, 0, {}, pos, i});
             }
-        }
+            // A reference uses the cluster envelope, including
+            // columns which fall entirely between the buildings.
+            if (script.ruin && slices.size() == prior) {
+                if (slices.size() >= ColumnStructures::max_pieces)
+                    throw std::invalid_argument("excessive surface references");
+                slices.push_back({name, ordinal, item.pieces.front(), 0, {}, pos, 0, true});
+            }
+        });
         jigsaw::resolve_ships(layout().seed(), target, *sites_, floor_, slices);
         return slices;
     }
@@ -992,28 +1028,25 @@ public:
 
     void relief(ChunkPos target, const std::function<std::span<double>()>& ground, int bottom) const {
         if (!addressable(target)) throw std::invalid_argument("invalid structure density column");
-        const auto radius = catalog_.radius;
-        for (int z = -radius; z <= radius; ++z) for (int x = -radius; x <= radius; ++x) {
-            const ChunkPos pos{target.x + x, target.z + z};
-            if (!addressable(pos)) continue;
-            for (const auto& [name, layout] : placements(pos)) {
-                const auto& root = catalog_.scripts.at(name);
-                if (!root.margin() || !layout.bounds.intersects(target)) continue;
-                const auto density = ground();
-                if (root.buried_hold || (root.trial && root.trial->buried)) {
-                    jigsaw::settlement_relief(target,density,layout,bottom,jigsaw::Settlement::Relief::bury);
-                    continue;
-                }
-                if (root.settlement) {
-                    jigsaw::settlement_relief(target, density, layout, bottom, root.settlement->relief);
-                    continue;
-                }
-                for (const auto& piece : layout.pieces) {
-                    if (root.trial) {
-                        if (reaches(piece.box, target, 1))
-                            jigsaw::encapsulate(target, density, piece.box, bottom);
-                    } else if (root.fossil) jigsaw::thin_relief(target, density, piece.box, bottom);
-                }
+        struct Bend { ChunkPos origin; const jigsaw::Root* root; jigsaw::Assembly layout; };
+        std::vector<Bend> bends;
+        nearby(target, catalog_.radius, nullptr, [&](ChunkPos pos, std::string_view name, const jigsaw::Assembly& layout) {
+            const auto& root = catalog_.scripts.at(std::string(name));
+            if (root.margin() && layout.bounds.intersects(target)) bends.push_back({pos, &root, layout});
+        });
+        if (bends.empty()) return;
+        // Their sums of densities go by Z and then X.
+        std::ranges::stable_sort(bends, {}, [](const Bend& bend) { return std::pair{bend.origin.z, bend.origin.x}; });
+        const auto density = ground();
+        for (const auto& [origin, root, layout] : bends) {
+            if (root->buried_hold || (root->trial && root->trial->buried)) {
+                jigsaw::settlement_relief(target, density, layout, bottom, jigsaw::Settlement::Relief::bury);
+            } else if (root->settlement) {
+                jigsaw::settlement_relief(target, density, layout, bottom, root->settlement->relief);
+            } else for (const auto& piece : layout.pieces) {
+                if (root->trial) {
+                    if (reaches(piece.box, target, 1)) jigsaw::encapsulate(target, density, piece.box, bottom);
+                } else if (root->fossil) jigsaw::thin_relief(target, density, piece.box, bottom);
             }
         }
     }
