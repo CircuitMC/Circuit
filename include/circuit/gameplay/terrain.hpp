@@ -198,6 +198,10 @@ public:
     using Pool = std::shared_ptr<CachePool>;
     [[nodiscard]] static Handle with_pool(Handle source, Pool pool);
     [[nodiscard]] const Pool& pool() const noexcept { return pool_; }
+    // A pass that leaves a column alone, with its lists, may hand out the one
+    // of the terrain below it. Null for a column that it changes.
+    using Unchanged = std::function<std::shared_ptr<const PackedColumn>(contracts::ChunkPos)>;
+    [[nodiscard]] static Handle with_unchanged(Handle pass, Unchanged below);
     // Only first installation consumes the queue. Regeneration for a
     // saved column uses its persisted queue, even when that queue is empty.
     [[nodiscard]] Cells column(contracts::ChunkPos pos, FluidUpdates* pending = nullptr) const;
@@ -237,6 +241,7 @@ private:
     bool has_spawn_costs_{};
     std::array<Handle, contracts::dimension_count - 1> others_;
     Pool pool_;
+    Unchanged unchanged_;
 };
 
 } // namespace circuit::gameplay

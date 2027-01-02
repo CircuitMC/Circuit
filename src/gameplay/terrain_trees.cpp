@@ -479,6 +479,7 @@ std::expected<Terrain::Handle, std::string> Terrain::with_forest(
     result->covered_leaf_target_ = covered;
     auto forest = std::make_shared<TerrainTrees>(
         std::move(ground), std::move(species), std::move(placements), bundle.world, *base);
+    result->unchanged_ = {};
     result->sample_ = [forest](contracts::ChunkPos pos) { return forest->column(pos); };
     if (sources) {
         result->displaced_water_ = [forest, soil = dirt->front()](contracts::BlockPos pos, BlockState state) {

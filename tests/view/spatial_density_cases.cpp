@@ -476,7 +476,8 @@ CIRCUIT_TEST("a column interpolates between the corners of its noise cells for e
         for (const contracts::ChunkPos pos : {contracts::ChunkPos{0, 0}, {-1, 2}, {5, -7}}) {
             const auto between = [](double a, double b, double t) { return a + t * (b - a); };
             const auto below = [](int v, int size) { return v - ((v % size) + size) % size; };
-            const auto whole = field.column(pos), ground = field.ground(pos, {});
+            const auto whole = field.column(pos);
+            const auto ground = field.ground(pos, {});
             server::BlockLevels wanted{};
             wanted.fill(server::LevelMask::range(100, 140));
             const auto part = field.sparse(pos, wanted, 0., -1.);

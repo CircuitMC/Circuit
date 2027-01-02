@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <limits>
 #include <list>
 #include <map>
 #include <mutex>
@@ -128,6 +129,7 @@ Terrain::Handle Terrain::with_features(const contracts::VersionBundle& bundle, H
     std::shared_ptr<Terrain> result(new Terrain(*ground));
     result->cache_.reset();
     result->survey_ = {};
+    result->unchanged_ = {};
     result->sample_ = std::move(sample);
     result->palette_ = std::move(palette);
     for (std::size_t i = ground->palette_.size(); i < result->palette_.size(); ++i) {
@@ -336,8 +338,8 @@ class Terrain::ColumnCache {
     static constexpr std::size_t column_limit = 4096;
     struct Entry {
         Key pos;
-        PackedColumn column;
-        [[nodiscard]] std::size_t cost() const noexcept { return sizeof(Entry) - sizeof(PackedColumn) + column.bytes(); }
+        std::shared_ptr<const PackedColumn> column;
+        [[nodiscard]] std::size_t cost() const noexcept { return sizeof(Entry) + column->bytes(); }
     };
     using Saved = std::shared_ptr<const Entry>;
     std::mutex lock_;
@@ -362,7 +364,11 @@ public:
 
     void remember(Key pos, const Cells& cells, const FluidUpdates& pending) {
         if (pending.size() > budget_ / sizeof(FluidUpdate)) return;
-        auto entry = std::make_shared<const Entry>(pos, PackedColumn(cells, pending));
+        remember(pos, std::make_shared<const PackedColumn>(cells, pending));
+    }
+
+    void remember(Key pos, std::shared_ptr<const PackedColumn> column) {
+        auto entry = std::make_shared<const Entry>(pos, std::move(column));
         const auto cost = entry->cost();
         if (cost > budget_) return;
         const std::lock_guard guard(lock_);
@@ -396,6 +402,12 @@ Terrain::Handle Terrain::cache_columns(Handle source, std::size_t bytes) {
     return result;
 }
 
+Terrain::Handle Terrain::with_unchanged(Handle pass, Unchanged below) {
+    std::shared_ptr<Terrain> result(new Terrain(*pass));
+    result->unchanged_ = std::move(below);
+    return result;
+}
+
 Terrain::Handle Terrain::with_pool(Handle source, Pool pool) {
     std::shared_ptr<Terrain> result(new Terrain(*source));
     result->pool_ = std::move(pool);
@@ -403,11 +415,11 @@ Terrain::Handle Terrain::with_pool(Handle source, Pool pool) {
 }
 
 namespace {
-// A plain loop, which the compiler turns into a vector one.
+// Every processor has a vector maximum of signed numbers.
 Terrain::MaterialId highest(const Terrain::Cells& cells) {
-    Terrain::MaterialId result{};
-    for (const auto id : cells) result = std::max(result, id);
-    return result;
+    std::int16_t result = std::numeric_limits<std::int16_t>::min();
+    for (const auto id : cells) result = std::max(result, static_cast<std::int16_t>(id ^ 0x8000));
+    return static_cast<Terrain::MaterialId>(result ^ 0x8000);
 }
 } // namespace
 
@@ -421,9 +433,13 @@ std::shared_ptr<const PreparedColumn> Terrain::prepare(contracts::ChunkPos pos) 
 std::shared_ptr<const PackedColumn> Terrain::packed(contracts::ChunkPos pos) const {
     const auto known = [&]() -> std::shared_ptr<const PackedColumn> {
         const auto entry = cache_ ? cache_->get(pos) : nullptr;
-        return entry ? std::shared_ptr<const PackedColumn>(entry, &entry->column) : nullptr;
+        return entry ? entry->column : nullptr;
     };
     if (auto entry = known()) return entry;
+    if (auto same = unchanged_ ? unchanged_(pos) : nullptr) {
+        if (cache_) cache_->remember(pos, same);
+        return same;
+    }
     FluidUpdates updates;
     const auto cells = column(pos, &updates);
     if (auto entry = known()) return entry;
@@ -438,9 +454,14 @@ Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) c
     if (cache_) {
         if (const auto entry = cache_->get(pos)) {
             const GenerationMeter::Scope scope("column from a cache", cache_.get(), pos);
-            if (pending) *pending = entry->column.updates();
-            return entry->column.unpack();
+            if (pending) *pending = entry->column->updates();
+            return entry->column->unpack();
         }
+    }
+    if (const auto same = unchanged_ ? unchanged_(pos) : nullptr) {
+        if (cache_) cache_->remember(pos, same);
+        if (pending) *pending = same->updates();
+        return same->unpack();
     }
     // A save may ask first, before gameplay installs this column. Keep
     // its original queue for the later installation in either order.
