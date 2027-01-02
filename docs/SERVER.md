@@ -80,7 +80,7 @@ On both releases the first-day test starts a fresh world at seed `20261223` and 
 The later checks start from separate small saves with the materials, creatures or workstations for that activity. They cover mining and smelting, armor and a shield, buckets, sleep, wheat and bread, breeding, fishing, a zombie spawner, enchanting, repairs, a Nether crossing, a trade, riding and recovery of dropped tools. Each uses survival client packets and checks the inventory again after reloading. This leaves some gaps for a player starting empty-handed.
 
 - The farm uses bone meal. The checks do not time a crop grown by random ticks alone. Fishing still lacks the full approach trail before a bite.
-- Nearby hostile mobs do not yet prevent sleep. A successful night in a sheltered bed does not establish that a nearby cave is safe.
+- Monsters near a bed keep players out of it, through walls and floors too. Light up the caves below a bedroom.
 - The spawner, farmer with a trade, obsidian frame, boat and tame saddled horse are already present in their respective saves. Finding all of them in one generated world remains untested. The periodic passive spawning pass skips horses and donkeys.
 - The death check follows the dropped items to recover them. Their precise landing spots after a fatal fall have not been verified against either release.
 
@@ -195,7 +195,7 @@ The following bounds apply even if a command requests the largest integer. They 
 | `commandModificationBlockLimit`, `/fill`, `/clone`, `/fillbiome` | The rule normally permits 32,768 blocks and can be raised or lowered. Whatever it says, one command changes at most 4,194,304 blocks and the commands of one tick at most 16,777,216. A command that is refused changes nothing. For biomes the corners are first rounded down to multiples of four. |
 | `snowAccumulationHeight` | Precipitation stops adding layers at eight. |
 | `playersSleepingPercentage` | Counts present players. Above 100 the night cannot be skipped by sleeping. |
-| `spawnChunkRadius`, `spawnRadius` | The spawn ticket accepts 0–32 chunks. The player spawn search uses 0–64 blocks. |
+| `spawnChunkRadius`, `spawnRadius` | The spawn ticket accepts 0–32 chunks. The player spawn search uses at most 256 blocks. |
 | `minecartMaxSpeed` | The experimental rule accepts 1–1,000. |
 | Scheduled block and fluid ticks | Each level takes at most 65,536 due entries from each list in a tick. Each level processes up to 1,000,000 block events per tick. |
 | `/tick sprint`, `/tick step` | A counter of up to 2,147,483,647 advances. Each advance runs a separate tick. |
@@ -482,6 +482,20 @@ The server list shows the configured player limit and the number of admitted pla
 By default, the server list also shows a shuffled sample of up to 12 players. Only players who allow server listings on their current connection share their name and UUID. Everyone else in the sample appears as `Anonymous Player` with a zero UUID. If the server is empty or `hide-online-players=true`, the response omits the sample and still includes the player count.
 
 The server asks every client for a sign of life every 15 seconds. A client that has not answered when the next question is due, or that answers a question nobody asked, is disconnected. Every 30 seconds all players receive the latency of everybody, which the player list shows as bars. It is a running average in which the last answer counts for a quarter.
+
+Viewers are told of moving bodies in the turns in which both official releases tell them, recorded with the probes `seen/cadence`, `seen/walkers`, `seen/throws`, `seen/shots` and `seen/pace`:
+
+| Body | Ticks between two moves |
+|---|---|
+| Lit TNT, displays | 1 |
+| Players, allays | 2 |
+| Other creatures, armor stands, boats, minecarts, shulker bullets | 3 |
+| Eyes of ender | 4 |
+| Fishing bobbers | 5 |
+| Things that are thrown, fireballs, wind charges, llama spit, firework rockets | 10 |
+| Items, experience orbs, arrows, tridents, falling blocks | 20 |
+
+A wound, changed data, leaving the ground and a shot that bounces off or lands are told at once. A body at rest repeats its place every 60 ticks. A way shorter than 0.00276 blocks waits until it adds up. The turns go on at the same pace in a frozen world, and count ticks at any other speed and in a sprint. The turn of the ender dragon is not recorded, it is told every tick. Creatures pushed by other bodies wait for their turn, where the official servers tell it at once.
 
 A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
 
@@ -1436,7 +1450,7 @@ In the Nether, use glowstone to add up to four charges to a respawn anchor. Use 
 
 Using a bed outside the Overworld or triggering a charged anchor outside the Nether causes an explosion. It injures players and creatures and starts fires. A wall can stop the push while leaving some damage. Water directly above the anchor or a neighboring water source can protect the surrounding blocks. Side flows also protect them when they contain at least two units of water and the block below that flow contains no water. Players in range can still take damage.
 
-Bed safety does not yet account for nearby hostile mobs. Exact ignition patterns, flying-player impulses and the full range of possible stand-up collisions still need verification. Keep a backup before trying v15 in an existing world.
+Exact ignition patterns, flying-player impulses and the full range of possible stand-up collisions still need verification. Keep a backup before trying v15 in an existing world.
 
 For a new v14 world, pass **both** `--player-rules` and `--entity-namespace` to select v14 and checkpoint format 55. Generate a namespace once for each world. In this example, replace the sample UUID with your own. Keep both options unchanged on every restart. The three rule sets use distinct save histories, so changing these flags cannot upgrade a save.
 
@@ -1449,7 +1463,7 @@ The server restores a living overworld player's position, rotation, selected hot
 
 Movement goes through the simulation's distance, loaded-column and collision checks. A rejected position sends the player back to the last accepted location. A block action submitted together with a position change may need a retry after the move resolves. If a player reconnects before the last movement has been checked, the new session waits for confirmation of the final position before accepting movement or block interactions. The chosen hotbar slot survives disconnects even when a move is rejected.
 
-The death screen persists across disconnects. New players and respawns use the world's `spawnRadius` rule, initially 10. The server checks up to 16 loaded columns within a radius capped at 64 and falls back to the world spawn. Set `game-rule.spawnRadius=0` in a new world's configuration to use the center. Inventory and experience follow the world's death rules. The server supports spectator sessions in the overworld and refuses players saved in another dimension. Keep a backup of your trial world.
+The death screen persists across disconnects. New players and respawns use the world's `spawnRadius` rule, initially 10. The server tries every loaded column within the radius, at most 256 blocks, and falls back to the world spawn, raised out of any block there. Set `game-rule.spawnRadius=0` in a new world's configuration to use the center. Inventory and experience follow the world's death rules. The server supports spectator sessions in the overworld and refuses players saved in another dimension. Keep a backup of your trial world.
 
 ### Workstation feedback
 

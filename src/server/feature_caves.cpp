@@ -68,7 +68,7 @@ Action lake(const Compiler& c, const Json& data) {
             return level >= 0 ? !before.fluid() : before.solid || view.get(q) == fluid;
         })) return false;
         Basin::visit(lake.volume, p, [&](Site q, int level) {
-            if (!protect.contains(view.at(q).name)) view.put(q, level < 0 ? fluid : air);
+            if (!protect.contains(view.at(q))) view.put(q, level < 0 ? fluid : air);
             return true;
         });
         const auto barrier = rim(rng, p);
@@ -76,8 +76,8 @@ Action lake(const Compiler& c, const Json& data) {
             Basin::visit(lake.bank, p, [&](Site q, int level) {
                 if (level >= 0 && !rng.below(2)) return true;
                 const auto& m = view.at(q);
-                if (!m.solid || fixed.contains(m.name)) return true;
-                if (defaults && (protect.contains(m.name) || m.leaves || m.name.ends_with("_log") ||
+                if (!m.solid || fixed.contains(m)) return true;
+                if (defaults && (protect.contains(m) || m.leaves || m.name.ends_with("_log") ||
                     m.name.ends_with("_wood") || m.name.ends_with("_stem") || m.name.ends_with("_hyphae"))) return true;
                 view.put(q, barrier);
                 return true;

@@ -1081,6 +1081,7 @@ std::string text(const PlayerInventory& p) {
         slots = std::format("avatar ({},{},{}) mode={} health={} food={} ticks={} ",
                             a.position.x, a.position.y, a.position.z, a.game_mode, a.living.health, a.food, a.living.ticks_alive);
         if (a.vehicle.value) slots += std::format("vehicle={} ", a.vehicle.value);
+        if (a.loading) slots += std::format("loading={} ", a.loading);
         if (a.stride.active())
             slots += std::format("stride={}/{} wet={} ", a.stride.distance, a.stride.next, a.stride.wet);
         if (a.has_motion_data()) {
@@ -3010,6 +3011,10 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(walk.frost); h.add(walk.soul); h.add(walk.traction);
             }
             h.add(a.food); real(a.saturation); real(a.exhaustion); h.add(a.food_timer);
+            if (a.loading) {
+                h.add(0x4c6f6164696e6701ULL);
+                h.add(a.loading);
+            }
             if (a.vehicle.value) {
                 h.add(0x426f617456656869ULL);
                 h.add(a.vehicle.value);

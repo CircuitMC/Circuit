@@ -112,4 +112,21 @@ CIRCUIT_TEST("legacy random positions use the requested sampler and do not share
     require(modern.sample(x, y, z) == explicit_modern.sample(x, y, z) &&
             modern.sample(x, y, z) != old.sample(x, y, z), "a field retains its own random source");
 }
+
+CIRCUIT_TEST("lines and sheets of a noise hold the values of its single points") {
+    const auto field = noise(-7294161942382654731LL, "lab:plates", R"({"firstOctave":-5,"amplitudes":[1,0,0.5,0.125,1]})").value();
+    for (const auto& [x, z] : {std::pair{-7, -33}, std::pair{29999984, -4096}, std::pair{0, 0}}) {
+        std::array<double, 256> sheet;
+        field.sheet(x, z, sheet);
+        for (int i = 0; i < 256; ++i)
+            require(sheet[static_cast<std::size_t>(i)] == field.sample(x + i % 16, 0., z + i / 16), "a sheet at Y=0");
+        std::array<double, 150> heights, line;
+        for (std::size_t i = 0; i < heights.size(); ++i) heights[i] = -70. + 1.625 * static_cast<double>(i % 97);
+        field.line(x * .25, heights, z * 1.5, line.data());
+        for (std::size_t i = 0; i < heights.size(); ++i) {
+            require(line[i] == field.sample(x * .25, heights[i], z * 1.5), "a line in any order of heights");
+            require(std::abs(line[i]) <= field.limit(), "no value beyond the limit");
+        }
+    }
+}
 } // namespace

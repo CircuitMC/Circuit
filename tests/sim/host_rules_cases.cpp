@@ -54,9 +54,16 @@ CIRCUIT_TEST("a closed Nether keeps players and entities at their portal until i
         for (int i = 0; i < 30; ++i) w.advance({});
         auto state = w.strict->dump();
         require(body(state, alice).dimension == surface && state.level(surface).entities.size() == 1, "nobody leaves");
-        require(body(state, alice).portal.charge == 2, "the wait stops at its end");
-        w.advance(w.admit({SetHostRules{}}));
-        for (int i = 0; i < 4; ++i) w.advance({});
+        // The attempt costs the cooldown of a trip, and it lasts while they stay (travel/shut).
+        require(!body(state, alice).portal.charge && body(state, alice).portal.cooldown == 10, "the player waits again");
+        require(state.level(surface).entities.front().item().portal.cooldown == 300, "and so does the item");
+        w.advance(w.admit({SetHostRules{}, PlayerPresence{alice, {5.5, 64, 12.5}}}));
+        for (int i = 0; i < 12; ++i) w.advance({});
+        state = w.strict->dump();
+        state.level(surface).entities.front().item().portal.cooldown = 0;
+        w.open(state);
+        w.advance(w.admit({PlayerPresence{alice, {8.9, 64, 8.5}}}));
+        for (int i = 0; i < 6; ++i) w.advance({});
         state = w.strict->dump();
         require(body(state, alice).dimension == lower && state.level(surface).entities.empty(), "the portal opens again");
     }

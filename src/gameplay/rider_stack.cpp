@@ -211,8 +211,11 @@ double carrying_height(const Entity& e) {
         if (stand.marker) return 0.;
         return stand.small ? 1.975f * .5 : 1.975f;
     }
-    // Recorded: an interaction of the usual size seats at its feet, one of 2 by 3 on top.
-    if (e.kind == EntityKind::interaction && e.exhibit().object.width == 1.f && e.exhibit().object.height == 1.f) return 0.;
+    if (e.kind == EntityKind::interaction) {
+        // One of the usual size carries at its foot (vehicles/kept).
+        const auto& area = e.exhibit().object;
+        return area.width == 1.f && area.height == 1.f ? 0. : area.height;
+    }
     const bool child = young(e);
     if (e.kind == EntityKind::camel && std::get<MountData>(e.mob().equipped().profile.data).last_pose < 0)
         return (.17000010013580322 + .6) * (child ? .45f : 1.f);

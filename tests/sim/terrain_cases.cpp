@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include <circuit/gameplay/tree_selector.hpp>
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/packed_column.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <algorithm>
@@ -646,5 +647,26 @@ CIRCUIT_TEST("woodland layers keep separate placement streams across masks and c
         layers[1].tree.attempts = FlatTree::max_attempts;
         require(Source::with_forest(b, base, layers).has_value(), "the inclusive combined limit is valid");
     }
+}
+
+CIRCUIT_TEST("a packed column returns every cell, plane and height of its source") {
+    for (const int high : {7, 700}) {
+        Terrain::Cells cells(64 * 256);
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            const auto y = i / 256;
+            cells[i] = static_cast<Terrain::MaterialId>(y < 20 ? 3 : y < 30 ? (i * i % 11 < 4 ? high : 0) : y == 40 ? i % 256 == 9 : 0);
+        }
+        const PackedColumn packed(cells, {});
+        require(packed.height() == 64 && packed.top() == 41 && packed.unpack() == cells, "the whole column");
+        require(packed.uniform(19) && !packed.uniform(20) && !packed.uniform(40) && packed.uniform(41), "uniform planes");
+        std::array<Terrain::MaterialId, 256> level;
+        for (std::size_t y = 0; y < 64; ++y) {
+            packed.copy_plane(y, level.data());
+            for (std::size_t i = 0; i < 256; ++i)
+                require(level[i] == cells[y * 256 + i] && packed.at(y * 256 + i) == level[i], "one cell");
+        }
+        require(packed.bytes() < cells.size() * 2, "uniform planes take one entry");
+    }
+    require(PackedColumn(Terrain::Cells(256), {}).top() == 0, "nothing but air");
 }
 } // namespace

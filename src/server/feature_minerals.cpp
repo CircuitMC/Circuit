@@ -16,7 +16,7 @@ struct Replacement {
     Slot output;
     bool any{};
     bool fits(const Materials& table, Slot before) const {
-        return any || (exact ? *exact == before : matches.contains(table[before].name));
+        return any || (exact ? *exact == before : matches.contains(table[before]));
     }
     bool accepts(const Window& view, Slot before, Stream& random) const {
         return fits(view.plan.materials, before) && (!chance || random.unit() < *chance);
@@ -156,7 +156,7 @@ Action spring(const Compiler& c, const Json& config) {
     }
     c.plan.turns = true;
     return [allowed = std::move(allowed), floor, rock, holes, detail, slot = c.block(fluid)](Window& view, Site p, Stream&) {
-        const auto valid = [&](Site q) { return allowed.contains(view.at(q).name); };
+        const auto valid = [&](Site q) { return allowed.contains(view.at(q)); };
         if (!valid(p.relative(Direction::up)) || (floor && !valid(p.relative(Direction::down))) ||
             (!view.at(p).air && !valid(p))) return false;
         int stones = 0, gaps = 0;

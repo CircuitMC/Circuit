@@ -1053,9 +1053,11 @@ Marker 316 selects the darkness of the sky as the last tick computed it: one byt
 
 Marker 328 selects the doors that villagers, piglins, piglin brutes and vindicators mean to close. Each of them stores a byte after its target of marker 306: zero for none, otherwise one more than the number of doors, at most two. Then follow the turns until it looks again, from 1 to 20, the cell it was on its way to and the lower halves of the doors. For a vindicator that cell is the door it is about to open. A column that is unloaded forgets them, as an official server does. A world saved before the marker opens with no door in mind.
 
+Marker 325 selects the players whose clients still load the world around a new body. Every stored avatar gets one byte after its other fields: for how many of its turns, at most 60, nothing harms it. At least one of them must be above zero. World operation 17 under replay tag 303 holds the player's 16-byte key and that number, which is zero once the client has loaded the world.
+
 Marker 326 selects one boolean before the server rules, which must be true: an operator locked the difficulty. World operation 18 under replay tag 303 sets or clears it with one byte.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 330, 321, 323, 324, 328, 307, 306, 301, 316, 299, 298, 297, 295, 294.
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 326, 304, 303, 302, 314, 322, 330, 321, 323, 324, 328, 307, 306, 301, 325, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 

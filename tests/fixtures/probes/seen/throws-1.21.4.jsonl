@@ -1,0 +1,30 @@
+{"probe": "seen/throws", "revision": "b2187e186ef28b32", "version": "1.21.4"}
+{"case": "alice throws snowball at 0 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [31, "motion full"]]}}
+{"case": "alice throws snowball at -60 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion pos_rot"], [31, "motion pos_rot"]]}}
+{"case": "alice throws egg at 0 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [31, "motion full"]]}}
+{"case": "alice throws egg at -60 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion pos_rot"], [31, "motion pos_rot"]]}}
+{"case": "alice throws ender_pearl at 0 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [31, "motion full"]]}}
+{"case": "alice throws ender_pearl at -60 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion pos_rot"], [31, "motion pos_rot"]]}}
+{"case": "alice throws experience_bottle at 0 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion pos_rot"], [21, "motion full"], [29, "remove"]]}}
+{"case": "alice throws experience_bottle at -60 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion pos_rot"], [21, "motion pos_rot"], [31, "motion full"], [36, "remove"]]}}
+{"case": "alice throws splash_potion at 0 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion pos_rot"], [21, "motion pos_rot"], [31, "motion full"], [34, "remove"]]}}
+{"case": "alice throws splash_potion at -60 degrees", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion pos_rot"], [21, "motion pos_rot"], [31, "motion pos_rot"]]}}
+{"case": "alice throws wind_charge at 0 degrees", "value": {"packets": [[0, "add motion"], [1, "pos"], [11, "full"], [21, "full"], [31, "full"]]}}
+{"case": "alice throws wind_charge at -60 degrees", "value": {"packets": [[0, "add motion"], [1, "pos"], [11, "full"], [21, "full"], [31, "full"]]}}
+{"case": "alice throws fishing_rod at -60 degrees", "value": {"kept": 0.66, "packets": [[0, "add motion"], [1, "pos"], [6, "motion pos_rot"], [11, "motion pos_rot"], [16, "motion pos_rot"], [21, "motion pos_rot"], [26, "motion pos_rot"], [31, "motion pos_rot"], [36, "motion pos_rot"]]}}
+{"case": "dispenser shoots snowball", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [31, "motion full"]]}}
+{"case": "dispenser shoots egg", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [31, "motion full"]]}}
+{"case": "dispenser shoots experience_bottle", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [25, "remove"]]}}
+{"case": "dispenser shoots splash_potion", "value": {"kept": 0.9, "packets": [[0, "add data motion"], [1, "pos data"], [11, "motion full"], [21, "motion full"], [30, "remove"]]}}
+{"case": "dispenser shoots wind_charge", "value": {"packets": [[0, "add motion"], [1, "pos"], [11, "full"], [21, "full"], [31, "full"]]}}
+{"case": "dispenser shoots fire_charge", "value": {"kept": 1.1, "packets": [[0, "add data motion"], [1, "pos data"], [3, "motion projectile_power pos_rot data"], [11, "motion projectile_power full"], [21, "motion projectile_power full"], [31, "motion projectile_power full"]]}}
+{"case": "dispenser shoots arrow", "value": {"kept": 0.82, "packets": [[0, "add motion"], [1, "pos_rot"], [21, "motion full"], [32, "motion full data"]]}}
+{"case": "dispenser shoots firework_rocket", "value": {"packets": [[0, "add data motion"], [1, "pos data"], [11, "pos"], [21, "pos"], [30, "entity_event remove"]]}}
+{"case": "dispenser shoots stone", "value": {"kept": 0.67, "packets": [[0, "add data motion"], [1, "pos data"], [21, "motion pos"]]}}
+{"case": "summoned shulker_bullet", "value": {"packets": [[0, "add motion"], [1, "pos"], [4, "motion pos_rot"], [7, "motion pos_rot"], [10, "motion pos_rot"], [13, "motion pos_rot"], [16, "motion pos_rot"], [19, "motion pos_rot"], [22, "motion pos_rot"], [25, "motion pos_rot"], [28, "motion pos_rot"], [31, "motion pos_rot remove"]]}}
+{"case": "summoned wither_skull", "value": {"packets": [[0, "add motion"], [1, "pos"], [11, "motion projectile_power pos_rot"], [21, "motion projectile_power full"], [31, "motion projectile_power full"]]}}
+{"case": "summoned dragon_fireball", "value": {"packets": [[0, "add motion"], [1, "pos"], [11, "motion projectile_power pos_rot"], [21, "motion projectile_power full"], [31, "motion projectile_power full"]]}}
+{"case": "summoned breeze_wind_charge", "value": {"packets": [[0, "add motion"], [1, "pos"], [11, "pos_rot"], [21, "pos_rot"], [31, "pos"]]}}
+{"case": "summoned small_fireball", "value": {"packets": [[0, "add data motion"], [1, "pos data"], [3, "motion projectile_power pos_rot data"], [11, "motion projectile_power pos_rot"], [21, "motion projectile_power full"], [31, "motion projectile_power full"]]}}
+{"case": "summoned ominous_item_spawner", "value": {"packets": [[0, "add motion"], [1, "pos remove"]]}}
+{"case": "summoned evoker_fangs", "value": {"packets": [[0, "add"], [1, "pos entity_event"], [23, "remove"]]}}

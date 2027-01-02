@@ -80,7 +80,7 @@ struct Scene final : runtime::Engine {
     const std::vector<TraceRecord>& events() const override { throw std::logic_error("events"); }
     WorldDump dump() const override { throw std::logic_error("dump"); }
     const runtime::PersistenceChanges& persistence() const override { throw std::logic_error("persistence"); }
-    Result<BlockState> block(DimensionId, BlockPos) const override { throw std::logic_error("block"); }
+    Result<BlockState> block(DimensionId, BlockPos) const override { return BlockState{}; } // air, no items swim here
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return std::nullopt; }
     Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override { throw std::logic_error("block entity"); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
@@ -707,9 +707,11 @@ CIRCUIT_TEST("walking cows deliver velocity, landing, movement and head turns to
             brain.elapsed = static_cast<std::uint8_t>(e.last_tick - 1);
             s.view.publish(s.scene, s.c.out);
             s.both(expected);
-            s.view.publish(s.scene, s.c.out);
+            // The next turn comes three ticks later (seen/walkers).
+            for (int i = 0; i < 2; ++i) s.view.publish(s.scene, s.c.out);
             s.both({});
         };
+        s.view.publish(s.scene, s.c.out); // a newborn is told again in the second tick after this one
         brain.target = mate.uuid;
         e.velocity.y = -0.0784000015258789;
         move({speed(0), cow.attributes(3), head(-8)});
@@ -759,6 +761,7 @@ CIRCUIT_TEST("walking adults born in the world regain the same visible heading a
             s.view.move(b, camera(8.5, 5));
             s.view.publish(s.scene, s.c.out);
             s.c.take(b);
+            for (int i = 0; i < 2; ++i) s.view.publish(s.scene, s.c.out); // until its turn
             e.position.x += 0.1;
             e.animal().activity.yaw = 180;
             s.scene.changed({first});
@@ -828,6 +831,7 @@ CIRCUIT_TEST("walking cow deltas handle turns, accumulated velocity and large st
             e.last_tick = s.scene.tick;
             s.view.publish(s.scene, s.c.out);
             require(s.scene.reads == 1, "read only the published actor once");
+            for (int i = 0; i < 2; ++i) s.view.publish(s.scene, s.c.out); // until the next turn (seen/walkers)
         };
         e.velocity.x = 0.0003;
         next();
@@ -1033,7 +1037,10 @@ CIRCUIT_TEST("a pig leaves its baby state before the initial speed and rejoins w
         e.animal().timers.age = 0;
         s.scene.changed({first});
         s.view.publish(s.scene, s.c.out);
-        s.both({pig.adult(3), pig.attributes(3)});
+        s.both({pig.adult(3)}); // changed data is told at once, the speed in the turn (seen/walkers)
+        s.scene.changed({});
+        s.view.publish(s.scene, s.c.out);
+        s.both({pig.attributes(3)});
         s.view.move(b, camera(14.5, 5));
         s.view.publish(s.scene, s.c.out);
         require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
@@ -1116,11 +1123,10 @@ CIRCUIT_TEST("a calf and a following experience orb retain separate identities a
         s.view.publish(s.scene, s.c.out);
         std::vector<Bytes> updates;
         if (later) updates.push_back(s.c.wire.orb_metadata(4, 3));
-        updates.push_back(cow.attributes(3));
         s.both(updates);
         s.scene.changed({first, xp.id});
         s.view.publish(s.scene, s.c.out);
-        s.both({});
+        s.both({cow.attributes(3)}); // in its turn (seen/walkers)
     }
 }
 
@@ -1191,12 +1197,15 @@ CIRCUIT_TEST("newborn momentum precedes speed and landing gives both viewers the
             s.view.announce(world, e, s.c.out);
             const auto first_view = s.c.take(a);
             require(first_view.size() == 6 && first_view == s.c.take(b), "both see the birth without a speed override");
+            // A newborn is told of in its second and then in every third tick (seen/walkers).
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
             const auto update = [&](const std::vector<Bytes>& expected) {
                 s.scene.changed({first});
                 e.last_tick = s.scene.tick;
                 s.view.publish(s.scene, s.c.out);
                 s.both(expected);
-                s.view.publish(s.scene, s.c.out);
+                for (int i = 0; i < 2; ++i) s.view.publish(s.scene, s.c.out); // until the next turn
                 s.both({});
             };
             const auto velocity = [&](std::int16_t y) {
@@ -1336,6 +1345,7 @@ CIRCUIT_TEST("animal arrow counts follow world turns, survive re-entry and clear
         s.scene.changed({first});
         s.view.publish(s.scene, s.c.out);
         s.both(cow.appearance(body, 4, false));
+        s.view.publish(s.scene, s.c.out); // its first turn
         advance(2901);
         s.both({});
         require(s.scene.reads == 0, "the previous identity left no pending deadline");
@@ -1449,6 +1459,9 @@ CIRCUIT_TEST("animal arrow motion precedes first particles and healing but only 
             first_hit.arrows = 1;
             s.both({s.c.wire.damage_event(3, 0), v0, s.c.wire.player_data(3, first_hit), v0});
 
+            // The next turn comes three ticks after the blow (seen/walkers).
+            for (int n = 0; n < 2; ++n) s.view.publish(s.scene, s.c.out, {}, {}, true);
+            s.both({});
             if (!cow.later) body.velocity.z *= 0.98;
             s.scene.changed({first});
             s.view.publish(s.scene, s.c.out, {}, {}, true);
@@ -1613,6 +1626,7 @@ CIRCUIT_TEST("animal melee flushes the first movement at a clock stop and retire
             s.view.publish(s.scene, s.c.out);
             s.both({});
             if (!active) continue;
+            s.view.publish(s.scene, s.c.out); // until the next turn (seen/walkers)
 
             // A change of ground state requires the full position and
             // velocity, even if the final relative delta would fit.
@@ -1850,7 +1864,7 @@ CIRCUIT_TEST("stationary animal rotation updates the body and head without a mov
             traits.pitch = pitch;
             require(e.set_animal_traits(traits), "apply a rotation without moving");
             s.scene.changed({first});
-            s.view.publish(s.scene, s.c.out);
+            for (int i = 0; i < 3; ++i) s.view.publish(s.scene, s.c.out); // from one turn to the next (seen/walkers)
         };
         const auto rotation = [&](float yaw, float pitch) {
             return protocol::Writer().varint(s.c.packet("move_entity_rot")).varint(3)
@@ -1910,5 +1924,192 @@ CIRCUIT_TEST("armadillo metadata ignores scute time but publishes a changed stat
             .u8(17).varint(bundle.protocol == 769 ? 28 : 32).varint(1).u8(255).take()});
         tick();
         s.both({});
+    }
+}
+
+// The turns of bodies as official servers tell them (tools/probe/topics/seen/walkers).
+struct Pen {
+    explicit Pen(const char* version) : bundle(**BundleRegistry::select_for_replay(version, portal_rules)), scene(bundle), view(bundle, 2), c(bundle) {
+        view.allocate_shared();
+    }
+    const VersionBundle& bundle;
+    Scene scene;
+    EntityView view;
+    Client c;
+    int age{-1};
+
+    Entity& add(EntityKind kind, double x) {
+        Entity e{kind};
+        e.id = {first.value + scene.entities.size()};
+        e.uuid = {saved.high, saved.low + scene.entities.size()};
+        e.position = {x, 4, .5};
+        e.on_ground = true;
+        scene.entities.push_back(e);
+        return scene.entities.back();
+    }
+    // One tick in which these bodies changed, and the packets it brought.
+    std::vector<std::string> tick(bool all = true, bool frozen = false) {
+        if (!frozen) {
+            scene.changed({});
+            if (all)
+                for (const auto& e : scene.entities) scene.feed.entities.emplace_back(world, e.id);
+        }
+        view.publish(scene, c.out);
+        ++age;
+        std::vector<std::string> names;
+        for (const auto& packet : c.take(a))
+            for (const auto* name : {"move_entity_pos", "move_entity_pos_rot", "move_entity_rot", "entity_position_sync",
+                                     "rotate_head", "set_entity_motion", "set_entity_data"})
+                if (protocol::open_packet(packet)->id == c.packet(name)) names.emplace_back(name);
+        return names;
+    }
+    void watch() {
+        view.join(c.connect(), camera(.5));
+        (void)tick();
+    }
+};
+
+CIRCUIT_TEST("a second publication in one turn counts for nobody's cadence") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        std::array<std::vector<std::vector<std::string>>, 2> told;
+        for (const bool twice : {false, true}) {
+            Pen pen(v);
+            for (const auto kind : {EntityKind::cow, EntityKind::zombie, EntityKind::boat, EntityKind::item, EntityKind::item_display})
+                pen.add(kind, .5);
+            pen.scene.entities[3].item().stack = {items::stone, 1};
+            pen.add(EntityKind::arrow, .5).arrow().shot.emplace();
+            pen.watch();
+            for (int i = 0; i < 130; ++i) {
+                for (auto& e : pen.scene.entities) e.position.x += i < 50 ? .009 : 0;
+                told[twice].push_back(pen.tick());
+                if (!twice) continue;
+                pen.view.continue_turn();
+                require(pen.tick(false, true).empty(), "nothing happened since");
+            }
+        }
+        require(told[0] == told[1], "the same turns");
+    }
+}
+
+// Both releases keep a way of up to 0.002762 blocks for themselves and tell 0.002764 (seen/tiny).
+CIRCUIT_TEST("very short ways are told when they add up") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) for (const auto kind : {EntityKind::cow, EntityKind::zombie, EntityKind::boat, EntityKind::minecart}) {
+        Pen pen(v);
+        auto& e = pen.add(kind, .5);
+        pen.watch();
+        // The way that is told after three more ticks, in 1/4096 blocks.
+        const auto way = [&](double x) {
+            e.position.x = .5 + x;
+            int told{};
+            for (int i = 0; i < 3; ++i) {
+                pen.scene.changed({});
+                pen.scene.feed.entities.emplace_back(world, e.id);
+                pen.view.publish(pen.scene, pen.c.out);
+                for (const auto& packet : pen.c.take(a)) {
+                    auto p = protocol::open_packet(packet).value();
+                    if (p.id != pen.c.packet("move_entity_pos")) continue;
+                    (void)p.fields.varint();
+                    told += p.fields.i16().value();
+                }
+            }
+            return told;
+        };
+        require(way(.0027) == 0, "0.0027 blocks are kept");
+        require(way(.0028) == 11, "0.0028 blocks are told");
+        require(way(.004) == 0 && way(.005) == 0, "the next 0.0022 blocks are kept");
+        require(way(.006) == 14, "the sum of the steps is told");
+    }
+}
+
+// Recorded on both releases: seen/cadence "still item" and "carried item".
+CIRCUIT_TEST("an item at rest tells at once that it met the ground, a carried one waits for its turn") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) for (const bool carried : {false, true}) {
+        Pen pen(v);
+        auto& e = pen.add(EntityKind::item, .5);
+        e.item().stack = {items::stone, 1};
+        pen.watch();
+        for (int i = 0; i < 2; ++i) pen.tick();
+        int moves{};
+        for (int i = 0; i < 40; ++i) {
+            // It falls for three ticks and meets the ground in the fourth. A command stops its fall.
+            e.velocity.y = i % 4 == 3 ? 0 : carried ? -.04 : -.04 * (i % 4 + 1);
+            if (carried) e.position.x += .01;
+            moves += static_cast<int>(pen.tick().size());
+        }
+        require(carried ? moves <= 6 : moves >= 2, "packets of an item that is carried or at rest");
+    }
+}
+
+CIRCUIT_TEST("creatures are told of their ways in every third tick, allays in every second") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"})
+        for (const auto& [kind, interval] : {std::pair{EntityKind::zombie, 3}, {EntityKind::cow, 3}, {EntityKind::spider, 3},
+                                             {EntityKind::boat, 3}, {EntityKind::minecart, 3}, {EntityKind::allay, 2}}) {
+            Pen pen(v);
+            pen.add(kind, .5);
+            pen.watch();
+            for (int age = 1; age < 60; ++age) {
+                auto& e = pen.scene.entities.front();
+                e.position.x += .01;
+                const auto told = pen.tick();
+                const bool turn = age % interval == 1;
+                require(told == (turn ? std::vector<std::string>{"move_entity_pos"} : std::vector<std::string>{}), "the turns of the kind");
+            }
+        }
+}
+
+CIRCUIT_TEST("a body at rest moves by nothing every sixty ticks, in a frozen world too") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::zombie, EntityKind::cow, EntityKind::boat, EntityKind::minecart, EntityKind::armor_stand})
+            for (bool frozen : {false, true}) {
+                Pen pen(v);
+                pen.add(kind, .5);
+                pen.watch();
+                std::vector<int> moves, full;
+                for (int age = 1; age <= 1261; ++age)
+                    for (const auto& name : pen.tick(false, frozen)) (name == "move_entity_pos" ? moves : full).push_back(age);
+                require(moves.size() == 20 && moves.front() == 61 && moves[1] == 121 && moves.back() == 1261, "one in sixty");
+                require(full == std::vector{1201}, "the whole position after 400 turns");
+            }
+}
+
+CIRCUIT_TEST("a jump and a wound do not wait for the turn, a landing and the head do") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        Pen pen(v);
+        pen.add(EntityKind::zombie, .5);
+        pen.watch();
+        using Names = std::vector<std::string>;
+        auto& e = pen.scene.entities.front();
+        require(pen.tick().empty(), "nothing in the first turn");
+        e.position.y += .42;
+        e.velocity.y = .33;
+        e.on_ground = false;
+        require(pen.tick() == Names{"set_entity_motion", "entity_position_sync"}, "the jump, at once");
+        e.undead().head_yaw = 90;
+        e.position.y += .33;
+        require(pen.tick().empty(), "in the air");
+        require(pen.tick() == Names{"move_entity_pos", "rotate_head"}, "the next turn");
+        e.position.y = 4;
+        e.velocity = {};
+        e.on_ground = true;
+        require(pen.tick().empty(), "the landing waits");
+        e.undead().health -= 1;
+        require(pen.tick() == Names{"set_entity_motion", "entity_position_sync", "set_entity_data", "set_entity_motion"},
+                "a wound tells the place too");
+    }
+}
+
+CIRCUIT_TEST("who sits on a body is not told to move") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        Pen pen(v);
+        const auto pig = pen.add(EntityKind::zombie, .5).id;
+        pen.add(EntityKind::boat, .5).boat().ride.edit().seats[0].creature = pig;
+        pen.watch();
+        for (int age = 1; age < 130; ++age) {
+            for (auto& e : pen.scene.entities) e.position.x += .01;
+            require(pen.tick().size() == (age % 3 == 1), "the boat alone");
+        }
+        pen.scene.entities.back().boat().ride.edit().seats[0] = {};
+        pen.scene.entities.front().position.z += 1;
+        require(pen.tick() == std::vector<std::string>{"move_entity_pos", "move_entity_pos"}, "the place of the rider too after the ride");
     }
 }

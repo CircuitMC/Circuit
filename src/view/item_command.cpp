@@ -644,7 +644,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     const auto command_source = [&](std::span<const server::CommandPlayer> roster) {
         return server::CommandSource{
             block_of(sender.position), bundle_, {}, game_rules_, engine, 0,
-            !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
+            published_ == engine.time() ? settled() : std::nullopt,
             peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position,
             sender.dimension, nullptr, {permission(sender) >= 2, sender.profile.name, roster}};
     };

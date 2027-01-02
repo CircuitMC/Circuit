@@ -28,6 +28,7 @@ def run(context):
         if wall:
             server.setup("fill 5 -40 -2 5 -37 2 stone")
         if x is not None:
+            server.step(22)  # a dying zombie still counts
             server.setup(f"summon zombie {3.5 + x} {-40 + y} {0.5 + z} {{NoAI:1b,NoGravity:1b,PersistenceRequired:1b}}")
         server.step(2)
         view.read(client, KEEP)

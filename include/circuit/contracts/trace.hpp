@@ -1201,7 +1201,8 @@ inline constexpr std::uint64_t entered = 1ULL << 63, count_mask = 0x7fffffff;
 } // namespace sleep_event
 
 namespace spawn_feedback {
-inline constexpr std::uint64_t changed = 1, daylight = 2, occupied = 4, too_far = 8, obstructed = 16;
+inline constexpr std::uint64_t changed = 1, daylight = 2, occupied = 4, too_far = 8, obstructed = 16,
+                                unsafe = 32;
 } // namespace spawn_feedback
 
 // player_strike flags. The high 32 bits carry the damage indicator count.

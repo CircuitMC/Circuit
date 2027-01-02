@@ -29,7 +29,9 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
 // supplied Y, with or without fluid cover. Null means no such cell.
 enum class StructureProbe { dry_floor, ocean_floor, solid_below, covered_below };
 using StructureFloor = std::function<std::optional<int>(contracts::BlockPos, StructureProbe)>;
-using StructureRelief = std::function<void(contracts::ChunkPos, std::span<double>)>;
+// Bends the ground around the structures of a column. It asks for the density
+// only if there is one, and then changes it.
+using StructureRelief = std::function<void(contracts::ChunkPos, const std::function<std::span<double>()>&)>;
 struct BiomeMap;
 struct StructureStages {
     using Source = std::shared_ptr<const gameplay::Terrain>;

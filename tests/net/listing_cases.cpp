@@ -17,6 +17,7 @@ using test::require;
 CIRCUIT_TEST("server listing consent defaults to private at admission and in play") {
     for (const auto protocol : {769, 772}) {
         test::MemoryNetwork network;
+        network.ready_clients = false;
         const auto a = network.connect(protocol), b = network.connect(protocol);
         network.admit({a, {}, {}});
         network.admit({b, {}, "en_us", 8, 0, 1, true});

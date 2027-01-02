@@ -38,13 +38,13 @@ def simple(value):
 
 class Client:
     def __init__(self, server, name, modules, want=(), timeout=120, timed=False, heartbeat=None, refusal=False,
-                 hold=False, selection=None, pack=None, defer_selection=False, transfer=False):
+                 hold=False, selection=None, pack=None, defer_selection=False, transfer=False, settled=True):
         if not modules:
             raise ProbeError("a protocol client needs --modules or CIRCUIT_PROBE_NODE_MODULES")
         self.server, self.name, self.at, self.sequence = server, name, 0, 0
         self.record = server.directory / f"{name}-{len(list(server.directory.glob('*.packets')))}.packets"
         start = {"host": "127.0.0.1", "port": server.port, "name": name, "record": str(self.record),
-                 "version": server.version.client_version, "loaded": server.version.can("player_loaded_packet"),
+                 "version": server.version.client_version, "loaded": settled and server.version.can("player_loaded_packet"),
                  "quiet": [packet for packet in QUIET if packet not in want], "timed": timed, "heartbeat": heartbeat}
         if timed:
             start["origin"] = server.client_origin
@@ -194,6 +194,21 @@ class Client:
             self.send("player_input", inputs={"shift": on})
         else:
             self.send("entity_action", entityId=self.entity, actionId="start_sneaking" if on else "stop_sneaking", jumpBoost=0)
+
+    def respawn(self, settled=True):
+        """Ask for a new body and, as the game does, say when its surroundings have arrived.
+        Until then, or for some turns, the server protects the player and ignores their hands."""
+        if self.server.kind == "circuit" and self.server.frozen:
+            self.server.step()  # a death by command waits there for the next tick
+        self.send("client_command", actionId="perform_respawn")
+        self.request(op="settle")
+        if settled:
+            self.settled()
+
+    def settled(self):
+        if self.server.version.can("player_loaded_packet"):
+            self.send("player_loaded")
+            self.request(op="settle")
 
     def quit(self):
         if self in self.server.clients:

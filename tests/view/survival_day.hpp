@@ -149,7 +149,8 @@ struct FirstDay : Live {
         use(p);
         turn();
         const auto frames = selected(id, read, "open_screen");
-        require(frames.size() == 1, "window opened");
+        require(frames.size() == 1, std::format("{} windows opened at {} {} {} from {} {} {}, loading {}, sleeping {}", frames.size(), p.x, p.y, p.z,
+                                                body().position.x, body().position.y, body().position.z, int(body().loading), body().sleeping_at.has_value()));
         window = protocol::open_packet(frames.front()).value().fields.varint().value();
     }
     void close() {
@@ -262,6 +263,9 @@ struct FirstDay : Live {
         enter();
         require(body().last_death && block(root.relative(Direction::up, 3)).is_air() &&
                 block(table) == registry_block("crafting_table"), "same player, cut tree and workshop");
+        // The world spawn lies below the tree, so the new body stood on its leaves
+        // (travel/landing, "exactly on cave").
+        move(root.relative(Direction::west));
         open_at(chest);
         require(inventory().viewing == chest && storage().slots[0] == ItemStack{items::oak_planks, 3},
                 "the returning player can take the stored planks");

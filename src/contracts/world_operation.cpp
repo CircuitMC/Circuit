@@ -332,6 +332,12 @@ bool read(Reader& r, SetAttribute& op) {
     return true;
 }
 
+void write(Writer& w, const ClientLoading& op) {
+    w.put(op.player.hi);
+    w.put(op.player.lo);
+    w.put(op.turns);
+}
+bool read(Reader& r, ClientLoading& op) { return r.get(op.player.hi) && r.get(op.player.lo) && r.get(op.turns); }
 void write(Writer& w, const DifficultyLock& op) { w.flag(op.locked); }
 bool read(Reader& r, DifficultyLock& op) { return r.flag(op.locked); }
 void write(Writer& w, const EditEntity& op) {
@@ -454,6 +460,7 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
+        [](const ClientLoading& o) { return o.player != PlayerKey{} && o.turns <= ClientLoading::longest; },
         [](const DifficultyLock&) { return true; },
         [](const EditEntity& o) {
             return o.target.valid() && o.target.id.value && !o.fields.empty() && o.fields.size() <= max_summon_data &&
@@ -498,10 +505,8 @@ std::optional<WorldOperation> read_operation(std::span<const std::byte> in, std:
     Reader r{in};
     std::uint8_t id{};
     std::optional<WorldOperation> result;
-    if (!r.get(id)) return {};
-    const auto known = std::ranges::find(operation_ids, static_cast<WorldOperationId>(id));
-    if (known == std::end(operation_ids) || !read_as(r, static_cast<std::size_t>(known - operation_ids), result) ||
-        !valid_operation(*result)) return {};
+    if (!r.get(id) || !id) return {};
+    if (!read_as(r, id - 1u, result) || !valid_operation(*result)) return {};
     used = r.at;
     return result;
 }

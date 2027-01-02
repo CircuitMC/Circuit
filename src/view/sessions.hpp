@@ -171,6 +171,11 @@ public:
         float yaw{}, pitch{};
         std::int32_t number{1};
         std::uint8_t chat_visibility{};
+        // Turns left in which the client may still load the surroundings of a
+        // new body, and whether the simulation has yet to learn of them.
+        std::uint8_t loading{};
+        bool loading_changed{};
+        bool loading_kept{}; // the world still holds turns of an earlier session
         std::uint32_t chat_index{}; // per connection, only on protocol 772
         std::string remote_address{};
         // Position, tracking and the current view ticket share one dimension.
@@ -248,6 +253,8 @@ public:
     // drive additional player systems without requiring a diagnostic trace.
     using Observe = std::function<void(const contracts::TraceRecord&)>;
     void publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe = {});
+    // For a second publish() in one turn of the server: see EntityView.
+    void continue_turn() noexcept { view_.continue_turn(); }
     // The rules decide whether the attempted pickup succeeds.
     // The `scale` attribute of this player, as last published.
     [[nodiscard]] float scale(const Player&) const;
@@ -853,6 +860,12 @@ private:
     void item_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     [[nodiscard]] std::optional<gameplay::PlayerInventory> command_inventory(
         const Player&, const runtime::Engine&, bool reading = false) const;
+    // The first admission that the readable world does not hold yet. Without a
+    // value neither blocks nor entities can be read before the next publication.
+    [[nodiscard]] std::optional<std::uint64_t> settled() const;
+    // Whether the open prefix is followed by the queue alone. Otherwise a
+    // group already left the queue and waits for the next world tick.
+    [[nodiscard]] bool prefix_current() const;
     // No admitted step of this player waits, in a frozen world as well.
     [[nodiscard]] bool standing_still(const Player&, const runtime::Engine&) const;
     [[nodiscard]] std::optional<gameplay::player::Attributes> player_attributes(const Player&, const runtime::Engine&) const;
@@ -976,6 +989,13 @@ private:
     std::vector<DugBlock> dug_{};
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
+    // Until the client says that it has loaded, for 60 turns at most, nothing
+    // harms a new body and its hands and feet are ignored (travel/loading).
+    void await_client(Player&) noexcept;
+    void client_loaded(Player&);
+    void announce_loading(Player&);
+    [[nodiscard]] static bool needs_surroundings(const server::Intent&) noexcept;
+    void pass_loading();
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
     struct InteractionUpdate {
@@ -1066,7 +1086,9 @@ private:
     bool difficulty_locked_{config_.difficulty_locked};
     struct Carried {
         EntityView::Target vehicle;
-        bool turned{};
+        // Where the command says it looks. A cart forgets the pitch in the
+        // same tick, and its riders hear it all the same (vehicles/told).
+        std::optional<contracts::MoveActors::Look> look{};
     };
     std::vector<Carried> carried_;
     contracts::CommandQueue& commands_;
@@ -1367,6 +1389,9 @@ private:
         std::size_t records{};
         contracts::TraceRecord last{};
         bool pending{};
+        // Nothing but the players' own turns so far: every block and every
+        // other entity is as the last world tick left it.
+        bool own_turns{true};
         std::map<SlotKey, contracts::ItemStack> slots;
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
@@ -1418,6 +1443,7 @@ private:
         std::map<CommittedPrefix::Cell, contracts::PassiveSpawner> cages{};
         std::map<EntityView::Target, EntityView::FrozenContact> contacts{};
         CoatChanges dyes{};
+        bool whole{true}; // false when a part of the receipt could not be shown
     };
     [[nodiscard]] PrefixImages check_prefix(std::span<const contracts::Command>, const runtime::CommandPrefix&) const;
     [[nodiscard]] PrefixImages bare_prefix(const runtime::CommandPrefix&) const;

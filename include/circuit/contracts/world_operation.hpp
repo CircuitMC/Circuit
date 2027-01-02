@@ -37,7 +37,7 @@ enum class WorldOperationId : std::uint8_t {
     summon_data = 14,
     set_actor_item = 15,
     set_attribute = 16,
-    // 17 belongs to an operation that this list does not have yet.
+    client_loading = 17,
     difficulty_lock = 18,
     edit_entity = 19,
 };
@@ -227,6 +227,15 @@ struct SetAttribute {
     bool operator==(const SetAttribute&) const = default;
 };
 
+// For so many of the player's turns their client loads the surroundings of a
+// new body, and nothing harms them. Zero: the client has loaded them.
+struct ClientLoading {
+    static constexpr std::uint8_t longest = 60;
+    PlayerKey player;
+    std::uint8_t turns{};
+    bool operator==(const ClientLoading&) const = default;
+};
+
 // The lock that an operator puts on the difficulty of the world. It binds the
 // menu of the clients, never the command.
 struct DifficultyLock {
@@ -244,21 +253,15 @@ struct EditEntity {
     bool operator==(const EditEntity&) const = default;
 };
 
-// In the order of operation_ids below.
+// The alternatives follow the ids, which start at one.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
                                     SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem, SetAttribute,
-                                    DifficultyLock, EditEntity>;
+                                    ClientLoading, DifficultyLock, EditEntity>;
 
-// Ids between these belong to operations of other branches or are free.
-inline constexpr WorldOperationId operation_ids[]{
-    WorldOperationId::edit_tags, WorldOperationId::ride, WorldOperationId::damage, WorldOperationId::enchant,
-    WorldOperationId::clone, WorldOperationId::fill_biome, WorldOperationId::spread_players, WorldOperationId::random,
-    WorldOperationId::schedule, WorldOperationId::clear_schedule, WorldOperationId::move_actors, WorldOperationId::fill_blocks,
-    WorldOperationId::run_command, WorldOperationId::summon_data, WorldOperationId::set_actor_item, WorldOperationId::set_attribute,
-    WorldOperationId::difficulty_lock, WorldOperationId::edit_entity};
-static_assert(std::variant_size_v<WorldOperation> == std::size(operation_ids));
-
-[[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept { return operation_ids[op.index()]; }
+[[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
+    return static_cast<WorldOperationId>(op.index() + 1);
+}
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::edit_entity));
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.

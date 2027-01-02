@@ -18,9 +18,20 @@ record_scene() {
 | `record_scene travel/shelter` | Zombie range and obstruction, binding, bed exit order, anchor charges | 4 |
 | `record_scene travel/spawn` | First login, death and End return on four surfaces and near the border | 7 |
 | `record_scene travel/nether` | New portals over different terrain, ties, border and crossing depth | 6 |
+| `record_scene travel/bedside` | Blocks in, under and above the first place beside a bed or an anchor | 6 |
+| `record_scene travel/carried` | Items, vehicles, creatures, riders and leashes through a Nether portal, an End portal and a gateway | 8 |
+| `record_scene travel/gateways` | Ground that a gateway finds around its exit, the rest between two bodies, and players in a vehicle | 6 |
 | `record_scene travel/contact` | NoAI animals, interaction after arrival, spit, float, frame and interrupted contact | 4 |
 | `record_scene travel/closed` | Arrow, trident and falling sand motion with Nether travel disabled | 3 |
+| `record_scene travel/shut` | Cooldowns of bodies, vehicles and players in a lit frame with Nether travel disabled | 4 |
 | `record_scene travel/end` | Mounted credits, reconnect, forced End spawn, death drops, island and border links | 6 |
+| `record_scene travel/ground` | Floors, plants, room, height and scattered slabs for a new Nether frame | 6 |
+| `record_scene travel/links` | Reach, order and scale of searches among lit exits | 6 |
+| `record_scene travel/back` | The column of a new Overworld frame for entries at parts of a block | 3 |
+| `record_scene travel/loading` | Protection and ignored input before the game reports a loaded world | 4 |
+| `record_scene travel/neighbors` | Creatures, distances, covers and hours that refuse a bed | 6 |
+| `record_scene travel/passage` | Packets to a traveller and two watchers for portals, commands, new bodies and seats | 5 |
+| `record_scene travel/landing` | New bodies over water, slabs, roofs, nothing and narrow borders | 8 |
 | `record_scene vehicles/boats` | Occupied collisions, passenger pickup, bubble launch, submersion and portal entry | 6 |
 | `record_scene vehicles/exits` | Preferred and fallback dismounts at walls, slabs, lava, low roofs and chunk edges | 4 |
 | `record_scene vehicles/tack` | Hand and dispenser equipment, occupied seats, shearing, special stacks and saddle slot | 5 |

@@ -45,6 +45,14 @@ contracts::Vec3 rail_passenger(const Entity& cart, EntityKind kind) {
 }
 
 namespace {
+// What turns a rider back to at most 105 degrees from the bow.
+float excess(float yaw, float bow) {
+    auto diff = std::fmod(static_cast<double>(yaw) - bow, 360.);
+    if (diff < -180.) diff += 360.;
+    if (diff >= 180.) diff -= 360.;
+    return static_cast<float>(std::clamp(diff, -105., 105.) - diff);
+}
+
 // Animals; not allays, dolphins, squids, golems, villagers (boat_pairs).
 bool sits_ahead(EntityKind kind) {
     using enum EntityKind;
@@ -333,11 +341,7 @@ contracts::Vec3 exit_place(RuleContext& ctx, const Entity& hull, const physics::
 }
 
 void constrain(PlayerAvatar& a, float boat_yaw) {
-    const auto delta = static_cast<double>(a.yaw) - boat_yaw;
-    auto diff = std::fmod(delta, 360.);
-    if (diff < -180.) diff += 360.;
-    if (diff >= 180.) diff -= 360.;
-    a.yaw += static_cast<float>(std::clamp(diff, -105., 105.) - diff);
+    a.yaw += excess(a.yaw, boat_yaw);
     a.on_ground = false;
     a.fall_distance = 0;
 }
@@ -543,6 +547,9 @@ void follow(RuleContext& ctx, EntityId passenger) {
         body->velocity.y = -.08 * .98f; // own_kinds_in_carts
     body->on_ground = false;
     body->fall_distance = 0;
+    // A creature looks at most 105 degrees away from the bow (vehicles/told).
+    if (hull->kind == EntityKind::boat && ctx.bundle().rules->id == portal_rules)
+        travel::turn(*body, excess(travel::yaw(*body), hull->boat().yaw));
     if (body->position != feet) ctx.relocate_entity(passenger, feet);
     carry(ctx, passenger);
 }
