@@ -82,6 +82,8 @@ std::optional<BlockPos> ground(RuleContext& ctx, const PathBody& body, BlockPos 
     return {};
 }
 
+// Grass wins against other ground, water is no goal, and one below or above a
+// step too high leads as near as the way goes (creatures/strolls).
 std::optional<BlockPos> place_to_go(RuleContext& ctx, const Entity& e, const PathBody& body, Draws& draws, int reach) {
     constexpr int tries = 10;
     const auto from = contracts::block_of(e.position);
@@ -91,8 +93,11 @@ std::optional<BlockPos> place_to_go(RuleContext& ctx, const Entity& e, const Pat
         at.x += static_cast<int>(draws.below(2 * static_cast<unsigned>(reach) + 1)) - reach;
         at.z += static_cast<int>(draws.below(2 * static_cast<unsigned>(reach) + 1)) - reach;
         const auto spot = ground(ctx, body, at);
-        if (!spot || *spot == from) continue;
-        if (ctx.world().contains_y(spot->y - 1) && grassy(ctx.block({spot->x, spot->y - 1, spot->z}))) return spot;
+        if (!spot || *spot == from || holds_water_fluid(ctx.block(*spot))) continue;
+        const BlockPos below{spot->x, spot->y - 1, spot->z};
+        const auto floor = ctx.world().contains_y(below.y) ? ctx.block(below) : blocks::air();
+        if (grassy(floor)) return spot;
+        if (holds_water_fluid(floor)) continue;
         if (!other) other = spot;
     }
     return other;

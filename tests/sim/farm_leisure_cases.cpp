@@ -2,7 +2,11 @@
 // What farm animals do on their own as on the official servers (probes
 // creatures/idlers, creatures/pasture and creatures/strolls).
 #include "species_scene.hpp"
+#include "animal_environment.hpp"
+#include "farm_leisure.hpp"
+#include <circuit/gameplay/player.hpp>
 #include <map>
+#include <set>
 
 namespace circuit::test::species {
 namespace {
@@ -133,6 +137,96 @@ CIRCUIT_TEST("the young walk to an adult that is three blocks away, and no farth
             const auto usual = pace.empty() ? 0. : pace[pace.size() / 2];
             const auto recorded = kind == EntityKind::cow ? .1335 : kind == EntityKind::sheep ? .1375 : .16;
             require(std::abs(usual - recorded) < .005, std::format("{} kind {} walks {:.3f} a turn", game, int(kind), usual));
+        }
+}
+CIRCUIT_TEST("a blow makes a farm animal run off for two seconds at the recorded pace") {
+    // creatures/flights: legs of up to five blocks follow each other, the last
+    // one begins 39 turns after the blow at the latest.
+    const std::map<EntityKind, double> paces{{EntityKind::cow, .346}, {EntityKind::sheep, .178}, {EntityKind::pig, .211}, {EntityKind::chicken, .264}};
+    for (const auto game : games)
+        for (const auto& [kind, usual] : paces) {
+            const auto pace = game == std::string_view("java-1.21.8") ? usual * 1.02 : usual;
+            Herd herd(game);
+            auto state = herd.strict->dump();
+            for (int z : {-21, -7, 7, 21}) for (int x : {40, 56, 72}) Herd::add(state, kind, {x + .5, ground, z + .5});
+            for (auto& e : state.level(level).entities) {
+                e.tick_count = 200; // nobody is near, so that it does not stroll
+                e.animal().leisure.panic = AnimalLeisure::panic_turns;
+            }
+            const auto first = state.level(level).entities;
+            herd.open(state);
+            std::map<std::uint64_t, Vec3> last;
+            for (const auto& e : first) last[e.id.value] = e.position;
+            std::set<std::uint64_t> ran;
+            double most{};
+            int latest{};
+            for (int t = 1; t <= 90; ++t) {
+                const auto now = herd.step();
+                for (const auto& e : now.level(level).entities) {
+                    const auto d = across(e.position, last[e.id.value]);
+                    if (d > .05) ran.insert(e.id.value), latest = t;
+                    most = std::max(most, d);
+                    last[e.id.value] = e.position;
+                    if (t > 75) require(d < .01 && e.animal().leisure.way == AnimalLeisure::Way::none, "calm again");
+                }
+            }
+            require(ran.size() == 12 && latest > 40 && latest < 75, std::format("{} of 12 ran, until turn {}", ran.size(), latest));
+            require(std::abs(most - pace) < .004, std::format("{} kind {} runs {:.3f} a turn instead of {:.3f}", game, int(kind), most, pace));
+        }
+}
+
+CIRCUIT_TEST("the causes that frighten farm animals are the recorded ones") {
+    using namespace contracts::animal_arrow_event;
+    const auto named = [](std::string_view type) {
+        const auto wound = gameplay::animal::named_wound(std::string("minecraft:") + std::string(type));
+        require(wound.has_value(), type);
+        return gameplay::detail::leisure::frightens(wound->kind, wound->source);
+    };
+    for (const auto* type : {"player_attack", "mob_attack", "arrow", "in_fire", "on_fire", "lava", "hot_floor", "cactus", "lightning_bolt", "freeze",
+                             "magic", "indirect_magic", "wither", "sting", "explosion", "sonic_boom", "fireworks"})
+        require(named(type), std::format("{} frightens", type));
+    for (const auto* type : {"generic", "fall", "campfire", "sweet_berry_bush", "drown", "in_wall", "starve", "thorns", "falling_block", "stalagmite",
+                             "cramming", "dry_out"})
+        require(!named(type), std::format("{} does not", type));
+}
+
+CIRCUIT_TEST("farm animals stay on the grass and out of water and deep pits") {
+    // creatures/strolls: of some hundred walks beside stone none ends on it,
+    // and none enters water or a pit of four blocks. Two blocks down they go.
+    for (const auto game : games)
+        for (const int place : {0, 1, 2, 3}) {
+            Herd herd(game);
+            herd.watch({56.5, ground, .5});
+            std::vector<CommandBody> build;
+            const auto& change = place == 0 ? blocks::stone() : place == 1 ? blocks::water_source() : blocks::air();
+            const int depth = place == 0 ? 1 : place == 1 ? 1 : place == 2 ? 4 : 2;
+            for (int x = 51; x <= 58; ++x) for (int z = -8; z <= 8; ++z) {
+                for (int y = 64 - depth; y < 64; ++y) build.push_back(circuit::test::place({x, y, z}, change));
+                if (place) build.push_back(circuit::test::place({x, 63 - depth, z}, blocks::stone()));
+            }
+            herd.step(std::move(build));
+            auto state = herd.strict->dump();
+            for (int i = 0; i < 12; ++i) Herd::add(state, EntityKind::cow, {47.5 + i % 3, ground, -5.5 + 4 * (i / 3)});
+            herd.open(state);
+            int inside{}, walks{}, ended{};
+            std::map<std::uint64_t, AnimalLeisure::Way> before;
+            for (int t = 1; t <= 1500; ++t) {
+                herd.strict->advance(herd.admit({}));
+                for (const auto& e : state.level(level).entities) {
+                    const auto now = *herd.strict->entity(level, e.id);
+                    const auto& p = now.position;
+                    const bool in = p.x > 51.5 && p.x < 58.5 && p.z > -7.5 && p.z < 8.5;
+                    inside += in && (place == 0 || p.y < 63.9);
+                    auto& way = before[e.id.value];
+                    if (way != AnimalLeisure::Way::none && now.animal().leisure.way == AnimalLeisure::Way::none) ++walks, ended += in;
+                    way = now.animal().leisure.way;
+                }
+            }
+            const auto told = std::format("{} place {}: {} walks, {} ended there, {} turns inside", game, place, walks, ended, inside);
+            require(walks > 60, told);
+            if (place == 0) require(ended <= walks / 50, told);
+            else if (place < 3) require(!inside, told);
+            else require(inside > 0, told);
         }
 }
 } // namespace
