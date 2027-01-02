@@ -7,6 +7,7 @@
 #include "player_level.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -318,9 +319,121 @@ void Sessions::footstep(const Player& p, const PlayerAvatar& avatar, const runti
     const auto floor = footsteps::floor_at(avatar.position, avatar.on_ground, avatar.stride.wet, [&](BlockPos at) {
         return engine.block(p.dimension, at).value_or(gameplay::blocks::air());
     });
+    if (avatar.stride.wet) {
+        const auto seed = sound_seed_++;
+        out.send(audience, out.share(wire_.named_sound("entity.player.swim", avatar.position,
+            footsteps::swim_volume({0, avatar.vertical_motion, 0}), footsteps::water_pitch(seed),
+            static_cast<std::int64_t>(seed), server::Wire::SoundCategory::player)));
+    }
     for (const auto& sound : footsteps::steps(floor, wire_.protocol()))
         out.send(audience, out.share(wire_.named_sound(sound.name, avatar.position, sound.volume, sound.pitch,
                                                        static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::player)));
+}
+
+void Sessions::splash(const Player& p, const PlayerAvatar& avatar, double fall, net::Outbox& out) {
+    auto audience = nearby(avatar.position, 16, p.dimension);
+    std::erase(audience, p.id);
+    if (audience.empty()) return;
+    const auto volume = footsteps::splash_volume({0, fall, 0});
+    const auto seed = sound_seed_++;
+    out.send(audience, out.share(wire_.named_sound(volume < .25f ? "entity.player.splash" : "entity.player.splash.high_speed",
+        avatar.position, volume, footsteps::water_pitch(seed), static_cast<std::int64_t>(seed), server::Wire::SoundCategory::player)));
+}
+
+namespace {
+std::function<gameplay::BlockState(BlockPos)> cells(const runtime::Engine& engine, DimensionId dimension) {
+    return [&engine, dimension](BlockPos at) { return engine.block(dimension, at).value_or(gameplay::blocks::air()); };
+}
+bool quiet(const gameplay::Entity& e) {
+    return e.kind == EntityKind::pig ? e.animal().pig.read().silent : e.uses_mob_payload() ? e.mob().silent :
+           e.undead_family() ? e.undead().silent : e.spider_family() ? e.spider().silent :
+           e.kind == EntityKind::creeper && e.creeper().silent;
+}
+} // namespace
+
+void Sessions::dust(Vec3 at, DimensionId dimension, gameplay::BlockState floor, std::int32_t count, net::Outbox& out) {
+    const auto state = palette().wire(floor);
+    if (state <= 0) throw std::logic_error("unmapped landing surface");
+    // Normal particles measure from the center of the receiver's
+    // feet block. The camera index uses exact feet, so allow one
+    // extra block for the initial lookup.
+    auto audience = nearby(at, 33, dimension);
+    std::erase_if(audience, [&](net::ConnId viewer) {
+        const auto p = players_.at(viewer).position;
+        const double x = std::floor(p.x) + .5 - at.x;
+        const double y = std::floor(p.y) + .5 - at.y;
+        const double z = std::floor(p.z) + .5 - at.z;
+        return x*x + y*y + z*z >= 32 * 32;
+    });
+    if (!audience.empty()) out.send(audience, out.share(wire_.landing_particles(at, state, count)));
+}
+
+void Sessions::floor_sound(const runtime::Engine& engine, Vec3 at, DimensionId dimension, server::Wire::SoundCategory group,
+                           net::Outbox& out, const Player* fallen) {
+    auto audience = nearby(at, 16, dimension);
+    if (fallen) std::erase(audience, fallen->id);
+    if (audience.empty()) return;
+    const auto floor = footsteps::floor_at(at, true, false, cells(engine, dimension));
+    if (const auto sound = footsteps::floor_fall(floor.below, wire_.protocol()))
+        out.send(audience, out.share(wire_.named_sound(sound->name, at, sound->volume, sound->pitch,
+                                                       static_cast<std::int64_t>(sound_seed_++), group)));
+}
+
+void Sessions::fall_sounds(const runtime::Engine& engine, const gameplay::Entity& e, DimensionId dimension, bool big, net::Outbox& out) {
+    if (quiet(e)) return;
+    const auto group = footsteps::hostile(e.kind) ? server::Wire::SoundCategory::hostile : server::Wire::SoundCategory::neutral;
+    // Horses are heard when they land, hurt or not.
+    if (const auto sound = footsteps::fall(e.kind, big); sound && !footsteps::hoofed(e.kind))
+        if (const auto audience = nearby(e.position, 16, dimension); !audience.empty())
+            out.send(audience, out.share(wire_.named_sound(sound->name, e.position, sound->volume, sound->pitch,
+                                                           static_cast<std::int64_t>(sound_seed_++), group)));
+    floor_sound(engine, e.position, dimension, group, out);
+}
+
+void Sessions::land(const runtime::Engine& engine, DimensionId dimension, const gameplay::Entity& e, double fallen, net::Outbox& out) {
+    if ((!e.waypoint_source() && e.kind != EntityKind::armor_stand) || !footsteps::falls(e.kind)) return;
+    const auto safe = gameplay::own_attribute(e, contracts::AttributeKey::safe_fall_distance, wire_.protocol()).value_or(3.);
+    const auto count = footsteps::dust(fallen, e.attribute(contracts::AttributeKey::safe_fall_distance, safe), wire_.protocol());
+    const auto floor = footsteps::floor_at(e.position, true, false, cells(engine, dimension)).below;
+    if (count && !floor.is_air() && !std::ranges::contains(dusted_, std::pair{dimension, e.position})) dust(e.position, dimension, floor, count, out);
+    if (footsteps::hoofed(e.kind) && !quiet(e)) {
+        const auto sound = *footsteps::fall(e.kind, false);
+        if (const auto audience = nearby(e.position, 16, dimension); !audience.empty())
+            out.send(audience, out.share(wire_.named_sound(sound.name, e.position, sound.volume, sound.pitch,
+                                                           static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::neutral)));
+    }
+    if (count && e.kind == EntityKind::armor_stand) fall_sounds(engine, e, dimension, false, out);
+}
+
+bool Sessions::tread(const runtime::Engine& engine, DimensionId dimension, const gameplay::Entity& e,
+                     const footsteps::Gait::Turn& turn, net::Outbox& out) {
+    const auto group = e.kind == EntityKind::item ? server::Wire::SoundCategory::ambient
+        : footsteps::hostile(e.kind) ? server::Wire::SoundCategory::hostile : server::Wire::SoundCategory::neutral;
+    const auto play = [&](const block_sounds::Heard& sound, bool varied) {
+        const auto audience = nearby(e.position, 16. * std::max(1.f, sound.volume), dimension);
+        if (audience.empty()) return;
+        const auto seed = sound_seed_++;
+        out.send(audience, out.share(wire_.named_sound(sound.name, e.position, sound.volume,
+            varied ? footsteps::water_pitch(seed) : sound.pitch, static_cast<std::int64_t>(seed), group)));
+    };
+    if (turn.fallen > 1) land(engine, dimension, e, turn.fallen, out);
+    if (turn.entered)
+        if (const auto sound = footsteps::splash(e, turn.way)) play(*sound, true);
+    if (!turn.due || (!e.waypoint_source() && e.kind != EntityKind::armor_stand)) return false;
+    const auto floor = footsteps::floor_at(e.position, e.on_ground, false, [&](BlockPos at) {
+        return engine.block(dimension, at).value_or(gameplay::blocks::air());
+    });
+    const bool solid = !floor.below.is_air() && !floor.below.is(gameplay::BlockType::water) && !gameplay::is_lava(floor.below);
+    if (!solid && !turn.wet) return false;
+    // Unlike a player, a creature wades with its usual steps.
+    if (!solid) {
+        if (const auto sound = footsteps::swim(e.kind, turn.way)) play(*sound, true);
+        return true;
+    }
+    if (!footsteps::audible(e.kind)) return true;
+    const bool young = e.kind == EntityKind::turtle && e.mob().equipped().profile.young();
+    for (const auto& sound : footsteps::tread(e.kind, young, floor, wire_.protocol())) play(sound, false);
+    return true;
 }
 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
@@ -844,6 +957,18 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         }
         if (avatar.on_ground) a.lifted = false;
     }
+    if (!fresh && avatar.stride.wet && !a.previous->stride.wet && avatar.game_mode != 3 && !life.dead)
+        splash(p, avatar, a.previous->vertical_motion, out);
+    if (!fresh && avatar.on_ground && !a.previous->on_ground && avatar.game_mode != 3 && !avatar.stride.wet) {
+        const auto count = footsteps::dust(a.previous->fall_distance, living::attribute(a.previous->living, attributes::Attribute::safe_fall_distance),
+                                           wire_.protocol());
+        const auto floor = footsteps::floor_at(avatar.position, true, false, cells(engine, p.dimension)).below;
+        if (count && !floor.is_air()) dust(avatar.position, p.dimension, floor, count, out);
+    }
+    if (!fresh && std::ranges::any_of(tick.injuries, [](const auto& injury) {
+            return static_cast<Harm>(injury.flags & 255) == Harm::fall && (injury.flags & (hurt_event::fresh | hurt_event::sound_only)) &&
+                   !(injury.flags & hurt_event::blocked);
+        })) floor_sound(engine, avatar.position, p.dimension, server::Wire::SoundCategory::player, out, &p);
     if (!fresh && avatar.stride.next != a.previous->stride.next && !life.dead) footstep(p, avatar, engine, out);
     if (tick.sprint_hit) client.sprinting = false;
     const bool shown_sprint = a.effects_before_attack ? (a.data.flags.value_or(0) & 8) != 0 : client.sprinting;

@@ -151,12 +151,13 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     max_players_ = config.max_players;
     player_listing_ = config.player_listing;
     before_online_ = std::format(
-        R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":{},"online":)",
-        (*bundle)->game_version, ids->protocol(), config.max_players);
+        R"({{"version":{{"name":"{}","protocol":{}}},{}"description":"{}","players":{{"max":{},"online":)",
+        (*bundle)->game_version, ids->protocol(),
+        config.favicon.empty() ? "" : std::format(R"("favicon":"{}",)", server::json_escape(config.favicon)),
+        server::json_escape(config.motd), config.max_players);
     // Preserve the fixed empty array for count-only embedders.
     if (!player_listing_) after_online_ = R"(,"sample":[])";
-    after_online_ += std::format(
-        R"(}},"description":{{"text":"{}"}},"enforcesSecureChat":{}}})", server::json_escape(config.motd), config.secure_chat);
+    after_online_ += config.secure_chat ? R"(},"enforcesSecureChat":true})" : "}}";
     // Validate the escaped text before accepting any connections. An
     // initially empty server must also fit the widest count it can publish.
     const auto widest = online_players_ || player_listing_ ? std::to_string(UINT32_MAX) : "0";

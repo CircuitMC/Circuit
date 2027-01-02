@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What operators and the console read about the clock and the saves",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {}
+}

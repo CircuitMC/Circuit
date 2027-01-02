@@ -125,6 +125,11 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         throw std::invalid_argument("invalid session range");
     view_.broadcast_range(config_.broadcast_range);
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+        view_.hear([this](const runtime::Engine& engine, DimensionId dimension, const gameplay::Entity& e,
+                          const footsteps::Gait::Turn& turn, net::Outbox& out) {
+            return tread(engine, dimension, e, turn, out);
+        });
+    if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
     if (config_.presentation_fault) {
         const auto part = [this](const std::exception& e, std::string_view name) { return tolerate(e, name); };
@@ -135,7 +140,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         });
     }
     if (config_.motd && config_.chunk_projection == ChunkProjection::current)
-        server_data_ = wire_.server_data(*config_.motd);
+        server_data_ = wire_.server_data(*config_.motd, config_.icon);
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
     const auto wear = [](const auto& entry) { return !entry.second.item_damage.empty(); };
     if (!game || !game->enchantments_of || std::ranges::none_of(game->enchantment_effects, wear)) config_.tool_seed.reset();
@@ -159,16 +164,14 @@ std::shared_ptr<const net::PlayerListing> Sessions::refresh_listing(std::mt19937
 
     auto listing = std::make_shared<net::PlayerListing>();
     listing->online = static_cast<std::uint32_t>(players_.size());
+    // Query names everybody, whatever the players and the status say (admin/listing).
+    if (config_.query_enabled) {
+        listing->query_names.reserve(listing_order_.size());
+        for (auto id : listing_order_) listing->query_names.push_back(players_.at(id).profile.name);
+    }
     if (show) {
         const auto count = std::min<std::size_t>(12, listing_order_.size());
         const auto first = std::uniform_int_distribution<std::size_t>(0, listing_order_.size() - count)(random);
-        if (config_.query_enabled) {
-            listing->query_names.reserve(listing_order_.size());
-            for (auto id : listing_order_) {
-                const auto& player = players_.at(id);
-                if (player.allow_server_listings) listing->query_names.push_back(player.profile.name);
-            }
-        }
         listing->sample.reserve(count);
         for (std::size_t i = 0; i < count; ++i) {
             const auto& player = players_.at(listing_order_[first + i]);

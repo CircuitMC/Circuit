@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "footsteps.hpp"
 #include "sessions.hpp"
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/gameplay/fireball_direction.hpp>
 #include "bulb_event.hpp"
 #include <circuit/contracts/conduit_event.hpp>
@@ -2051,20 +2053,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (e.key.phase != Phase::entities || !within_border(at) || block_of(at) != pos ||
                 !count || count > 375 || !support)
                 throw std::logic_error("invalid landing particles");
-            const auto state = palette().wire(*support);
-            if (state <= 0) throw std::logic_error("unmapped landing surface");
-            // Normal particles measure from the center of the receiver's
-            // feet block. The camera index uses exact feet, so allow one
-            // extra block for the initial lookup.
-            auto audience = nearby(at, 33, level);
-            std::erase_if(audience, [&](ConnId viewer) {
-                const auto p = players_.at(viewer).position;
-                const double x = std::floor(p.x) + .5 - at.x;
-                const double y = std::floor(p.y) + .5 - at.y;
-                const double z = std::floor(p.z) + .5 - at.z;
-                return x*x + y*y + z*z >= 32 * 32;
-            });
-            if (!audience.empty()) send(audience, wire_.landing_particles(at, state, static_cast<int>(count)));
+            dust(at, level, *support, static_cast<std::int32_t>(count), out);
+            dusted_.emplace_back(level, at);
             break;
         }
         case command_kill: {
@@ -2126,7 +2116,21 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto type = server::registry_index(registry, "minecraft:damage_type",
                                                       impact ? "minecraft:fall" : "minecraft:out_of_world");
             const EntityView::Target target{level, {e.a}};
+            const auto fallen = impact ? engine.entity(level, target.second) : std::nullopt;
+            // Before the cry, as for players.
+            if (fallen) {
+                const auto attribute = [&](contracts::AttributeKey key, double usual) {
+                    return fallen->attribute(key, gameplay::own_attribute(*fallen, key, wire_.protocol()).value_or(usual));
+                };
+                const auto* gait = view_.gait(target);
+                fall_sounds(engine, *fallen, level, gait && footsteps::heavy(gait->fallen(), gait->at().y - fallen->position.y,
+                            attribute(contracts::AttributeKey::safe_fall_distance, 3), attribute(contracts::AttributeKey::fall_damage_multiplier, 1),
+                            wire_.protocol()), out);
+            }
             view_.animal_event(target, out, animal_frames, !impact && *after == 0 ? 3 : 0, type);
+            if (const auto species = fallen ? gameplay::animal_species(fallen->kind) : std::nullopt; species && !zombie)
+                if (fallen->kind != gameplay::EntityKind::pig || !fallen->animal().pig.read().silent)
+                    animal_pain(*species, *after == 0, fallen->animal().timers.age < 0, fallen->position, level, out);
             if (zombie) {
                 const auto body = engine.entity(level, target.second);
                 if (body && ground != GroundSpecies{}) {

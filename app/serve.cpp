@@ -6,6 +6,7 @@
 #include <set>
 #include "../src/server/access.hpp"
 #include "../src/server/pack_reload.hpp"
+#include "../src/server/server_icon.hpp"
 #include "console.hpp"
 #include "server_properties.hpp"
 #include "tick_clock.hpp"
@@ -19,9 +20,12 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <random>
+#include <span>
 #include <stdexcept>
 #include <thread>
 #include <unistd.h>
@@ -68,6 +72,19 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // publishing the startup checkpoint, including for a new world.
     auto world = World::open(config, World::Open::prepare);
     const auto& access_root = config.server_directory.empty() ? config.world : config.server_directory;
+    std::vector<std::byte> icon;
+    if (!access_root.empty()) {
+        std::ifstream file(access_root / "server-icon.png", std::ios::binary);
+        if (const std::string raw{std::istreambuf_iterator<char>(file), {}}; file.is_open()) {
+            auto picture = server::read_icon(std::as_bytes(std::span(raw)));
+            // The status is one string, with room for the other fields.
+            if (picture && picture->size() * 4 / 3 + 6 * config.motd.size() > 32'000) picture = std::unexpected("is too large");
+            if (picture) {
+                icon = std::move(*picture);
+                listener.favicon = server::icon_uri(icon);
+            } else std::cerr << "Ignoring server-icon.png: " << picture.error() << '\n';
+        }
+    }
     auto access = access_root.empty() ? std::make_shared<server::access::Book>() :
                   std::make_shared<server::access::Book>(access_disk, access_root, server::access::Settings{
                       .external = properties ? [properties](bool whitelist, std::int32_t minutes) {
@@ -141,6 +158,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         .command_blocks = config.command_blocks,
         .local_seed = world.seed(),
         .motd = config.motd,
+        .icon = std::move(icon),
         .spawn_angle = world.spawn_angle(),
         .command_help = menu.help,
         .force_game_mode = config.force_game_mode,
@@ -260,11 +278,16 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
               << " tick " << world.engine().time() << std::endl;
     bool delayed_save = false;
     bool select_forced = false;
-    std::set<net::ConnId> delayed_replies;
-    std::set<net::ConnId> saving_replies;
+    // Who asked for a save. The console has no connection.
+    std::set<std::optional<net::ConnId>> delayed_replies;
+    std::set<std::optional<net::ConnId>> saving_replies;
     std::optional<std::uint64_t> requested;
     const auto save_names = [&](bool background = true) {
         if (const auto status = access->save_names(background); !status) std::cerr << status.error() << '\n';
+    };
+    const auto feedback = [&](const std::optional<net::ConnId>& sender, const view::command_feedback::Tag& line) {
+        if (sender) sessions.control_feedback(*sender, line, *out);
+        else sessions.server_feedback(line, *out);
     };
     // Poll even when paused. Never acknowledge a request with the result of
     // an earlier cut. Requests waiting for the same cut can share it.
@@ -276,7 +299,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         if (!world.poll_save()) return false;
         if (requested) {
             for (const auto id : saving_replies)
-                sessions.control_feedback(id, view::command_feedback::translated("commands.save.success"), *out);
+                feedback(id, view::command_feedback::translated("commands.save.success"));
             saving_replies.clear();
             std::cout << "Saved at tick " << *requested << std::endl;
             requested.reset();
@@ -299,6 +322,19 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     bool report_clock = false;
     std::chrono::steady_clock::duration sprint_work{};
     std::uint32_t sprint_ticks{};
+    // The end of a sprint is the server's own news, whoever began it.
+    const auto report_sprint = [&] {
+        using namespace view::command_feedback;
+        if (!sprint_ticks) return;
+        const auto average = duration<double, std::milli>(sprint_work).count() / sprint_ticks;
+        auto args = Tag::list(TagType::compound);
+        for (auto value : {Tag::int_(static_cast<std::int32_t>(std::min(1000 / average, 1e9))), Tag::string(std::format("{:.2f}", average))}) {
+            auto field = Tag::compound();
+            field.set("", std::move(value));
+            args.push(std::move(field));
+        }
+        feedback({}, translated("commands.tick.sprint.report", std::move(args)));
+    };
     const auto handle = [&](ConsoleCommand command) {
         if (command.clock() && command.kind != ConsoleCommand::query && command.kind != ConsoleCommand::game_time)
             report_clock = true;
@@ -351,6 +387,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
             break;
         case ConsoleCommand::cancel_sprint:
             if (control.cancel_sprint()) {
+                report_sprint();
                 notify(Notice::state);
                 std::cout << "Sprint stopped at tick " << world.engine().time() << std::endl;
             } else std::cout << "No sprint in progress" << std::endl;
@@ -391,75 +428,80 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         return true;
     };
 
-    const auto poll_operators = [&] {
+    // Run one command and tell the players what came of it. The console, which
+    // is no player, has its own text already: operators hear what it changed.
+    const auto answer = [&](const std::optional<net::ConnId>& sender, const ConsoleCommand& command) {
         using namespace view::command_feedback;
-        for (int i = 0; i < 16 && !requests.empty(); ++i) {
-            auto request = std::move(requests.front());
-            requests.pop_front();
-            const auto id = request.sender;
-            if (!sessions.can_control(id, request.root)) continue;
-            const auto kind = request.command.kind;
-            const auto line = [&](std::string key, Tag args = {}, bool error = false) {
-                auto reply = translated(std::move(key), std::move(args));
-                if (error) reply = red_line(std::move(reply));
-                // A query can name the same clock state as a change.
-                if (kind == ConsoleCommand::freeze || kind == ConsoleCommand::unfreeze || kind == ConsoleCommand::rate ||
-                    kind == ConsoleCommand::save || kind == ConsoleCommand::save_on || kind == ConsoleCommand::save_off)
-                    sessions.control_feedback(id, reply, *out);
-                else sessions.control_reply(id, reply, *out);
+        const auto kind = command.kind;
+        const auto line = [&](std::string key, Tag args = {}, bool error = false) {
+            auto reply = translated(std::move(key), std::move(args));
+            if (error) reply = red_line(std::move(reply));
+            // A query can name the same clock state as a change.
+            if (!error && kind != ConsoleCommand::query) feedback(sender, reply);
+            else if (sender) sessions.control_reply(*sender, reply, *out);
+        };
+        const bool before = saving;
+        const bool frozen = control.frozen(), sprinting = control.sprinting();
+        const bool stepping = frozen && control.remaining();
+        if (kind == ConsoleCommand::save && sender) sessions.control_reply(*sender, translated("commands.save.saving"), *out);
+        if (kind == ConsoleCommand::stop && sender) line("commands.stop.stopping");
+        const auto keep_running = handle(command);
+        switch (kind) {
+        case ConsoleCommand::save:
+            if (config.world.empty()) line("commands.save.failed", {}, true);
+            else delayed_replies.insert(sender);
+            break;
+        case ConsoleCommand::save_on:
+        case ConsoleCommand::save_off:
+            if (saving == before) line(saving ? "commands.save.alreadyOn" : "commands.save.alreadyOff", {}, true);
+            else line(saving ? "commands.save.enabled" : "commands.save.disabled");
+            break;
+        case ConsoleCommand::freeze: line("commands.tick.status.frozen"); break;
+        case ConsoleCommand::unfreeze: line("commands.tick.status.running"); break;
+        case ConsoleCommand::rate:
+            line("commands.tick.rate.success", strings({std::format("{:.1f}", control.rate())}));
+            break;
+        case ConsoleCommand::query: {
+            const auto sample = times.report();
+            line(control.frozen() ? "commands.tick.status.frozen" :
+                 control.sprinting() ? "commands.tick.status.sprinting" : "commands.tick.status.running");
+            line("commands.tick.query.rate.running", strings({std::format("{:.1f}", control.rate()),
+                 std::format("{:.1f}", sample.mean_ms), std::format("{:.1f}", 1000.0 / control.rate())}));
+            auto args = Tag::list(TagType::compound);
+            const auto argument = [&](Tag value) {
+                auto field = Tag::compound();
+                field.set("", std::move(value));
+                args.push(std::move(field));
             };
-            const bool before = saving;
-            const bool frozen = control.frozen(), sprinting = control.sprinting();
-            const bool stepping = frozen && control.remaining();
-            if (kind == ConsoleCommand::save) line("commands.save.saving");
-            if (kind == ConsoleCommand::stop) line("commands.stop.stopping");
-            const auto keep_running = handle(request.command);
-            switch (kind) {
-            case ConsoleCommand::save:
-                if (config.world.empty()) line("commands.save.failed", {}, true);
-                else delayed_replies.insert(id);
-                break;
-            case ConsoleCommand::save_on:
-            case ConsoleCommand::save_off:
-                if (saving == before) line(saving ? "commands.save.alreadyOn" : "commands.save.alreadyOff", {}, true);
-                else line(saving ? "commands.save.enabled" : "commands.save.disabled");
-                break;
-            case ConsoleCommand::freeze: line("commands.tick.status.frozen"); break;
-            case ConsoleCommand::unfreeze: line("commands.tick.status.running"); break;
-            case ConsoleCommand::rate:
-                line("commands.tick.rate.success", strings({std::format("{:.1f}", control.rate())}));
-                break;
-            case ConsoleCommand::query: {
-                const auto sample = times.report();
-                line(control.frozen() ? "commands.tick.status.frozen" :
-                     control.sprinting() ? "commands.tick.status.sprinting" : "commands.tick.status.running");
-                line("commands.tick.query.rate.running", strings({std::format("{:.1f}", control.rate()),
-                     std::format("{:.1f}", sample.mean_ms), std::format("{:.1f}", 1000.0 / control.rate())}));
-                auto args = Tag::list(TagType::compound);
-                const auto argument = [&](Tag value) {
-                    auto field = Tag::compound();
-                    field.set("", std::move(value));
-                    args.push(std::move(field));
-                };
-                for (const auto timing : {sample.p50_ms, sample.p95_ms, sample.p99_ms})
-                    argument(Tag::string(std::format("{:.1f}", timing)));
-                argument(Tag::int_(static_cast<int>(sample.count)));
-                line("commands.tick.query.percentiles", std::move(args));
-                break;
-            }
-            case ConsoleCommand::step:
-                line(frozen ? "commands.tick.step.success" : "commands.tick.step.fail", {}, !frozen);
-                break;
-            case ConsoleCommand::cancel_step:
-                line(stepping ? "commands.tick.step.stop.success" : "commands.tick.step.stop.fail", {}, !stepping);
-                break;
-            case ConsoleCommand::sprint: line("commands.tick.sprint.start"); break;
-            case ConsoleCommand::cancel_sprint:
-                line(sprinting ? "commands.tick.sprint.stop.success" : "commands.tick.sprint.stop.fail", {}, !sprinting);
-                break;
-            default: break;
-            }
-            if (!keep_running) {
+            for (const auto timing : {sample.p50_ms, sample.p95_ms, sample.p99_ms})
+                argument(Tag::string(std::format("{:.1f}", timing)));
+            argument(Tag::int_(static_cast<int>(sample.count)));
+            line("commands.tick.query.percentiles", std::move(args));
+            break;
+        }
+        case ConsoleCommand::step:
+            if (frozen) feedback(sender, numeric_arguments("commands.tick.step.success", {static_cast<int>(command.ticks)}, bundle.protocol == 772));
+            else line("commands.tick.step.fail", {}, true);
+            break;
+        case ConsoleCommand::cancel_step:
+            line(stepping ? "commands.tick.step.stop.success" : "commands.tick.step.stop.fail", {}, !stepping);
+            break;
+        case ConsoleCommand::sprint:
+            if (control.sprinting()) line("commands.tick.status.sprinting");
+            break;
+        case ConsoleCommand::cancel_sprint:
+            line(sprinting ? "commands.tick.sprint.stop.success" : "commands.tick.sprint.stop.fail", {}, !sprinting);
+            break;
+        default: break;
+        }
+        return keep_running;
+    };
+    const auto poll_operators = [&] {
+        for (int i = 0; i < 16 && !requests.empty(); ++i) {
+            const auto request = std::move(requests.front());
+            requests.pop_front();
+            if (!sessions.can_control(request.sender, request.root)) continue;
+            if (!answer(request.sender, request.command)) {
                 out->flush();
                 return false;
             }
@@ -478,7 +520,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
                 console.defer(*command);
                 break;
             }
-            if (!handle(*command)) return false;
+            if (!answer({}, *command)) return false;
             if (!command->clock()) break;
         }
         return true;
@@ -597,6 +639,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
             if (stepping) notify(Notice::none);
             if (done == TickControl::Done::step) std::cout << "Stepped to tick " << world.engine().time() << std::endl;
             if (done == TickControl::Done::sprint) {
+                report_sprint();
                 notify(Notice::state);
                 out->flush();
                 const auto average = duration<double, std::milli>(sprint_work).count() / sprint_ticks;

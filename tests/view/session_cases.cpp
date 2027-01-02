@@ -420,7 +420,8 @@ CIRCUIT_TEST("server listing refreshes consent on a monotonic clock during a fre
     }
 }
 
-CIRCUIT_TEST("full Query obeys hidden names and revocations on the next publication") {
+// Recorded on both releases (tools/probe/topics/admin/listing).
+CIRCUIT_TEST("full Query names everybody, whatever the status hides") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool hide : {false, true}) {
         Service s(version, 64, 3, 2, 2, hide, false, true);
         auto now = view::Sessions::Clock::time_point{};
@@ -430,12 +431,12 @@ CIRCUIT_TEST("full Query obeys hidden names and revocations on the next publicat
         s.sessions.take(s.net, s.out, ignore, now);
         s.out.flush();
         auto before = s.sessions.refresh_listing(random, now);
-        require(before && before->online == 2 && before->query_names.size() == (hide ? 0u : 1u) &&
-                (hide || before->query_names.front() == alice.name), "consent and global privacy");
+        require(before && before->online == 2 && before->query_names.size() == 2 && before->sample.size() == (hide ? 0u : 2u), "two names");
         s.net.receive(id, s.settings(2, false));
         s.sessions.take(s.net, s.out, ignore, now);
         auto after = s.sessions.refresh_listing(random, now);
-        require(after && after->online == 2 && after->query_names.empty(), "revocation clears Query immediately");
+        require(after && after->online == 2 && after->query_names.size() == 2 &&
+                std::ranges::none_of(after->sample, [](const auto& entry) { return entry.has_value(); }), "only the status forgets them");
     }
 }
 

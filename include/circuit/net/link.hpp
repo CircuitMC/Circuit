@@ -111,7 +111,7 @@ struct ListedPlayer {
 struct PlayerListing {
     std::uint32_t online{};
     std::vector<std::optional<ListedPlayer>> sample;
-    std::vector<std::string> query_names{}; // Only players who allow public listing.
+    std::vector<std::string> query_names{}; // everybody, if Query is enabled
 };
 
 // The registry IDs in play must refer to the tables sent to this connection.

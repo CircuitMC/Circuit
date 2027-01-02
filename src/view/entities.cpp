@@ -384,6 +384,7 @@ void EntityView::unsubscribe(ConnId id, Target target) {
     if (it->second.empty()) {
         forget_projectile(target);
         tracks_.erase(target);
+        gaits_.erase(target);
         if (const auto beat = beats_.find(target); beat != beats_.end()) {
             rests_[(beat->second.start + 1) % rests_.size()].erase(target);
             beats_.erase(beat);
@@ -3163,6 +3164,21 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     }
 }
 
+void EntityView::listen(const runtime::Engine& engine, Target target, const Entity& e, net::Outbox& out) {
+    const auto known = gaits_.find(target);
+    if (known != gaits_.end() && known->second.at() == e.position) return;
+    const bool wet = footsteps::wet(e.position, [&](BlockPos at) {
+        return engine.block(target.first, at).value_or(gameplay::blocks::air());
+    });
+    if (known == gaits_.end()) {
+        (void)gaits_.emplace(target, footsteps::Gait(e.position, wet)).first->second.land(e);
+        return;
+    }
+    auto turn = known->second.advance(e.position, wet);
+    turn.fallen = known->second.land(e);
+    if ((turn.entered || turn.due || turn.fallen > 1) && hear_(engine, target.first, e, turn, out)) known->second.stepped(e.kind);
+}
+
 void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks,
                          const std::function<void()>& events, bool paused_after_tick, const Shooter& shooter,
                          const FrozenEntities* frozen) {
@@ -3363,6 +3379,8 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
             const std::set<ConnId> empty;
             const auto& before = prior == subscribers_.end() ? empty : prior->second;
             const auto& after = e ? chunks_.audience({dimension, chunk_of(block_of(e->position))}) : empty;
+            if (!e) gaits_.erase(target);
+            else if (hear_ && !after.empty() && footsteps::moving(*e)) listen(engine, target, *e, out);
             auto it = before.begin();
             for (auto peer : after) {
                 while (it != before.end() && *it < peer) pending[*it++].push_back(id);

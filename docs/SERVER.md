@@ -8,7 +8,7 @@ The examples below use `--offline` for isolated tests. Keep verified and offline
 
 ### Access lists
 
-The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Its replies are the English texts of the official server log. Operators in play read what the console changed, unless `broadcast-console-to-ops=false` or the `sendCommandFeedback` game rule is off.
+The console accepts `op`, `deop`, `kick`, `ban`, `ban-ip`, `banlist`, `pardon`, `pardon-ip`, `whitelist` and `setidletimeout`. Its replies are the English texts of the official server log. Operators in play read what the console changed, here as well as with the `tick` and `save` commands and at the end of a sprint, unless `broadcast-console-to-ops=false` or the `sendCommandFeedback` game rule is off.
 
 `ops.json`, `whitelist.json`, `banned-players.json`, `banned-ips.json` and `usercache.json` have the official format, so they can be copied from and to an official server. They are in the server directory when Circuit runs with [`--properties`](#official-serverproperties) and in the Circuit world directory otherwise. The first start creates the missing ones. A server without either directory keeps its lists in memory. A server that moves to `--properties` does not read the lists in its world directory any more. It names those that still have entries at the start, so that you can move them. Edit the files only while the server is stopped. `whitelist.json` is the exception: `whitelist reload` reads it again.
 
@@ -479,7 +479,7 @@ The default rules check basic movement distance and world boundaries. Players ke
 
 The server list shows the configured player limit and the number of admitted players. The count updates after processing each batch of input and player updates. Pending logins, status queries and refused connections do not occupy player slots.
 
-By default, the server list also shows a shuffled sample of up to 12 players. Only players who allow server listings on their current connection share their name and UUID. Everyone else in the sample appears as `Anonymous Player` with a zero UUID. If the server is empty or `hide-online-players=true`, the response omits the sample and still includes the player count.
+By default, the server list also shows a shuffled sample of up to 12 players. Only players who allow server listings on their current connection share their name and UUID. Everyone else in the sample appears as `Anonymous Player` with a zero UUID. Put a PNG picture of 64 by 64 pixels named `server-icon.png` beside `server.properties`, or into the world directory if there is no such file, to show it in the list. Other files are ignored with a message. If the server is empty or `hide-online-players=true`, the response omits the sample and still includes the player count.
 
 The server asks every client for a sign of life every 15 seconds. A client that has not answered when the next question is due, or that answers a question nobody asked, is disconnected. Every 30 seconds all players receive the latency of everybody, which the player list shows as bars. It is a running average in which the last answer counts for a quarter.
 
@@ -693,7 +693,7 @@ The selected group must fit the command queue before any request is admitted. A 
 
 Use `/playsound <id> [source] [players] [x y z] [volume] [pitch] [minimumVolume]` to send a named sound. The defaults are master, yourself, your position, 1, 1 and 0. Arguments are positional. A listener within 16 blocks, extended proportionally by volume above 1, receives the ordinary sound. A positive minimum sends out-of-range listeners a sound two blocks toward the source at that minimum volume. Pitch ranges from 0 to 2, minimum volume from 0 to 1. `/stopsound <players> [source] [id]` stops matching sounds. Use `*` as the source before an ID to match all sources. Sources are master, music, record, weather, block, hostile, neutral, player, ambient, voice and, in 1.21.8, ui. The client needs the sound in its own resources.
 
-Use `/particle <name> [x y z] [dx dy dz speed count] [normal|force] [viewers]` for particle types that require no additional data. For example, `/particle flame ~ ~1 ~ 0.1 0.2 0.1 0 8 force @a` sends eight flame particles above you. Relative and local axes work for the position and offset. Offsets have no horizontal centering. Speed and count are nonnegative. Normal delivery requires less than 32 blocks from the center of each viewer's block. Force increases this to 512. Both modes keep the client's particle settings and only reach the current dimension. Empty options `{}` are accepted. Block, item, color and other parameterized particles are unsupported.
+Use `/particle <name> [x y z] [dx dy dz speed count] [normal|force] [viewers]` for any particle of the selected version. For example, `/particle flame ~ ~1 ~ 0.1 0.2 0.1 0 8 force @a` sends eight flame particles above you. Relative and local axes work for the position and offset. Offsets have no horizontal centering. Speed and count are nonnegative. Normal delivery requires less than 32 blocks from the center of each viewer's block. Force increases this to 512. Both modes keep the client's particle settings and only reach the current dimension. Particles with a block, an item, a color, a target or another option take it in braces after the name, for example `/particle dust{color:[1,0,0],scale:2} ~ ~1 ~`. An unknown or missing option is refused with the message of the official server.
 
 These effects require the same authorized offline command path as `/list` and use the supported player selectors. They operate on the current audience and have no persistence. A successful reply confirms server dispatch, without indicating what was rendered or heard.
 
@@ -836,8 +836,8 @@ game-rule.spawnChunkRadius=1
 | `online-mode` | `true` | Verify sessions over HTTPS unless explicitly disabled |
 | `enforce-secure-profile` | `true` | Require signed player messages in online mode |
 | `motd` | `A Circuit server` | Server-list text sent again on entry to play. An empty value stays empty. |
-| `hide-online-players` | `false` | Omit player names from server-list and Query responses |
-| `enable-query` | `false` | Serve UDP Query on the game bind address. Full status includes the world directory name and consenting players |
+| `hide-online-players` | `false` | Omit player names from server-list responses. Query still names them, as on official servers |
+| `enable-query` | `false` | Serve UDP Query on the game bind address. Full status includes the world directory name and the names of all players, also of those who do not allow server listings |
 | `query.port` | `25565` | UDP Query port, independent of the TCP game port |
 | `max-players`, `max-connections` | 20, 256 | Players in play and total open sockets including login and status |
 | `max-logins-per-address` | 32 | Sockets of one address (IPv6: one /64 network) that have not joined yet, once half of `max-connections` is in use. Further ones are closed. Players in play do not count. `0` disables the limit, for example behind a proxy |
@@ -1826,6 +1826,16 @@ A hopper or dropper can insert a playable item. A hopper below can take it once 
 Use `/data get block 11 -60 6 RecordItem` to inspect the inserted stack. During playback, `ticks_since_song_started` gives the elapsed time. To replace the record directly, use `/item replace block 11 -60 6 container.0 with music_disc_11`. Replacing it with an ordinary item stops playback. Use `with air` to clear the slot.
 
 The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported. A `fill` inside `execute store` that meets such a cell is refused before it changes any block.
+
+### What players see and hear of each other
+
+Players near you hear your steps, and you hear theirs and those of animals and monsters. The sound follows the floor, a carpet sounds on top of it, and under water steps are faint. Sneaking players are silent. Some creatures have steps of their own, others sound like the block they walk on. Players, creatures, items, boats and projectiles that fall into water splash, louder after a longer fall, and creatures that swim are heard.
+
+Whoever falls farther than is safe raises dust from the floor, more of it after a longer fall, and everybody within 32 blocks sees it. A fall that hurts is heard together with its floor. Horses and camels are heard after any fall of more than a block. Goats, cats and golems land unhurt and unheard, and creatures that fly raise no dust.
+
+Moving bodies send a short relative packet in the turns of the table of moving bodies. The full position follows after a jump of more than eight blocks, a change between ground and air, leaving a vehicle and a long series of short packets. Bodies at rest cost next to nothing.
+
+A client works out the light of most block changes itself. The server sends changed light only for the outermost columns of a player's view, whose neighbors the client lacks.
 
 ### Dispensers and droppers
 

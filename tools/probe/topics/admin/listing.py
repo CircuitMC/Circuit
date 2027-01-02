@@ -26,7 +26,7 @@ def run(context):
     players = join()
     context.case("without icon", read)
     server.stop()
-    (server.directory / "server-icon.png").write_bytes(listing.icon())
+    ((server.directory if server.kind == "official" else server.world) / "server-icon.png").write_bytes(listing.icon())
     server.start()
     players = join()
     context.case("with icon", read)

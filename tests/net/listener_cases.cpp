@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/net/listener.hpp"
 #include "../../src/net/server.hpp"
+#include "../../src/server/server_icon.hpp"
 #include "../support/check.hpp"
 #include <pace/runtime/operation.hpp>
 #include <pace/runtime/run.hpp>
@@ -188,8 +189,8 @@ CIRCUIT_TEST("secure chat is advertised by verified listeners on both releases")
             const auto query = Writer().raw(handshake(version)).raw(request()).take();
             co_await socket.write_all(query);
             const auto json = std::format(
-                R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":4,"online":0,"sample":[]}},)"
-                R"("description":{{"text":"A Circuit server"}},"enforcesSecureChat":true}})", release, version);
+                R"({{"version":{{"name":"{}","protocol":{}}},"description":"A Circuit server",)"
+                R"("players":{{"max":4,"online":0,"sample":[]}},"enforcesSecureChat":true}})", release, version);
             co_await expect_reply(socket, protocol::encode_frame(Writer().varint(0).string(json).bytes()));
         });
     }
@@ -207,8 +208,8 @@ CIRCUIT_TEST("status advertises the configured release and echoes a signed ping 
             const auto rest = Writer().raw(std::span(hello).subspan(1)).raw(request()).take();
             co_await socket.write_all(rest);
             const auto json = std::format(
-                R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":42,"online":0,"sample":[]}},)"
-                R"("description":{{"text":"A \"server\"\n\\\u0001"}},"enforcesSecureChat":false}})", release, version);
+                R"({{"version":{{"name":"{}","protocol":{}}},"description":"A \"server\"\n\\\u0001",)"
+                R"("players":{{"max":42,"online":0,"sample":[]}}}})", release, version);
             co_await expect_reply(socket, protocol::encode_frame(Writer().varint(0).string(json).bytes()));
             const auto echo = ping(-0x102030405060708LL);
             co_await socket.write_all(echo);
@@ -264,8 +265,8 @@ CIRCUIT_TEST("status reports the published player count independently of concurr
                 auto socket = co_await pace::tcp::connect(endpoint);
                 co_await socket.write_all(probe);
                 const auto json = std::format(
-                    R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":128,"online":{},"sample":[]}},)"
-                    R"("description":{{"text":"A Circuit server"}},"enforcesSecureChat":false}})", release, version, online);
+                    R"({{"version":{{"name":"{}","protocol":{}}},"description":"A Circuit server",)"
+                    R"("players":{{"max":128,"online":{},"sample":[]}}}})", release, version, online);
                 co_await expect_reply(socket, protocol::encode_frame(Writer().varint(0).string(json).bytes()));
                 co_await io.yield();
             }
@@ -312,10 +313,10 @@ constexpr std::string_view anonymous_json = R"({"id":"00000000-0000-0000-0000-00
 
 std::string listing_json(int version, unsigned online, std::string_view entries = {}, std::string_view motd = "A Circuit server") {
     return std::format(
-        R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":20,"online":{}{}}},)"
-        R"("description":{{"text":"{}"}},"enforcesSecureChat":false}})",
-        version == 769 ? "1.21.4" : "1.21.8", version, online,
-        entries.empty() ? "" : std::format(R"(,"sample":[{}])", entries), motd);
+        R"({{"version":{{"name":"{}","protocol":{}}},"description":"{}",)"
+        R"("players":{{"max":20,"online":{}{}}}}})",
+        version == 769 ? "1.21.4" : "1.21.8", version, motd, online,
+        entries.empty() ? "" : std::format(R"(,"sample":[{}])", entries));
 }
 
 pace::task<std::string> read_status(pace::tcp::stream& socket) {
@@ -461,12 +462,49 @@ CIRCUIT_TEST("server listing updates across reactors never mix a population and 
     require(!inbox.pending(), "status queries do not join");
 }
 
+CIRCUIT_TEST("status shows the picture of the server") {
+    const auto bytes = [](std::string_view hex) {
+        std::vector<std::byte> out;
+        for (std::size_t i = 0; i + 1 < hex.size(); i += 2) out.push_back(std::byte(std::stoi(std::string(hex.substr(i, 2)), nullptr, 16)));
+        return out;
+    };
+    // A plain picture of 64 by 64 pixels.
+    const auto png = bytes("89504e470d0a1a0a0000000d4948445200000040000000400802000000250be6890000006449444154785eedcf310d002010c040768c6103ff2610"
+                           "8080e6934b6eead6b5cf1d6dfd69160335033503350335033503350335033503350335033503350335033503350335033503350335033503350335"
+                           "0335033503350335033503350335033503b507b7ee40a62ed0e5b90000000049454e44ae426082");
+    const auto picture = server::read_icon(png);
+    require(picture && std::ranges::equal(*picture, png), "the file as it is");
+    const auto uri = server::icon_uri(png);
+    require(uri.starts_with("data:image/png;base64,iVBORw0KGgo") && uri.size() == 22 + 212 && uri.ends_with("rkJggg=="), "as in the recording");
+    // What official servers take and refuse (tools/probe/topics/admin/icons).
+    auto other = png;
+    require(server::read_icon(std::span(png).first(png.size() - 12)) == picture, "a missing end");
+    const auto cut = server::read_icon(std::span(png).first(png.size() - 20));
+    require(cut && server::read_icon(*cut) == cut && std::to_integer<int>((*cut)[cut->size() - 5]) == 'D', "a sum is missing too");
+    other.push_back(std::byte{1});
+    require(server::read_icon(other) == picture, "more behind the end");
+    require(!server::read_icon(std::span(png).first(33)) && !server::read_icon(std::span(png).first(20)) && !server::read_icon({}), "no pixels");
+    other = png;
+    other[19] = std::byte{32};
+    require(!server::read_icon(other), "another size");
+    other = png;
+    other[0] = std::byte{1};
+    require(!server::read_icon(other), "no picture");
+    for (const auto version : {769, 772}) {
+        net::ListenerConfig config{.version = std::format("java-{}", version == 769 ? "1.21.4" : "1.21.8"), .favicon = uri};
+        loopback(config, [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+            const auto text = co_await query_status(endpoint, version);
+            require(text.contains(std::format(R"(}},"favicon":"{}","description":"A Circuit server","players":)", uri)), "behind the version");
+        });
+    }
+}
+
 CIRCUIT_TEST("status reserves the longest online count at startup after escaping the MOTD") {
     for (const auto release : {"1.21.4", "1.21.8"}) {
         const auto protocol_id = std::string_view(release) == "1.21.4" ? 769 : 772;
         const auto json = std::format(
-            R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":10,"online":4294967295,"sample":[]}},)"
-            R"("description":{{"text":"\n"}},"enforcesSecureChat":false}})", release, protocol_id);
+            R"({{"version":{{"name":"{}","protocol":{}}},"description":"\n",)"
+            R"("players":{{"max":10,"online":4294967295,"sample":[]}}}})", release, protocol_id);
         net::ListenerConfig config{.version = std::format("java-{}", release), .motd = "\n", .max_players = 10,
                                    .online_players = std::make_shared<std::atomic_uint32_t>(0)};
         config.motd.append(protocol::max_string_units - json.size(), 'x');

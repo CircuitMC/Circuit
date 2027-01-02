@@ -189,7 +189,7 @@ Bytes Wire::spawn_position(WirePosition pos, float angle) const {
     return packet(id_->spawn_position, Writer().position(protocol::folded(pos)).f32(angle));
 }
 
-Bytes Wire::server_data(std::string_view motd) const {
+Bytes Wire::server_data(std::string_view motd, std::span<const std::byte> icon) const {
     const auto units = protocol::utf16_units(motd);
     if (!units || *units > protocol::max_string_units) throw std::invalid_argument("invalid server description");
     using nbt::Tag;
@@ -218,7 +218,8 @@ Bytes Wire::server_data(std::string_view motd) const {
         description.set("extra", std::move(extra));
         nbt::write_network(w, description);
     }
-    w.boolean(false); // no server icon
+    w.boolean(!icon.empty());
+    if (!icon.empty()) w.varint(static_cast<std::int32_t>(icon.size())).raw(icon);
     return packet(id_->server_data, w);
 }
 
@@ -1597,8 +1598,9 @@ Bytes Wire::hostile_hurt_sound(HostileVoice voice, bool death, std::int32_t x8, 
                             voice == HostileVoice::happy_ghast || voice == HostileVoice::ghastling ||
                             voice >= HostileVoice::bat ||
                             (voice >= HostileVoice::donkey && voice <= HostileVoice::trader_llama) ? 6 : 5)
-        .i32(x8).i32(y8).i32(z8).f32(voice == HostileVoice::warden ? 4.f : voice == HostileVoice::ghast ? 5.f : voice == HostileVoice::allay ? .4f :
-            ((voice >= HostileVoice::donkey && voice <= HostileVoice::trader_llama) || voice == HostileVoice::horse) ?
+        .i32(x8).i32(y8).i32(z8).f32(voice == HostileVoice::warden ? 4.f : voice == HostileVoice::ghast ? 5.f :
+            voice == HostileVoice::allay || voice == HostileVoice::wolf || voice == HostileVoice::mooshroom ? .4f :
+            ((voice >= HostileVoice::donkey && voice <= HostileVoice::trader_llama) || voice == HostileVoice::horse || voice == HostileVoice::camel) ?
                 .8f : 1.f).f32(pitch).i64(seed);
     return packet(id_->sound, w);
 }

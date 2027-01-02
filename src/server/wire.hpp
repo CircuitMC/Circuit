@@ -474,7 +474,7 @@ public:
     Bytes set_held_slot(std::int32_t slot) const;
     Bytes set_health(float health, std::int32_t food, float saturation) const;
     Bytes spawn_position(WirePosition pos, float angle) const;
-    Bytes server_data(std::string_view motd) const;
+    Bytes server_data(std::string_view motd, std::span<const std::byte> icon = {}) const;
     // Portals lead no farther out than `limit`.
     Bytes initialize_border(const contracts::WorldBorder& border = {}, std::int32_t limit = 29'999'984) const;
     Bytes border_size(double diameter) const;
