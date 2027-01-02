@@ -472,10 +472,11 @@ bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
         }
         e->minecart().yaw = std::fmod(e->minecart().yaw, 360.0f);
         // A pitch that a command gave lasts until this move (vehicles/told).
-        e->minecart().pitch = 0.f;
+        if (ctx.bundle().rules->id == contracts::portal_rules) e->minecart().pitch = 0.f;
     }
     // The single precision number: two carts 1.18 apart still meet (chains).
-    constexpr double wide = 0.2f;
+    // Older rule sets keep the distance of their release.
+    const double wide = ctx.bundle().rules->id == contracts::portal_rules ? 0.2f : 0.2;
     const auto reach = entity_box(*e).inflate(wide, 0.0, wide);
     const bool open = ctx.bundle().rules->id == contracts::portal_rules && e->minecart().load.type() == CartType::passenger &&
                       e->velocity.x * e->velocity.x + e->velocity.z * e->velocity.z > 0.01;
