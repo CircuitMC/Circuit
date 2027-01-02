@@ -14,6 +14,7 @@
 #include "../server/potion_color.hpp"
 #include "../server/item_text.hpp"
 #include <bit>
+#include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/items.hpp>
