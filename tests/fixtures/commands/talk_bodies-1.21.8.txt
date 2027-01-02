@@ -5359,16 +5359,16 @@
 - data get entity @e[tag=a_arrow,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_arrow,limit=1] Silent
+> data get entity @e[tag=a_arrow,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_arrow,limit=1] NoGravity
+> data get entity @e[tag=a_arrow,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_arrow,limit=1] Glowing
+> data get entity @e[tag=a_arrow,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_arrow,limit=1] Invulnerable
+> data get entity @e[tag=a_arrow,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > data get entity @e[tag=a_arrow,limit=1] Fire
@@ -5383,7 +5383,7 @@
 - data get entity @e[tag=a_arrow,limit=1] HasVisualFire
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_arrow,limit=1] PortalCooldown
+> data get entity @e[tag=a_arrow,limit=1] PortalCooldown
 = 1 9
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"9"}],text:""}]}
 > data get entity @e[tag=a_arrow,limit=1] Rotation
@@ -5477,7 +5477,7 @@
 > summon arrow 8 -60 8 {Tags:["o_arrow_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
-- data get entity @e[tag=o_arrow_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_arrow_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon arrow 8 -60 8 {Tags:["o_arrow_PersistenceRequired"],PersistenceRequired:1b}
@@ -5501,13 +5501,13 @@
 > summon arrow 8 -60 8 {Tags:["o_arrow_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
-- data get entity @e[tag=o_arrow_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_arrow_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon arrow 8 -60 8 {Tags:["o_arrow_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
-- data get entity @e[tag=o_arrow_Silent,limit=1] Silent
+> data get entity @e[tag=o_arrow_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon arrow 8 -60 8 {Tags:["o_arrow_Health"],Health:3f}
@@ -5534,16 +5534,16 @@
 - data get entity @e[tag=m_arrow,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_arrow,limit=1] Silent
+> data get entity @e[tag=m_arrow,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_arrow,limit=1] NoGravity
+> data get entity @e[tag=m_arrow,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_arrow,limit=1] Glowing
+> data get entity @e[tag=m_arrow,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_arrow,limit=1] Invulnerable
+> data get entity @e[tag=m_arrow,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > data get entity @e[tag=m_arrow,limit=1] Fire
@@ -5558,7 +5558,7 @@
 - data get entity @e[tag=m_arrow,limit=1] HasVisualFire
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_arrow,limit=1] PortalCooldown
+> data get entity @e[tag=m_arrow,limit=1] PortalCooldown
 = 1 9
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"9"}],text:""}]}
 > data get entity @e[tag=m_arrow,limit=1] Rotation
@@ -5655,16 +5655,16 @@
 - data get entity @e[tag=a_snowball,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_snowball,limit=1] Silent
+> data get entity @e[tag=a_snowball,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_snowball,limit=1] NoGravity
+> data get entity @e[tag=a_snowball,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_snowball,limit=1] Glowing
+> data get entity @e[tag=a_snowball,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_snowball,limit=1] Invulnerable
+> data get entity @e[tag=a_snowball,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=a_snowball,limit=1] Fire
@@ -5679,7 +5679,7 @@
 - data get entity @e[tag=a_snowball,limit=1] HasVisualFire
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_snowball,limit=1] PortalCooldown
+> data get entity @e[tag=a_snowball,limit=1] PortalCooldown
 = 1 9
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"9"}],text:""}]}
 > data get entity @e[tag=a_snowball,limit=1] Rotation
@@ -5773,7 +5773,7 @@
 > summon snowball 8 -60 8 {Tags:["o_snowball_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"}]}
-- data get entity @e[tag=o_snowball_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_snowball_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon snowball 8 -60 8 {Tags:["o_snowball_PersistenceRequired"],PersistenceRequired:1b}
@@ -5797,13 +5797,13 @@
 > summon snowball 8 -60 8 {Tags:["o_snowball_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"}]}
-- data get entity @e[tag=o_snowball_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_snowball_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon snowball 8 -60 8 {Tags:["o_snowball_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"}]}
-- data get entity @e[tag=o_snowball_Silent,limit=1] Silent
+> data get entity @e[tag=o_snowball_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:{translate:"entity.minecraft.snowball"},uuid:U},insertion:U,translate:"entity.minecraft.snowball"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon snowball 8 -60 8 {Tags:["o_snowball_Health"],Health:3f}
@@ -5830,16 +5830,16 @@
 - data get entity @e[tag=m_snowball,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_snowball,limit=1] Silent
+> data get entity @e[tag=m_snowball,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_snowball,limit=1] NoGravity
+> data get entity @e[tag=m_snowball,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_snowball,limit=1] Glowing
+> data get entity @e[tag=m_snowball,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_snowball,limit=1] Invulnerable
+> data get entity @e[tag=m_snowball,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=m_snowball,limit=1] Fire
@@ -5854,7 +5854,7 @@
 - data get entity @e[tag=m_snowball,limit=1] HasVisualFire
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_snowball,limit=1] PortalCooldown
+> data get entity @e[tag=m_snowball,limit=1] PortalCooldown
 = 1 9
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:snowball",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"9"}],text:""}]}
 > data get entity @e[tag=m_snowball,limit=1] Rotation
@@ -5951,16 +5951,16 @@
 - data get entity @e[tag=a_minecart,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_minecart,limit=1] Silent
+> data get entity @e[tag=a_minecart,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_minecart,limit=1] NoGravity
+> data get entity @e[tag=a_minecart,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_minecart,limit=1] Glowing
+> data get entity @e[tag=a_minecart,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_minecart,limit=1] Invulnerable
+> data get entity @e[tag=a_minecart,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=a_minecart,limit=1] Fire
@@ -6069,7 +6069,7 @@
 > summon minecart 8 -60 8 {Tags:["o_minecart_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-- data get entity @e[tag=o_minecart_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_minecart_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon minecart 8 -60 8 {Tags:["o_minecart_PersistenceRequired"],PersistenceRequired:1b}
@@ -6093,13 +6093,13 @@
 > summon minecart 8 -60 8 {Tags:["o_minecart_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-- data get entity @e[tag=o_minecart_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_minecart_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon minecart 8 -60 8 {Tags:["o_minecart_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-- data get entity @e[tag=o_minecart_Silent,limit=1] Silent
+> data get entity @e[tag=o_minecart_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon minecart 8 -60 8 {Tags:["o_minecart_Health"],Health:3f}
@@ -6126,16 +6126,16 @@
 - data get entity @e[tag=m_minecart,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_minecart,limit=1] Silent
+> data get entity @e[tag=m_minecart,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_minecart,limit=1] NoGravity
+> data get entity @e[tag=m_minecart,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_minecart,limit=1] Glowing
+> data get entity @e[tag=m_minecart,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_minecart,limit=1] Invulnerable
+> data get entity @e[tag=m_minecart,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=m_minecart,limit=1] Fire
@@ -6247,16 +6247,16 @@
 - data get entity @e[tag=a_chest_minecart,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_chest_minecart,limit=1] Silent
+> data get entity @e[tag=a_chest_minecart,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_chest_minecart,limit=1] NoGravity
+> data get entity @e[tag=a_chest_minecart,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_chest_minecart,limit=1] Glowing
+> data get entity @e[tag=a_chest_minecart,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_chest_minecart,limit=1] Invulnerable
+> data get entity @e[tag=a_chest_minecart,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=a_chest_minecart,limit=1] Fire
@@ -6365,7 +6365,7 @@
 > summon chest_minecart 8 -60 8 {Tags:["o_chest_minecart_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"}]}
-- data get entity @e[tag=o_chest_minecart_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_chest_minecart_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon chest_minecart 8 -60 8 {Tags:["o_chest_minecart_PersistenceRequired"],PersistenceRequired:1b}
@@ -6389,13 +6389,13 @@
 > summon chest_minecart 8 -60 8 {Tags:["o_chest_minecart_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"}]}
-- data get entity @e[tag=o_chest_minecart_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_chest_minecart_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon chest_minecart 8 -60 8 {Tags:["o_chest_minecart_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"}]}
-- data get entity @e[tag=o_chest_minecart_Silent,limit=1] Silent
+> data get entity @e[tag=o_chest_minecart_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:{translate:"entity.minecraft.chest_minecart"},uuid:U},insertion:U,translate:"entity.minecraft.chest_minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon chest_minecart 8 -60 8 {Tags:["o_chest_minecart_Health"],Health:3f}
@@ -6422,16 +6422,16 @@
 - data get entity @e[tag=m_chest_minecart,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_chest_minecart,limit=1] Silent
+> data get entity @e[tag=m_chest_minecart,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_chest_minecart,limit=1] NoGravity
+> data get entity @e[tag=m_chest_minecart,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_chest_minecart,limit=1] Glowing
+> data get entity @e[tag=m_chest_minecart,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_chest_minecart,limit=1] Invulnerable
+> data get entity @e[tag=m_chest_minecart,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:chest_minecart",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=m_chest_minecart,limit=1] Fire
@@ -6839,16 +6839,16 @@
 - data get entity @e[tag=a_tnt,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_tnt,limit=1] Silent
+> data get entity @e[tag=a_tnt,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_tnt,limit=1] NoGravity
+> data get entity @e[tag=a_tnt,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_tnt,limit=1] Glowing
+> data get entity @e[tag=a_tnt,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_tnt,limit=1] Invulnerable
+> data get entity @e[tag=a_tnt,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=a_tnt,limit=1] Fire
@@ -6957,7 +6957,7 @@
 > summon tnt 8 -60 8 {Tags:["o_tnt_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"}]}
-- data get entity @e[tag=o_tnt_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_tnt_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon tnt 8 -60 8 {Tags:["o_tnt_PersistenceRequired"],PersistenceRequired:1b}
@@ -6981,13 +6981,13 @@
 > summon tnt 8 -60 8 {Tags:["o_tnt_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"}]}
-- data get entity @e[tag=o_tnt_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_tnt_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon tnt 8 -60 8 {Tags:["o_tnt_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"}]}
-- data get entity @e[tag=o_tnt_Silent,limit=1] Silent
+> data get entity @e[tag=o_tnt_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:{translate:"entity.minecraft.tnt"},uuid:U},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon tnt 8 -60 8 {Tags:["o_tnt_Health"],Health:3f}
@@ -7014,16 +7014,16 @@
 - data get entity @e[tag=m_tnt,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_tnt,limit=1] Silent
+> data get entity @e[tag=m_tnt,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_tnt,limit=1] NoGravity
+> data get entity @e[tag=m_tnt,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_tnt,limit=1] Glowing
+> data get entity @e[tag=m_tnt,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_tnt,limit=1] Invulnerable
+> data get entity @e[tag=m_tnt,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:tnt",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=m_tnt,limit=1] Fire
@@ -7135,16 +7135,16 @@
 - data get entity @e[tag=a_falling_block,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_falling_block,limit=1] Silent
+> data get entity @e[tag=a_falling_block,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_falling_block,limit=1] NoGravity
+> data get entity @e[tag=a_falling_block,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_falling_block,limit=1] Glowing
+> data get entity @e[tag=a_falling_block,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_falling_block,limit=1] Invulnerable
+> data get entity @e[tag=a_falling_block,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=a_falling_block,limit=1] Fire
@@ -7253,7 +7253,7 @@
 > summon falling_block 8 -60 8 {Tags:["o_falling_block_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
-- data get entity @e[tag=o_falling_block_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_falling_block_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon falling_block 8 -60 8 {Tags:["o_falling_block_PersistenceRequired"],PersistenceRequired:1b}
@@ -7277,13 +7277,13 @@
 > summon falling_block 8 -60 8 {Tags:["o_falling_block_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
-- data get entity @e[tag=o_falling_block_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_falling_block_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon falling_block 8 -60 8 {Tags:["o_falling_block_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]}]}
-- data get entity @e[tag=o_falling_block_Silent,limit=1] Silent
+> data get entity @e[tag=o_falling_block_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon falling_block 8 -60 8 {Tags:["o_falling_block_Health"],Health:3f}
@@ -7310,16 +7310,16 @@
 - data get entity @e[tag=m_falling_block,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_falling_block,limit=1] Silent
+> data get entity @e[tag=m_falling_block,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_falling_block,limit=1] NoGravity
+> data get entity @e[tag=m_falling_block,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_falling_block,limit=1] Glowing
+> data get entity @e[tag=m_falling_block,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_falling_block,limit=1] Invulnerable
+> data get entity @e[tag=m_falling_block,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=m_falling_block,limit=1] Fire
@@ -8319,16 +8319,16 @@
 - data get entity @e[tag=a_experience_orb,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_experience_orb,limit=1] Silent
+> data get entity @e[tag=a_experience_orb,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_experience_orb,limit=1] NoGravity
+> data get entity @e[tag=a_experience_orb,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_experience_orb,limit=1] Glowing
+> data get entity @e[tag=a_experience_orb,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=a_experience_orb,limit=1] Invulnerable
+> data get entity @e[tag=a_experience_orb,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=a_experience_orb,limit=1] Fire
@@ -8437,7 +8437,7 @@
 > summon experience_orb 8 -60 8 {Tags:["o_experience_orb_NoGravity"],NoGravity:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
-- data get entity @e[tag=o_experience_orb_NoGravity,limit=1] NoGravity
+> data get entity @e[tag=o_experience_orb_NoGravity,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon experience_orb 8 -60 8 {Tags:["o_experience_orb_PersistenceRequired"],PersistenceRequired:1b}
@@ -8461,13 +8461,13 @@
 > summon experience_orb 8 -60 8 {Tags:["o_experience_orb_Invulnerable"],Invulnerable:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
-- data get entity @e[tag=o_experience_orb_Invulnerable,limit=1] Invulnerable
+> data get entity @e[tag=o_experience_orb_Invulnerable,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon experience_orb 8 -60 8 {Tags:["o_experience_orb_Silent"],Silent:1b}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"}]}
-- data get entity @e[tag=o_experience_orb_Silent,limit=1] Silent
+> data get entity @e[tag=o_experience_orb_Silent,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:{translate:"entity.minecraft.experience_orb"},uuid:U},insertion:U,translate:"entity.minecraft.experience_orb"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon experience_orb 8 -60 8 {Tags:["o_experience_orb_Health"],Health:3f}
@@ -8494,16 +8494,16 @@
 - data get entity @e[tag=m_experience_orb,limit=1] CustomNameVisible
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_experience_orb,limit=1] Silent
+> data get entity @e[tag=m_experience_orb,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_experience_orb,limit=1] NoGravity
+> data get entity @e[tag=m_experience_orb,limit=1] NoGravity
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_experience_orb,limit=1] Glowing
+> data get entity @e[tag=m_experience_orb,limit=1] Glowing
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
-- data get entity @e[tag=m_experience_orb,limit=1] Invulnerable
+> data get entity @e[tag=m_experience_orb,limit=1] Invulnerable
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:experience_orb",name:"Bob",uuid:U},insertion:U,text:"Bob"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 - data get entity @e[tag=m_experience_orb,limit=1] Fire
@@ -9117,7 +9117,7 @@
 > summon arrow 8 -60 8 {Tags:["w_arrow_7"],Silent:300}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"}]}
-- data get entity @e[tag=w_arrow_7,limit=1] Silent
+> data get entity @e[tag=w_arrow_7,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:arrow",name:{translate:"entity.minecraft.arrow"},uuid:U},insertion:U,translate:"entity.minecraft.arrow"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon arrow 8 -60 8 {Tags:["w_arrow_8"],active_effects:[{id:"minecraft:nope",duration:5}]}
@@ -9202,7 +9202,7 @@
 > summon minecart 8 -60 8 {Tags:["w_minecart_7"],Silent:300}
 = 1 1
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-- data get entity @e[tag=w_minecart_7,limit=1] Silent
+> data get entity @e[tag=w_minecart_7,limit=1] Silent
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon minecart 8 -60 8 {Tags:["w_minecart_8"],active_effects:[{id:"minecraft:nope",duration:5}]}

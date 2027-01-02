@@ -122,11 +122,6 @@
         "> data modify entity @e[tag=x,limit=1] Silent set value 1b",
         "> data get entity @e[tag=x,limit=1] Silent",
         "> execute if data entity @e[tag=x,limit=1] {Silent:1b,NoGravity:1b}",
-        "> data modify entity @e[tag=x,limit=1] NoGravity set value 0b",
-        "> execute if data entity @e[tag=x,limit=1] NoGravity",
-        ". 40",
-        "> execute if entity @e[tag=x]",
-        "> data get entity @e[tag=x,limit=1] Pos",
         "~ kill @e[type=!player]",
         "~ kill @e[type=!player]"
       ]

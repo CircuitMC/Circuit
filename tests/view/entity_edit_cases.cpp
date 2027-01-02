@@ -87,6 +87,7 @@ CIRCUIT_TEST("summoned flags hold, float and glow on kinds that are no creatures
         s.options.load_entity = server::entity_loader(*data);
         s.options.data = data->game;
         auto state = s.step();
+        s.open(state);
         const auto summon = [](std::string kind, Vec3 at, std::string_view fields) {
             const auto read = server::snbt::read(fields, 0, true);
             require(read && read->end == fields.size(), "fields of the summon");

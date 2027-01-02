@@ -1264,19 +1264,19 @@
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.tnt"},type:"minecraft:tnt"}},insertion:U,translate:"entity.minecraft.tnt"},{extra:[{"":"{"},{color:"aqua",text:"Name"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
 ~ kill @e[tag=b]
 ~ summon falling_block 6 -60 6 {Tags:["b"],NoGravity:1b,Time:1,BlockState:{Name:"minecraft:sand"}}
-- data modify entity @e[tag=b,limit=1] BlockState set value {Name:"minecraft:stone"}
+> data modify entity @e[tag=b,limit=1] BlockState set value {Name:"minecraft:stone"}
 = 1 1
 < {translate:"commands.data.entity.modified",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]}]}
-- data get entity @e[tag=b,limit=1] BlockState
+> data get entity @e[tag=b,limit=1] BlockState
 = 1 1
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},{extra:[{"":"{"},{color:"aqua",text:"Name"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"}],text:""}]}
-- data modify entity @e[tag=b,limit=1] DropItem set value 0b
+> data modify entity @e[tag=b,limit=1] DropItem set value 0b
 = 1 1
 < {translate:"commands.data.entity.modified",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]}]}
-- data get entity @e[tag=b,limit=1] DropItem
+> data get entity @e[tag=b,limit=1] DropItem
 = 1 0
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},{extra:[{color:"gold",text:"0"},{color:"red",text:"b"}],text:""}]}
-- data modify entity @e[tag=b,limit=1] Time set value 5
+> data modify entity @e[tag=b,limit=1] Time set value 5
 = 1 1
 < {translate:"commands.data.entity.modified",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]},type:"minecraft:falling_block"}},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.stone"}]}]}
 - data get entity @e[tag=b,limit=1] Time

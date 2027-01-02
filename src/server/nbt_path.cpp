@@ -19,27 +19,34 @@ std::size_t quote_end(std::string_view text) {
     return text.npos;
 }
 
-std::size_t bracket_end(std::string_view text) {
+std::size_t bracket_end(std::string_view text, char open = '[', char close = ']') {
     std::size_t depth = 1;
     for (std::size_t i = 1; i < text.size(); ++i) {
         if (text[i] == '\'' || text[i] == '"') {
             const auto end = quote_end(text.substr(i));
             if (end == text.npos) return text.npos;
             i += end;
-        } else if (text[i] == '[') ++depth;
-        else if (text[i] == ']' && !--depth) return i;
+        } else if (text[i] == open) ++depth;
+        else if (text[i] == close && !--depth) return i;
     }
     return text.npos;
 }
 } // namespace
 
-std::optional<Path> parse(std::string_view token) {
+std::optional<Path> parse(std::string_view token, bool tests) {
     const auto original = token;
     Path path;
     while (!token.empty() && !token.starts_with(' ')) {
         if (path.size() == StorageValue::max_depth) return {};
         Step step{Step::field, {}};
-        if (token.starts_with('[')) {
+        if (tests && token.starts_with('{') && (path.empty() || path.back().kind == Step::field)) {
+            const auto end = bracket_end(token, '{', '}');
+            auto pattern = end == token.npos ? std::nullopt : server::storage_literal(token.substr(0, end + 1));
+            if (!pattern || pattern->type() != TagType::compound) return {};
+            step.kind = Step::test;
+            step.pattern = std::move(*pattern);
+            token.remove_prefix(end + 1);
+        } else if (token.starts_with('[')) {
             const auto end = bracket_end(token);
             if (end == token.npos || path.empty()) return {};
             const auto index = token.substr(1, end - 1);
@@ -73,7 +80,7 @@ std::optional<Path> parse(std::string_view token) {
                 step.key = key->text();
                 token.remove_prefix(end + 1);
             } else {
-                step.key = token.substr(0, token.find_first_of(".[ "));
+                step.key = token.substr(0, token.find_first_of(tests ? ".[{ " : ".[ "));
                 if (step.key.empty() || step.key.find_first_of(" {}]\"'") != std::string::npos) return {};
                 token.remove_prefix(step.key.size());
             }
@@ -131,6 +138,8 @@ std::expected<Values, std::size_t> select(Tag root, std::span<const Step> path) 
         for (const auto& parent : selected_values) {
             if (step.kind == Step::field) {
                 if (const auto* value = parent.find(step.key)) next.push_back(*value);
+            } else if (step.kind == Step::test) {
+                if (matches(parent, step.pattern)) next.push_back(parent);
             } else if (parent.type() == TagType::list) {
                 const auto& items = parent.items();
                 for (std::size_t i = 0; i < items.size(); ++i) {

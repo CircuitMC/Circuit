@@ -389,6 +389,13 @@ struct Loader {
             saved.set("Tags", std::move(names));
         }
         if (id == "minecraft:falling_block")
+            if (const auto* block = saved.find("BlockState"); block && block->type() == TagType::compound)
+                if (const auto* name = block->find("Name"); name && name->type() == TagType::string && !name->text().contains(':')) {
+                    auto full = *block;
+                    full.set("Name", Tag::string("minecraft:" + std::string(name->text())));
+                    saved.set("BlockState", std::move(full));
+                }
+        if (id == "minecraft:falling_block")
             if (const auto* block = saved.find("BlockState"); block && !enderman_data::carried(bundle.schema.content_release, *block)) {
                 auto sand = Tag::compound(); // recorded for a block without a name
                 sand.set("Name", Tag::string("minecraft:sand"));
@@ -689,6 +696,7 @@ std::optional<Tag> projected(const gameplay::Entity& body, std::string_view fiel
         const auto lone = alone(e);
         auto saved = anvil::write_entity(bundle, components, contracts::DimensionId::overworld, {&lone});
         if (!saved) return own;
+        if (!saved->find("Invulnerable")) saved->set("Invulnerable", Tag::boolean(false)); // every kind shows it
         // Everything is there, so a field that is not does not exist.
         if (!field.empty() && !saved->find(field)) return Tag::compound();
         auto out = Tag::compound();
