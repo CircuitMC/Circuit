@@ -9,6 +9,7 @@
 #include <circuit/gameplay/merchant.hpp>
 #include "cart.hpp"
 #include "mount.hpp"
+#include "growth.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "bundle.hpp"
@@ -71,7 +72,8 @@ void cutter_input_changed(RuleContext& ctx, PlayerInventory& inv, const ItemStac
 // its result the base's damage and components; a trim gives the base the
 // addition's material in the recipe's pattern (the template item's before
 // 1.21.5), and nothing when it already has that trim.
-ItemStack smithed(const GameData& data, const ItemStack& template_item, const ItemStack& base, const ItemStack& addition) {
+ItemStack smithed(const GameData& data, const ItemStack& template_item, const ItemStack& base, const ItemStack& addition,
+                  bool named_material) {
     const auto fits = [](const std::optional<recipes::Ingredient>& i, const ItemStack& s) {
         return i ? !s.empty() && i->test(s.item) : s.empty();
     };
@@ -85,7 +87,7 @@ ItemStack smithed(const GameData& data, const ItemStack& template_item, const It
         }
         const auto known = data.trim_materials.find(addition.item);
         auto material = known == data.trim_materials.end() ? std::string() : known->second;
-        if (auto own = data.trim_material ? data.trim_material(addition.components) : std::nullopt) material = std::move(*own);
+        if (auto own = named_material && data.trim_material ? data.trim_material(addition.components) : std::nullopt) material = std::move(*own);
         auto pattern = r.pattern;
         if (const auto it = data.trim_patterns.find(template_item.item); pattern.empty() && it != data.trim_patterns.end()) pattern = it->second;
         if (material.empty() || pattern.empty() || !data.trimmed) return {};
@@ -99,7 +101,7 @@ ItemStack smithed(const GameData& data, const ItemStack& template_item, const It
 }
 void set_smith_result(RuleContext& ctx, PlayerInventory& inv) {
     const auto* data = ctx.data();
-    const auto result = data ? smithed(*data, inv.smith[0], inv.smith[1], inv.smith[2]) : ItemStack{};
+    const auto result = data ? smithed(*data, inv.smith[0], inv.smith[1], inv.smith[2], growth::live(ctx)) : ItemStack{};
     if (inv.smith[3] == result) return;
     inv.smith[3] = result;
     record_slot(ctx, inv, contracts::smith_first + 3);
@@ -221,6 +223,7 @@ void set_loom_result(RuleContext& ctx, PlayerInventory& inv) {
 void loom_changed(RuleContext& ctx, PlayerInventory& inv, bool had_both, const ItemStack& pattern_before) {
     const auto* data = ctx.data();
     if (!data) {
+        if (!growth::live(ctx)) return;
         inv.loom_pattern = -1;
         return set_loom_result(ctx, inv);
     }
@@ -870,14 +873,14 @@ void pickup(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c, st
 
 // Only the grid that changed follows the current recipe book and rules
 // (client/recipe_take). A saved preview is never a recipe in its own right.
-void update_grid(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid) {
+void set_grid_result(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid) {
     const bool table = grid.first == table_grid.first;
     auto slots = table ? std::span<ItemStack>(inv.table) : std::span(inv.slots).first(5);
     const auto inputs = slots.subspan(1);
     ItemStack result;
     if (const auto* data = ctx.data(); data && std::ranges::any_of(inputs, [](const ItemStack& s) { return !s.empty(); })) {
         // Only a crafting table keeps a placed recipe (client/ns_place).
-        const auto r = grid_recipe(*data, {grid.width, grid.width, inputs}, table ? inv.table_recipe : -1, map_lookup(ctx));
+        const auto r = grid_recipe(*data, {grid.width, grid.width, inputs}, table ? inv.table_recipe : -1, map_lookup(ctx), growth::live(ctx));
         if (r.made) {
             const bool limited = ctx.bundle().schema.game_rule("doLimitedCrafting") && ctx.game_rule("doLimitedCrafting") != 0;
             const auto index = static_cast<std::uint32_t>(r.made->recipe - data->crafting.data());
@@ -889,6 +892,13 @@ void update_grid(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid) {
     if (slots[0] == result) return;
     slots[0] = result;
     record_slot(ctx, inv, grid.first);
+}
+// The rule sets before v15 follow both grids at every change of one, and
+// leave a saved preview where no data packs are loaded.
+void update_grid(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid) {
+    if (growth::live(ctx)) return set_grid_result(ctx, inv, grid);
+    if (!ctx.data()) return;
+    for (const auto each : {own_grid, table_grid}) set_grid_result(ctx, inv, each);
 }
 
 // The result was taken: one of each grid item is used up. An item with a
@@ -904,7 +914,7 @@ void use_grid(RuleContext& ctx, PlayerInventory& inv, CraftingGrid grid, const c
     if (const auto* data = ctx.data()) {
         std::vector<ItemStack> stacks;
         for (std::size_t k = 1; k <= grid.size(); ++k) stacks.push_back(player_slot(inv, grid.record(k)));
-        if (const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, table ? inv.table_recipe : -1, map_lookup(ctx)); r.special) {
+        if (const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, table ? inv.table_recipe : -1, map_lookup(ctx), growth::live(ctx)); r.special) {
             kept = r.special->kept;
             if (r.special->kind == recipes::Special::Kind::map_extending) add_marked_map(ctx, r.special->result);
         }
@@ -1081,7 +1091,7 @@ void record_recipe_used(RuleContext& ctx, const Menu& menu, PlayerInventory& inv
         // recorded for the recipe book; a crafting table's placed recipe is
         // (not observed: the player who placed it knows it already). The
         // advancements hear of both (probe progress/event_facts: a pot).
-        const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, menu.table() ? inv.table_recipe : -1, map_lookup(ctx));
+        const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, menu.table() ? inv.table_recipe : -1, map_lookup(ctx), growth::live(ctx));
         if (r.made && r.made->recipe) record(0, static_cast<std::size_t>(r.made->recipe - data->crafting.data()));
         else if (r.special && ctx.bundle().rules->id == contracts::portal_rules) {
             Criterion fact{"minecraft:recipe_crafted"};
@@ -1102,7 +1112,7 @@ bool extends_map(RuleContext& ctx, const Menu& menu, PlayerInventory& inv) {
     const auto grid = menu.grid();
     std::vector<ItemStack> stacks;
     for (std::size_t k = 1; k <= grid.size(); ++k) stacks.push_back(player_slot(inv, grid.record(k)));
-    const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, menu.table() ? inv.table_recipe : -1, map_lookup(ctx));
+    const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, menu.table() ? inv.table_recipe : -1, map_lookup(ctx), growth::live(ctx));
     return r.special && r.special->kind == recipes::Special::Kind::map_extending;
 }
 
@@ -1365,7 +1375,8 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             // it ends without effect in any other. Opening and closing a menu
             // forget it; a menu can also shrink under it, as a double chest
             // does when one half goes, or come from an older checkpoint.
-            const bool foreign = !std::ranges::all_of(inv.drag_slots, [&](std::int16_t s) { return menu.valid(s); });
+            // Before v15 only the end of a drag looks.
+            const bool foreign = (growth::live(ctx) || next_stage == 2) && !std::ranges::all_of(inv.drag_slots, [&](std::int16_t s) { return menu.valid(s); });
             if (!((previous == 1 && next_stage == 2) || previous == next_stage) || menu.cursor().empty() || foreign) {
                 reset_drag(inv);
                 return;
@@ -1436,7 +1447,9 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
         if (c.slot >= 0 && menu.result(static_cast<std::size_t>(c.slot))) {
             // A direct restore without the packs can still have a preview.
             // Discard it before any take, including a repeated throw or clone.
-            if (!seller.value && !ctx.data()) {
+            // Before v15 it can be taken, but throwing all of it would never end.
+            const bool endless = c.mode == 4 && c.button == 1 && menu.cursor().empty();
+            if (!seller.value && !ctx.data() && (growth::live(ctx) || endless)) {
                 if (menu.table()) inv.table_recipe = -1;
                 if (menu.cutter()) inv.cutter_recipe = -1;
                 if (menu.loom()) inv.loom_pattern = -1;
@@ -1815,7 +1828,9 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
 } // namespace
 
 contracts::Result<std::function<void()>> plan_place_recipe(RuleContext& ctx, const contracts::PlaceRecipe& c) {
-    if (c.selected < contracts::hotbar_first || c.selected >= contracts::hotbar_first + 9)
+    // Before v15 any slot of the inventory can come first.
+    if (growth::live(ctx) ? c.selected < contracts::hotbar_first || c.selected >= contracts::hotbar_first + 9
+                          : c.selected >= contracts::player_slots)
         return std::unexpected(contracts::ErrorCode::invalid_slot);
     auto parts = menu_parts(ctx, c.container);
     if (!parts) return std::unexpected(parts.error());
@@ -1824,13 +1839,14 @@ contracts::Result<std::function<void()>> plan_place_recipe(RuleContext& ctx, con
         const auto* data = ctx.data();
         if (!data) return;
         const auto layout = layout_of(*data, c.kind, c.recipe);
-        if (!layout) return;
+        if (!layout || (c.kind == 0 && !growth::live(ctx) && c.recipe >= data->crafting.size() - data->late_crafting)) return;
         Menu menu(ctx, ctx.player(c.player), parts, false);
         place_recipe(ctx, menu, c, *layout);
     };
 }
 
 void end_drag(RuleContext& ctx, contracts::PlayerKey player) {
+    if (!growth::live(ctx)) return;
     if (const auto* inv = ctx.peek_player(player); inv && inv->drag_stage) reset_drag(ctx.player(player));
 }
 

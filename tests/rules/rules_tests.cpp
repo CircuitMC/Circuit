@@ -3169,6 +3169,11 @@ int main() {
                     && circuit::gameplay::blast_resistance(registry_block("oak_slab", {{"type", "bottom"}, {"waterlogged", "false"}})) == 3.0f
                     && circuit::gameplay::blast_resistance(blocks::obsidian()) == 1200.0f,
                 "resistances");
+        // The older rule sets saw the water of blocks without rules of their own only.
+        const auto chest = circuit::gameplay::physics::modeled_state_of(registry_block("chest", {{"waterlogged", "true"}}).registry_state()).value();
+        require(circuit::gameplay::blast_resistance(chest) == 100.0f && circuit::gameplay::blast_resistance(chest, false) == 2.5f &&
+                    circuit::gameplay::blast_resistance(registry_block("oak_slab", {{"waterlogged", "true"}}), false) == 100.0f,
+                "resistances before v15");
     });
 
     suite.run("arrows stick, fall when their block goes and prime TNT when burning; snowballs break", [] {

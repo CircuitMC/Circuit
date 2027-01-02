@@ -89,7 +89,7 @@ bool awaiting_first_load(const Checkpoint& c, contracts::DimensionId dimension, 
     const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
     const auto kind = static_cast<std::uint8_t>(e.kind);
     return kind && kind < gameplay::entity_kind_count && e.position.y >= floor && e.position.y < ceiling &&
-           gameplay::valid_velocity(e.velocity) && e.piston_tick <= c.state.time && contracts::finite(e.piston_push) &&
+           (gameplay::valid_velocity(e.velocity) || gameplay::shoved_cart(e, **bundle)) && e.piston_tick <= c.state.time && contracts::finite(e.piston_push) &&
            std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) <= 0.51 &&
            e.fall_distance >= 0 && e.fall_distance <= ceiling - floor && !gameplay::entity_payload_fault(e);
 }

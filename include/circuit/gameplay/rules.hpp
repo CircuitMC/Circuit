@@ -105,7 +105,8 @@ bool fluid_flows_into(BlockState s, bool lava);
 bool fluids_replace(BlockState s);
 std::optional<std::pair<std::string_view, int>> fluid_state(BlockState s);
 // A block's blast resistance (its water's, 100, when waterlogged).
-float blast_resistance(BlockState s);
+// Before v15 water protects only the blocks without rules of their own.
+float blast_resistance(BlockState s, bool modeled_water = true);
 // Whether power reaches the blocks beside a block through it.
 bool redstone_conductor(BlockState s) noexcept;
 // Fences, panes and walls (for checks against the official servers): whether

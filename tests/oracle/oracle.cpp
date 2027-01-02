@@ -959,7 +959,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!contracts::within_border(e.position) || e.id.value == 0 || e.id.value >= next_entity_id_) bad("entity");
             if (static_cast<std::uint8_t>(e.kind) == 0 || static_cast<std::uint8_t>(e.kind) >= entity_kind_count) bad("entity kind");
             if (e.position.y < lowest || e.position.y >= highest + e.rocket_ascent()) bad("entity height");
-            if (!valid_velocity(e.velocity)) bad("entity velocity");
+            if (!valid_velocity(e.velocity) && !shoved_cart(e, bundle_)) bad("entity velocity");
             if (e.piston_tick > state.time || !contracts::finite(e.piston_push) || std::abs(e.piston_push.x) > 0.51
                 || std::abs(e.piston_push.y) > 0.51 || std::abs(e.piston_push.z) > 0.51)
                 bad("entity piston push");

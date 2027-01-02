@@ -75,10 +75,12 @@ float material_resistance(BlockState s) {
 }
 } // namespace
 
-float blast_resistance(BlockState s) {
+float blast_resistance(BlockState s, bool modeled_water) {
     // Modeled blocks hold the same water as their registry states.
     const auto material = material_resistance(s);
-    return waterlogged_block(s) ? std::max(material, 100.f) : material;
+    const bool held = modeled_water ? waterlogged_block(s)
+                                    : s.is(BlockType::other) && registry::property_value(s.registry_state(), "waterlogged") == "true";
+    return held ? std::max(material, 100.f) : material;
 }
 } // namespace circuit::gameplay
 
@@ -97,6 +99,7 @@ bool empty_cell(BlockState s) { return s.is_air(); }
 
 // The cells the rays reach, in the order first reached.
 std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power, bool flooded, bool protect_rails, bool wind, bool blue) {
+    const bool live = ctx.bundle().rules->id == contracts::portal_rules;
     return ctx.random_draws([&](LevelRandom& random) {
         std::vector<BlockPos> out;
         std::unordered_set<BlockPos, PosHash> seen;
@@ -126,9 +129,9 @@ std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power, bool f
                         if (wind && !empty_cell(s)) {
                             // A wind pulse passes through ordinary material.
                             // Indestructible barriers still terminate the ray.
-                            if (blast_resistance(s) >= 3600000.f) break;
+                            if (blast_resistance(s, live) >= 3600000.f) break;
                         } else if (!empty_cell(s)) {
-                            float material = safe ? 0.f : blast_resistance(s);
+                            float material = safe ? 0.f : blast_resistance(s, live);
                             if (blue && wither::can_break(s)) material = std::min(.8f, material);
                             intensity -= (material + .3f) * .3f;
                         }

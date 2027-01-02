@@ -49,12 +49,13 @@
 
 namespace circuit::server {
 namespace {
-void bind_block_rewards(gameplay::GameData& game, LootCompilation& loot, const data::DataPacks& packs, std::string_view release) {
+void bind_block_rewards(gameplay::GameData& game, LootCompilation& loot, const data::DataPacks& packs, std::string_view release, bool live) {
     namespace registry = gameplay::registry;
     const auto* tables = packs.resources("loot_table");
     // Use one program for the entire table, including any referenced tables.
+    // Under the older rule sets such a block keeps dropping what it did without.
     // Keep the original diagnostic if the general compiler cannot resolve it.
-    std::erase_if(loot.refusals_by_block, [&](const auto& row) {
+    if (live) std::erase_if(loot.refusals_by_block, [&](const auto& row) {
         const auto& [id, reason] = row;
         if (reason != "function minecraft:copy_components" && reason != "entry minecraft:loot_table") return false;
         std::string name(registry::game_name(id));
@@ -1513,7 +1514,8 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
                 compile_reward_tables(*game, *packs, *tables, *codec, component_context(bundle, out.registries));
-                bind_block_rewards(*game, out.loot, *packs, bundle.schema.content_release);
+                bind_block_rewards(*game, out.loot, *packs, bundle.schema.content_release,
+                                   bundle.rules && bundle.rules->id == contracts::portal_rules);
             }
         }
         const auto blocks_of = [&](std::string_view tag) {

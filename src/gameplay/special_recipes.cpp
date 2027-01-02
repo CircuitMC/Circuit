@@ -340,13 +340,13 @@ std::optional<SpecialMade> special_crafting(const GameData& data, std::span<cons
 
 namespace circuit::gameplay {
 namespace detail {
-GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int32_t placed, const MapLookup& maps) {
-    if (placed >= 0 && static_cast<std::size_t>(placed) < data.crafting.size())
-        if (auto made = recipes::match(std::span(&data.crafting[static_cast<std::size_t>(placed)], 1), grid)) return {std::move(made), std::nullopt};
+GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int32_t placed, const MapLookup& maps, bool late_too) {
     const auto all = std::span(data.crafting);
     const auto early = all.size() - data.late_crafting;
+    if (placed >= 0 && static_cast<std::size_t>(placed) < (late_too ? all.size() : early))
+        if (auto made = recipes::match(std::span(&data.crafting[static_cast<std::size_t>(placed)], 1), grid)) return {std::move(made), std::nullopt};
     auto made = recipes::match(all.first(early), grid);
-    if (auto late = recipes::match(all.subspan(early), grid); late && (!made || recipes::id_before(late->recipe->id, made->recipe->id)))
+    if (auto late = late_too ? recipes::match(all.subspan(early), grid) : std::nullopt; late && (!made || recipes::id_before(late->recipe->id, made->recipe->id)))
         made = std::move(late);
     auto special = special_crafting(data, grid.slots, maps);
     if (made && special) {
@@ -358,8 +358,8 @@ GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int
 }
 } // namespace detail
 
-contracts::ItemStack crafted(const GameData& data, const recipes::Grid& grid, const MapLookup& maps) {
-    const auto r = detail::grid_recipe(data, grid, -1, maps);
+contracts::ItemStack crafted(const GameData& data, const recipes::Grid& grid, const MapLookup& maps, bool late) {
+    const auto r = detail::grid_recipe(data, grid, -1, maps, late);
     return r.made ? r.made->result : r.special ? r.special->result : contracts::ItemStack{};
 }
 } // namespace circuit::gameplay

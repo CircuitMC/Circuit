@@ -297,8 +297,10 @@ void tick_lamp(RuleContext& ctx, BlockPos pos, BlockState s) {
 void tick_observer(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (!s.flag()) {
         set_block_quiet(ctx, pos, s.with_flag(true));
+        const bool after = ctx.bundle().rules->id != contracts::portal_rules; // the older rule sets tell the block behind first
+        if (after) update_front(ctx, pos, contracts::opposite(s.facing()), s);
         schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
-        update_front(ctx, pos, contracts::opposite(s.facing()), s);
+        if (!after) update_front(ctx, pos, contracts::opposite(s.facing()), s);
     } else {
         set_block_quiet(ctx, pos, s.with_flag(false));
         update_front(ctx, pos, contracts::opposite(s.facing()), s);

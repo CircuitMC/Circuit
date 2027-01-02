@@ -443,3 +443,5 @@ target("net_tests")
     add_ldflags("-Wl,--wrap=accept4", "-Wl,--wrap=accept", {force = true})
     add_deps("circuit_net")
 target_end()
+
+includes("tests/older")

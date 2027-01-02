@@ -729,9 +729,9 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
             hit(ctx, inv, p, c.fire == 2 ? Harm::soul_fire : Harm::in_fire, static_cast<float>(c.fire));
         } else s.fire_ticks = damage::out_of_fire(s.fire_ticks);
         // Sneaking does not help here, unlike on magma (creatures/player_contact).
-        if (c.campfire) hit(ctx, inv, p, Harm::campfire, static_cast<float>(c.campfire));
+        if (c.campfire && ctx.bundle().rules->id == contracts::portal_rules) hit(ctx, inv, p, Harm::campfire, static_cast<float>(c.campfire));
         if (c.cactus) hit(ctx, inv, p, Harm::cactus, 1);
-        if (c.rose) detail::roses::touch(ctx, p);
+        if (c.rose && ctx.bundle().rules->id == contracts::portal_rules) detail::roses::touch(ctx, p);
         if (p.on_ground && !pose.sneaking && name_of(support(ctx, p.position)) == "magma_block")
             hit(ctx, inv, p, Harm::hot_floor, 1);
     };
@@ -996,7 +996,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
         else s.fire_ticks = damage::not_burning;
         s.air = damage::breathe(s.air, false).air;
         s.frozen_ticks = damage::frost(s.frozen_ticks, false);
-        if (p.game_mode == 1 && contact(ctx, p.position, input.pose.id()).rose) detail::roses::touch(ctx, p);
+        if (p.game_mode == 1 && ctx.bundle().rules->id == contracts::portal_rules && contact(ctx, p.position, input.pose.id()).rose) detail::roses::touch(ctx, p);
         if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
     }
 

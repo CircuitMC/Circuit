@@ -473,7 +473,7 @@ void check_floor(RuleContext& ctx, const Entity& body, Vec3 opening) {
     if (hot) hit_environment(ctx, id, Environment::hot_floor);
     if (body.on_ground && !fish) detail::tread::stand(ctx, body);
     if (touch.berries && moved) hit_environment(ctx, id, Environment::sweet_berry_bush);
-    if (touch.rose) detail::roses::touch(ctx, id);
+    if (touch.rose && ctx.bundle().rules->id == contracts::portal_rules) detail::roses::touch(ctx, id);
     const auto& after = *ctx.peek_entity(id);
     // A fish that reaches water is put out as its next turn starts.
     if (!fish && !dead(after) && fire_time(after) &&

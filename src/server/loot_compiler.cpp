@@ -28,8 +28,8 @@ std::string with_namespace(std::string_view id) {
 class Compiler {
 public:
     Compiler(const data::DataPacks& packs, const protocol::ContentTables& tables, const std::vector<RegistryEntries>& registries,
-             std::string_view release, bool live)
-        : packs_(packs), tables_(tables), registries_(registries), release_(release), live_(live) {}
+             std::string_view release)
+        : packs_(packs), tables_(tables), registries_(registries), release_(release) {}
 
     // The table of `block` ("minecraft:stone").
     loot::Table table(const Json& j, std::string block) {
@@ -350,15 +350,6 @@ private:
         for (const auto& f : array(j, "functions")) {
             const auto* kind = f.string("function");
             if (!kind) refuse("function without a kind");
-            // Older histories copy keepsakes in block_drops. Live tables
-            // apply even a short include list to the selected stack only.
-            if (!live_ && *kind == "minecraft:copy_components" && !f.find("conditions")) {
-                const auto* source = f.string("source");
-                static constexpr std::array<std::string_view, 3> kept{"minecraft:custom_name", "minecraft:profile", "minecraft:note_block_sound"};
-                if (source && *source == "block_entity" && f.find("include") && std::ranges::all_of(array(f, "include"), [](const Json& name) {
-                        return name.kind() == Json::Kind::string && std::ranges::find(kept, std::string_view(name.as_string())) != kept.end();
-                    })) continue;
-            }
             loot::Function fn;
             fn.conditions = conditions(f);
             if (*kind == "minecraft:set_count") {
@@ -396,7 +387,6 @@ private:
     const protocol::ContentTables& tables_;
     const std::vector<RegistryEntries>& registries_;
     std::string_view release_;
-    bool live_;
     std::string block_;
 };
 } // namespace
@@ -420,7 +410,7 @@ LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts
     if (!content) return out;
     const auto release = bundle.schema.content_release;
     const bool live = bundle.rules && bundle.rules->id == contracts::portal_rules;
-    Compiler compiler(packs, *content, registries, release, live);
+    Compiler compiler(packs, *content, registries, release);
     for (std::uint32_t b = 0; b < registry::block_count(); ++b) {
         // Older histories only consulted these three modeled blocks' tables.
         if (!live && gameplay::modeled_block(b) &&

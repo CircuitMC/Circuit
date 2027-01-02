@@ -158,12 +158,13 @@ std::optional<SpecialMade> special_crafting(const GameData& data, std::span<cons
 // servers make the special firework_rocket, not firework_rocket_simple, from
 // paper and gunpowder (client/rocket_order). `placed`, a crafting table's
 // placed recipe (PlayerInventory::table_recipe), comes first when it takes
-// the grid (client/ns_place).
+// the grid (client/ns_place). Before v15 the recipes at the end of the list
+// (GameData::late_crafting) make nothing.
 struct GridRecipe {
     std::optional<recipes::Match> made;
     std::optional<SpecialMade> special;
 };
-GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int32_t placed = -1, const MapLookup& maps = {});
+GridRecipe grid_recipe(const GameData& data, const recipes::Grid& grid, std::int32_t placed, const MapLookup& maps, bool late);
 // The context's maps as a lookup, for map extending (in a level's phases
 // only for the region holding its random; see RuleContext::peek_map).
 [[nodiscard]] std::optional<std::uint8_t> banner_block(BlockState state);

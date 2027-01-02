@@ -490,6 +490,6 @@ using MapLookup = std::function<const MapData*(std::int32_t)>;
 // matching recipe in id order (recipes::id_before), a special one
 // (recipes::Special) or another; empty when nothing matches. A crafter's
 // window shows it.
-contracts::ItemStack crafted(const GameData& data, const recipes::Grid& grid, const MapLookup& maps = {});
+contracts::ItemStack crafted(const GameData& data, const recipes::Grid& grid, const MapLookup& maps = {}, bool late = true);
 
 } // namespace circuit::gameplay
