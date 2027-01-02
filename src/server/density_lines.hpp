@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 // Evaluates a density graph along vertical lines and by demand. A line holds
@@ -92,9 +93,13 @@ public:
     // of a cell line stands for all blocks of one noise cell. It has bounds only.
     // A box line has an entry for all blocks of a noise cell at once, by Y, then
     // Z, then X, since most work is the same for them.
-    enum class Kind { tile, point, cell, box };
+    // A sample of a layer line stands for all blocks of a column between two
+    // heights, and one of a hull line for all corners of its noise cells there.
+    // These have bounds only, too, and no noise along Y makes them closer.
+    enum class Kind { tile, point, cell, box, layer, hull };
 
-    // `cells` has the bounds for the entries of a box line.
+    // `cells` has the bounds for the entries of a box line, or those for the
+    // corners around a layer line.
     Line(Field& field, Kind kind, int count, int stride, Line* cells = nullptr);
     // Forget what depends on a changed coordinate.
     void move(int x, int y, int z);
@@ -154,6 +159,9 @@ public:
         return {*this, Line::Kind::box, graph_.shape.height / graph_.height, graph_.height, &cells};
     }
     [[nodiscard]] Line cell_line() { return {*this, Line::Kind::cell, graph_.shape.height / graph_.height, graph_.height}; }
+    // For a column of `deep` blocks at a time. Both stand at its first corner.
+    [[nodiscard]] Line hull_line(int deep) { return {*this, Line::Kind::hull, graph_.shape.height / deep, deep}; }
+    [[nodiscard]] Line layer_line(Line& hull, int deep) { return {*this, Line::Kind::layer, graph_.shape.height / deep, deep, &hull}; }
     // Ask for bounds again after this: what is known by now makes them closer.
     void sharpen(Precision precision) noexcept { precision_ = precision; }
     // Use the corners that other columns left there, and leave the new ones.
@@ -188,6 +196,9 @@ private:
     void interpolate(int grid, int x, int z, const Mask& cells, double* out);
     // The bounds of an interpolated field in the cells at a corner.
     void enclose(int grid, int x, int z, const Mask& cells, double* low, double* high);
+    // The least and the greatest value at the corners of a column, for a step
+    // that does not follow Y.
+    [[nodiscard]] std::pair<double, double> hull(int step, int x, int z);
     [[nodiscard]] Line& corner(int x, int z);
 };
 

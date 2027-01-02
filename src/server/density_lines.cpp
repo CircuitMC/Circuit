@@ -2,6 +2,7 @@
 #include "density_lines.hpp"
 #include <bit>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <tuple>
@@ -40,6 +41,11 @@ bool composed(const Step& e) noexcept {
 
 double gradient(const Step& e, int y) {
     return y < e.from ? e.low : y > e.to ? e.high : between(e.low, e.high, (y - e.from) / (e.to - e.from));
+}
+
+// An interpolated value can pass its corners by a rounding.
+std::pair<double, double> loosened(double least, double most) noexcept {
+    return {least - std::abs(least) * 1e-12, most + std::abs(most) * 1e-12};
 }
 
 int modulo(int a, int b) noexcept {
@@ -418,19 +424,30 @@ void Line::compute(const Step& e, double* out, const Mask& want) {
 
 Bounds Line::bounds(int i, const Mask& want) {
     const auto& step = field_.graph().steps[i];
-    if (kind_ != Kind::cell && !follows_noise(step)) {
+    const bool loose = kind_ == Kind::cell || kind_ == Kind::layer || kind_ == Kind::hull;
+    const bool level = kind_ == Kind::hull && step.constant_y;
+    if (!loose && !follows_noise(step)) {
         const auto* exact = need(i, want);
         return {exact, exact};
     }
     const auto* exact = rows_[i];
     const bool estimated = step.op == Op::blended && kind_ == Kind::point;
     if (exact && !want.without(exact->done).any()) return {exact->values, exact->values};
-    if (!composed(step) && !estimated && !(exact && exact->done.any())) return field_.range(i);
+    if (!composed(step) && !estimated && !level && !(exact && exact->done.any())) return field_.range(i);
     auto*& row = limits_[i];
     if (!row) {
         row = field_.limits_.take(1);
         *row = {{}, {}, field_.samples_.take(count_), field_.samples_.take(count_)};
         limited_[limitations_++] = i;
+    }
+    if (level) {
+        if (!row->done.any()) {
+            const auto [least, most] = field_.hull(i, x_, z_);
+            std::fill_n(row->low, count_, least);
+            std::fill_n(row->high, count_, most);
+            row->done = Mask::range(0, count_);
+        }
+        return {row->low, row->high};
     }
     if (kind_ == Kind::cell && row->precision != field_.precision_) {
         row->done = {};
@@ -468,7 +485,7 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
     using Ends = std::pair<double, double>;
     if (e.op == Op::gradient) {
         return set([&](int i) {
-            const int first = y_ + i * stride_, last = first + stride_ - 1;
+            const int first = y_ + i * stride_, last = first + stride_ - (kind_ == Kind::hull ? 0 : 1);
             auto [least, most] = std::minmax({gradient(e, first), gradient(e, last)});
             // The end point is a sum, which can pass the constant above it by a rounding.
             if (e.to >= first && e.to <= last) std::tie(least, most) = std::minmax({least, most, gradient(e, static_cast<int>(e.to))});
@@ -489,6 +506,10 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
     }
     if (!composed(e)) return set([&](int) { return Ends{e.least, e.most}; });
     if (e.op == Op::grid && kind_ == Kind::cell) return field_.enclose(e.resource, x_, z_, want, low, high);
+    if (e.op == Op::grid && kind_ == Kind::layer) {
+        const auto around = judge_->bounds(e.a, want);
+        return set([&](int i) { return loosened(around.low[i], around.high[i]); });
+    }
     const auto a = bounds(e.a, want);
     const auto monotone = [&](auto f) { set([&](int i) { return Ends{f(a.low[i]), f(a.high[i])}; }); };
     const auto magnitude = [&](auto f) {
@@ -598,6 +619,16 @@ Line& Field::corner(int x, int z) {
     return line;
 }
 
+std::pair<double, double> Field::hull(int step, int x, int z) {
+    double least = std::numeric_limits<double>::infinity(), most = -least;
+    for (int dz = 0; dz <= 16; dz += graph_.width) for (int dx = 0; dx <= 16; dx += graph_.width) {
+        const double value = corner(x + dx, z + dz).need(step, Mask::range(0, 1))[0];
+        least = std::min(least, value);
+        most = std::max(most, value);
+    }
+    return {least, most};
+}
+
 void Field::leave_corners() const {
     for (const auto& line : corner_lines_)
         if (const auto at = line.place(); at && (at->x % 16 == 0 || at->z % 16 == 0))
@@ -616,9 +647,7 @@ void Field::enclose(int grid, int x, int z, const Mask& cells, double* low, doub
         const auto at = line.bounds(step, ends);
         cells.runs([&](int first, int last) { for (int i = first; i < last; ++i) {
             double least = std::min(at.low[i], at.low[i + 1]), most = std::max(at.high[i], at.high[i + 1]);
-            // An interpolated value can pass its corners by a rounding.
-            least -= std::abs(least) * 1e-12;
-            most += std::abs(most) * 1e-12;
+            std::tie(least, most) = loosened(least, most);
             low[i] = begun ? std::min(low[i], least) : least;
             high[i] = begun ? std::max(high[i], most) : most;
         }});

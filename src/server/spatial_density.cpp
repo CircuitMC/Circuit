@@ -146,21 +146,48 @@ struct SpatialDensity::Plan : density::Graph {
         if (bad != 0.) throw std::invalid_argument("non-finite ground density");
     }
 
+    // The noise cells of a whole column that are solid, and those that are open,
+    // as far as the depth under the ground tells without any noise along Y.
+    std::pair<density::Mask, density::Mask> layers(density::Field& field, contracts::ChunkPos pos) const {
+        if (grids.empty()) return {};
+        constexpr int deep = 16;
+        const auto origin = contracts::chunk_origin(pos, shape.min_y);
+        auto hull = field.hull_line(deep);
+        auto line = field.layer_line(hull, deep);
+        hull.move(origin.x, origin.y, origin.z);
+        line.move(origin.x, origin.y, origin.z);
+        const auto all = density::Mask::range(0, shape.height / deep);
+        const auto at = line.bounds(root, all);
+        const auto cells = [&](auto&& chosen) {
+            density::Mask result;
+            all.where(chosen).runs([&](int first, int last) { result |= density::Mask::range(first * deep / height, last * deep / height); });
+            return result;
+        };
+        return {cells([&](int i) { return at.low[i] > 0.; }), cells([&](int i) { return at.high[i] <= 0.; })};
+    }
+
     // Find in one column of noise cells those whose bounds tell solid from
     // open, and write that for all their blocks. Spend more noise only on the
     // cells that are still uncertain. Return the cells that need a value for
     // each block, and in `marked` those where `exact` asks for it.
     density::Mask settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
-                     density::Mask& marked, Solids& out) const {
-        auto rest = density::Mask::range(0, shape.height / height);
-        density::Mask open;
+                     const std::pair<density::Mask, density::Mask>& known, density::Mask& marked, Solids& out) const {
         marked = {};
         for (int z = corner.z; z < corner.z + width; z += 4) for (int x = corner.x; x < corner.x + width; x += 4)
             exact[static_cast<std::size_t>(z + x / 4)].runs([&](int first, int last) {
                 marked |= density::Mask::range(first / height, (last - 1) / height + 1);
             });
+        const auto fill = [&](int cell) {
+            for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z)
+                std::fill_n(out.solid.data() + (y * 16 + z) * 16 + corner.x, width, std::uint8_t{1});
+        };
+        known.first.each(fill);
+        auto rest = density::Mask::range(0, shape.height / height).without(known.first).without(known.second);
+        auto open = known.second;
+        open &= marked;
         using enum density::Precision;
         for (const auto precision : {estimates, corners}) {
+            if (!rest.any()) break;
             field.sharpen(precision);
             const auto at = column.bounds(root, rest);
             const auto solid = rest.where([&](int cell) { return at.low[cell] > 0.; });
@@ -168,12 +195,9 @@ struct SpatialDensity::Plan : density::Graph {
             rest.without(left).each([&](int cell) {
                 const bool full = solid.test(cell);
                 if (!full && marked.test(cell)) open.set(cell);
-                if (!full) return;
-                for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z)
-                    std::fill_n(out.solid.data() + (y * 16 + z) * 16 + corner.x, width, std::uint8_t{1});
+                if (full) fill(cell);
             });
             rest = left;
-            if (!rest.any()) break;
         }
         field.sharpen(corners);
         return rest |= open;
@@ -614,8 +638,12 @@ Solids SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) 
     if (std::ranges::any_of(exact, [](const LevelMask& levels) { return levels.any(); }))
         out.density = std::make_unique_for_overwrite<double[]>(out.solid.size());
     density::Mask marked;
+    std::optional<std::pair<density::Mask, density::Mask>> known;
     plan_->evaluate<1>(pos,
-        [&](auto& field, auto& cells, contracts::ChunkPos corner) { return plan_->settle(field, cells, corner, exact, marked, out); },
+        [&](auto& field, auto& cells, contracts::ChunkPos corner) {
+            if (!known) known = plan_->layers(field, pos);
+            return plan_->settle(field, cells, corner, exact, *known, marked, out);
+        },
         [&](contracts::ChunkPos corner, const density::Mask& cells, const double* values) { plan_->spread(corner, cells, marked, values, out); });
     return out;
 }
