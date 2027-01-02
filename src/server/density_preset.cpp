@@ -447,9 +447,8 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         if (direct || staged) {
             survey = [field = *graph, extent = bundle.world, sea, aquifer](contracts::ChunkPos pos) {
                 const Meter scope("survey", nullptr, pos);
-                auto samples = field.column(pos);
+                auto [samples, local] = survey_ground(field, aquifer, pos);
                 samples.resize(static_cast<std::size_t>(extent.height) * 256, -1.);
-                const auto local = aquifer ? aquifer->fill(pos, samples) : Aquifer::Cells{};
                 const auto top = density_heights(extent, sea.level, samples, local);
                 gameplay::Terrain::StructureHeights heights;
                 for (std::size_t i = 0; i < heights.size(); ++i)
@@ -465,8 +464,20 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                     const Meter inner(name, nullptr, pos);
                     return work();
                 };
-                auto samples = stage("density", [&] { return field.column(pos); });
-                if (adjustment) stage("relief of structures", [&] { adjustment(pos, samples); });
+                // Few columns have a structure that bends the ground. The
+                // others need to know only which cells are solid, and the
+                // density itself where an aquifer presses on a wall.
+                std::vector<double> samples;
+                if (adjustment) stage("relief of structures", [&] {
+                    adjustment(pos, [&]() -> std::span<double> {
+                        if (samples.empty()) samples = stage("density", [&] { return field.column(pos); });
+                        return samples;
+                    });
+                });
+                if (samples.empty()) {
+                    const auto exact = stage("aquifer", [&] { return aquifer ? aquifer->pressure(pos) : TileLevels{}; });
+                    samples = stage("density", [&] { return field.ground(pos, exact); });
+                }
                 samples.resize(static_cast<std::size_t>(extent.height) * 256, -1.);
                 const auto corners = stage("preliminary surface", [&] {
                     return initial ? std::optional(initial->preliminary_surface(pos)) : std::nullopt; });

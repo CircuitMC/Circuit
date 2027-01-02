@@ -990,7 +990,7 @@ public:
 
     void skipped(ChunkPos pos, std::string_view reason) const noexcept override { (*log_)("structures", pos, reason); }
 
-    void relief(ChunkPos target, std::span<double> density, int bottom) const {
+    void relief(ChunkPos target, const std::function<std::span<double>()>& ground, int bottom) const {
         if (!addressable(target)) throw std::invalid_argument("invalid structure density column");
         const auto radius = catalog_.radius;
         for (int z = -radius; z <= radius; ++z) for (int x = -radius; x <= radius; ++x) {
@@ -999,6 +999,7 @@ public:
             for (const auto& [name, layout] : placements(pos)) {
                 const auto& root = catalog_.scripts.at(name);
                 if (!root.margin() || !layout.bounds.intersects(target)) continue;
+                const auto density = ground();
                 if (root.buried_hold || (root.trial && root.trial->buried)) {
                     jigsaw::settlement_relief(target,density,layout,bottom,jigsaw::Settlement::Relief::bury);
                     continue;
@@ -1571,7 +1572,7 @@ std::expected<StructureStages, std::string> structure_stages(
     const std::shared_ptr<const TemplateProgram> source = std::move(program);
     StructureStages result{};
     result.index = source;
-    if (adapted) result.relief = [source, bottom = noise.min_y](ChunkPos pos, std::span<double> density) {
+    if (adapted) result.relief = [source, bottom = noise.min_y](ChunkPos pos, const std::function<std::span<double>()>& density) {
         source->relief(pos, density, bottom);
     };
     for (unsigned i = 0; i < steps.size(); ++i) if (steps[i])

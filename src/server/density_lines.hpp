@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "density_graph.hpp"
-#include <array>
-#include <bit>
-#include <cstdint>
+#include "level_mask.hpp"
 #include <memory>
 #include <optional>
 #include <span>
@@ -13,46 +11,30 @@
 // the samples of every step that somebody asked for, at one X and Z and a fixed
 // distance in Y. A step computes missing samples only, and it asks an operand
 // only for the samples it reads: one side of a choice, two ordinates of a
-// spline, the second side of a minimum where the first does not decide.
+// spline, one side of a minimum. What decides that is first taken from bounds,
+// which cost no noise: a field that grows with the depth under the ground soon
+// leaves the range in which a noise of known strength can matter.
 namespace circuit::server::density {
 
-// Samples of one line, by their index from the bottom.
-class Mask {
-public:
-    static constexpr int capacity = 384;
-    [[nodiscard]] static Mask range(int from, int to) noexcept;
-    void set(int i) noexcept { words_[static_cast<unsigned>(i) / 64] |= std::uint64_t{1} << (i % 64); }
-    [[nodiscard]] bool test(int i) const noexcept { return words_[static_cast<unsigned>(i) / 64] >> (i % 64) & 1; }
-    [[nodiscard]] bool any() const noexcept;
-    [[nodiscard]] Mask without(const Mask& other) const noexcept;
-    Mask& operator|=(const Mask& other) noexcept;
-    // Call f(first, last) for each group of adjacent samples.
-    template<class F> void runs(F&& f) const {
-        for (int at = next(0, 0); at < capacity;) {
-            const int end = next(at, ~std::uint64_t{});
-            f(at, end);
-            at = next(end, 0);
-        }
-    }
-
-private:
-    std::array<std::uint64_t, capacity / 64> words_{};
-    // The first set sample from `at` on, or the first clear one.
-    [[nodiscard]] int next(int at, std::uint64_t flip) const noexcept {
-        if (at >= capacity) return capacity;
-        auto word = static_cast<unsigned>(at) / 64;
-        auto bits = (words_[word] ^ flip) & (~std::uint64_t{} << (at % 64));
-        while (!bits) {
-            if (++word == words_.size()) return capacity;
-            bits = words_[word] ^ flip;
-        }
-        return static_cast<int>(word) * 64 + std::countr_zero(bits);
-    }
-};
+using Mask = LevelMask;
 
 struct Row {
     Mask done;
     double* values{};
+};
+
+// How much noise the bounds of a cell may cost.
+enum class Precision {
+    none,      // the overall range of every noise
+    selectors, // the values that choose between two fields
+    dominant,  // the field with the most noise at the corners of the cell
+    corners    // every interpolated field that still matters
+};
+
+struct Limits {
+    Mask done;
+    Precision precision{};
+    double *low{}, *high{};
 };
 
 // Rows and samples live as long as the evaluation that owns them.
@@ -76,16 +58,25 @@ private:
 
 class Field;
 
+// An interval for each sample of a line.
+struct Bounds {
+    const double *low{}, *high{};
+};
+
 class Line {
 public:
     // What a step means that refers to other lines: the sheet of a flat cache
-    // and the corners of a noise cell read their argument themselves.
-    enum class Kind { tile, point, block };
+    // and the corners of a noise cell read their argument themselves. A sample
+    // of a cell line stands for all blocks of one noise cell. It has bounds only.
+    enum class Kind { tile, point, block, cell };
 
     Line(Field& field, Kind kind, int count, int stride);
     // Forget what depends on a changed coordinate.
     void move(int x, int y, int z);
+    // The values of a step, valid at the wanted samples.
     [[nodiscard]] const double* need(int step, const Mask& want);
+    // Intervals around the values, without evaluating a noise along Y.
+    [[nodiscard]] Bounds bounds(int step, const Mask& want);
 
 private:
     Field& field_;
@@ -94,12 +85,13 @@ private:
     int x_{}, y_{}, z_{};
     bool placed_{};
     std::vector<Row*> rows_;
-    std::vector<int> used_;
+    std::vector<Limits*> limits_;
+    std::vector<int> used_, limited_;
 
     void compute(const Step& step, double* out, const Mask& want);
-    void select(const Step& step, double* out, const Mask& want, const double* value, Mask& rest, bool first) const;
+    void limit(const Step& step, const Limits& out, const Mask& want);
+    void extreme(const Step& step, double* out, const Mask& want);
     template<class Sample> void sample(const Mask& want, double* out, Sample&& sample) const;
-    friend class Field;
 };
 
 // The lines of one evaluation. Tiles and corners are found by their position;
@@ -114,6 +106,9 @@ public:
 
     [[nodiscard]] const Graph& graph() const noexcept { return graph_; }
     [[nodiscard]] Line block_line() { return {*this, Line::Kind::block, graph_.shape.height / stride_, stride_}; }
+    [[nodiscard]] Line cell_line() { return {*this, Line::Kind::cell, graph_.shape.height / graph_.height, graph_.height}; }
+    // Ask for bounds again after this: what is known by now makes them closer.
+    void sharpen(Precision precision) noexcept { precision_ = precision; }
     // Share the distant islands of an area below 64 blocks.
     void share_islands() { islands_.emplace(); }
 
@@ -124,8 +119,11 @@ private:
     const int tiles_, corners_;
     Arena<double, 16 * 1024> samples_;
     Arena<Row, 128> rows_;
+    Arena<Limits, 128> limits_;
     std::vector<Line> tile_lines_, corner_lines_;
     std::optional<IslandDensity::Window> islands_;
+    Precision precision_{};
+    int dominant_{};
     // By interpolated field: samples at the stride of a block line along the
     // vertical edges of the cells, and along the faces across the current X.
     struct Edge {
@@ -142,6 +140,9 @@ private:
     [[nodiscard]] const double* edge(int grid, int x, int z, const Mask& cells);
     [[nodiscard]] const double* face(int grid, int x, int z, const Mask& cells);
     void interpolate(int grid, int x, int z, const Mask& want, double* out);
+    // The bounds of an interpolated field in the cells at a corner.
+    void enclose(int grid, int x, int z, const Mask& cells, double* low, double* high);
+    [[nodiscard]] Line& corner(int x, int z);
 };
 
 } // namespace circuit::server::density

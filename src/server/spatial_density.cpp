@@ -71,7 +71,7 @@ struct SpatialDensity::Plan : density::Graph {
     }
 
     template<int stride, int margin = 0>
-    std::vector<double> evaluate(contracts::ChunkPos pos) const {
+    std::vector<double> evaluate(contracts::ChunkPos pos, const TileLevels* exact = nullptr) const {
         constexpr auto limit = contracts::world_border / 16;
         if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
             throw std::out_of_range("density column outside world bounds");
@@ -80,17 +80,71 @@ struct SpatialDensity::Plan : density::Graph {
         // Round the window out to whole noise cells before sampling.
         density::Field field(*this, 16 + 2 * (margin ? width : 0), stride);
         field.share_islands();
-        auto line = field.block_line();
         constexpr int side = (16 + 2 * margin) / stride;
         const int count = shape.height / stride;
-        const auto all = density::Mask::range(0, count);
         std::vector<double> out(static_cast<std::size_t>(side * side * count));
+        TileLevels open;
+        if (exact && !steps[root].gap && !grids.empty()) open = settle(field, origin, *exact, out);
+        else open.fill(LevelMask::range(0, count));
+        auto line = field.block_line();
         for (int x = 0; x < side; ++x) for (int z = 0; z < side; ++z) {
+            const auto& levels = margin ? open[0] : open[static_cast<std::size_t>(z * stride / 4 * 4 + x * stride / 4)];
+            if (!levels.any()) continue;
             line.move(origin.x + x * stride - margin, origin.y, origin.z + z * stride - margin);
-            const auto* values = line.need(root, all);
-            for (int y = 0; y < count; ++y) out[(y * side + z) * side + x] = resolved(values[y]);
+            const auto* values = line.need(root, levels);
+            levels.runs([&](int first, int last) {
+                for (int y = first; y < last; ++y) out[(y * side + z) * side + x] = resolved(values[y]);
+            });
         }
         return out;
+    }
+
+    // Find the noise cells whose bounds tell solid from open, and write one
+    // value for all their blocks. Spend more noise only on the cells that are
+    // still uncertain. Return the levels that need a value for each block.
+    TileLevels settle(density::Field& field, contracts::BlockPos origin, const TileLevels& exact, std::vector<double>& out) const {
+        const int cells = shape.height / height;
+        std::array<LevelMask, 16> uncertain;
+        uncertain.fill(LevelMask::range(0, cells));
+        TileLevels open;
+        auto line = field.cell_line();
+        using enum density::Precision;
+        for (const auto precision : {none, selectors, dominant, corners}) {
+            field.sharpen(precision);
+            for (int z = 0; z < 16; z += width) for (int x = 0; x < 16; x += width) {
+                auto& rest = uncertain[static_cast<std::size_t>(z + x / 4)];
+                if (!rest.any()) continue;
+                line.move(origin.x + x, origin.y, origin.z + z);
+                const auto at = line.bounds(root, rest);
+                LevelMask left;
+                rest.each([&](int cell) {
+                    const bool solid = at.low[cell] > 0.;
+                    if (!solid && at.high[cell] > 0.) {
+                        left.set(cell);
+                        return;
+                    }
+                    const auto levels = LevelMask::range(cell * height, (cell + 1) * height);
+                    for (int tz = z; tz < z + width; tz += 4) for (int tx = x; tx < x + width; tx += 4) {
+                        const auto tile = static_cast<std::size_t>(tz + tx / 4);
+                        auto needed = exact[tile];
+                        needed &= levels;
+                        if (!solid && needed.any()) {
+                            open[tile] |= levels;
+                            continue;
+                        }
+                        levels.each([&](int y) {
+                            for (int i = 0; i < 4; ++i) std::fill_n(out.begin() + ((y * 16 + tz + i) * 16 + tx), 4, solid ? 1. : -1.);
+                        });
+                    }
+                });
+                rest = left;
+            }
+        }
+        for (int z = 0; z < 16; z += 4) for (int x = 0; x < 16; x += 4)
+            uncertain[static_cast<std::size_t>(z / width * width + x / width * width / 4)].each([&](int cell) {
+                open[static_cast<std::size_t>(z + x / 4)] |= LevelMask::range(cell * height, (cell + 1) * height);
+            });
+        return open;
     }
 };
 
@@ -151,6 +205,14 @@ struct SpatialDensity::Plan::Builder {
             const double margin = step.bound * 1e-9;
             return {a.least - margin, a.most + margin};
         }
+        case Op::blended: return {-BlendedNoise::limit, BlendedNoise::limit};
+        case Op::noise:
+        case Op::shifted: return {-plan.noises[step.resource].limit(), plan.noises[step.resource].limit()};
+        case Op::offset:
+        case Op::offset_a:
+        case Op::offset_b: return {-4. * plan.noises[step.resource].limit(), 4. * plan.noises[step.resource].limit()};
+        case Op::rarity_one: return {0., 2. * plan.noises[step.resource].limit()};
+        case Op::rarity_two: return {0., 3. * plan.noises[step.resource].limit()};
         default: return {-step.bound, step.bound};
         }
     }
@@ -419,6 +481,16 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
     }
 }
 
+bool finite(std::span<const double> samples) noexcept {
+    // The difference of a number with itself is zero unless it is not finite.
+    std::array<double, 4> sum{};
+    std::size_t i{};
+    for (; i + 4 <= samples.size(); i += 4)
+        for (std::size_t k = 0; k < 4; ++k) sum[k] += samples[i + k] - samples[i + k];
+    for (; i < samples.size(); ++i) sum[0] += samples[i] - samples[i];
+    return sum[0] + sum[1] + sum[2] + sum[3] == 0.;
+}
+
 bool SpatialDensity::direct_quart() const noexcept { return plan_->grids.empty(); }
 
 bool SpatialDensity::constant_y() const noexcept { return plan_->steps[plan_->root].constant_y; }
@@ -490,6 +562,10 @@ PreliminarySurface SpatialDensity::preliminary_surface(contracts::ChunkPos pos) 
 
 std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {
     return plan_->evaluate<1>(pos);
+}
+
+std::vector<double> SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) const {
+    return plan_->evaluate<1>(pos, &exact);
 }
 
 std::vector<double> SpatialDensity::quart_column(contracts::ChunkPos pos) const {

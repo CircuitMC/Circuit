@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "level_mask.hpp"
 #include "terrain_noise.hpp"
 #include "preliminary_surface.hpp"
 #include <circuit/auth/json.hpp>
@@ -11,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +51,10 @@ public:
 
     // Y-major, bottom first. The horizontal index is z * 16 + x.
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
+    // The same column for a reader that only tells solid from open. Every
+    // value has the right sign. It is the density itself where a level marked
+    // in `exact` is open, and elsewhere where its sign was not clear at once.
+    [[nodiscard]] std::vector<double> ground(contracts::ChunkPos pos, const TileLevels& exact) const;
     // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
     [[nodiscard]] std::vector<double> quart_column(contracts::ChunkPos pos) const;
     // Include one cell from each adjoining column, keeping the same
@@ -60,6 +66,9 @@ private:
     std::shared_ptr<const Plan> plan_;
     explicit SpatialDensity(std::shared_ptr<const Plan> plan) : plan_(std::move(plan)) {}
 };
+
+// Whether no sample is infinite or missing.
+[[nodiscard]] bool finite(std::span<const double> samples) noexcept;
 
 class SpatialDensity::Work {
 public:

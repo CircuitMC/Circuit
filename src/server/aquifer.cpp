@@ -81,6 +81,20 @@ struct Aquifer::Field {
         return y < std::min(sea, -54) ? Pool{-54, Cell::lava} : Pool{sea, fluid};
     }
 
+    // Cut a column where the closest sites change.
+    template<class Visit>
+    void boxes(contracts::ChunkPos pos, Visit&& visit) const {
+        const auto base = contracts::chunk_origin(pos, shape.min_y);
+        const int top = base.y + shape.height;
+        for (int y = base.y; y < top;) {
+            const int next = std::min(top, (floor_div(y + 1, rise) + 1) * rise - 1);
+            for (const auto& [z, south] : {std::pair{0, reach / 2}, std::pair{reach / 2, 16}})
+                for (const auto& [x, east] : {std::pair{0, reach / 2}, std::pair{reach / 2, 16}})
+                    visit(Position{base.x + x, y, base.z + z}, Position{base.x + east, next, base.z + south});
+            y = next;
+        }
+    }
+
     // One cache per request. No result can depend on a block or a
     // ticket in a neighbouring chunk. A site is resolved only if at
     // least one non-solid cell needs it.
@@ -175,6 +189,11 @@ struct Aquifer::Field {
             return result;
         }
 
+        // Whether the same pool lies behind every wall of a box.
+        static bool calm(const std::array<const Site*, 12>& sites) {
+            return std::ranges::all_of(sites, [&](const Site* s) { return s->pool == sites[0]->pool; });
+        }
+
         std::array<Near, 3> closest(Position p) {
             std::array<Near, 3> result{};
             for (const auto* current : around(Box(p))) {
@@ -246,7 +265,7 @@ struct Aquifer::Field {
             }
             if (!any) return;
             const auto sites = around(Box(low));
-            if (std::ranges::all_of(sites, [&](const Site* s) { return s->pool == sites[0]->pool; })) {
+            if (calm(sites)) {
                 // No pressure between equal pools, whichever sites are close.
                 for (int y = low.y; y < high.y; ++y) {
                     if (!open(y)) continue;
@@ -334,19 +353,31 @@ Aquifer::Cells Aquifer::fill(contracts::ChunkPos pos, std::span<const double> de
     if (density.size() != static_cast<std::size_t>(field_->shape.height) * 256)
         throw std::invalid_argument("wrong aquifer density sample count");
     Field::Column samples(*field_, pos);
-    const auto base = contracts::chunk_origin(pos, field_->shape.min_y);
     Cells result(density.size());
-    if (!std::ranges::all_of(density, [](double d) { return std::isfinite(d); }))
+    if (!finite(density))
         throw std::invalid_argument("non-finite aquifer density");
-    // Cut the column where the closest sites change.
-    const int top = base.y + field_->shape.height;
-    for (int y = base.y; y < top;) {
-        const int next = std::min(top, (floor_div(y + 1, rise) + 1) * rise - 1);
-        for (const auto& [z, south] : {std::pair{0, reach / 2}, std::pair{reach / 2, 16}})
-            for (const auto& [x, east] : {std::pair{0, reach / 2}, std::pair{reach / 2, 16}})
-                samples.fill({base.x + x, y, base.z + z}, {base.x + east, next, base.z + south}, density, result);
-        y = next;
-    }
+    field_->boxes(pos, [&](Position low, Position high) { samples.fill(low, high, density, result); });
+    return result;
+}
+
+TileLevels Aquifer::pressure(contracts::ChunkPos pos) const {
+    constexpr int limit = contracts::world_border / 16;
+    if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
+        throw std::out_of_range("aquifer outside the overworld border");
+    Field::Column samples(*field_, pos);
+    TileLevels result{};
+    field_->boxes(pos, [&](Position low, Position high) {
+        if (samples.calm(samples.around(Field::Column::Box(low)))) return;
+        const auto levels = LevelMask::range(low.y - field_->shape.min_y, high.y - field_->shape.min_y);
+        for (int z = (low.z & 15) / 4; z <= ((high.z - 1) & 15) / 4; ++z)
+            for (int x = (low.x & 15) / 4; x <= ((high.x - 1) & 15) / 4; ++x) result[static_cast<std::size_t>(z * 4 + x)] |= levels;
+    });
+    return result;
+}
+
+Ground survey_ground(const SpatialDensity& field, const std::optional<Aquifer>& aquifer, contracts::ChunkPos pos) {
+    Ground result{field.ground(pos, aquifer ? aquifer->pressure(pos) : TileLevels{}), {}};
+    if (aquifer) result.local = aquifer->fill(pos, result.density);
     return result;
 }
 

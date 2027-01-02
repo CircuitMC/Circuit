@@ -102,6 +102,17 @@ constexpr std::array<Direction, 16> directions = [] {
     return result;
 }();
 
+// The same gradients as factors of X, Y and Z.
+constexpr std::array<std::array<double, 3>, 16> slopes = [] {
+    constexpr std::array<std::array<double, 2>, 8> flat{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}};
+    std::array<std::array<double, 3>, 16> result{};
+    for (std::size_t i = 0; i < 16; ++i) {
+        const auto& g = directions[i];
+        result[i] = {flat[g.rest][0], g.vertical ? g.sign ? -1. : 1. : 0., flat[g.rest][1]};
+    }
+    return result;
+}();
+
 // The values of two edges, north and south, or of their bit patterns.
 using Pair [[gnu::vector_size(16)]] = double;
 using Bits [[gnu::vector_size(16)]] = std::int64_t;
@@ -299,19 +310,23 @@ void TerrainNoise::Lattice::initialize(Generator& random) {
         std::swap(permutation[i], permutation[i + random.next_int(256 - i)]);
 }
 
+namespace {
+double wrap(double q) {
+    constexpr double period = 0x1p25;
+    if (std::abs(q) < 0x1p23) return q; // the multiple is zero
+    return q - std::floor(q / period + .5) * period;
+}
+
+int whole(double q) {
+    const int n = static_cast<int>(q);
+    return n - (q < n);
+}
+} // namespace
+
 // Improved gradient noise at one X and Z. The hashes and the horizontal part of
 // the four edges are kept for each lattice layer that the line passes.
 void TerrainNoise::Lattice::accumulate(double x, std::span<const double> y, double scale, double z, double step,
                                        double weight, double* sum) const {
-    const auto wrap = [](double q) {
-        constexpr double period = 0x1p25;
-        if (std::abs(q) < 0x1p23) return q; // the multiple is zero
-        return q - std::floor(q / period + .5) * period;
-    };
-    const auto whole = [](double q) {
-        const int n = static_cast<int>(q);
-        return n - (q < n);
-    };
     const double px = wrap(x) + offset[0], pz = wrap(z) + offset[2];
     const int ix = whole(px), iz = whole(pz);
     const double u = px - ix, w = pz - iz;
@@ -379,6 +394,56 @@ void TerrainNoise::Lattice::accumulate(double x, std::span<const double> y, doub
     }
 }
 
+// The same at Y=0 for a square. All points in one lattice cell share the eight
+// gradients, so a row needs them once for each cell that it crosses. Signs of
+// zeros can differ from above, and a sum that starts with zero ignores them.
+void TerrainNoise::Lattice::accumulate(std::span<const double, 16> x, std::span<const double, 16> z, double weight,
+                                       double* sum) const {
+    const auto perm = [&](int n) -> int { return permutation[static_cast<std::uint8_t>(n)]; };
+    std::array<double, 16> u, tx;
+    std::array<int, 16> cell;
+    for (std::size_t i = 0; i < 16; ++i) {
+        const double px = wrap(x[i]) + offset[0];
+        cell[i] = whole(px);
+        u[i] = px - cell[i];
+        tx[i] = ease(u[i]);
+    }
+    const int iy = whole(offset[1]);
+    const double v = offset[1] - iy, ty = ease(v);
+    for (std::size_t j = 0; j < 16; ++j, sum += 16) {
+        const double pz = wrap(z[j]) + offset[2];
+        const int iz = whole(pz);
+        const double w = pz - iz, tz = ease(w);
+        for (std::size_t first = 0, last; first < 16; first = last) {
+            last = first + 1;
+            while (last < 16 && cell[last] == cell[first]) ++last;
+            // By corner, X first, then Y, then Z: the factor of X, the term of
+            // Z and the term of Y.
+            struct Corner { double x, z, y; };
+            std::array<Corner, 8> corners;
+            for (int k = 0; k < 8; ++k) {
+                const int hash = perm(perm(perm(cell[first] + (k & 1)) + iy + (k >> 1 & 1)) + iz + (k >> 2));
+                const auto& axes = slopes[static_cast<std::size_t>(hash & 15)];
+                corners[static_cast<std::size_t>(k)] = {axes[0], axes[2] * (k >> 2 ? w - 1 : w), axes[1] * (k >> 1 & 1 ? v - 1 : v)};
+            }
+            for (std::size_t i = first; i < last; ++i) {
+                const double west = u[i], east = u[i] - 1, t = tx[i];
+                const auto edge = [&](std::size_t k) {
+                    const auto &a = corners[k], &b = corners[k + 1];
+                    return blend((a.x * west + a.z) + a.y, (b.x * east + b.z) + b.y, t);
+                };
+                sum[i] += weight * blend(blend(edge(0), edge(2), ty), blend(edge(4), edge(6), ty), tz);
+            }
+        }
+    }
+}
+
+double TerrainNoise::limit() const noexcept {
+    double sum{};
+    for (const auto& octave : active_) sum += std::abs(octave.weight);
+    return gain_ * sum * 3.0001;
+}
+
 double TerrainNoise::sample(double x, double y, double z) const {
     double result;
     line(x, {&y, 1}, z, &result);
@@ -408,6 +473,25 @@ void TerrainNoise::line(double x, std::span<const double> y, double z, double* o
         }
         for (std::size_t i = 0; i < part.size(); ++i) out[i] = gain_ * (a[i] + b[i]);
     }
+}
+
+void TerrainNoise::sheet(int x, int z, std::span<double, 256> out) const {
+    constexpr double ratio = 337. / 331.;
+    std::array<double, 256> a{}, b{};
+    for (const auto& octave : active_) {
+        const auto f = octave.frequency;
+        std::array<double, 16> px, pz, rx, rz;
+        for (std::size_t i = 0; i < 16; ++i) {
+            const double bx = x + static_cast<int>(i), bz = z + static_cast<int>(i);
+            px[i] = bx * f;
+            pz[i] = bz * f;
+            rx[i] = bx * ratio * f;
+            rz[i] = bz * ratio * f;
+        }
+        octave.left.accumulate(px, pz, octave.weight, a.data());
+        octave.right.accumulate(rx, rz, octave.weight, b.data());
+    }
+    for (std::size_t i = 0; i < 256; ++i) out[i] = gain_ * (a[i] + b[i]);
 }
 
 BlendedNoise::BlendedNoise(std::int64_t seed, NoiseRandom mode) {
