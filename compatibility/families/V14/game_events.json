@@ -1,0 +1,23 @@
+{
+  "name": "Vibration game events",
+  "milestone": "C4",
+  "packages": [
+    "BL1",
+    "BL2"
+  ],
+  "impl": "partial",
+  "evidence": "documented",
+  "cases": [
+    "machine/sensor_breaks",
+    "machine/sensor_hears"
+  ],
+  "note": "The releases name 60 game events. The scene survival/vibrations lets a sensor hear 143 things a player, a creature or a block does on both official servers; they give the same frequencies on 1.21.4 and 1.21.8. Circuit sends the events of blocks, hands, tools, worn things, mounts, gliding, wounds and deaths.",
+  "sources": [
+    "include/circuit/gameplay/vibration.hpp",
+    "src/gameplay/vibration.cpp",
+    "tools/probe/topics/survival/vibrations.py"
+  ],
+  "deviations": [
+    "Flapping wings and some dispensed tools are not heard."
+  ]
+}

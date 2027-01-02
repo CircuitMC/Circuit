@@ -29,7 +29,7 @@ struct Host : dispenser::Rack {
         const disk::Checkpoint c{std::string(bundle.id), std::string(portal_rules), 23, state, {}};
         const auto back = disk::decode_checkpoint(disk::encode_checkpoint(c));
         require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
-        require(*back == c, "the checkpoint keeps the whole state");
+        require(*back == c, "the checkpoint keeps the whole state: " + first_difference(state, back->state).substr(0, 600));
         open(back->state);
         require(strict->dump() == state, "the restored world is the saved one");
     }

@@ -68,6 +68,10 @@ public:
         return read([&] { return e_.storage_updates(); });
     }
     std::vector<std::string> sequence_names() const override { return read([&] { return e_.sequence_names(); }); }
+    std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
+                                                            const gameplay::SequenceIdHash& hash) const override {
+        return read([&] { return e_.random_sequence(id, hash); });
+    }
     std::vector<std::string> scheduled_functions() const override { return read([&] { return e_.scheduled_functions(); }); }
     std::span<const runtime::PlacementUpdate> placement_updates() const override {
         return read([&] { return e_.placement_updates(); });
@@ -90,6 +94,9 @@ public:
     }
     const gameplay::StructureOrigins& structure_origins(contracts::DimensionId d) const override {
         return read([&]() -> auto& { return e_.structure_origins(d); });
+    }
+    void find_place(contracts::DimensionId d, gameplay::places::Search& search) const override {
+        read([&] { e_.find_place(d, search); return 0; });
     }
     std::optional<runtime::ColumnSnapshot> column(contracts::ChunkKey key) const override {
         return read([&] { return e_.column(key); });

@@ -313,8 +313,24 @@ bool read(Reader& r, SetActorItem& op) {
     return true;
 }
 
-void write(Writer&, const ReservedOperation&) {}
-bool read(Reader&, ReservedOperation&) { return false; }
+void write(Writer& w, const SetAttribute& op) {
+    w.actor(op.target);
+    w.put(static_cast<std::uint8_t>(op.attribute));
+    w.put(static_cast<std::uint8_t>(op.write));
+    w.put(std::bit_cast<std::uint64_t>(op.amount));
+    w.text(op.modifier);
+    w.put(static_cast<std::uint8_t>(op.operation));
+}
+bool read(Reader& r, SetAttribute& op) {
+    std::uint8_t key{};
+    std::uint64_t amount{};
+    if (!r.actor(op.target) || !r.get(key) || key >= attribute_keys || !r.choice(op.write, SetAttribute::Write::modifier_remove) ||
+        !r.get(amount) || !r.text(op.modifier, SavedAttributes::max_id) ||
+        !r.choice(op.operation, AttributeOperation::add_multiplied_total)) return false;
+    op.attribute = static_cast<AttributeKey>(key);
+    op.amount = std::bit_cast<double>(amount);
+    return true;
+}
 
 void write(Writer& w, const ClientLoading& op) {
     w.put(op.player.hi);
@@ -431,7 +447,6 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
-        [](const ReservedOperation&) { return false; },
         [](const ClientLoading& o) { return o.player != PlayerKey{} && o.turns <= ClientLoading::longest; },
         [](const DifficultyLock&) { return true; },
         [](const MoveActors& o) {
@@ -443,6 +458,14 @@ bool valid_operation(const WorldOperation& op) noexcept {
                 std::ranges::all_of(o.looks, [](const auto& look) {
                     return std::isfinite(look.yaw) && std::abs(look.yaw) < 360 && std::abs(look.pitch) <= 90;
                 });
+        },
+        [](const SetAttribute& o) {
+            using enum SetAttribute::Write;
+            return o.target.valid() && o.attribute < AttributeKey::count && o.write <= modifier_remove &&
+                std::isfinite(o.amount) && (o.write == base_set || o.write == modifier_add || o.amount == 0) &&
+                (o.write >= modifier_add ? valid_name(o.modifier) : o.modifier.empty()) &&
+                o.operation <= AttributeOperation::add_multiplied_total &&
+                (o.write == modifier_add || o.operation == AttributeOperation::add_value);
         },
     }, op);
 }

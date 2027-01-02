@@ -214,6 +214,23 @@ CIRCUIT_TEST("the idle timeout follows each player and removes a departed player
     }
 }
 
+CIRCUIT_TEST("a turn that takes long throws out nobody, a silent player still leaves") {
+    Listed s("java-1.21.8");
+    auto& h = s.h;
+    const auto poll = [&](int second) {
+        h.sessions.process(h.network, h.out, *h.engine, {}, view::Sessions::Clock::time_point{} + std::chrono::seconds(second));
+        h.out.flush();
+    };
+    for (int t = 1; t <= 12; ++t) poll(t);
+    poll(72);
+    require(s.here(h.id) && s.here(s.bob), "nobody could answer during the long turn");
+    int t = 73;
+    while (t < 150 && s.here(h.id)) poll(t++);
+    // The question is asked after the long turn and waits 15 seconds (join/latency).
+    require(t > 85 && t < 92 && h.network.delivered(h.id).kicked == "translate:disconnect.timeout",
+            std::format("the silent player leaves a quarter of a minute after the question, not at {}", t));
+}
+
 CIRCUIT_TEST("enforce-whitelist removes every unlisted player, operators too, on the recorded commands") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         for (auto command : {"whitelist on", "whitelist remove Bob", "deop Bob", "whitelist reload"}) {

@@ -9,7 +9,9 @@
 #include "anvil_players.hpp"
 #include "cart_data.hpp"
 #include "../gameplay/boat.hpp"
+#include "../gameplay/entity_travel.hpp"
 #include "../gameplay/mount.hpp"
+#include "../gameplay/rider_stack.hpp"
 #include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
 #include "anvil_density.hpp"
@@ -3713,10 +3715,10 @@ private:
                 if (be.find("LootTable") || be.find("LootTableSeed")) {
                     const auto table = text(be, "LootTable");
                     const auto* seed = child(be, "LootTableSeed", TagType::long_);
-                    if (be.find("item") || !table || !seed || !seed->integer() || !options_.entity_namespace) return {};
+                    if (be.find("item") || !table || (be.find("LootTableSeed") && !seed) || !options_.entity_namespace) return {};
                     const auto* data = options_.loot_data;
                     if (!data && options_.players) data = options_.players->game;
-                    box.loot = {gameplay::DeferredLoot::Table::named, seed->integer(), *table};
+                    box.loot = {gameplay::DeferredLoot::Table::named, seed ? seed->integer() : 0, *table};
                     if (!gameplay::can_open_loot(data, box.loot)) return {};
                 }
                 if (!box.valid_pot()) return {};
@@ -3833,15 +3835,7 @@ private:
             if (!options_.entity_namespace || !(chest || barrel || hopper || box || device) ||
                 !table || (be.find("LootTableSeed") && !seed))
                 return std::unexpected(where + ": unsupported deferred loot table, seed or host");
-            // Without a seed the contents are drawn when it is opened. Draw the
-            // seed now, from the world and the position.
-            auto drawn = seed ? seed->integer() : 0;
-            if (!drawn) {
-                const auto mix = [](std::uint64_t v) { return (v ^ (v >> 31)) * 0x9e3779b97f4a7c15ULL; };
-                drawn = static_cast<std::int64_t>(mix(mix(mix(report().seed + static_cast<std::uint32_t>(pos.x)) +
-                                                          static_cast<std::uint32_t>(pos.y)) + static_cast<std::uint32_t>(pos.z)) | 1U);
-                note(std::format("{} {} {}: a loot seed was drawn for {}", pos.x, pos.y, pos.z, id));
-            }
+            const auto drawn = seed ? seed->integer() : 0;
             for (const auto& key : be.keys()) {
                 if (key == "id" || key == "x" || key == "y" || key == "z" ||
                     key == "LootTable" || key == "LootTableSeed" || (hopper && key == "TransferCooldown")) continue;
@@ -4150,21 +4144,18 @@ private:
         const auto anchor = source_uuid(root, "Attach");
         if (root.type() != TagType::compound || root.keys().size() != 2 || !player.avatar ||
             !hull || !anchor || !options_.entity_namespace || !bundle_.rules ||
-            bundle_.rules->id != contracts::portal_rules || source_uuid(*hull) != anchor ||
+            bundle_.rules->id != contracts::portal_rules || !source_uuid(*hull) ||
             !entities_.empty() || !passenger_links_.empty())
             return std::unexpected("invalid RootVehicle attachment");
-        const auto id = text(*hull, "id").value_or("");
-        const bool mount = id == "minecraft:horse" || id == "minecraft:camel" || id == "minecraft:pig" ||
-                           id == "minecraft:strider" || id == "minecraft:donkey" || id == "minecraft:mule" ||
-                           id == "minecraft:skeleton_horse" || id == "minecraft:zombie_horse" ||
-                           id == "minecraft:llama" || id == "minecraft:trader_llama" ||
-                           (bundle_.protocol == 772 && id == "minecraft:happy_ghast");
-        if (!mount && id != "minecraft:minecart" && std::ranges::find(gameplay::boat_types, id) == gameplay::boat_types.end() &&
-            std::ranges::find(gameplay::chest_boat_types, id) == gameplay::chest_boat_types.end())
-            return std::unexpected("unsupported RootVehicle type");
-        const auto* passengers = hull->find("Passengers");
-        if (passengers && (passengers->type() != TagType::list || passengers->items().size() > (mount || id == "minecraft:minecart" ? 0U : 1U)))
-            return std::unexpected("too many RootVehicle passengers");
+        // A player beside other riders is on none of the seats in the file.
+        const auto bodies = [](const auto& self, const Tag& body) -> std::size_t {
+            std::size_t count = 1;
+            if (const auto* riders = child(body, "Passengers", TagType::list))
+                for (const auto& rider : riders->items()) count += self(self, rider);
+            return count;
+        };
+        const auto count = bodies(bodies, *hull);
+        if (count > gameplay::RiderList::most) return std::unexpected("too many RootVehicle passengers");
 
         // The private attachment does not require a terrain file. Reuse
         // the ordinary entity reader without adding a level or a ticket.
@@ -4179,31 +4170,62 @@ private:
         auto ok = read_entities(input, true);
         dimension_ = prior;
         if (!ok) return ok;
-        const auto count = passengers ? passengers->items().size() : 0U;
-        if (entities_.size() != count + 1 || passenger_links_.size() != count ||
-            (mount ? !gameplay::detail::mounts::rideable(entities_.front().kind)
-                   : !entities_.front().is_vehicle()) || entities_.front().uuid != *anchor)
+        if (entities_.size() != count || passenger_links_.size() + 1 != count)
             return std::unexpected("unsupported RootVehicle record");
         auto& group = player.saved_boat;
         group = std::exchange(entities_, {});
         for (std::size_t index = 0; index != group.size(); ++index) group[index].id = {index + 1};
-        if (mount) {
-            gameplay::detail::mounts::set_driver(group[0], player.player);
-        } else {
-            // The file does not tell the seats apart. A player who returns
-            // sits in front, whoever was first (storage/vehicle_return).
-            auto& seats = group[0].vehicle_ride().edit().seats;
-            seats[0].player = player.player;
-            if (count) {
-                if (passenger_links_.front().first != *anchor || passenger_links_.front().second != group[1].uuid)
-                    return std::unexpected("inconsistent RootVehicle passenger");
-                seats[1].creature = group[1].id;
-                centre_rider(group[0], group[1]);
-            }
-        }
-        passenger_links_.clear();
+        const auto direct = std::ranges::find(group, *anchor, &gameplay::Entity::uuid);
+        if (direct == group.end()) return std::unexpected("inconsistent RootVehicle passenger");
+        // The file does not tell the seats apart. A player who returns
+        // sits in front, whoever was first (storage/vehicle_return).
+        if (direct->is_vehicle() && (direct->kind == gameplay::EntityKind::boat ||
+                                     direct->minecart().load.type() == gameplay::CartType::passenger))
+            direct->vehicle_ride().edit().seats[0].player = player.player;
+        else if (const bool tame = [&] {
+                     if (!gameplay::detail::mounts::rideable(direct->kind) || !gameplay::detail::mounts::adult(*direct)) return false;
+                     return std::ranges::none_of(passenger_links_, [&](const auto& link) { return link.first == *anchor; });
+                 }(); tame) gameplay::detail::mounts::set_driver(*direct, player.player);
+        else direct->aboard.edit().seats.push_back({.player = player.player});
+        join_riders(group);
+        // In the order of a walk over the stack, as it is parked.
+        const auto find = [&](contracts::EntityId id) { return id.value && id.value <= group.size() ? &group[id.value - 1] : nullptr; };
+        std::vector<gameplay::Entity> ordered;
+        for (const auto* body : gameplay::detail::stacks::walk(group.front(), find)) ordered.push_back(*body);
+        if (ordered.size() != group.size()) return std::unexpected("inconsistent RootVehicle passenger");
+        gameplay::detail::boats::number_stack(ordered);
+        group = std::move(ordered);
+        for (auto& body : group) body.position.x = group[0].position.x, body.position.z = group[0].position.z;
         if (!gameplay::detail::boats::valid_parked(player)) return std::unexpected("invalid RootVehicle pose");
         return {};
+    }
+
+    // Seats every rider that was read on what carries it. The carriers come
+    // first and the riders of each in the order of the file, so one that
+    // could not be read leaves the others as they were.
+    void join_riders(std::vector<gameplay::Entity>& bodies) {
+        std::map<entity::Uuid, gameplay::Entity*> by_uuid;
+        for (auto& e : bodies) by_uuid.emplace(e.uuid, &e);
+        std::map<entity::Uuid, std::size_t> levels;
+        for (const auto& [below, above] : std::exchange(passenger_links_, {})) {
+            const auto carrier = by_uuid.find(below), passenger = by_uuid.find(above);
+            if (passenger == by_uuid.end()) continue; // named where it was read
+            auto& rider = *passenger->second;
+            const At at(*this, in_level(std::format("at {:.1f} {:.1f} {:.1f}", rider.position.x, rider.position.y, rider.position.z)));
+            const auto level = levels.contains(below) ? levels.at(below) + 1 : 1;
+            bool joined{};
+            if (carrier != by_uuid.end() && level <= gameplay::RiderList::deepest) {
+                const auto own = rider.position;
+                centre_rider(*carrier->second, rider);
+                joined = seat(*carrier->second, rider);
+                if (!joined) {
+                    rider.position = own;
+                    joined = stack(*carrier->second, rider);
+                }
+            }
+            if (joined) levels[above] = level;
+            else unsupported("entity passengers", 1, "set down beside the carrier");
+        }
     }
 
     // A seat of a boat lies up to a block off its middle; its next turn takes
@@ -4436,7 +4458,10 @@ private:
             commit(found);
             return {};
         }
-        if (stopped_ || attachment) return std::unexpected(!why.empty() ? why : found.empty() ? "unsupported " + id : found.front().kind);
+        const auto refused = [&]() -> std::expected<void, std::string> {
+            return std::unexpected(!why.empty() ? why : found.empty() ? "unsupported " + id : found.front().kind);
+        };
+        if (stopped_ || (attachment && !kept && !carries)) return refused();
 
         const auto without = [](const Tag& record, std::string_view field) {
             auto out = Tag::compound();
@@ -4444,11 +4469,11 @@ private:
                 if (record.keys()[i] != field) out.set(record.keys()[i], record.items()[i]);
             return out;
         };
-        // Passengers without a seat here stand where they were saved.
+        // Passengers without a seat of the kind sit on the body all the same.
         const auto unseat = [&] {
             if (!carries) return;
-            for (const auto& rider : riders->items()) entries.push_back({&rider});
-            unsupported("entity passengers", riders->items().size(), "set down beside " + (id.empty() ? "the carrier" : id));
+            for (const auto& rider : riders->items()) entries.push_back({&rider, uuid});
+            if (!uuid) unsupported("entity passengers", riders->items().size(), "set down beside " + (id.empty() ? "the carrier" : id));
         };
         if (kept) {
             // Its body is here, but its codec left the passengers out.
@@ -4468,6 +4493,7 @@ private:
                 return {};
             }
         }
+        if (attachment) return refused();
         // The default policy imports nothing. Say only what stands in the way.
         const bool strict = options_.unsupported == Unsupported::reject;
         const auto refuse = [&](const std::string& cause) {
@@ -4997,9 +5023,25 @@ private:
         if (!body.is_vehicle() || rider.kind == gameplay::EntityKind::warden ||
             (body.kind == gameplay::EntityKind::boat && bounds.max_x - bounds.min_x >= 1.375) ||
             rider.position.x != body.position.x || rider.position.z != body.position.z) return false;
-        auto& seats = body.vehicle_ride().edit().seats;
-        if (seats[1].occupied()) return false;
-        seats[seats[0].occupied() ? 1 : 0].creature = rider.id;
+        const auto& seats = body.vehicle_ride().read().seats;
+        const bool two = body.kind == gameplay::EntityKind::boat && !body.boat().chest();
+        const std::size_t free = seats[0].occupied();
+        if (seats[free].occupied() || (free && !two) || !gameplay::detail::travel::riders(rider).empty() ||
+            (!two && body.kind == gameplay::EntityKind::minecart && body.minecart().load.type() != gameplay::CartType::passenger)) return false;
+        body.vehicle_ride().edit().seats[free].creature = rider.id;
+        return true;
+    }
+
+    // Anything else that the save seats on a body rides it without a seat.
+    // It keeps the place it was saved at, unless that lies in another column.
+    static bool stack(gameplay::Entity& body, gameplay::Entity& rider) {
+        if (!gameplay::detail::stacks::carries(body) || body.id == rider.id ||
+            body.aboard.read().seats.size() == gameplay::RiderList::most) return false;
+        if (contracts::chunk_of(contracts::block_of(body.position)) != contracts::chunk_of(contracts::block_of(rider.position))) {
+            rider.position.x = body.position.x;
+            rider.position.z = body.position.z;
+        }
+        body.aboard.edit().seats.push_back({.creature = rider.id});
         return true;
     }
 
@@ -5139,20 +5181,7 @@ private:
             e.id = contracts::EntityId{s.next_entity_id++};
             l.entities.push_back(std::move(e));
         }
-        if (!passenger_links_.empty()) {
-            std::map<entity::Uuid, gameplay::Entity*> by_uuid;
-            for (auto& e : l.entities) by_uuid.emplace(e.uuid, &e);
-            for (const auto& [boat, mob] : passenger_links_) {
-                const auto carrier = by_uuid.find(boat), passenger = by_uuid.find(mob);
-                if (passenger == by_uuid.end()) continue; // named where it was read
-                auto& rider = *passenger->second;
-                const At at(*this, in_level(std::format("at {:.1f} {:.1f} {:.1f}", rider.position.x, rider.position.y, rider.position.z)));
-                if (carrier != by_uuid.end()) centre_rider(*carrier->second, rider);
-                if (carrier == by_uuid.end() || !seat(*carrier->second, rider))
-                    unsupported("entity passengers", 1, "set down beside the carrier");
-            }
-            passenger_links_.clear();
-        }
+        if (!passenger_links_.empty()) join_riders(l.entities);
         if (!link_raiders(l)) {
             const At at(*this, dimension_ == contracts::DimensionId::the_end ? "DIM1/data/raids_end.dat" : "data/raids.dat");
             unsupported("raids", 1, "members that do not fit the saved raids");
@@ -5779,20 +5808,24 @@ private:
             return std::unexpected("too many terrain and structure columns for default import");
         std::set<contracts::EntityId> attached;
         if (options_.players) {
-            for (const auto& e : state_.entities) {
-                if (!single_player(e)) continue;
-                attached.insert(e.id);
-                if (!e.is_vehicle()) continue;
-                for (const auto& seat : e.vehicle_ride().read().seats)
-                    if (seat.creature.value) attached.insert(seat.creature);
+            for (const auto& player : world_.players) {
+                if (!player.avatar || !player.avatar->vehicle.value || player.avatar->dimension != state_.dimension) continue;
+                const auto it = std::ranges::lower_bound(state_.entities, player.avatar->vehicle, {}, &gameplay::Entity::id);
+                if (it == state_.entities.end() || it->id != player.avatar->vehicle) continue;
+                const auto group = gameplay::detail::stacks::whole(*it, state_.entities);
+                if (gameplay::detail::stacks::leaving(group).carrier)
+                    for (const auto* body : group) attached.insert(body->id);
             }
         }
-        // A rider is written with its boat, whose column it may lie outside of.
+        // A rider is written with what it rides, whose column it may lie outside of.
+        std::map<contracts::EntityId, const gameplay::Entity*> carriers;
+        for (const auto& e : state_.entities)
+            for (const auto rider : gameplay::detail::travel::riders(e)) carriers.emplace(rider, &e);
         std::map<contracts::EntityId, ChunkPos> aboard;
-        for (const auto& e : state_.entities) {
-            if (e.kind != gameplay::EntityKind::boat) continue;
-            for (const auto& seat : e.vehicle_ride().read().seats)
-                if (seat.creature.value) aboard.emplace(seat.creature, contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z})));
+        for (const auto& [rider, carrier] : carriers) {
+            const auto* lead = carrier;
+            for (auto it = carriers.find(lead->id); it != carriers.end(); it = carriers.find(lead->id)) lead = it->second;
+            aboard.emplace(rider, contracts::chunk_of(contracts::block_of({lead->position.x, 0, lead->position.z})));
         }
         for (const auto& e : state_.entities) {
             if (e.gateway_cell || (e.kind == gameplay::EntityKind::item && e.item().portal.waiting())) ++lost_contacts;
@@ -5865,7 +5898,8 @@ private:
                                                 state_.pending_structures.size()));
         for (const auto& [pos, entries] : entities)
             entity_regions[{pos.x >> 5, pos.z >> 5}].emplace_back(pos, entity_chunk_tag(pos, entries));
-        if (report_.entities != state_.entities.size()) return std::unexpected("incomplete entity export");
+        // Those that leave with a player are written into the file of that player.
+        if (report_.entities + attached.size() != state_.entities.size()) return std::unexpected("incomplete entity export");
         // Content the Anvil format of Circuit cannot write yet fails the export.
         if (!refused_.empty()) {
             std::string list;
@@ -6463,7 +6497,7 @@ private:
             auto box = placed_block(block);
             if (be.loot) {
                 box.set("LootTable", Tag::string(std::string(be.loot.id())));
-                box.set("LootTableSeed", Tag::long_(be.loot.seed));
+                if (be.loot.seed) box.set("LootTableSeed", Tag::long_(be.loot.seed));
             }
             if (*be.pot_sherds != gameplay::brick_sides) {
                 auto faces = Tag::list(TagType::string);
@@ -6521,7 +6555,7 @@ private:
         const auto inventory = [&] {
             if (be.loot) {
                 t.set("LootTable", Tag::string(std::string(be.loot.id())));
-                t.set("LootTableSeed", Tag::long_(be.loot.seed));
+                if (be.loot.seed) t.set("LootTableSeed", Tag::long_(be.loot.seed));
             } else t.set("Items", items(be.slots));
         };
         switch (be.kind) {
@@ -6657,17 +6691,6 @@ private:
         return copy;
     }
 
-    static bool single_player(const gameplay::Entity& hull) {
-        if (gameplay::detail::mounts::rideable(hull.kind)) {
-            const auto riders = gameplay::detail::mounts::passengers(hull);
-            return riders[0] != contracts::PlayerKey{} && riders[1] == contracts::PlayerKey{};
-        }
-        if (!hull.is_vehicle()) return false;
-        return std::ranges::count_if(hull.vehicle_ride().read().seats, [](const auto& seat) {
-            return seat.player != contracts::PlayerKey{};
-        }) == 1;
-    }
-
     std::expected<std::optional<Tag>, std::string> write_root_boat(const gameplay::PlayerInventory& player) {
         if (!world_.entity_namespace || !player.avatar || !bundle_.rules ||
             bundle_.rules->id != contracts::portal_rules)
@@ -6678,31 +6701,21 @@ private:
             for (const auto& e : player.saved_boat) group.push_back(&e);
         } else {
             const auto& live = world_.level(player.avatar->dimension).entities;
-            const auto find = [&](contracts::EntityId id) -> const gameplay::Entity* {
-                const auto it = std::ranges::lower_bound(live, id, {}, &gameplay::Entity::id);
-                return it == live.end() || it->id != id ? nullptr : &*it;
-            };
-            const auto* boat = find(player.avatar->vehicle);
-            if (!boat || (!boat->is_vehicle() && !gameplay::detail::mounts::rideable(boat->kind)))
-                return std::unexpected("missing RootVehicle");
-            if (!single_player(*boat)) return std::nullopt;
-            group.push_back(boat);
-            if (boat->is_vehicle()) for (const auto& seat : boat->vehicle_ride().read().seats) {
-                if (!seat.creature.value) continue;
-                const auto* occupant = find(seat.creature);
-                if (!occupant) return std::unexpected("missing RootVehicle passenger");
-                group.push_back(occupant);
-            }
+            const auto it = std::ranges::lower_bound(live, player.avatar->vehicle, {}, &gameplay::Entity::id);
+            if (it == live.end() || it->id != player.avatar->vehicle) return std::unexpected("missing RootVehicle");
+            group = gameplay::detail::stacks::whole(*it, live);
         }
+        const auto seated = gameplay::detail::stacks::leaving(group);
+        if (!seated.carrier) return std::nullopt; // it stays in the world
         const auto pos = contracts::chunk_of(contracts::block_of(group.front()->position));
         const auto region = entity_chunk_tag(pos, group);
         const auto* list = child(region, "Entities", TagType::list);
         if (!list || list->items().size() != 1) return std::unexpected("cannot encode RootVehicle");
         const auto& body = list->items().front();
-        const auto* id = child(body, "UUID", TagType::int_array);
-        if (!id) return std::unexpected("missing RootVehicle UUID");
+        const auto& id = seated.carrier->uuid;
+        const auto word = [](std::uint64_t v) { return static_cast<std::int32_t>(static_cast<std::uint32_t>(v)); };
         auto root = Tag::compound();
-        root.set("Attach", *id);
+        root.set("Attach", Tag::int_array({word(id.high >> 32), word(id.high), word(id.low >> 32), word(id.low)}));
         root.set("Entity", body);
         return root;
     }
@@ -6713,22 +6726,48 @@ private:
         root.set("Position", Tag::int_array({pos.x, pos.z}));
         auto list = Tag::list(TagType::compound);
         std::map<contracts::EntityId, const gameplay::Entity*> nested;
-        for (const auto* body : entities) {
-            if (body->jockey().value) nested.emplace(body->jockey(), nullptr);
-            if (body->is_vehicle())
-                for (const auto& seat : body->vehicle_ride().read().seats)
-                    if (seat.creature.value) nested.emplace(seat.creature, nullptr);
-        }
+        for (const auto* body : entities)
+            for (const auto rider : gameplay::detail::travel::riders(*body)) nested.emplace(rider, nullptr);
         if (!nested.empty()) {
             for (const auto* body : entities) {
                 auto it = nested.find(body->id);
                 if (it != nested.end()) it->second = body;
             }
         }
+        // A rider in the form of the save, with all that it carries. One that
+        // lies over another column than what it rides moves over the middle
+        // (`centred`: in any case); its next turn takes it back to its seat.
+        const auto ridden = [&](const gameplay::Entity& carrier, contracts::EntityId id, bool centred) {
+            std::deque<gameplay::Entity> family;
+            std::vector<const gameplay::Entity*> bodies;
+            const auto gather = [&](auto& self, contracts::EntityId rider) -> void {
+                const auto it = nested.find(rider);
+                if (it == nested.end() || !it->second || family.size() > nested.size()) throw std::logic_error("missing rider");
+                auto& body = family.emplace_back(*it->second);
+                if (centred || contracts::chunk_of(contracts::block_of(body.position)) != pos) {
+                    body.position.x = carrier.position.x;
+                    body.position.z = carrier.position.z;
+                }
+                bodies.push_back(&body);
+                for (const auto next : gameplay::detail::travel::riders(*it->second)) self(self, next);
+            };
+            gather(gather, id);
+            const auto one = entity_chunk_tag(pos, bodies);
+            const auto& saved = one.find("Entities")->items();
+            if (saved.size() != 1) throw std::logic_error("missing rider");
+            return saved.front();
+        };
         for (const auto* e : entities) {
             if (nested.contains(e->id)) continue;
             const auto publish = [&](Tag data) {
                 if (!own_attributes::write(data, *e)) ++refused_["attribute without a base"];
+                if (const auto& more = e->aboard.read().seats;
+                    std::ranges::any_of(more, [](const auto& seat) { return seat.creature.value != 0; })) {
+                    const auto* first = data.find("Passengers");
+                    auto riders = first ? *first : Tag::list(TagType::compound);
+                    for (const auto& seat : more) if (seat.creature.value) riders.push(ridden(*e, seat.creature, false));
+                    data.set("Passengers", std::move(riders));
+                }
                 write_leash(data, *e, bundle_);
                 locator::write(data, e->locator.read());
                 if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));
@@ -6793,10 +6832,7 @@ private:
                     if (const auto id = e->jockey(); id.value) {
                         const auto* rider = nested.at(id);
                         if (!rider || !gameplay::detail::mounts::valid_jockey(*e, *rider)) throw std::logic_error("invalid rider");
-                        const auto one = entity_chunk_tag(pos, {rider});
-                        const auto& saved = one.find("Entities")->items();
-                        if (saved.size() != 1) throw std::logic_error("missing horse rider");
-                        t.set("Passengers", Tag::list(TagType::compound)).push(saved.front());
+                        t.set("Passengers", Tag::list(TagType::compound)).push(ridden(*e, id, false));
                     }
                 } else if (e->village_family()) {
                     if (!village::write(t, *e, bundle_, state_.dimension, living_stacks(content_)))
@@ -6869,15 +6905,7 @@ private:
                         const auto* rider = nested.at(seat.creature);
                         if (!rider || rider->is_vehicle())
                             throw std::logic_error("invalid boat passenger");
-                        // Over the middle, in the column of its boat; its next
-                        // turn takes it back to its seat.
-                        auto centred = *rider;
-                        centred.position.x = e->position.x;
-                        centred.position.z = e->position.z;
-                        const auto one = entity_chunk_tag(pos, {&centred});
-                        const auto& saved = one.find("Entities")->items();
-                        if (saved.size() != 1) throw std::logic_error("missing boat passenger");
-                        seats.push(saved.front());
+                        seats.push(ridden(*e, seat.creature, true));
                     }
                     if (!seats.items().empty()) t.set("Passengers", std::move(seats));
                 }

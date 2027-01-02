@@ -198,9 +198,10 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
             !source.undead_family() || source.kind == EntityKind::zombified_piglin ||
             (source.skeleton_family() && (source.id.value + source.tick_count) % 5)) return {};
         // Every species accepted by wanted uses the ordinary cell bounds.
-        for (const auto id : fixed_bodies_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow))) {
+        const auto sought = [&](const Entity& e) { return wanted(source, e); };
+        for (const auto id : fixed_bodies_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow), std::cref(sought))) {
             const auto* other = ctx.peek_entity(id);
-            if (!fit(other) || !wanted(source, *other)) continue;
+            if (!fit(other)) continue;
             if (prey) {
                 const auto d = square(other->position, feet), best = square(prey->position, feet);
                 if (d > best || (d == best && other->id > prey->id)) continue;

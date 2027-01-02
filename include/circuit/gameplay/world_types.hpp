@@ -395,6 +395,26 @@ struct SectionPlace {
 };
 
 // Shared by all records, including saved and returning entities.
+// Player identity survives a transfer or a reconnect. A creature seat
+// names a runtime entity in the same dimension as its hull.
+struct BoatSeat {
+    contracts::PlayerKey player{};
+    contracts::EntityId creature{};
+    [[nodiscard]] bool occupied() const noexcept { return player != contracts::PlayerKey{} || creature.value; }
+    bool operator==(const BoatSeat&) const = default;
+};
+
+// Whoever rides a body beyond the seats that its kind keeps itself, in the
+// order in which they sit. The seats of boats, minecarts, player mounts,
+// skeleton horses and ravagers stay with their kind and come before these.
+struct RiderList {
+    static constexpr std::size_t most = 64;    // riders of one body, and bodies that leave with a player
+    static constexpr std::size_t deepest = 32; // bodies above the lowest carrier
+    std::vector<BoatSeat> seats{};
+    [[nodiscard]] bool valid(contracts::EntityId self) const noexcept;
+    bool operator==(const RiderList&) const = default;
+};
+
 struct EntityHeader {
     EntityId id;
     entity::Uuid uuid{}; // zero only in worlds without persistent identities
@@ -457,6 +477,7 @@ struct EntityHeader {
     // Command tags of a kind whose payload has no list of its own. Always
     // empty for the other kinds: Entity::tags() reads whichever applies.
     EntityTags labels{};
+    ActorState<RiderList> aboard{};
     bool operator==(const EntityHeader&) const = default;
 };
 
@@ -767,13 +788,20 @@ inline constexpr std::uint16_t max_creature_fire = 32767;
 // that merely stops simulating must not spend the route's time budget.
 struct GroundRoam {
     static constexpr std::uint32_t limit = 120;
+    // A creature that beats at a door stays there. The goal is then the cell
+    // of the lower half, and it has beaten since `started`.
+    static constexpr std::uint8_t beating = 5;
+    static constexpr std::uint32_t longest_beating = 250;
+    static constexpr std::uint8_t arm_ticks = 7;
     BlockPos goal{};
     std::uint32_t started{};
     // Row-major X/Z offset in the surrounding 3x3 cells. Zero requests
-    // replanning and five would mean staying on the current cell.
+    // replanning. A creature at a door has five, or nine more than the ticks
+    // that its arm still swings.
     std::uint8_t heading{};
+    [[nodiscard]] bool at_door() const noexcept { return heading == beating || heading > 9; }
     [[nodiscard]] bool valid(std::uint32_t now) const noexcept {
-        return now - started <= limit && heading <= 9 && heading != 5 &&
+        return now - started <= (at_door() ? longest_beating : limit) && heading <= 9 + arm_ticks &&
                contracts::within_border(goal) && goal.y >= -4096 && goal.y <= 4096;
     }
     bool operator==(const GroundRoam&) const = default;
@@ -1392,15 +1420,6 @@ struct CartStep {
 };
 using CartPaths = std::map<std::pair<contracts::DimensionId, contracts::EntityId>, std::vector<CartStep>>;
 
-// Player identity survives a transfer or a reconnect. A creature seat
-// names a runtime entity in the same dimension as its hull.
-struct BoatSeat {
-    contracts::PlayerKey player{};
-    contracts::EntityId creature{};
-    [[nodiscard]] bool occupied() const noexcept { return player != contracts::PlayerKey{} || creature.value; }
-    bool operator==(const BoatSeat&) const = default;
-};
-
 struct BoatRide {
     std::array<BoatSeat, 2> seats{};
     std::array<std::uint8_t, 2> strokes{};
@@ -1925,6 +1944,8 @@ struct Entity : EntityHeader {
         return undead_family() || has_ground_body() || kind == EntityKind::endermite;
     }
     [[nodiscard]] std::optional<GroundRoam> ground_roam() const noexcept;
+    // Whether its kind and its own data let it break doors.
+    [[nodiscard]] bool breaks_doors() const noexcept;
     [[nodiscard]] bool set_ground_roam(std::optional<GroundRoam>);
     // Seed each living or weather entity before publishing its first appearance.
     // Returning entities keep their stored stream across id changes.

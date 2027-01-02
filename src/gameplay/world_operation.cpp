@@ -69,7 +69,6 @@ struct Dispatch {
     Planned operator()(const ScheduleFunction& a) const { return schedule(ctx, a, source); }
     Planned operator()(const ClearSchedule& a) const { return clear_schedule(ctx, a); }
     Planned operator()(const RunCommand& a) const { return run_command(ctx, a); }
-    Planned operator()(const ReservedOperation&) const { return std::unexpected(PlacementStatus::unavailable); }
     Planned operator()(const ClientLoading& a) const { return client_loading(ctx, a); }
     Planned operator()(const DifficultyLock& a) const { return lock_difficulty(ctx, a); }
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
@@ -81,6 +80,7 @@ struct Dispatch {
     Planned operator()(const SummonData& a) const { return summon(ctx, a); }
     Planned operator()(const SetActorItem& a) const { return replace_item(ctx, a); }
     Planned operator()(const MoveActors& a) const { return move(ctx, a); }
+    Planned operator()(const SetAttribute& a) const { return set_attribute(ctx, a); }
     Planned operator()(const FillBlocks& a) const { return fill_blocks(ctx, a, budget); }
 };
 } // namespace

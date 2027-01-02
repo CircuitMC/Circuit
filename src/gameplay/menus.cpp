@@ -83,11 +83,13 @@ ItemStack smithed(const GameData& data, const ItemStack& template_item, const It
             made.count = r.result.count;
             return made;
         }
-        const auto material = data.trim_materials.find(addition.item);
+        const auto known = data.trim_materials.find(addition.item);
+        auto material = known == data.trim_materials.end() ? std::string() : known->second;
+        if (auto own = data.trim_material ? data.trim_material(addition.components) : std::nullopt) material = std::move(*own);
         auto pattern = r.pattern;
         if (const auto it = data.trim_patterns.find(template_item.item); pattern.empty() && it != data.trim_patterns.end()) pattern = it->second;
-        if (material == data.trim_materials.end() || pattern.empty() || !data.trimmed) return {};
-        const auto patch = data.trimmed(base.components, material->second, pattern);
+        if (material.empty() || pattern.empty() || !data.trimmed) return {};
+        const auto patch = data.trimmed(base.components, material, pattern);
         if (!patch || *patch == base.components) return {};
         made.count = 1;
         made.components = *patch;
@@ -1715,7 +1717,7 @@ std::optional<std::vector<std::uint16_t>> choose_items(const Layout& l, const st
 // inventory's items (the hotbar's and main inventory's stacks without damage
 // or components of their own, in that order) the recipe is then made once more
 // than the grid already holds it (its smallest stack), or as many times as
-// fit: at most the stack limit of each item taken, and within what the
+// fit, and stays as it is when that is no more than it holds: at most the stack limit of each item taken, and within what the
 // inventory holds. A recipe the window does not take (a cooking recipe in a
 // crafting grid, a crafting recipe in a furnace) changes nothing when there is
 // enough of it. With too little for one, the grid is emptied, and the ghost
@@ -1750,6 +1752,24 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
         if (choose_items(l, kinds, k)) biggest = k;
     const bool takes = crafting ? c.kind == 0 : c.kind == 1;
     if (biggest > 0 && !takes) return;
+    // How many times the grid held the recipe: its smallest stack.
+    int held = 0;
+    const auto smallest = [&] {
+        int n = 0;
+        for (const auto& s : grid)
+            if (!s.empty()) n = n == 0 ? s.count : std::min<int>(n, s.count);
+        return n;
+    };
+    if (!takes) {
+    } else if (crafting) {
+        if (recipes::match(std::span(&data->crafting[c.recipe], 1), {static_cast<std::uint8_t>(width), static_cast<std::uint8_t>(width), grid}))
+            held = smallest();
+    } else if (!grid[0].empty() && data->cooking[c.recipe].ingredient.test(grid[0].item)) {
+        held = grid[0].count;
+    }
+    // A grid that cannot hold it once more stays as it is, whichever items it chose (menus/handwork).
+    // Older rule sets take it back and choose again.
+    if (ctx.bundle().rules->id == contracts::portal_rules && biggest > 0 && held >= biggest && std::ranges::all_of(grid, [](const ItemStack& s) { return s.empty() || plain(s); })) return;
     // The grid goes back.
     for (std::size_t k = 0; k < grid.size(); ++k) {
         if (grid[k].empty()) continue;
@@ -1760,20 +1780,6 @@ void place_recipe(RuleContext& ctx, Menu& menu, const contracts::PlaceRecipe& c,
         if (crafting) update_grid(ctx, inv, menu.grid());
         if (!(menu.table() && c.kind != 0)) ctx.record(TraceKind::recipe_ghost, {}, inv.player.hi, inv.player.lo, std::uint64_t{c.kind} << 32 | c.recipe);
         return;
-    }
-    // How many times the grid held the recipe: its smallest stack.
-    int held = 0;
-    const auto smallest = [&] {
-        int n = 0;
-        for (const auto& s : grid)
-            if (!s.empty()) n = n == 0 ? s.count : std::min<int>(n, s.count);
-        return n;
-    };
-    if (crafting) {
-        if (recipes::match(std::span(&data->crafting[c.recipe], 1), {static_cast<std::uint8_t>(width), static_cast<std::uint8_t>(width), grid}))
-            held = smallest();
-    } else if (!grid[0].empty() && data->cooking[c.recipe].ingredient.test(grid[0].item)) {
-        held = grid[0].count;
     }
     const int count = c.all ? biggest : std::min(held + 1, biggest);
     const auto chosen = choose_items(l, kinds, count);

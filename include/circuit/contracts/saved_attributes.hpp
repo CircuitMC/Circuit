@@ -30,6 +30,8 @@ inline constexpr std::size_t attribute_keys = static_cast<std::size_t>(Attribute
 
 // Without the namespace, and by name with or without it.
 [[nodiscard]] std::string_view attribute_name(AttributeKey key) noexcept;
+// Whether clients are told about it (creatures/saved_attributes).
+[[nodiscard]] bool attribute_synced(AttributeKey key) noexcept;
 [[nodiscard]] std::optional<AttributeKey> attribute_key(std::string_view name) noexcept;
 // 1.21.4 lacks the camera distance and the two waypoint ranges.
 [[nodiscard]] bool attribute_exists(AttributeKey key, std::int32_t protocol) noexcept;

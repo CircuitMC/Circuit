@@ -40,7 +40,6 @@ std::optional<std::vector<ItemStack>> named_drops(const GameData* data, const De
 } // namespace
 
 bool can_open_loot(const GameData* data, const DeferredLoot& loot) {
-    if (!loot.seed) return false;
     if (loot.table == DeferredLoot::Table::spawn_bonus_chest) return loot.key.empty() && has_bonus_loot(data);
     return can_open_vehicle(data, loot);
 }
@@ -128,13 +127,20 @@ std::vector<ItemStack> reward_contents(const GameData* data, const DeferredLoot&
     return contents;
 }
 
+std::string shared_sequence(const GameData* data, const DeferredLoot& loot) {
+    if (!data) return {};
+    const auto it = data->reward_tables.find(std::string(loot.id()));
+    if (it != data->reward_tables.end() && it->second) return it->second->sequence();
+    return loot.table == DeferredLoot::Table::spawn_bonus_chest ? std::string(DeferredLoot::bonus_name) : std::string{};
+}
+
 void open_bonus(RuleContext& ctx, BlockPos pos) {
     const auto* current = ctx.peek_block_entity(pos);
     if (!current || !current->loot) return;
     LootCharts charts;
     RewardContext env;
     charts.bind(env, ctx, pos);
-    auto slots = bonus_contents(ctx.data(), current->loot, current->slots.size(), &env);
+    auto slots = charts.open(ctx, current->loot, current->slots.size(), env);
     charts.publish(ctx);
     auto* target = ctx.block_entity(pos);
     target->slots = std::move(slots);

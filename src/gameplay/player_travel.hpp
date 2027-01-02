@@ -11,7 +11,7 @@ struct PlayerTrip {
     contracts::PlayerKey key;
     contracts::DimensionId destination;
     std::optional<NetherTrip> gate;
-    std::int32_t pose;
+    player::Stance pose;
     BlockPos spawn;
     std::optional<BlockPos> personal{};
     std::optional<SpawnLanding> landing{};

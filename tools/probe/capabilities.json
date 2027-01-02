@@ -62,14 +62,19 @@
       "vaults",
       "cargo",
       "boxes",
-      "merge"
+      "merge",
+      "tables",
+      "levels",
+      "asked"
     ]
   },
   "player_scenes": {
     "screens": [
       "menus/handwork",
       "menus/interrupted",
-      "menus/workshops"
+      "menus/workshops",
+      "menus/benches",
+      "menus/book"
     ],
     "scores": [
       "progress/pickup",
@@ -135,11 +140,17 @@
       "creatures/breakers",
       "creatures/natural_breakers",
       "villages/raid_doors",
-      "creatures/door_routes"
+      "villages/raid_openers",
+      "creatures/door_routes",
+      "creatures/door_rows",
+      "creatures/spawn_flags",
+      "creatures/door_company",
+      "creatures/door_memory"
     ],
     "Raids": [
       "villages/omens",
       "villages/waves",
+      "villages/first_waves",
       "villages/membership",
       "villages/hero_returns",
       "villages/patrols",
@@ -186,6 +197,7 @@
         "survival/mining",
         "survival/restart",
         "survival/signals",
+        "survival/vibrations",
         "survival/water",
         "survival/weather"
       ],
@@ -553,6 +565,10 @@
   },
   "creature_trials": {
     "creatures/pounces": [
+      "field",
+      "courses"
+    ],
+    "creatures/prowls": [
       "field",
       "courses"
     ],

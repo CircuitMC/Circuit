@@ -177,7 +177,11 @@ void shut(const std::string& version) {
         body.position = {5.5, 65.3, 8.5};
         body.assign_spawn_id({state.next_entity_id++});
         body.uuid = {21, body.id.value};
-        body.seeded = true;
+        if (body.kind != EntityKind::pig) body.seeded = true;
+        if (body.kind == EntityKind::trident) {
+            body.trident().projectile = {items::trident, 1};
+            body.trident().ownerless = true;
+        }
         if (body.kind == EntityKind::item) body.item().stack = {items::apple, 1};
         try {
             world.open(state);
@@ -238,6 +242,10 @@ CIRCUIT_TEST("a closed Nether does not hold the drag and the gravity of a turn")
                 body.uuid = {21, body.id.value};
                 body.seeded = true;
                 if (kind == EntityKind::falling_block) body.falling().carried = registry_block("sand");
+                if (kind == EntityKind::trident) {
+                    body.trident().projectile = {items::trident, 1};
+                    body.trident().ownerless = true;
+                }
             }
             world.open(state);
             for (int turn = 1; turn <= 4; ++turn) {

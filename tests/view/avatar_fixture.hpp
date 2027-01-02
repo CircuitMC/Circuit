@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "../../src/view/sessions.hpp"
+#include "../../src/server/entity_data.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "../support/net_fakes.hpp"
@@ -93,7 +94,10 @@ struct Host {
         initial.entity_namespace = ns;
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
-        if (data) options.data = data->game;
+        if (data) {
+            options.data = data->game;
+            options.load_entity = [data, load = server::entity_loader(*data)](const auto&... with) { return load(with...); };
+        }
         engine = factory(bundle, 7, options, state ? state : &initial);
         sessions.restore(engine->dump());
     }
@@ -149,6 +153,10 @@ struct Host {
     // a player without permissions, who would else be sent away for spam.
     void calm(int lines = 1) {
         for (int i = 0; i < 20 * lines; ++i) tick();
+        answer();
+    }
+    // Answers the questions of the server whether the client is still there.
+    void answer() {
         for (const auto& ping : selected(id, pings, {packet("keep_alive")})) {
             protocol::Reader in(ping);
             (void)in.varint();

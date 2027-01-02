@@ -74,7 +74,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         LootCharts charts;
         RewardContext env;
         charts.bind(env, ctx, pos);
-        auto items = bonus_contents(ctx.data(), box.loot, capacity, &env);
+        auto items = charts.open(ctx, box.loot, capacity, env);
         charts.publish(ctx);
         return items;
     };
@@ -124,7 +124,15 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev, builder != contracts::PlayerKey{});
+    // A block that took another state as it was placed has told its neighbors
+    // what there is to tell (random machines: a rail over a lightning rod set powered).
+    if (ctx.bundle().rules->id == contracts::portal_rules && ctx.block(pos) != next) return true;
     notify_neighbors(ctx, pos, std::nullopt, prev);
+    if (next.is(BlockType::rail) && !replaced && next.level() != prev.level() && ctx.bundle().rules->id == contracts::portal_rules &&
+        ctx.block(pos) == next) {
+        rail_turned(ctx, pos, next);
+        if (ctx.block(pos) != next) return true;
+    }
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
         (replaced || !vibration::sensor(next))) {
         if (vibration::read(prev).power) notify_neighbors(ctx, pos.relative(Direction::down), std::nullopt, prev);
@@ -309,10 +317,11 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
     set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
 }
 
-void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(RuleContext&, BlockPos, BlockState)) {
+void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(RuleContext&, BlockPos, BlockState), bool loose = false) {
     const auto gone = ctx.block(pos);
-    // Dust, repeaters, comparators and rails go without a word.
-    const bool silent = gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail);
+    // Dust, repeaters, comparators and rails go without a word, unless only
+    // the shape of the block below changed (shaken_loose).
+    const bool silent = !loose && (gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail));
     if (told && growth::live(ctx) && !silent && !gone.is_air() && !gone.is_unloaded() && ctx.updater().unheard != pos)
         ctx.record(TraceKind::level_event, pos, 2001, gone.raw());
     destroy(ctx, pos, drop);
@@ -324,6 +333,10 @@ void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(
 
 void destroy_block(RuleContext& ctx, BlockPos pos, bool told) {
     destroy_and_notify(ctx, pos, told, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
+}
+
+void break_loose(RuleContext& ctx, BlockPos pos) {
+    destroy_and_notify(ctx, pos, true, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); }, growth::live(ctx));
 }
 
 void growth::lose_support(RuleContext& ctx, BlockPos pos) {
@@ -358,14 +371,21 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     // its water alone until it goes itself (attached_support).
     if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s) && !growth::tall_sea_grass(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
     switch (s.type()) {
+    // Flowing water flows again when a block that holds a source changes
+    // beside it, though that block tells only shapes (random machines).
+    case BlockType::water:
+        if (growth::live(ctx) && waterlogged(ctx.block(from))) schedule(ctx, TickList::fluid, target, BlockType::water, 5, 0);
+        break;
     case BlockType::observer:
-        if (s.facing() == *d) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
+        // One that still shines misses the change, even in the tick that ends
+        // its pulse (piston_arrivals).
+        if (s.facing() == *d && !(s.flag() && growth::live(ctx))) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
         break;
     case BlockType::chest: check_chest(ctx, target); break;
     case BlockType::redstone_wire: wire_shape_update(ctx, target, *d); break;
     case BlockType::repeater: repeater_shape_update(ctx, target, *d); break;
     case BlockType::comparator:
-        if (*d == Direction::down && !can_survive(ctx, target, s)) destroy_block(ctx, target);
+        if (*d == Direction::down && !can_survive(ctx, target, s)) break_loose(ctx, target);
         break;
     case BlockType::lever: case BlockType::button: case BlockType::redstone_torch: case BlockType::redstone_wall_torch:
         if (*d == attachment(s) && !can_survive(ctx, target, s)) destroy_block(ctx, target);
@@ -462,7 +482,18 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
     case BlockType::observer:
         // A piston move starts a pulse here. Explicit operator placements
         // schedule their check before the write in the command handler.
-        if (moved_in) schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
+        if (moved_in) {
+            // One moved in the middle of its pulse ends it on arrival, seen
+            // only by the block behind it, and starts none (piston_arrivals).
+            if (state.flag() && growth::live(ctx)) {
+                const auto dark = state.with_flag(false);
+                ctx.write_block(pos, dark);
+                ctx.record(TraceKind::block_changed, pos, state.raw(), dark.raw());
+                update_front(ctx, pos, contracts::opposite(state.facing()), state);
+                break;
+            }
+            schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
+        }
         break;
     case BlockType::coral_fan: case BlockType::coral_wall_fan:
         if (!same_block(previous, state)) coral_placed(ctx, pos, state);
@@ -492,7 +523,8 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
             break;
         }
         if (ctx.bundle().rules->id == contracts::portal_rules && scaffold::present(state)) {
-            if (!same_block(previous, state)) schedule(ctx, TickList::block, pos, state.type(), 1, 0);
+            // It looks again after each of its own changes, before its neighbors do (left_cells).
+            schedule(ctx, TickList::block, pos, state.type(), 1, 0);
             break;
         }
         if (ctx.bundle().rules->id == contracts::portal_rules && hooks::strand(state) && !same_block(previous, state)) {
@@ -552,6 +584,21 @@ void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
     }
 }
 
+namespace {
+bool is_head(BlockState s) {
+    const auto name = growth::name_of(s);
+    return name.ends_with("_head") || name.ends_with("_skull");
+}
+
+// A mob's head shows whether power reaches it, without telling its neighbors
+// (drained_blocks).
+void check_head(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const bool powered = has_neighbor_signal(ctx, pos);
+    if ((growth::value_of(s, "powered") == "true") != powered)
+        set_block_quiet(ctx, pos, growth::with(s, "powered", powered ? "true" : "false"));
+}
+} // namespace
+
 void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, BlockState cause) {
     const auto s = ctx.block(target);
     if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(s)) {
@@ -577,6 +624,11 @@ void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, Block
     case BlockType::note_block: check_note_block(ctx, target, s); break;
     case BlockType::rail: check_rail(ctx, target, cause); break;
     case BlockType::piston: case BlockType::sticky_piston: check_piston(ctx, target); break;
+    // A head passes what it hears on to its base (piston_heads).
+    case BlockType::piston_head:
+        if (ctx.bundle().rules->id == contracts::portal_rules && head_has_base(ctx, target, s))
+            notify_single(ctx, target.relative(contracts::opposite(s.facing())), target, cause);
+        break;
     case BlockType::hopper: check_hopper(ctx, target); break;
     case BlockType::dispenser: check_dispenser(ctx, target); break;
     case BlockType::crafter: check_crafter(ctx, target); break;
@@ -591,6 +643,7 @@ void on_neighbor_changed(RuleContext& ctx, BlockPos target, BlockPos from, Block
             else if (command_cell::mode(s)) command_cell::neighbor(ctx, target, s);
             else if (editor_cell::kind(s) != editor_cell::Kind::none) editor_cell::neighbor(ctx, target, s);
             else if (bulb::present(s)) bulb::update(ctx, target, s);
+            else if (is_head(s)) check_head(ctx, target, s);
             else sponge::update(ctx, target, s, false);
         }
         break;

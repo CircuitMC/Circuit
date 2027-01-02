@@ -2,12 +2,14 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/contracts/commands.hpp>
+#include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "item_wear.hpp"
 #include "player_internal.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <ranges>
 #include <stdexcept>
 
 namespace circuit::gameplay::living {
@@ -124,7 +126,34 @@ Equipment equipped(std::span<const contracts::ItemStack> inventory, std::uint8_t
     return result;
 }
 
-static attributes::Instance instance_of(const LivingState& s, Attribute a, const Equipment& items, bool creative, bool sprinting) {
+std::string modifier_name(std::string_view id) {
+    if (id.starts_with("minecraft:")) id.remove_prefix(10);
+    return std::string(id);
+}
+
+// The base and the modifiers that commands left.
+void add_saved(const LivingState& s, attributes::Instance& instance) {
+    if (s.attributes.empty()) return;
+    const auto* own = s.attributes.find(attributes::key(instance.attribute));
+    if (!own) return;
+    instance.base = own->base;
+    for (const auto& m : own->modifiers)
+        if (!m.derived) instance.modifiers.push_back({modifier_name(m.id), m.amount, m.operation});
+}
+
+contracts::SavedAttributes bases_only(const contracts::SavedAttributes& saved) {
+    std::vector<contracts::SavedAttribute> kept;
+    for (const auto& entry : saved.entries())
+        if (entry.base) kept.push_back({entry.key, entry.base, {}});
+    return *contracts::SavedAttributes::make(std::move(kept));
+}
+
+static attributes::Instance instance_of(const LivingState& s, Attribute a, const Equipment& items, bool creative, bool sprinting,
+                                        const GameData* data = nullptr) {
+    // A component replaces what the item gives by itself, also an empty one.
+    const auto own = [&](const contracts::ItemStack& stack) {
+        return !stack.empty() && !(data && data->attributes_of && data->attributes_of(stack.components));
+    };
     attributes::Instance instance{a, {}};
     auto& mods = instance.modifiers;
     if (creative && a == Attribute::block_interaction_range) mods.push_back(attributes::creative_block_range);
@@ -134,7 +163,7 @@ static attributes::Instance instance_of(const LivingState& s, Attribute a, const
         mods.push_back({"powder_snow", damage::frost_slowness(s.frozen_ticks), Operation::add_value});
     if (a == Attribute::attack_damage || a == Attribute::attack_speed) {
         const auto& hand = items[static_cast<std::size_t>(Slot::mainhand)];
-        if (const auto w = hand.empty() ? std::nullopt : equipment::weapon(hand.item)) {
+        if (const auto w = !own(hand) ? std::nullopt : equipment::weapon(hand.item)) {
             if (a == Attribute::attack_damage) mods.push_back({"base_attack_damage", w->damage, Operation::add_value});
             else mods.push_back({"base_attack_speed", w->speed, Operation::add_value});
         }
@@ -142,15 +171,18 @@ static attributes::Instance instance_of(const LivingState& s, Attribute a, const
     if (a == Attribute::armor || a == Attribute::armor_toughness || a == Attribute::knockback_resistance) {
         for (const auto slot : {Slot::feet, Slot::legs, Slot::chest, Slot::head}) {
             const auto& stack = items[static_cast<std::size_t>(slot)];
-            const auto* piece = stack.empty() ? nullptr : equipment::wearable(stack.item);
+            const auto* piece = !own(stack) ? nullptr : equipment::wearable(stack.item);
             if (!piece || piece->slot != slot) continue;
             const double value = a == Attribute::armor ? piece->armor : a == Attribute::armor_toughness
                 ? piece->toughness : piece->knockback_resistance;
             // Worn armor contributes even an explicit zero toughness modifier.
             if (value || (a != Attribute::knockback_resistance && (piece->armor > 0 || piece->toughness > 0)))
-                mods.push_back({equipment::armor_modifier(slot), value, Operation::add_value});
+                mods.push_back({std::string(equipment::armor_modifier(slot)), value, Operation::add_value});
         }
     }
+    for (const auto& worn : s.worn)
+        if (worn.attribute == a && !worn.silent) mods.push_back(worn.modifier);
+    add_saved(s, instance);
     for (const auto& effect : s.effects) {
         const auto mod = attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
         if (mod && mod->attribute == a) mods.push_back(mod->modifier);
@@ -158,9 +190,21 @@ static attributes::Instance instance_of(const LivingState& s, Attribute a, const
     return instance;
 }
 
+std::vector<attributes::Modifier> worn_modifiers(const Equipment& items, Attribute a, const GameData* data) {
+    auto mods = instance_of({}, a, items, false, false, data).modifiers;
+    if (data && data->attributes_of)
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (items[i].empty() || items[i].components.empty()) continue;
+            for (auto& m : data->attributes_of(items[i].components).value_or(std::vector<attributes::ItemModifier>{}))
+                if (m.attribute == a && equipment::in_group(static_cast<Slot>(i), m.group) && std::isfinite(m.modifier.amount))
+                    mods.push_back(std::move(m.modifier));
+        }
+    return mods;
+}
+
 double attribute(const LivingState& s, Attribute a, const Equipment& items, bool creative, bool sprinting) {
     const auto instance = instance_of(s, a, items, creative, sprinting);
-    return instance.modifiers.empty() ? attributes::base(a) : attributes::value(instance);
+    return attributes::value(instance);
 }
 
 std::optional<std::int32_t> amplifier(const LivingState& s, std::uint8_t id) {
@@ -277,6 +321,10 @@ bool give(LivingState& s, std::uint8_t id, effects::Level level) {
     if (it == s.effects.end() || it->id != id) it = s.effects.insert(it, Effect{id, {level}});
     else if (!level.duration || !effects::give(*it, level)) return false;
     started(s, *it);
+    // Its modifier takes the place of a command's with the same id.
+    if (!s.attributes.empty())
+        if (const auto change = attributes::effect_modifier(id, level.amplifier))
+            s.attributes = s.attributes.without_modifier(attributes::key(change->attribute), "minecraft:" + change->modifier.id);
     return true;
 }
 
@@ -364,6 +412,13 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     return {true, fresh, s.dead, before - s.health, absorbed, applied > 0 && type.armor ? 0.1f : 0.0f, wear, type.fire, stats, helmet};
 }
 
+bool block(LivingState& s) {
+    if (s.hurt_cooldown > 10) return false;
+    s.hurt_cooldown = 20;
+    s.last_hurt = 0;
+    return true;
+}
+
 void begin_tick(LivingState& s) {
     if (s.dead) return;
     ++s.ticks_alive;
@@ -438,7 +493,7 @@ Attributes attributes(const PlayerInventory& inv, const GameData* data, const co
     if (hand) equipped[static_cast<std::size_t>(equipment::Slot::mainhand)] = *hand;
     Attributes result;
     for (std::size_t i = 0; i < result.size(); ++i)
-        result[i] = living::instance_of(p.living, static_cast<attr::Attribute>(i), equipped, p.game_mode == 1, p.sprinting);
+        result[i] = living::instance_of(p.living, static_cast<attr::Attribute>(i), equipped, p.game_mode == 1, p.sprinting, data);
     enchanted(data, inv, p, [&](std::size_t slot, const enchantments::Effects& effects, std::int32_t level) {
         const auto add = [&](const enchantments::AttributeEffect& effect) {
             auto& mods = result[static_cast<std::size_t>(effect.attribute)].modifiers;
@@ -455,6 +510,41 @@ Attributes attributes(const PlayerInventory& inv, const GameData* data, const co
     return result;
 }
 
+void wear(const PlayerInventory& inv, PlayerAvatar& p, const GameData* data) {
+    if (!data || !data->attributes_of) return;
+    auto& worn = p.living.worn;
+    for (std::size_t i = 0; i < equipment::slot_count; ++i) {
+        const auto slot = static_cast<equipment::Slot>(i);
+        const auto& stack = inv.slots[equipment::inventory_slot(slot, p.held)];
+        std::vector<attr::ItemModifier> mods;
+        if (!stack.empty() && !stack.components.empty()) mods = data->attributes_of(stack.components).value_or(mods);
+        std::erase_if(mods, [&](const attr::ItemModifier& m) {
+            return !equipment::in_group(slot, m.group) || m.modifier.id.size() > contracts::SavedAttributes::max_id ||
+                !std::isfinite(m.modifier.amount);
+        });
+        if (mods.size() > LivingState::max_worn / equipment::slot_count) mods.resize(LivingState::max_worn / equipment::slot_count);
+        const auto own = [&](const WornModifier& w) { return w.slot == slot; };
+        if (std::ranges::equal(worn | std::views::filter(own), mods, [](const WornModifier& w, const attr::ItemModifier& m) {
+                return w.attribute == m.attribute && w.modifier == m.modifier;
+            })) continue;
+        const auto silence = [&](attr::Attribute attribute, std::string_view id) {
+            for (auto& w : worn)
+                if (w.attribute == attribute && w.modifier.id == id) w.silent = true;
+            auto& saved = p.living.attributes;
+            if (!saved.empty())
+                saved = saved.without_modifier(attr::key(attribute), id.contains(':') ? std::string(id) : "minecraft:" + std::string(id));
+        };
+        const auto before = worn;
+        for (const auto& w : before)
+            if (own(w)) silence(w.attribute, w.modifier.id);
+        std::erase_if(worn, own);
+        for (auto& m : mods) {
+            silence(m.attribute, m.modifier.id);
+            worn.push_back({slot, m.attribute, std::move(m.modifier)});
+        }
+    }
+}
+
 DigEffects dig_effects(const PlayerInventory& inv, const GameData* data) {
     DigEffects dig;
     if (inv.avatar) {
@@ -467,6 +557,7 @@ DigEffects dig_effects(const PlayerInventory& inv, const GameData* data) {
     }
     const auto all = attributes(inv, data);
     dig.efficiency = static_cast<float>(attr::value(all[static_cast<unsigned>(attr::Attribute::mining_efficiency)]));
+    dig.breaking = static_cast<float>(attr::value(all[static_cast<unsigned>(attr::Attribute::block_break_speed)]));
     dig.submerged = static_cast<float>(attr::value(all[static_cast<unsigned>(attr::Attribute::submerged_mining_speed)]));
     return dig;
 }

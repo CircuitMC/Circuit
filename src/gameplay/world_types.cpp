@@ -201,7 +201,7 @@ bool BlockEntity::valid_pot() const {
     canonical.order = order;
     canonical.slots = slots;
     canonical.pot_sherds = pot_sherds;
-    if (loot && (!stack.empty() || loot.table != DeferredLoot::Table::named || !loot.seed ||
+    if (loot && (!stack.empty() || loot.table != DeferredLoot::Table::named ||
                  !contracts::valid_storage_id(loot.key) || loot.key == DeferredLoot::bonus_name)) return false;
     canonical.loot = loot;
     canonical.components = components;
@@ -333,7 +333,7 @@ bool BlockEntity::valid_loot() const {
              kind != BlockType::hopper && kind != BlockType::shulker_box && !pot_sherds)) return false;
     } else return false;
     if (pot_sherds) return valid_pot();
-    if (!loot.seed || slots.size() != container_size(kind) ||
+    if (slots.size() != container_size(kind) ||
         !std::ranges::all_of(slots, [](const auto& stack) { return stack == ItemStack{}; })) return false;
     BlockEntity canonical{};
     canonical.kind = kind;
@@ -693,6 +693,8 @@ std::string text(const Entity& e) {
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.lit_by != entity::Uuid{}) result += " lit_by=" + fields.lit_by.text();
     if (e.voice) result += std::format(" voice={}", e.voice);
+    for (const auto& s : e.aboard.read().seats)
+        result += std::format(" aboard={}:{}/{}", s.player.hi, s.player.lo, s.creature.value);
     for (const auto* a : {fields.zombie ? &fields.zombie->activity : nullptr, fields.skeleton ? &fields.skeleton->activity : nullptr,
                           fields.endermite ? &fields.endermite->activity : nullptr, fields.spider ? &fields.spider->activity : nullptr,
                           fields.creeper ? &fields.creeper->activity : nullptr})
@@ -1442,6 +1444,13 @@ private:
     std::uint64_t h_{0x243F6A8885A308D3ULL};
 };
 
+void add_doors(Hasher& h, const DoorKeeping& m) {
+    if (m.empty()) return;
+    h.add(0x206u); h.add(m.wait);
+    if (m.ahead) h.add(*m.ahead);
+    for (const auto& door : m.doors) if (door) h.add(*door);
+}
+
 void add_equipment(Hasher& h, const EquipmentState& a, contracts::GroundSpecies type) {
     aim_record(a.aim.read(), type, [&]<class T>(const T& field) {
         if constexpr (std::same_as<T, contracts::PlayerKey>) { h.add(field.hi); h.add(field.lo); }
@@ -1564,6 +1573,7 @@ void add_equipment(Hasher& h, const EquipmentState& a, contracts::GroundSpecies 
         h.add(note.signal.source.high); h.add(note.signal.source.low);
         h.add(note.tick); h.add(std::bit_cast<std::uint32_t>(note.distance)); h.add(note.delay);
     }
+    add_doors(h, a.doors);
 }
 void add_village(Hasher& h, const VillageState& v) {
     const auto& d = v.profile.data;
@@ -1608,11 +1618,29 @@ void add_village(Hasher& h, const VillageState& v) {
     if (v.returning_home) h.add(0x203u);
     if (v.skipped_jobs) { h.add(0x204u); h.add(v.skipped_jobs); }
     if (v.gift_delay) { h.add(0x205u); h.add(v.gift_delay); }
+    add_doors(h, v.doors);
 }
 } // namespace
 
 std::uint64_t digest(const WorldDump& d) {
     Hasher h;
+    const auto hash_id = [&](std::string_view id) {
+        h.add(id.size());
+        for (const char c : id) h.add(static_cast<unsigned char>(c));
+    };
+    const auto hash_attributes = [&](const contracts::SavedAttributes& saved) {
+        h.add(saved.entries().size());
+        for (const auto& a : saved.entries()) {
+            h.add(std::to_underlying(a.key)); h.add(a.base.has_value());
+            if (a.base) h.add(std::bit_cast<std::uint64_t>(*a.base));
+            h.add(a.modifiers.size());
+            for (const auto& m : a.modifiers) {
+                hash_id(m.id);
+                h.add(std::bit_cast<std::uint64_t>(m.amount));
+                h.add(std::to_underlying(m.operation) | (m.derived ? 4U : 0U));
+            }
+        }
+    };
     // Only tagged subjects contribute, so older worlds keep their hash.
     const auto hash_labels = [&](const EntityTags& tags) {
         if (tags.values().empty()) return;
@@ -1984,23 +2012,9 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(link->missing); h.add(link->fence_age);
             }
             if (!fields.attributes.empty()) {
-                const auto text = [&](std::string_view id) {
-                    h.add(id.size());
-                    for (const char c : id) h.add(static_cast<unsigned char>(c));
-                };
                 h.add(0x6174747269627574ULL);
                 h.add(std::bit_cast<std::uint32_t>(fields.raised_health));
-                h.add(fields.attributes.entries().size());
-                for (const auto& a : fields.attributes.entries()) {
-                    h.add(std::to_underlying(a.key)); h.add(a.base.has_value());
-                    if (a.base) h.add(std::bit_cast<std::uint64_t>(*a.base));
-                    h.add(a.modifiers.size());
-                    for (const auto& m : a.modifiers) {
-                        text(m.id);
-                        h.add(std::bit_cast<std::uint64_t>(m.amount));
-                        h.add(std::to_underlying(m.operation) | (m.derived ? 4U : 0U));
-                    }
-                }
+                hash_attributes(fields.attributes);
             }
             if (e.village_family() || e.kind == EntityKind::wandering_trader) add_village(h, e.resident());
             if (e.kind == EntityKind::wandering_trader) h.add(e.mob().equipped().drink);
@@ -2011,6 +2025,11 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             hash_locator(e.locator.read());
             hash_labels(e.labels);
+            if (const auto& riders = e.aboard.read().seats; !riders.empty()) {
+                h.add(0x5269646572734f6eULL);
+                h.add(riders.size());
+                for (const auto& seat : riders) { h.add(seat.player.hi); h.add(seat.player.lo); h.add(seat.creature.value); }
+            }
             if (const auto& walk = e.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -3057,6 +3076,17 @@ std::uint64_t digest(const WorldDump& d) {
             real(life.health); real(life.absorption); h.add(life.fire_ticks); h.add(life.air); h.add(life.frozen_ticks);
             h.add(life.hurt_cooldown); real(life.last_hurt); h.add(life.ticks_alive); h.add(life.dead);
             hash_effects(life.effects);
+            if (life.keeps_attributes()) {
+                h.add(0x776f726e61747472ULL);
+                hash_attributes(life.attributes);
+                h.add(life.worn.size());
+                for (const auto& worn : life.worn) {
+                    h.add(std::to_underlying(worn.slot)); h.add(std::to_underlying(worn.attribute)); h.add(worn.silent);
+                    hash_id(worn.modifier.id);
+                    h.add(std::bit_cast<std::uint64_t>(worn.modifier.amount));
+                    h.add(std::to_underlying(worn.modifier.operation));
+                }
+            }
         }
         if (!p.shoulders.empty()) {
             WorldDump attachment;
@@ -3517,8 +3547,17 @@ std::optional<GroundRoam> Entity::ground_roam() const noexcept {
     return data ? data->roam : std::nullopt;
 }
 
+namespace {
+// The data of one of them can change while it is at a door.
+constexpr bool door_breaking_kind(EntityKind kind) noexcept {
+    return kind == EntityKind::zombie || kind == EntityKind::husk;
+}
+} // namespace
+bool Entity::breaks_doors() const noexcept { return door_breaking_kind(kind) && zombie().can_break_doors; }
+
 bool Entity::set_ground_roam(std::optional<GroundRoam> route) {
-    if (!matches_kind() || !ground_hunter() || (route && !route->valid(tick_count))) return false;
+    if (!matches_kind() || !ground_hunter() || (route && (!route->valid(tick_count) || (route->at_door() && !door_breaking_kind(kind)))))
+        return false;
     if (route != ground_roam())
         install_animal_extra(animal_fractions(), animal_effects(), animal_attacker(), animal_effect_profile(),
                              animal_traits(), animal_display(), route);
@@ -5339,6 +5378,15 @@ bool CartData::valid() const {
     return true;
 }
 
+bool RiderList::valid(contracts::EntityId self) const noexcept {
+    if (seats.size() > most) return false;
+    for (auto it = seats.begin(); it != seats.end(); ++it) {
+        if (!it->occupied() || (it->creature.value && (it->player != contracts::PlayerKey{} || it->creature == self))) return false;
+        if (std::find(seats.begin(), it, *it) != it) return false;
+    }
+    return true;
+}
+
 void BoatRide::vacate(std::size_t seat) noexcept {
     if (!seat) {
         paddles = 0;
@@ -5601,6 +5649,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (const auto& s = e.locator.read(); !s.valid(false) || (s.active() && !e.waypoint_source()))
         return "invalid locator";
     if (!e.labels.values().empty() && e.own_tag_slot()) return "command tags outside their slot";
+    if (!e.aboard.read().valid(e.id)) return "invalid riders";
     if (!e.footsteps.valid() || (e.footsteps.active() && !e.undead_family() && !equipped_kind(e.kind)))
         return "invalid footstep state";
     if (!e.valid_transit() || (e.gateway_cell && e.kind == EntityKind::item &&
@@ -5634,7 +5683,8 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             used |= 1u << id;
         }
     }
-    if (const auto route = e.ground_roam(); route && (!e.ground_hunter() || !route->valid(e.tick_count)))
+    if (const auto route = e.ground_roam(); route && (!e.ground_hunter() || !route->valid(e.tick_count) ||
+                                                 (route->at_door() && !door_breaking_kind(e.kind))))
         return "invalid ground roam";
     if (e.contact.present() && (!living || !e.contact.valid(e.frozen_ticks)))
         return "invalid creature contact";

@@ -5,6 +5,7 @@
   ],
   "mechanics": [
     "poi",
+    "poi_types",
     "villagers",
     "trading",
     "raids",

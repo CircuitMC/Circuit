@@ -6,6 +6,7 @@ namespace {
 using namespace circuit;
 using namespace circuit::test;
 using namespace circuit::test::avatar;
+using avatar::player; // and not the rules of that name
 constexpr auto end_world = DimensionId::the_end;
 constexpr auto underworld = DimensionId::the_nether;
 

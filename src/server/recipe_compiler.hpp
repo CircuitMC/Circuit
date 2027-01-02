@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/auth/json.hpp>
 #include "registries.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/data/packs.hpp>
@@ -15,6 +16,7 @@ namespace circuit::server {
 struct RecipeCompilation {
     // Each list in the official order of ids (gameplay::recipes::id_before).
     std::vector<gameplay::recipes::Recipe> crafting; // the crafting recipes the rules match
+    std::size_t late_crafting{}; // those at its end with components in their result
     std::vector<gameplay::recipes::Cooking> cooking; // the cooking recipes
     std::vector<gameplay::recipes::Stonecutting> stonecutting;
     std::vector<gameplay::recipes::Smithing> smithing;
@@ -37,5 +39,9 @@ struct RecipeCompilation {
 // skips it with an error; `invalid` counts them.
 RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                   const std::vector<RegistryEntries>& registries);
+
+// The stored form of a `suspicious_stew_effects` component in a recipe's
+// result: effects by name, 160 ticks when none are given. None when invalid.
+std::optional<std::vector<std::byte>> stew_effects(const auth::Json& list);
 
 } // namespace circuit::server

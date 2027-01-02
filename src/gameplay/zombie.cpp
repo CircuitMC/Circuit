@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
 #include "animal_attacker.hpp"
+#include "sensor.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/ruin_resident.hpp>
 #include "zombie.hpp"
+#include "natural_gear.hpp"
+#include "reinforcements.hpp"
+#include "undead_pickup.hpp"
 #include "village_command.hpp"
 #include "village_life.hpp"
 #include "creature_targets.hpp"
@@ -11,7 +17,7 @@
 #include "animal_environment.hpp"
 #include "animal_impact.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
-#include "fall.hpp"
+#include "creature_fall.hpp"
 #include "hostile.hpp"
 #include "internal.hpp"
 #include "leash.hpp"
@@ -169,11 +175,10 @@ void tick_undead_effects(RuleContext& ctx, EntityId id) {
 }
 
 void land(RuleContext& ctx, EntityId id, double distance) {
+    tread::land(ctx, id, distance);
     const auto& body = *ctx.peek_entity(id);
     if (!body.undead().health || water_at(ctx, entity_box(body)).inside) return;
-    const bool last = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
-    const auto safe = AnimalMotionEffects::read(body.animal_effects()).safe_fall_distance();
-    const auto points = fall_points(static_cast<float>(distance), safe, last);
+    const auto points = creature_fall(ctx, body, distance, AnimalMotionEffects::read(body.animal_effects()).safe_fall_bonus());
     if (points > 0) expose_zombie(ctx, id, TraceKind::animal_fall_hurt, static_cast<float>(points), 0);
 }
 
@@ -184,6 +189,7 @@ bool submerged_drowned(RuleContext& ctx, const Entity& body) {
 }
 
 void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, std::uint32_t source) {
+    const vibration::HarmWatch watch(ctx, id);
     auto& active = *ctx.entity(id);
     const auto& before = active.undead();
     if (!before.health || (before.protected_hit() && points <= before.activity.last_hit)) return;
@@ -204,6 +210,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
             throw std::overflow_error("cannot reserve zombie death drops");
     }
     const auto prior = contracts::encode_hostile_health(before.health);
+    const auto aim = aim_of(active);
     if (!fall) arrow_sound_origin(ctx, body, body.position, {points, before.health, z.health, before.protected_hit()}, source);
     apply_undead_wound(active, body);
     const bool young = body.zombie_family() && body.zombie().baby;
@@ -231,6 +238,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
     }
     ctx.record(type, contracts::block_of(body.position), id.value, after, prior);
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
+    call_reinforcements(ctx, id, false, aim);
 }
 
 namespace {
@@ -286,6 +294,7 @@ void prepare_undead(RuleContext& ctx, Entity& body) {
     // seed and exact choices are local to Circuit.
     LevelRandom random(ctx.random_draws([](auto& r) { return r.next_long(); }));
     prepare_loadout(body, random, ctx.bundle(), !body.skeleton_family() && ctx.difficulty() == 3);
+    dress_undead(ctx, body);
     if (body.kind == EntityKind::zombie_villager) prepare_resident(ctx, body, true, true);
 }
 
@@ -335,7 +344,7 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     if (!z.no_ai) z.pitch = 0;
     if (z.health) daylight(ctx, e);
     const bool archer = e.skeleton_family();
-    const auto scale = !archer && e.zombie().baby ? .5f : 1.f;
+    const auto scale = (!archer && e.zombie().baby ? .5f : 1.f) * creature_size(e);
     using Key = contracts::AttributeKey;
     const auto follow = e.attribute(Key::follow_range, archer ? 16. : 35.,
         {{z.loadout.get().follow_bonus.value_or(0.), contracts::AttributeOperation::add_multiplied_base}});
@@ -347,7 +356,7 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     const auto& dimensions = *entity_descriptor(kind);
     const HostileProfile profile{static_cast<float>(dimensions.width) * scale, static_cast<float>(dimensions.height) * scale,
                                  static_cast<float>(speed),
-                                 archer ? *entity_eye_height(e) : e.zombie().eyes(),
+                                 archer ? *entity_eye_height(e) : e.zombie().eyes() * creature_size(e),
                                  std::clamp(follow, 0., 2048.), zombie_combat(e).damage,
                                  z.no_ai, z.no_gravity, z.persistent ||
                                      (kind == EntityKind::zombie_villager &&
@@ -380,6 +389,7 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     animal::check_floor(ctx, *ctx.peek_entity(id), opening);
     animal::check_cauldron(ctx, id, opening);
     check_animal_plates(ctx, *ctx.peek_entity(id));
+    gather_gear(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail

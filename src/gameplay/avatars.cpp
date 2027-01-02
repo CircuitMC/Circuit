@@ -10,6 +10,7 @@
 #include "player_spawn.hpp"
 #include "trident_use.hpp"
 #include "glide.hpp"
+#include "tread.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "plate_internal.hpp"
@@ -276,21 +277,22 @@ bool avatar_input(const CommandBody& b) {
 }
 
 void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool spectator) {
+    const auto* inv = ctx.peek_player(key);
+    const auto scale = inv && inv->avatar ? player::scale(inv->avatar->living) : 1.f;
     const auto pose = spectator ? 0 : player::forced_pose(feet, [&](BlockPos cell) -> std::span<const registry::Box> {
         if (!within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
         return physics::collision_boxes(ctx.block(cell), cell, ctx.bundle());
-    });
-    const auto* inv = ctx.peek_player(key);
+    }, scale);
     const bool shell = inv && player::wears_turtle_shell(*inv);
     const bool spinning = inv && inv->avatar && inv->avatar->spin_ticks && !spectator;
     const bool gliding = inv && inv->avatar && inv->avatar->glide && !spectator;
-    if (pose || shell || spinning || gliding) poses_[key] = {{spinning ? 4 : gliding ? 1 : pose}, shell};
+    if (pose || shell || spinning || gliding || scale != 1.f) poses_[key] = {{spinning ? 4 : gliding ? 1 : pose, false, scale}, shell};
     else forget(key);
 }
 
 void AvatarPoses::reset_pose(PlayerKey key) {
     if (const auto it = poses_.find(key); it != poses_.end()) {
-        it->second.pose = {};
+        it->second.pose = {0, false, it->second.pose.scale};
         it->second.movement.reset();
     }
 }
@@ -380,6 +382,10 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         fresh.game_mode = prior.living.dead && ctx.host_rules().hardcore ? 3 : inv->avatar->game_mode;
         fresh.held = inv->avatar->held;
         fresh.labels = inv->avatar->labels;
+        // Death ends the modifiers and leaves the bases. The way home from the
+        // End keeps both (survival/attributes_kept).
+        fresh.living.attributes = prior.living.dead ? living::bases_only(prior.living.attributes) : prior.living.attributes;
+        fresh.living.health = static_cast<float>(living::attribute(fresh.living, attributes::Attribute::max_health));
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
         auto& resumed = ctx.player(p->player);
         if (ctx.bundle().rules->id == portal_rules) {
@@ -457,6 +463,8 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     const auto from = a.position;
+    const auto* walk = contracts::get_if<PlayerMove>(&body);
+    const auto field = walk ? detail::tread::field(ctx, walk->position) : std::nullopt;
     if (contracts::holds_alternative<PlayerGlide>(body)) {
         if (a.dimension != ctx.dimension() || a.living.dead || a.awaiting_credits || a.sleeping_at)
             return std::unexpected(ErrorCode::not_usable);
@@ -483,6 +491,11 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         a.recent_motion = {a.position.x - from.x, a.position.y - from.y, a.position.z - from.z};
         if (from != a.position && (ctx.bundle().protocol == 772 || a.spin_ticks))
             poses.moved(key, {ctx.dimension(), from, a.position});
+        // The fall turned the field into dirt, which now fills their feet.
+        if (field && !detail::tread::field(ctx, a.position)) {
+            ctx.relocate_player(key, a.position);
+            detail::tread::lift(ctx, *field, key, a.position);
+        }
     }
     if (inv.merchant.read().open()) detail::check_merchant(ctx, inv);
     if (a.living.dead || a.game_mode == 3) hands.erase(key);

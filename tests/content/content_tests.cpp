@@ -428,6 +428,8 @@ int main() {
         recipe("repair", R"({"type": "minecraft:crafting_special_repairitem", "category": "equipment"})");
         recipe("stew", R"({"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:bowl", ["minecraft:poppy", "minecraft:dandelion"]],
             "result": {"id": "minecraft:suspicious_stew", "components": {"minecraft:suspicious_stew_effects": []}}})");
+        recipe("named", R"({"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:bowl", "minecraft:stick"],
+            "result": {"id": "minecraft:bowl", "components": {"minecraft:custom_name": "Ladle"}}})");
         recipe("smelt", R"({"type": "minecraft:smelting", "category": "food", "ingredient": "minecraft:porkchop", "result": {"id": "minecraft:cooked_porkchop"},
             "experience": 0.35, "cookingtime": 200})");
         recipe(nested, R"({"type": "minecraft:smelting", "ingredient": "minecraft:beef", "result": {"id": "minecraft:cooked_beef"}})");
@@ -454,7 +456,7 @@ int main() {
         // Recipes: every type checked; crafting recipes compiled; invalid ones skipped with a reason.
         std::vector<std::string> crafted;
         for (const auto& r : d->game->crafting) crafted.push_back(r.id);
-        require(crafted == std::vector<std::string>{"test:box", "test:planks", "test:shears"}, "crafting recipes in id order");
+        require(crafted == std::vector<std::string>{"test:box", "test:planks", "test:shears", "test:stew"}, "crafting recipes in id order");
         require(d->recipes.not_crafted == std::map<std::string, std::size_t>{{"result components", 1}}, "valid, not crafted");
         require((d->game->special == std::vector<gameplay::recipes::Special>{{gameplay::recipes::Special::Kind::repair_item, "test:repair"}}), "the special recipe");
         require(d->recipes.invalid == std::map<std::string, std::size_t>{{"air", 1}, {"invalid identifier", 1}, {"key symbol not in the pattern", 1}, {"no trim pattern", 1},
@@ -463,13 +465,13 @@ int main() {
                 "invalid recipes by reason");
         std::size_t valid = 0;
         for (const auto& [type, n] : d->recipes.valid) valid += n;
-        require(valid == 8, "eight valid recipes");
+        require(valid == 9, "nine valid recipes");
         // The compiled shapeless recipe takes either log.
         std::array<contracts::ItemStack, 4> grid{};
         grid[3] = {gameplay::items::birch_log, 1};
         const auto made = gameplay::recipes::match(d->game->crafting, {2, 2, grid});
         require(made && made->result == contracts::ItemStack{gameplay::items::oak_planks, 4}, "planks from a tag");
-        require(server::describe(*d).find("crafting recipes the rules match: 3") != std::string::npos, "the data report counts them");
+        require(server::describe(*d).find("crafting recipes the rules match: 4") != std::string::npos, "the data report counts them");
         // 1.21.4 (data pack format 61): a transmute result is an item id.
         const auto old = dir / "old";
         std::filesystem::create_directories(old / "data/test/recipe");
@@ -564,7 +566,9 @@ int main() {
                 require(trace.has_value(), entry.path().string());
                 const auto check = [&](const evidence::Fixture& f, const fs::path& path, const SelectedEngine& engine) {
                     EngineRun run;
-                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(engine), packs));
+                    evidence::FixtureOptions options;
+                    if (f.source == contracts::EvidenceSource::harness_trace) options.late_loading = loading_delay(path);
+                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(engine), packs), options);
                     require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{} {}: {}", engine.name, path.string(), r.detail));
                     run.finish((path.parent_path().filename() / path.filename()).generic_string());
                 };
@@ -635,8 +639,9 @@ int main() {
         // standing ones' tables (the banners' are refused: they copy
         // components; so do the enchanting table's and the player head's,
         // whose names and owners the rules give back).
-        for (const auto& e : {Expected{"CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "1.21.8", 925, 890, 1407, 984},
-                              Expected{"CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "1.21.4", 917, 882, 1370, 948}}) {
+        // The crafted recipes include the 16 stews with the effect of a flower.
+        for (const auto& e : {Expected{"CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "1.21.8", 925, 890, 1407, 1000},
+                              Expected{"CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "1.21.4", 917, 882, 1370, 964}}) {
             const char* jar = official_jar(e.variable);
             if (!jar || !*jar) continue;
             const auto& bundle = **contracts::BundleRegistry::find(e.bundle);
@@ -650,6 +655,27 @@ int main() {
                         d->recipes.invalid.empty() && d->game->crafting.size() == e.crafted,
                     std::format("{}: {} tables, {} used; {} recipes, {} invalid, {} crafted", e.bundle, d->loot.blocks,
                                 d->game->block_loot.size(), valid, d->recipes.invalid.size(), d->game->crafting.size()));
+            // Saved positions are older than the sixteen stews of the flowers.
+            const auto crafting = std::span(d->game->crafting);
+            const auto early = crafting.first(crafting.size() - d->game->late_crafting);
+            const auto sorted = [](auto list) {
+                return std::ranges::is_sorted(list, [](const auto& a, const auto& b) { return gameplay::recipes::id_before(a.id, b.id); });
+            };
+            require(d->game->late_crafting == 16 && sorted(early) && sorted(crafting.last(16)) &&
+                        std::ranges::all_of(early, [](const auto& r) { return r.result.components.empty(); }),
+                    "recipes with components follow the others");
+            // The order of the ids still decides between two that match.
+            auto both = *d->game;
+            both.crafting = {both.crafting.front(), crafting.back()};
+            both.late_crafting = 1;
+            const contracts::ItemStack one{gameplay::items::stone, 1};
+            for (auto& r : both.crafting) {
+                r.kind = gameplay::recipes::Recipe::Kind::shapeless;
+                r.ingredients = {gameplay::recipes::Ingredient{{one.item}}};
+            }
+            both.crafting.front().id = "t:b";
+            both.crafting.back().id = "t:a";
+            require(gameplay::crafted(both, {1, 1, std::span(&one, 1)}) == both.crafting.back().result, "the earlier id makes it");
             // Block drops (tests/fixtures/loot): what the rules drop (drops.cpp)
             // for each block and tool the official servers were shown.
             const auto& mapping = *evidence::ContentMapping::for_game_version(e.release);

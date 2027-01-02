@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/villager.hpp>
 #include <circuit/gameplay/actor_state.hpp>
+#include <circuit/gameplay/door_keeping.hpp>
 
 namespace circuit::gameplay {
 
@@ -38,6 +39,7 @@ struct VillageState {
     // before the first meeting.
     static constexpr std::uint16_t gift_attempt = 100, longest_gift_delay = 6600 + gift_attempt;
     std::uint16_t gift_delay{};
+    DoorKeeping doors{};
     bool released_work{}, returning_home{};
     std::uint8_t food{}, restocks{}, promotion{}, refusal{}, restored_hurt{};
     bool can_pick_up{}, speed_attribute{}, cooled{}, sleeping{}, empty_offers{}, empty_gossips{};

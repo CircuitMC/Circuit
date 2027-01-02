@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "cake.hpp"
 #include "growth.hpp"
 #include <algorithm>
 #include <array>
@@ -76,6 +77,17 @@ bool attached(BlockState s) {
     const auto n = name_of(s);
     return amethyst(n) || two_part(n) || n == "cocoa" || n == "glow_lichen" || n == "seagrass" || n == "leaf_litter"
         || n == "cactus_flower";
+}
+
+bool holds(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const auto n = name_of(s);
+    if (amethyst(n)) return face_sturdy(at(ctx, pos.relative(contracts::opposite(facing(s)))), facing(s));
+    if (n == "glow_lichen")
+        return std::ranges::any_of(contracts::all_directions, [&](Direction d) {
+            return value_of(s, key_of(d)) == "true" && holds_side(ctx, pos.relative(d), d);
+        });
+    if (n == "candle" || n.ends_with("_candle")) return cake::supported(ctx, pos, s);
+    return !is_pointed_dripstone(s) || dripstone_supported(ctx, pos, s);
 }
 
 void attached_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {

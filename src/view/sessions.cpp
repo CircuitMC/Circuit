@@ -4,6 +4,7 @@
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
+#include "../gameplay/entity_travel.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <numbers>
@@ -104,6 +105,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
+    latency_told_ = Clock::time_point::min();
     if (config_.chunk_feedback) view_.pace_chunks();
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
@@ -850,7 +852,7 @@ void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::opt
 }
 
 bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, const runtime::Engine& engine,
-                               net::Outbox& out, bool respawn) {
+                               net::Outbox& out, bool respawn, bool own_angles) {
     const auto from = p.dimension;
     if (!projects(avatar.dimension) || !view_.columns().standard_registry(p.id) ||
         !relocate_camera(p, avatar.position, avatar.dimension)) return false;
@@ -897,7 +899,10 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const bool entering = !pearl && !command && from != DimensionId::the_end && avatar.portal.cooldown != 0;
     // The End fixes yaw. Nether portals rotate it relative to the
     // current look. Both preserve pitch and rotate the client's motion.
-    const std::uint32_t flags = pearl ? 504 : !entering ? 0 : p.dimension == DimensionId::the_end ? 496 : 504;
+    // A command without angles leaves them to the client, but a spectator
+    // who follows a target looks straight ahead.
+    if (command) own_angles = !command->turn && !clients_.at(p.id).pending_camera;
+    const std::uint32_t flags = pearl ? 504 : own_angles ? 24 : !entering ? 0 : p.dimension == DimensionId::the_end ? 496 : 504;
     const auto yaw = flags & 8 ? std::remainder(facing - p.yaw, 360.f) : facing;
     const auto pitch = flags & 16 ? target_pitch - p.pitch : target_pitch;
     p.awaiting_position = true;
@@ -936,7 +941,11 @@ std::pair<float, float> vehicle_angles(const gameplay::Entity& body) {
         const auto pose = body.animal_traits();
         return {pose.yaw, pose.pitch};
     }
-    return {body.mob().yaw, body.mob().pitch};
+    // /ride seats a player on a body of any kind.
+    if (body.kind == gameplay::EntityKind::ender_dragon) return {body.dragon().yaw, body.dragon().pitch};
+    const float pitch = body.has_ground_body() ? body.hostile_mob().pitch : body.undead_family() ? body.undead().pitch :
+                        body.fish_family() ? body.fish().pitch : body.kind == gameplay::EntityKind::endermite ? body.endermite().pitch : 0.f;
+    return {gameplay::detail::travel::yaw(body), pitch};
 }
 } // namespace
 
@@ -1063,7 +1072,12 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             continue;
         }
         const bool changed_level = avatar.dimension != p.dimension;
-        if (changed_level && !transfer_player(p, avatar, engine, out, respawn)) {
+        bool own_angles{};
+        if (const auto rows = transports.find(p.key()); changed_level && rows != transports.end())
+            for (const auto* entry : rows->second)
+                if (entry->request.mode == PlayerTransport::Mode::teleport && entry->destination == avatar.dimension)
+                    own_angles = (entry->request.relative & 24) == 24 && entry->request.yaw == 0 && entry->request.pitch == 0;
+        if (changed_level && !transfer_player(p, avatar, engine, out, respawn, own_angles)) {
             lost.push_back(id);
             continue;
         }
@@ -1124,7 +1138,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                     if (op.relative & 1) point.x -= entry->from.x;
                     if (op.relative & 2) point.y -= entry->from.y;
                     if (op.relative & 4) point.z -= entry->from.z;
-                    const auto flags = op.relative | ((op.relative & 7u) << 5);
+                    // Farmland that turns to dirt lifts by a pixel and also
+                    // names the turn of the velocity (survival/landings).
+                    const bool lifted = op.relative == 31 && !op.look && !point.x && !point.z && point.y == 1. / 16;
+                    const auto flags = op.relative | ((op.relative & 7u) << 5) | (lifted ? 256u : 0u);
                     out.send(id, wire_.player_position(++c.teleport, point, op.yaw, op.pitch, flags));
                     p.awaiting_position = true;
                 }
@@ -1483,7 +1500,11 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         auto& client = clients_.at(event.from);
         // An answer to no question, or a wrong one, ends the connection.
         if (client.challenge != *reply) return refused("translate:disconnect.timeout");
-        if (now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
+        const auto delay = now_ - client.sent;
+        if (delay >= config_.keep_alive_timeout) return;   // the next pulse ends it
+        client.challenge.reset();
+        auto& latency = players_.at(event.from).profile.latency;
+        latency = static_cast<std::int32_t>((std::int64_t{latency} * 3 + std::chrono::duration_cast<std::chrono::milliseconds>(delay).count()) / 4);
         return;
     }
     if (const auto fault = rare_packet(p, *packet_name, fields, out, engine)) {
@@ -1640,6 +1661,11 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
 
 std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
                                 const runtime::Engine* engine) {
+    // A turn that took long, for instance on a slow disk, may have held the
+    // question back as well. Only a second of it counts against the players.
+    if (const auto gap = now - now_; now_ != Clock::time_point{} && gap > std::chrono::seconds(1))
+        for (auto& [id, client] : clients_)
+            if (client.challenge) client.sent += gap - std::chrono::seconds(1);
     now_ = now;
     settle_releases();
     auto batch = inbox.take_batch();
@@ -1685,7 +1711,7 @@ void Sessions::pulse(net::Outbox& out) {
     for (auto& [id, client] : clients_) {
         const auto elapsed = now_ - client.sent;
         if (client.challenge) {
-            if (elapsed > config_.keep_alive_timeout) expired.push_back(id);
+            if (elapsed >= config_.keep_alive_timeout) expired.push_back(id);
         } else if (elapsed >= config_.keep_alive_interval) {
             client.sent = now_;
             client.challenge = static_cast<std::int64_t>(++nonce_);
@@ -1695,6 +1721,18 @@ void Sessions::pulse(net::Outbox& out) {
     for (auto id : expired) {
         out.kick(id, "translate:disconnect.timeout");
         leave(id, out);
+    }
+    // The player list shows the latency of everybody anew twice a minute.
+    if (listing_order_.empty() || latency_told_ == Clock::time_point::min()) latency_told_ = now_;
+    else if (now_ - latency_told_ >= std::chrono::seconds(30)) {
+        latency_told_ = now_;
+        std::vector<std::pair<protocol::Uuid, std::int32_t>> latencies;
+        for (const auto id : listing_order_) {
+            const auto& profile = players_.at(id).profile;
+            latencies.emplace_back(profile.uuid, profile.latency);
+        }
+        const auto told = out.share(wire_.player_info_latency(latencies));
+        for (const auto id : listing_order_) out.send(id, told);
     }
 }
 

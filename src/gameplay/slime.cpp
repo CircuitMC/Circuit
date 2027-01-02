@@ -39,7 +39,8 @@ void steer_slime(RuleContext& ctx, Entity& actor, float base, contracts::Vec3& m
     const float limit = pursuing ? 10.f : 90.f;
     m.yaw = std::fmod(m.yaw + std::clamp(std::remainder(m.head_yaw - m.yaw, 360.f), -limit, limit) + 360.f, 360.f);
     const auto effects = AnimalMotionEffects::read(actor.animal_effects(), 0,
-                                                  actor.contact.frost_modifier ? actor.frozen_ticks : 0);
+                                                  actor.contact.frost_modifier ? actor.frozen_ticks : 0)
+                             .leaping(actor.attribute(contracts::AttributeKey::jump_strength, .42f));
     bool jump{};
     if (fluid && random.next_float() < .8f) motion.y += magma ? .22f + .05f * state.size : .04f;
     if (walking && actor.on_ground) {

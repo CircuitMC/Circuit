@@ -1051,6 +1051,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             if (packs->external_files("recipe").contains(id)) packs->skip_resource("recipe", id, reason);
         out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries, &out.recipes.refused));
         game->crafting = std::move(out.recipes.crafting);
+        game->late_crafting = out.recipes.late_crafting;
         out.recipes.crafting.clear();
         game->cooking = std::move(out.recipes.cooking);
         game->special = std::move(out.recipes.special);
@@ -1081,6 +1082,20 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             };
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
+            // From 1.21.5 the addition's own component names the material
+            // (menus/workshops: gold that provides iron).
+            if (const auto type = codec->type_id("provides_trim_material"))
+                game->trim_material = [codec, type = *type, ctx = component_context(bundle, out.registries)](
+                                          const contracts::ComponentPatch& patch) -> std::optional<std::string> {
+                    if (std::ranges::contains(patch.removed(), type)) return "";
+                    for (const auto& part : patch.added()) {
+                        if (part.type != type) continue;
+                        const auto saved = codec->to_save(part.type, part.value, ctx);
+                        const auto name = saved ? saved->text() : std::string();
+                        return name.empty() || name.contains(':') ? name : "minecraft:" + name;
+                    }
+                    return std::nullopt;
+                };
             game->trimmed = [codec, ctx = component_context(bundle, out.registries)](const contracts::ComponentPatch& base, std::string_view material,
                                                                                      std::string_view pattern) -> std::optional<contracts::ComponentPatch> {
                 const auto m = ctx.id_of("trim_material", material);
@@ -1092,6 +1107,20 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
             game->enchantments_of = [codec](const contracts::ComponentPatch& patch, bool stored) { return codec->enchantments_of(patch, stored); };
+            // Older rule sets keep what an item gives by itself.
+            if (bundle.rules && bundle.rules->id == contracts::portal_rules) {
+                game->attributes_of = [codec](const contracts::ComponentPatch& patch) -> std::optional<std::vector<gameplay::attributes::ItemModifier>> {
+                    namespace at = gameplay::attributes;
+                    auto records = codec->attributes_of(patch);
+                    if (!records) return std::nullopt;
+                    std::vector<at::ItemModifier> mods;
+                    for (auto& record : *records)
+                        if (const auto attribute = at::by_name(record.attribute))
+                            mods.push_back({*attribute, record.group,
+                                            {std::move(record.id), record.amount, static_cast<at::Operation>(record.operation)}});
+                    return mods;
+                };
+            }
             game->with_enchantments = [codec, ctx = component_context(bundle, out.registries)](
                                           const contracts::ComponentPatch& base, bool stored,
                                           const std::vector<std::pair<std::uint32_t, std::int32_t>>& levels, bool keep_empty,
@@ -1593,6 +1622,22 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 auto part = contracts::ComponentPatch::make(codec->protocol(), {{*type, std::move(*value)}}, {}, {});
                 auto patch = codec->with_component_from(base, part, "container_loot");
                 return patch ? std::optional(std::move(*patch)) : std::nullopt;
+            };
+            game->container_loot_of = [codec, ctx = component_context(bundle, out.registries)](
+                const contracts::ComponentPatch& patch) -> std::optional<gameplay::GameData::SealedItem> {
+                const auto type = codec->type_id("container_loot");
+                const auto added = patch.added();
+                const auto part = type ? std::ranges::find(added, *type, &contracts::ComponentPatch::Added::type) : added.end();
+                if (part == added.end()) return {};
+                const auto saved = codec->to_save(*type, part->value, ctx);
+                const auto* table = saved ? saved->find("loot_table") : nullptr;
+                if (!table) return {};
+                const auto* seed = saved->find("seed");
+                std::vector<contracts::ComponentPatch::Added> rest;
+                std::ranges::remove_copy(added, std::back_inserter(rest), *type, &contracts::ComponentPatch::Added::type);
+                const auto removed = patch.removed();
+                return gameplay::GameData::SealedItem{table->text(), seed ? seed->integer() : 0,
+                    contracts::ComponentPatch::make(codec->protocol(), std::move(rest), {removed.begin(), removed.end()}, patch.typed())};
             };
             game->bundle_of = std::bind_front(read_stacks, List::bundle);
             game->with_bundle = std::bind_front(write_stacks, List::bundle);

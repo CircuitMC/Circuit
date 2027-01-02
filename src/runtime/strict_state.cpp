@@ -94,6 +94,9 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
                 index_body(*e, true);
                 if (const auto rider = e->jockey(); rider.value && !riders.emplace(rider, e->id).second)
                     invalid("duplicate mounted rider");
+                for (const auto& seat : e->aboard.read().seats)
+                    if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
+                        invalid("duplicate passenger");
                 if (e->is_vehicle())
                     for (const auto& seat : e->vehicle_ride().read().seats)
                         if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)

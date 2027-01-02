@@ -17,7 +17,9 @@
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "cramming.hpp"
 #include "player_internal.hpp"
+#include "creature_fall.hpp"
 #include "fall.hpp"
+#include "tread.hpp"
 #include "wither_rose.hpp"
 #include "glide.hpp"
 #include "food.hpp"
@@ -72,7 +74,9 @@ using contracts::Result;
 using physics::Aabb;
 constexpr std::uint8_t spectator = 3;
 constexpr std::int32_t gliding = 1, crawling = 3, spinning = 4, crouching = 5;
-double eye_height(std::int32_t pose) { return pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62; }
+double eye_height(Stance pose) {
+    return tall(pose == gliding || pose == crawling || pose == spinning ? 0.4 : pose == crouching ? 1.27 : 1.62, pose);
+}
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
 Vec3 between(Vec3 a, Vec3 b) { return {b.x - a.x, b.y - a.y, b.z - a.z}; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
@@ -104,24 +108,24 @@ void cells(const Aabb& area, F f) {
             for (auto z = min.z; z <= max.z; ++z) f(BlockPos{x, y, z});
 }
 
-// Test the first step up (at most 0.6 blocks) that makes more progress
+// Test the first step up (0.6 blocks by default) that makes more progress
 // horizontally than ordinary collision resolution. A fall can land before
 // the step. The step heights are floats, including the height to skip.
-Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt& shapes) {
+Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, double reach, const physics::ShapeAt& shapes) {
     const auto moved = physics::collide(from, delta, shapes);
     const bool landed = moved.y != delta.y && delta.y < 0;
     if ((!landed && !grounded) || (moved.x == delta.x && moved.z == delta.z)) return moved;
     // The game rules allow moves whose steps would read a wide plane.
-    if (physics::swept_cells(from, {delta.x, 0.6, delta.z}) > physics::wide_sweep) return moved;
+    if (physics::swept_cells(from, {delta.x, reach, delta.z}) > physics::wide_sweep) return moved;
     const auto base = landed ? from.move(0, moved.y, 0) : from;
-    auto area = base.expand_towards(delta.x, 0.6, delta.z);
+    auto area = base.expand_towards(delta.x, reach, delta.z);
     if (!landed) area = area.expand_towards(0, -1e-5, 0);
     const auto boxes = physics::flatten(physics::colliders(area, shapes));
     std::vector<float> heights;
     for (const auto& box : boxes)
         for (const auto y : {box.min_y, box.max_y}) {
             const auto h = static_cast<float>(y - base.min_y);
-            if (h >= 0 && h <= 0.6f && h != static_cast<float>(moved.y)) heights.push_back(h);
+            if (h >= 0 && h <= static_cast<float>(reach) && h != static_cast<float>(moved.y)) heights.push_back(h);
         }
     std::ranges::sort(heights);
     heights.erase(std::ranges::unique(heights).begin(), heights.end());
@@ -134,11 +138,11 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
 
 // Do not trap a player already inside a block. Reject new collisions in
 // creative too, and a horizontal discrepancy over 1/4 block in survival.
-bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose, const physics::ShapeAt& shapes) {
+bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, Stance pose, const physics::ShapeAt& shapes) {
     if (p.game_mode == spectator) return false;
     const auto from = body(p.position, pose);
     if (survival_like(p.game_mode)) {
-        const auto moved = resolve(from, delta, p.on_ground, shapes);
+        const auto moved = resolve(from, delta, p.on_ground, living::attribute(p.living, Attribute::step_height), shapes);
         const auto dx = to.x - (p.position.x + moved.x), dz = to.z - (p.position.z + moved.z);
         if (dx * dx + dz * dz > 0.0625 && physics::colliders(from, shapes).empty()) return true;
     }
@@ -149,18 +153,18 @@ bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose, cons
 }
 
 struct Contact {
-    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{}, cauldron{}, rose{};
+    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{}, web{}, cauldron{}, rose{};
     int fire{}, campfire{};
 };
 
-bool eyes_in_water(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
+bool eyes_in_water(RuleContext& ctx, Vec3 feet, Stance pose) {
     const auto y = feet.y + eye_height(pose) - 1.0 / 9.0;
     const auto eye = contracts::block_of({feet.x, y, feet.z});
     const auto height = fluid_height(read(ctx, eye), read(ctx, eye.relative(contracts::Direction::up)));
     return height > 0 && eye.y + static_cast<double>(height) > y;
 }
 
-Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
+Contact contact(RuleContext& ctx, Vec3 feet, Stance pose = 0) {
     Contact out;
     const auto inset = body(feet, pose).deflate(1e-5);
     // Preserve the exact rim boundary for the cauldron test. Adding
@@ -180,6 +184,7 @@ Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
                 if (key == "lit" && value == "true") out.campfire = std::max(out.campfire, name == "campfire" ? 1 : 2);
         }
         if (name == "powder_snow") out.snow = true;
+        if (name == "cobweb") out.web = true;
         if (name == "cactus") out.cactus = true;
         if (name == "wither_rose") out.rose = true;
         if (name == "sweet_berry_bush") {
@@ -202,7 +207,7 @@ Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
     return out;
 }
 
-bool suffocates(RuleContext& ctx, Vec3 pos, std::int32_t pose) {
+bool suffocates(RuleContext& ctx, Vec3 pos, Stance pose) {
     const Vec3 eye{pos.x, pos.y + eye_height(pose), pos.z};
     const auto cell = contracts::block_of(eye);
     const auto state = read(ctx, cell);
@@ -238,9 +243,12 @@ BlockState support(RuleContext& ctx, Vec3 pos) {
     return best;
 }
 
-// Burning time and oxygen bonus have no modifiers from the living state.
+// Burning time and oxygen bonus: no effect or item of its own changes them.
 double bonus(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Attribute a) {
     attributes::Instance result{a, {}};
+    for (const auto& worn : p.living.worn)
+        if (worn.attribute == a && !worn.silent) result.modifiers.push_back(worn.modifier);
+    living::add_saved(p.living, result);
     enchanted(ctx.data(), inv, p, [&](std::size_t i, const enchantments::Effects& e, std::int32_t level) {
         for (const auto& mod : e.attributes)
             if (mod.attribute == a) result.modifiers.push_back({mod.ids[i], mod.amount.at(level), mod.operation});
@@ -290,21 +298,25 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
 
 } // namespace
 
-physics::Aabb body(Vec3 feet, std::int32_t pose) noexcept {
-    return physics::box_at(feet, 0.6, pose == gliding || pose == crawling || pose == spinning ? 0.6 : pose == crouching ? 1.5 : 1.8);
+physics::Aabb body(Vec3 feet, Stance pose) noexcept {
+    return physics::box_at(feet, tall(0.6, pose),
+                           tall(pose == gliding || pose == crawling || pose == spinning ? 0.6 : pose == crouching ? 1.5 : 1.8, pose));
 }
 
-std::int32_t Pose::id() const {
-    if (forced) return forced;
-    return sneaking ? crouching : 0;
+Stance Pose::id() const { return {forced ? forced : sneaking ? crouching : 0, scale}; }
+
+float scale(const LivingState& s) {
+    return s.keeps_attributes() ? static_cast<float>(living::attribute(s, Attribute::scale)) : 1.f;
 }
 
-std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
+Stance stance(const PlayerAvatar& p, std::int32_t pose) { return {pose, scale(p.living)}; }
+
+std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes, float scale) {
     // All three boxes share a base. Only shapes touching the standing
     // box can obstruct either shorter pose.
-    const auto standing = body(feet).deflate(1e-7);
-    const auto low = body(feet, crouching).deflate(1e-7);
-    const auto crawl = body(feet, crawling).deflate(1e-7);
+    const auto standing = body(feet, {0, scale}).deflate(1e-7);
+    const auto low = body(feet, {crouching, scale}).deflate(1e-7);
+    const auto crawl = body(feet, {crawling, scale}).deflate(1e-7);
     const auto obstacles = physics::colliders(standing, shapes);
     if (obstacles.empty()) return 0;
     auto pose = crouching;
@@ -559,12 +571,24 @@ namespace {
 void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     auto& s = p.living;
     const auto difficulty = ctx.difficulty();
+    const bool natural = ctx.game_rule("naturalRegeneration");
+    const bool current = ctx.bundle().rules->id == contracts::portal_rules;
+    // Peaceful feeds before hunger takes its turn, so the first point of food
+    // resets a starving player's timer in the same tick (survival/recovery).
+    if (current && !difficulty && natural && !s.dead) {
+        if (s.ticks_alive % 20 == 0) {
+            living::heal(s, 1);
+            p.saturation = std::min(p.saturation + 1, 20.0f);
+        }
+        if (s.ticks_alive % 10 == 0) p.food = std::min(p.food + 1, 20);
+        p.saturation = std::min(p.saturation, static_cast<float>(p.food));
+    }
     if (p.exhaustion > 4) {
         p.exhaustion -= 4;
         if (p.saturation > 0) p.saturation = std::max(p.saturation - 1, 0.0f);
         else if (difficulty != 0) p.food = std::max(p.food - 1, 0);
     }
-    const bool regenerate = ctx.game_rule("naturalRegeneration") && s.health < living::attribute(s, Attribute::max_health);
+    const bool regenerate = natural && s.health < living::attribute(s, Attribute::max_health);
     if (regenerate && p.food >= 18) {
         const bool fast = p.food == 20 && p.saturation > 0;
         if (++p.food_timer >= (fast ? 10 : 80)) {
@@ -579,7 +603,7 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
             p.food_timer = 0;
         }
     } else p.food_timer = 0;
-    if (!difficulty && !s.dead) {
+    if (!current && !difficulty && !s.dead) {
         if (regenerate && s.ticks_alive % 20 == 0) living::heal(s, 1);
         if (p.food < 20 && s.ticks_alive % 10 == 0) ++p.food;
     }
@@ -638,7 +662,8 @@ void vertical_step(RuleContext& ctx, PlayerAvatar& p, Pose pose, const Contact& 
         if (physics::collide(body(p.position, pose.id()), {0, v, 0}, shapes).y != v) v = 0;
     }
     static const auto slow = effects::id("slow_falling").value();
-    const double gravity = living::amplifier(p.living, slow) ? .01 : .08;
+    const auto own = living::attribute(p.living, Attribute::gravity);
+    const double gravity = living::amplifier(p.living, slow) ? std::min(own, .01) : own;
     p.vertical_motion = c.water ? v * .8f - gravity / 16 : (v - gravity) * .98f;
 }
 
@@ -659,6 +684,8 @@ void footsteps(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, Po
             vibration::avoided(ctx, p.position, inv.player);
         return;
     }
+    if (p.on_ground && delta != Vec3{})
+        if (const auto floor = read(ctx, below(p.position)); floor.is(BlockType::other)) detail::light_ore(ctx, below(p.position), floor);
     auto& stride = p.stride;
     const auto length = horizontal(delta) + (delta.y != 0 && on_ladder(ctx, p.position) ? delta.y * delta.y : 0.);
     stride.distance += .6f * static_cast<float>(std::sqrt(length));
@@ -785,7 +812,7 @@ double furthest_move(const contracts::VersionBundle& bundle, const PlayerAvatar&
     return p.glide ? 300 : 100;
 }
 
-bool refuses(const PlayerAvatar& p, Vec3 to, std::int32_t pose, const physics::ShapeAt& shapes, double furthest) {
+bool refuses(const PlayerAvatar& p, Vec3 to, Stance pose, const physics::ShapeAt& shapes, double furthest) {
     const auto delta = between(p.position, to);
     return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > furthest || blocked(p, to, delta, pose, shapes);
 }
@@ -837,18 +864,24 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         else if (p.glide) measure("minecraft:aviate_one_cm", std::sqrt(squared));
         else measure("minecraft:fly_one_cm", std::sqrt(horizontal(delta)), 25);
     }
-    if (!survival_like(p.game_mode)) {
+    // A player who builds falls without harm, but still tramples fields.
+    const bool harmless = !survival_like(p.game_mode);
+    if (p.game_mode == 3 || (harmless && (!current || inv.profile.flying))) {
         p.fall_distance = 0;
         return {};
     }
     const auto cm = [](double d) { return static_cast<float>(std::lround(std::sqrt(d) * 100.0)); };
-    if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
+    if (harmless) {}
+    else if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
     else if (c.water) exhaust(p, 0.01f * cm(horizontal(delta)) * 0.01f);
     else if (on_ground && sprinting) exhaust(p, 0.1f * cm(horizontal(delta)) * 0.01f);
 
     static const auto slow = effects::id("slow_falling").value();
-    if (c.grown && (delta.x != 0 || delta.z != 0)) hit(ctx, inv, p, Harm::sweet_berry_bush, 1);
-    if (c.water || c.bush || (delta.y < 0 && living::amplifier(p.living, slow))) {
+    if (!harmless && c.grown && (delta.x != 0 || delta.z != 0)) hit(ctx, inv, p, Harm::sweet_berry_bush, 1);
+    // Whoever is in one of these at the end of a turn has stopped falling
+    // (survival/soft_falls).
+    const bool held = current && (c.snow || c.web || on_ladder(ctx, to));
+    if (c.water || c.bush || held || (delta.y < 0 && living::amplifier(p.living, slow))) {
         p.fall_distance = 0;
         return {};
     }
@@ -857,13 +890,19 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (delta.y < 0 && (!on_ground || newer(ctx))) p.fall_distance -= delta.y;
     if (on_ground) {
         const auto distance = std::exchange(p.fall_distance, 0.0);
-        if (current && distance >= 2.)
+        if (current && !harmless && distance >= 2.)
             statistics::award(ctx, inv, "minecraft:fall_one_cm", static_cast<std::int32_t>(
                 std::lround(std::min(distance * 100., static_cast<double>(INT32_MAX)))));
-        if (distance <= 0 || (!pose.sneaking && read(ctx, below(to)).is(BlockType::slime_block))) return {};
+        const auto floor = read(ctx, below(to));
+        if (distance <= 0) return {};
+        if (current && contracts::within_border(below(to))) detail::tread::land(ctx, below(to), distance, inv.player);
+        // Slime takes the whole fall, also from who sneaks (survival/egg_steps).
+        if (harmless || (floor.is(BlockType::slime_block) && (current || !pose.sneaking))) return {};
+        const auto landing = current ? detail::landing_on(name_of(floor), detail::spike(floor), newer(ctx)) : detail::Landing{};
         const auto safe = living::attribute(p.living, Attribute::safe_fall_distance);
-        const auto amount = detail::fall_points(distance, safe, newer(ctx));
-        if (amount > 0) hit(ctx, inv, p, Harm::fall,
+        const auto amount = detail::fall_points(distance * landing.share + landing.more, safe, newer(ctx),
+                                                living::attribute(p.living, Attribute::fall_damage_multiplier) * landing.times);
+        if (amount > 0) hit(ctx, inv, p, landing.spike ? Harm::stalagmite : Harm::fall,
                             static_cast<float>(std::min<double>(amount, std::numeric_limits<float>::max())), false, distance);
     }
     return {};
@@ -920,6 +959,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
     if (input.pose.sneaking) statistics::award(ctx, inv, "minecraft:sneak_time");
     living::begin_tick(s);
     if (p.loading) --p.loading;
+    wear(inv, p, ctx.data());
     // A player's own turn advances both independent clocks, including
     // a frozen player turn. Waiting offline advances neither.
     auto& previous_hit = inv.profile.contact;
@@ -934,6 +974,8 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
         if (s.dead) return;
         if (p.glide && !p.spin_ticks) input.pose.forced = gliding;
     }
+    if (ctx.bundle().rules->id == contracts::portal_rules && p.game_mode != 3 && !p.sleeping_at && !p.vehicle.value)
+        detail::tread::stand(ctx, below(p.position), input.pose.sneaking);
     std::optional<Vec3> previous;
     if (input.movement && input.movement->level == ctx.dimension() && input.movement->to == p.position)
         previous = input.movement->from;

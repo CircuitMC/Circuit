@@ -10,13 +10,16 @@ import json
 import re
 import zlib
 from pathlib import Path
+from uuid import UUID
 
 from . import ProbeError, Unsupported, nbt, snbt
 from .clicking import told
 from .client import simple
 from .placing import TARGET, changed_cells
+from .server import core, offline_uuid
 
 MARK = "encounter-tick"
+PART = 10
 LOG = "storage watch:log"
 FRAME = f"{LOG} frames[-1]"
 PLAYER = ("UUID Pos Rotation Motion Health Fire HurtTime DeathTime active_effects Inventory SelectedItem "
@@ -24,6 +27,13 @@ PLAYER = ("UUID Pos Rotation Motion Health Fire HurtTime DeathTime active_effect
 SKIP = {"system_chat", "player_chat", "profileless_chat", "declare_recipes", "time_update", "set_time",
         "entity_head_rotation", "entity_look", "rel_entity_move", "entity_move_look", "update_attributes",
         "playerlist_header"}
+
+
+def robust(server, name, health):
+    """Commands that raise a player's health, for a fight that must not end early. Circuit lends the same by an effect."""
+    if server.kind == "circuit":
+        return f"effect give {name} health_boost infinite {(health - 20) // 4 - 1} true"
+    return f"attribute {name} max_health base set {health}"
 
 
 def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None):
@@ -35,8 +45,11 @@ def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None)
               f"execute store result {FRAME}.day int 1 run time query daytime"]
     for kind in kinds.split():
         sample.append(f"execute as @e[type={kind}] run data modify {FRAME}.{kind} append from entity @s")
-    for name in context.data.get("players", []):
-        sample += [f"execute as @a[name={name}] run function watch:{name}"]
+    players = context.data.get("players", [])
+    # Circuit bounds the reads of one call and copies single fields of a player, never the whole.
+    whole = context.server.kind != "circuit"
+    if whole:
+        sample += [f"execute as @a[name={name}] run function watch:{name}" for name in players]
     for key, place in (blocks or {}).items():
         where, _, pos = place.rpartition(" in ")
         prefix = f"execute in {where} run " if where else ""
@@ -50,10 +63,16 @@ def prepare(context, kinds="", blocks=None, checks=None, actions=(), files=None)
             f'tellraw @a "{MARK}"', "function watch:sample", *actions, ""]),
         "function:watch/sample.mcfunction": "\n".join(sample) + "\n",
     }
+    if not whole:
+        pack["function_tag:minecraft/tick.json"]["values"] += [f"watch:gate_{name}" for name in players]
+        for name in players:
+            pack[f"function:watch/gate_{name}.mcfunction"] = \
+                f"execute if data {LOG} on as @a[name={name}] run function watch:{name}\n"
+    source = "storage watch:now p." if whole else "entity @s "
     for name in context.data.get("players", []):
         pack[f"function:watch/{name}.mcfunction"] = "\n".join([
-            "data modify storage watch:now p set from entity @s",
-            *(f"data modify {FRAME}.{name}.{key} set from storage watch:now p.{key}" for key in PLAYER.split()), ""])
+            *(["data modify storage watch:now p set from entity @s"] if whole else []),
+            *(f"data modify {FRAME}.{name}.{key} set from {source}{key}" for key in PLAYER.split()), ""])
     context.server.pack("watch", pack | (files or {}))
 
 
@@ -120,7 +139,9 @@ def saved_entities(server, *kinds, dimension=""):
 
 
 def uuid(server, name):
-    return "[I;" + ",".join(map(str, data(server, f"entity {name} UUID"))) + "]"
+    """The identity of an offline player, as four numbers."""
+    value = UUID(offline_uuid(name)).bytes
+    return "[I;" + ",".join(str(int.from_bytes(value[n:n + 4], "big", signed=True)) for n in range(0, 16, 4)) + "]"
 
 
 def full(server, name):
@@ -149,14 +170,17 @@ class Watch:
         self.effects = context.reports.names("mob_effect")
         self.damage = damage_types(context.version)
         self.states = context.reports.states()
-        self.players = {}
+        self.players, self.latest = {}, {}    # the network id of the last body of each kind
         self.server.setup("tick rate 200")
         if join:
             for name in context.data.get("players", []):
                 self.join(name)
 
     def join(self, name):
-        self.players[name] = self.server.join(name)
+        # The pack of the watch leaves Circuit without definitions for a client that does not know the core pack;
+        # such a client cannot follow into another dimension.
+        known = {"selection": core(self.context.version)} if self.server.kind == "circuit" else {}
+        self.players[name] = self.server.join(name, **known)
         return self.players[name]
 
     def leave(self, name):
@@ -185,11 +209,17 @@ class Watch:
 
     def discard(self):
         for client in self.players.values():
-            client.rows()
+            for way, packet, params in client.rows():
+                self.notice(way, packet, params)
+
+    def notice(self, way, packet, params):
+        if way == "rx" and packet == "spawn_entity":
+            self.latest[self.kinds[params["type"]].removeprefix("minecraft:")] = params["entityId"]
 
     def packets(self, client, ticks, chat):
         tick, events = 0, []
         for way, packet, params in client.rows():
+            self.notice(way, packet, params)
             if way != "rx" or ":" in packet:
                 continue
             if packet == "system_chat":
@@ -232,9 +262,12 @@ class Watch:
             for one in value.values():
                 self.name_items(one)
 
-    def frames(self):
+    def frames(self, count=None):
         if self.server.kind == "circuit":
-            return data(self.server, f"{LOG} frames")
+            if count is None:
+                return data(self.server, f"{LOG} frames")
+            # One answer holds no whole fight.
+            return [data(self.server, f"{LOG} frames[{n}]") for n in range(count)]
         # As in TickRecorder, avoid a console line containing the entire fight.
         self.server.setup("save-all flush")
         path = self.server.world / self.context.version.path("command_storage").format(namespace="watch")
@@ -244,6 +277,18 @@ class Watch:
 
     def take(self, ticks, chat=False):
         server = self.server
+        if server.kind == "circuit" and ticks > PART:
+            # One storage of Circuit holds 256 KiB. Read a long interval in parts, with two unseen ticks between them.
+            whole, done = {"frames": [], "views": {}}, 0
+            while done < ticks:
+                size = min(PART, ticks - done)
+                part = self.take(size, chat)
+                whole["frames"] += part["frames"]
+                for name, view in part["views"].items():
+                    events = whole["views"].setdefault(name, {"entity": view["entity"], "events": []})["events"]
+                    events += [[event[0] + done, *event[1:]] for event in view["events"]]
+                done += size
+            return whole
         if server.kind == "official":
             for client in self.players.values():
                 client.request(op="settle")
@@ -253,13 +298,28 @@ class Watch:
             try:
                 server.step(ticks)
             finally:
-                server.setup(f"data remove {LOG} on")
-        server.setup("function watch:sample")
-        views = {name: self.packets(client, ticks, chat) for name, client in self.players.items()}
-        frames = self.frames()
+                if server.kind != "circuit":
+                    server.setup(f"data remove {LOG} on")
+        def views():
+            return {name: self.packets(client, ticks, chat) for name, client in self.players.items()}
+
+        if server.kind == "circuit":
+            # A frozen Circuit answers after its next tick, and only with no change left to make. So two ticks pass unseen
+            # between two intervals; the first takes the last sample at its start.
+            views = views()
+            server.setup(f"data modify {LOG} on set value 1b")
+            server.step(1)
+            self.discard()
+            server.setup(f"data remove {LOG} on")
+            server.step(1)
+        else:
+            server.setup("function watch:sample")
+            views = views()
+        frames = self.frames(ticks + 1)
         if len(frames) != ticks + 1 or any(frame.get("time") != frames[0].get("time", -1) + n
                                            for n, frame in enumerate(frames)):
-            raise ProbeError(f"missing or nonconsecutive world samples for {ticks} ticks")
+            raise ProbeError(f"missing or nonconsecutive world samples for {ticks} ticks: "
+                             f"{[frame.get('time') for frame in frames]}")
         return {"frames": frames, "views": views}
 
     def clear(self, *commands):

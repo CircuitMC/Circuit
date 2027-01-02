@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include "criteria.hpp"
 #include "item_wear.hpp"
+#include "sensor.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -124,6 +125,7 @@ void use_block_tool(RuleContext& ctx, const contracts::PlayerUse& use, ToolChang
         } else criteria::wear_slot(ctx, inv, use.slot);
     }
     set_block(ctx, use.pos, change.state);
+    vibration::block(ctx, vibration::Event::block_change, use.pos, use.player);
     if (change.drops_roots) roots(ctx, use.pos, use.face);
 }
 

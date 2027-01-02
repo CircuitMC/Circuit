@@ -4,6 +4,7 @@
 #include <circuit/gameplay/ground_mob.hpp>
 #include "entity_bearing.hpp"
 #include "guardians.hpp"
+#include "door_keeping.hpp"
 #include "internal.hpp"
 #include "marine.hpp"
 #include "mount.hpp"
@@ -51,7 +52,8 @@ AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profi
     // .23 speed, this same release distinction gives the observed
     // post-friction magnitudes .028305737774353114 and .028883404402804506.
     const auto effects = AnimalMotionEffects::read(e.animal_effects(), 0,
-                                                    e.contact.frost_modifier ? e.frozen_ticks : 0);
+                                                    e.contact.frost_modifier ? e.frozen_ticks : 0)
+                             .leaping(e.attribute(contracts::AttributeKey::jump_strength, .42f));
     const auto attribute = effects.movement_speed(profile.speed + footsteps::speed_bonus(ctx, e));
     const float forward = std::min(1.f, ctx.bundle().protocol == 769 ? attribute * .98f : attribute);
     // After takeoff the incoming walk input is retained. The reduced
@@ -83,9 +85,10 @@ bool shuns_fire(EntityKind kind) noexcept {
 }
 } // namespace
 
-float climbing_step(EntityKind kind) noexcept {
-    if (const auto* body = ground_mob_profile(kind)) return body->step_height;
-    return kind == EntityKind::drowned ? 1.f : .6f;
+float climbing_step(const Entity& e) noexcept {
+    const auto* body = ground_mob_profile(e.kind);
+    return static_cast<float>(e.attribute(contracts::AttributeKey::step_height,
+                                          body ? body->step_height : e.kind == EntityKind::drowned ? 1.f : .6f));
 }
 
 bool ground_climber(const Entity& e) noexcept {
@@ -98,32 +101,11 @@ bool swims_up(EntityKind kind) noexcept {
            kind != EntityKind::enderman && kind != EntityKind::strider;
 }
 
-namespace {
-bool opens_doors(EntityKind kind) noexcept {
-    return kind == EntityKind::villager || kind == EntityKind::piglin || kind == EntityKind::piglin_brute;
-}
-} // namespace
-
-void open_ahead(RuleContext& ctx, const Entity& e, Vec3 feet) {
-    if (!opens_doors(e.kind)) return;
-    const auto trip = e.ground_roam();
-    if (!trip || !trip->heading) return;
-    const auto at = contracts::block_of(feet);
-    const int code = trip->heading - 1;
-    for (const auto p : {at, BlockPos{at.x + code % 3 - 1, at.y, at.z + code / 3 - 1}}) {
-        if (!ctx.world().contains_y(p.y)) continue;
-        const auto s = ctx.block(p);
-        if (!s.is(BlockType::door) || s.flag() || !opens_by_hand(s)) continue;
-        use_opening(ctx, p, s, contracts::Direction::south, {});
-        return;
-    }
-}
-
 PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
     PathBody b;
     b.wide = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.width) + 1, 1, 4));
     b.tall = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.height) + 1, 1, 5));
-    b.step = climbing_step(e.kind);
+    b.step = climbing_step(e);
     b.drop = b.water_drop = static_cast<std::uint8_t>(longest_drop(ctx, e));
     b.floats = !sinks(e.kind);
     b.travel = std::clamp(walker.follow, 1., 128.);
@@ -155,8 +137,7 @@ PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
     default: break;
     }
     // One that can break doors plans through them on every difficulty (nav_doors).
-    b.opens_doors = opens_doors(e.kind) ||
-                    ((e.kind == EntityKind::zombie || e.kind == EntityKind::husk) && e.zombie().can_break_doors);
+    b.opens_doors = door_keeping::keeps_doors(e.kind) || e.breaks_doors() || door_keeping::storms(ctx, e);
     // Most kinds plan over powder snow and sink into it; wolves do not.
     if (e.kind != EntityKind::wolf) b.treads_powder = true;
     return b;
@@ -440,11 +421,11 @@ std::optional<BlockPos> shore(RuleContext& ctx, const Entity& e, BlockPos from, 
 } // namespace
 
 void cancel_roam(Entity& e) {
-    if (e.ground_roam()) set_trip(e, {});
+    if (const auto trip = e.ground_roam(); trip && !trip->at_door()) set_trip(e, {});
 }
 
 void advance_roam(Entity& e) {
-    if (auto route = e.ground_roam(); route && route->heading) {
+    if (auto route = e.ground_roam(); route && route->heading && !route->at_door()) {
         route->heading = 0;
         set_trip(e, route);
     }

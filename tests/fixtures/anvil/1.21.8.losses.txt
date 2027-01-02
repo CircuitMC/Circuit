@@ -22,10 +22,6 @@ minecraft:overworld at 47.5 -60.0 52.5, minecraft:chest_minecart: minecraft:ches
 minecraft:overworld at 49.5 -60.0 52.5, minecraft:spawner_minecart: minecraft:spawner_minecart SpawnData.entity.equipment of minecraft:zombie
 minecraft:overworld at 49.5 -60.0 52.5, minecraft:spawner_minecart: minecraft:spawner_minecart SpawnPotentials[0].data.entity.equipment of minecraft:zombie
 player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player.ender_pearls (saved projectiles omitted)
-player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player minecraft:movement_speed modifier ev:x
-player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player minecraft:max_health (30 read as 20)
-player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player Health (30 limited to 20)
 minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing
-minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity passengers (set down beside minecraft:strider)

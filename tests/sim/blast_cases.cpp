@@ -365,26 +365,121 @@ CIRCUIT_TEST("fireballs, wither skulls and wind charges hit and push creatures a
     }
 }
 
-CIRCUIT_TEST("fireballs, skulls, wind charges, spit and bullets fly through an armor stand") {
-    // 32 recorded flights went on behind the stand, which stayed whole.
+CIRCUIT_TEST("shots stop at stands, crystals, lit TNT, large fireballs and wind charges as recorded") {
+    // Recorded on both servers (vehicles/targets): what is left of the target and of the shot.
+    enum class End { stops, passes, breaks };
+    struct Row {
+        std::string_view target, shot;
+        End end;
+    };
+    using enum End;
+    constexpr Row rows[]{
+        {"armor_stand", "fireball", stops}, {"armor_stand", "small_fireball", stops}, {"armor_stand", "dragon_fireball", stops},
+        {"armor_stand", "shulker_bullet", stops}, {"armor_stand", "wither_skull", breaks}, {"armor_stand", "wind_charge", breaks},
+        {"armor_stand", "breeze_wind_charge", breaks}, {"armor_stand", "llama_spit", passes},
+        {"fireball", "fireball", stops}, {"fireball", "small_fireball", stops}, {"fireball", "wither_skull", stops}, {"fireball", "dragon_fireball", stops},
+        {"tnt", "fireball", stops}, {"tnt", "small_fireball", stops}, {"tnt", "wither_skull", stops}, {"tnt", "dragon_fireball", stops},
+        {"wind_charge", "small_fireball", stops}, {"wind_charge", "shulker_bullet", stops}, {"wind_charge", "wind_charge", passes},
+        {"wind_charge", "breeze_wind_charge", passes},
+        {"end_crystal", "small_fireball", stops}, {"end_crystal", "fireball", stops}, {"end_crystal", "wind_charge", passes},
+    };
+    const auto summoned = [](std::string_view type, Vec3 at, Vec3 v) {
+        SummonEntity one{std::format("minecraft:{}", type), at, v};
+        if (type == "tnt") one.fuse = 200;
+        if (type == "end_crystal") one.crystal.emplace();
+        if (type == "tnt" || type == "end_crystal") return one;
+        one.projectile.emplace().directional.emplace().acceleration = 0.;
+        if (type == "fireball" || type == "small_fireball") one.projectile->item = ItemStack{items::fire_charge, 1};
+        return one;
+    };
     for (auto game : games) {
         Yard yard(game);
-        for (const std::string_view type : {"fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge",
-                                            "breeze_wind_charge", "llama_spit", "shulker_bullet"}) {
-            const auto name = std::format("a {} on {}", type, game);
-            const auto before = yard.hatch(EntityKind::armor_stand, {6.5, 64., 8.5}).value();
-            yard.open(before);
-            SummonEntity ball{std::format("minecraft:{}", type), {2.5, 65., 8.5}, {1.3, .02, 0.}};
-            auto& launch = ball.projectile.emplace().directional.emplace();
-            launch.acceleration = type == "llama_spit" || type == "shulker_bullet" ? 0. : .1;
-            if (type.ends_with("fireball") && !type.starts_with("dragon")) ball.projectile->item = ItemStack{items::fire_charge, 1};
-            auto state = yard.step({watching, ball});
-            for (int i = 0; i < 5; ++i) state = yard.step({watching});
-            const auto& all = state.level(home).entities;
-            const auto shot = std::ranges::find_if(all, [](const Entity& e) { return e.directional_projectile(); });
-            if (!entity_in(state, before.level(home).entities.front().id)) note_fault(name + " breaks the stand", "flight");
-            if (shot == all.end() || shot->position.x < 8.) note_fault(name + " is stopped", "flight");
+        for (const auto& row : rows) {
+            const auto name = std::format("a {} on a {} on {}", row.shot, row.target, game);
+            WorldDump state = row.target == "armor_stand" ? yard.hatch(EntityKind::armor_stand, {6.5, 64., 8.5}).value() : yard.ready;
+            yard.open(state);
+            if (row.target != "armor_stand") state = yard.step({watching, summoned(row.target, {6.5, 64., 8.5}, {})});
+            if (state.level(home).entities.empty()) {
+                note_fault(name + " has no target", "flight");
+                continue;
+            }
+            const auto target = state.level(home).entities.front().id;
+            // Spit and bullets sink on their way.
+            const double height = row.shot == "llama_spit" ? 66. : row.target == "armor_stand" ? 65. : row.target != "wind_charge" ? 64.5 : row.shot == "shulker_bullet" ? 64.35 : 64.15;
+            state = yard.step({watching, summoned(row.shot, {3.2, height, 8.5}, {.9, 0., 0.})});
+            const auto& born = state.level(home).entities;
+            const auto shot = std::ranges::find_if(born, [&](const Entity& e) { return e.id != target; });
+            if (shot == born.end()) {
+                note_fault(name + " does not fly", "flight");
+                continue;
+            }
+            const auto id = shot->id;
+            for (int i = 0; i < 7; ++i) state = yard.step({watching});
+            if (!entity_in(state, target) != (row.end == breaks)) note_fault(name + (row.end == breaks ? " leaves it whole" : " breaks it"), "flight");
+            if (!entity_in(state, id) != (row.end != passes)) note_fault(name + (row.end == passes ? " is stopped" : " flies on"), "flight");
         }
+    }
+}
+
+CIRCUIT_TEST("fire lights a TNT cart, a stand takes no potion and a still allay heals, as recorded") {
+    // Recorded on both servers (vehicles/targets).
+    for (auto game : games) {
+        Yard yard(game);
+        for (const auto* type : {"small_fireball", "fireball"}) {
+            yard.open(yard.ready);
+            SummonEntity charge{"minecraft:tnt_minecart", {6.5, 64., 8.5}, {}};
+            charge.cart.emplace().device = ExplosiveCart{};
+            auto state = yard.step({watching, charge});
+            require(state.level(home).entities.size() == 1, "a cart");
+            const auto cart = state.level(home).entities.front().id;
+            SummonEntity ball{std::format("minecraft:{}", type), {3.2, 64.2, 8.5}, {.9, 0., 0.}};
+            ball.projectile.emplace().directional.emplace().acceleration = 0.;
+            ball.projectile->item = ItemStack{items::fire_charge, 1};
+            state = yard.step({watching, ball});
+            for (int i = 0; i < 7; ++i) state = yard.step({watching});
+            const auto* left = entity_in(state, cart);
+            if (!left || !left->minecart().load) {
+                note_fault(std::format("the cart does not outlive a {} on {}", type, game), "after-effect");
+                continue;
+            }
+            const auto fuse = std::get<ExplosiveCart>(left->minecart().load->device).fuse;
+            if (fuse <= 0 || fuse >= 80) note_fault(std::format("a {} does not light the cart on {}: {}", type, game, fuse), "after-effect");
+        }
+
+        auto hurt = yard.hatch(EntityKind::allay, {6.5, 64., 8.5}).value();
+        auto& allay = hurt.level(home).entities.front();
+        const auto id = allay.id;
+        still(allay);
+        allay.hostile_mob().health = 10.f;
+        yard.open(hurt);
+        for (int i = 0; i < 20; ++i) hurt = yard.step({watching});
+        if (health(*entity_in(hurt, id)) != 12.f) note_fault(std::format("a still allay has {} of 12 on {}", health(*entity_in(hurt, id)), game), "after-effect");
+
+        auto data = std::make_shared<GameData>();
+        data->splash_effects_of = [](const ItemStack&) {
+            GameData::SplashEffects potion;
+            potion.effects.emplace_back(effects::id("poison").value(), effects::Level{0, 900});
+            return potion;
+        };
+        yard.options.data = data;
+        for (const auto kind : {EntityKind::allay, EntityKind::armor_stand}) {
+            auto state = yard.hatch(kind, {6.5, 64., 8.5}).value();
+            const auto body = state.level(home).entities.front().id;
+            auto& bottle = state.level(home).entities.emplace_back(EntityKind::splash);
+            bottle.assign_spawn_id({state.next_entity_id++});
+            bottle.uuid = {7, 7};
+            bottle.seeded = true;
+            bottle.position = {6.5, 67., 8.5};
+            bottle.last_tick = state.time;
+            bottle.splash().thrown = SnowballThrow{{}, 0, 0, true, {items::splash_potion, 1}};
+            bottle.splash().thrown->ownerless = true;
+            yard.open(state);
+            for (int i = 0; i < 20; ++i) state = yard.step({watching});
+            require(state.level(home).entities.size() == 1, "the bottle broke");
+            const auto& got = entity_in(state, body)->animal_effects();
+            if (got.empty() != (kind == EntityKind::armor_stand)) note_fault(std::format("{} effects on {} on {}", got.size(), entity_kind_name(kind), game), "after-effect");
+        }
+        yard.options.data.reset();
     }
 }
 
@@ -397,13 +492,14 @@ CIRCUIT_TEST("an enderman hurt by a blast without an author may teleport and kee
         auto& crowd = before.level(home).entities;
         crowd.clear();
         constexpr Vec3 at{8.5, 64., 8.5};
-        for (int i = 0; i < 48; ++i) {
+        // Apart from each other, so that nothing but the blast pushes them.
+        for (int i = 0; i < 24; ++i) {
             auto e = pattern;
             e.assign_spawn_id({before.next_entity_id++});
             e.uuid = {25, e.id.value};
-            const double turn = i * .13;
+            const double turn = i * .26;
             e.position = {at.x + 5. * std::cos(turn), at.y, at.z + 5. * std::sin(turn)};
-            e.own_random = 0x5DEECE66DULL * (i + 1) & ((1ULL << 48) - 1);
+            e.own_random = 0x5DEECE66DULL * (2 * i + 1) & ((1ULL << 48) - 1);
             crowd.push_back(std::move(e));
         }
         WorldDump after;
@@ -425,7 +521,7 @@ CIRCUIT_TEST("an enderman hurt by a blast without an author may teleport and kee
             if (!(health(*now) < health(old)) || (std::abs(push - i) > 1e-5 && std::abs(push - i * .98) > 1e-5))
                 note_fault(std::format("push {} for {}, health {}", push, i, health(*now)), "enderman");
         }
-        if (!moved || moved == 48) note_fault(std::format("{} of 48 moved, cart {}, on {}", moved, cart, game), "enderman");
+        if (!moved || moved == 24) note_fault(std::format("{} of 24 moved, cart {}, on {}", moved, cart, game), "enderman");
     }
 }
 

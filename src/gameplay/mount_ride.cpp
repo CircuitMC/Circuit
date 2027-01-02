@@ -2,6 +2,7 @@
 #include "criteria.hpp"
 #include "mount.hpp"
 #include "boat.hpp"
+#include "rider_stack.hpp"
 #include "statistics.hpp"
 #include "fall.hpp"
 #include "player_internal.hpp"
@@ -10,6 +11,7 @@
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include "internal.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -63,7 +65,10 @@ bool passable(RuleContext& ctx, const physics::Aabb& box) {
     return true;
 }
 
-Vec3 exit_feet(RuleContext& ctx, const Entity& body) {
+// Without a shape it is a player who gets off. They go down on their knees
+// where they cannot stand: beside a pig only when neither side lets them
+// stand, beside a strider at once (vehicles/exits).
+Vec3 exit_feet(RuleContext& ctx, const Entity& body, const physics::Aabb* shape = nullptr) {
     if (body.kind == EntityKind::happy_ghast)
         return {body.position.x, body.position.y + 4., body.position.z};
     const auto box = entity_box(body);
@@ -72,7 +77,10 @@ Vec3 exit_feet(RuleContext& ctx, const Entity& body) {
     const bool strider = body.kind == EntityKind::strider;
     const auto radius = pig || strider ? 1. : (static_cast<double>(ground_body(body).width) + .6f + 1.e-5f) / 2.;
     const auto origin = body.position;
+    std::vector<physics::Aabb> shapes{shape ? *shape : player::body({})}; // then crouching and crawling
+    if (!shape && (pig || strider)) for (const auto pose : {5, 3}) shapes.push_back(player::body({}, pose));
     constexpr std::array<float, 5> offsets{0, -22.5f, 22.5f, -45.f, 45.f};
+    for (std::size_t round = 0; round < (strider ? 1 : shapes.size()); ++round)
     for (std::size_t i = 0; i < (strider ? offsets.size() : 2); ++i) {
         const auto turn = strider ? offsets[i] : i ? -90.f : 90.f;
         const auto angle = ((pig ? std::round(yaw / 90.) * 90. : yaw) + turn) * std::numbers::pi / 180.;
@@ -97,13 +105,17 @@ Vec3 exit_feet(RuleContext& ctx, const Entity& body) {
                 floor = std::max(floor, b.max_y);
             if (floor <= 0 || cell.y + floor > box.max_y + .75) continue;
             target.y = cell.y + floor;
-            if (strider && in_lava(ctx, player::body(target))) continue;
-            if (passable(ctx, player::body(target))) return target;
+            for (const auto& one : strider ? std::span(shapes) : std::span(shapes).subspan(round, 1)) {
+                if (strider && in_lava(ctx, one.move(target))) continue;
+                if (passable(ctx, one.move(target))) return target;
+            }
         }
     }
-    return origin;
+    return pig || strider ? Vec3{origin.x, box.max_y, origin.z} : origin;
 }
 } // namespace
+
+Vec3 exit_place(RuleContext& ctx, const Entity& body, const physics::Aabb* shape) { return exit_feet(ctx, body, shape); }
 
 // The next rider moves up.
 void vacate(Entity& body, std::size_t seat) {
@@ -143,6 +155,7 @@ void leave(RuleContext& ctx, Entity& body, PlayerKey key, bool dismount) {
             owner.on_ground = false;
             owner.fall_distance = 0;
             ctx.relocate_player(key, owner.position);
+            vibration::player_event(ctx, vibration::Event::entity_dismount, body.position, key);
         }
     }
     ctx.record(TraceKind::mount_leave, block_of(body.position), body.id.value, key.hi, key.lo);
@@ -192,7 +205,8 @@ void fall(RuleContext& ctx, Riders riders, double distance, float transferred) {
             ctx.dimension() != inv->avatar->dimension || !survival_like(inv->avatar->game_mode)) continue;
         const auto safe = living::attribute(inv->avatar->living, attributes::Attribute::safe_fall_distance);
         const auto amount = !last && transferred > 0 ? transferred :
-            static_cast<float>(fall_points(static_cast<float>(distance), safe, last));
+            static_cast<float>(fall_points(static_cast<float>(distance), safe, last,
+                                          living::attribute(inv->avatar->living, attributes::Attribute::fall_damage_multiplier)));
         if (!(amount > 0)) continue;
         auto& owner = ctx.player(key);
         auto& avatar = *owner.avatar;
@@ -295,7 +309,7 @@ void advance(RuleContext& ctx, Entity& body) {
 
 Plan board(RuleContext& ctx, const Entity& body, PlayerKey key) {
     const auto* inv = ctx.peek_player(key);
-    if (body.jockey().value) return std::unexpected(ErrorCode::not_usable);
+    if (body.jockey().value || !body.aboard.read().seats.empty()) return std::unexpected(ErrorCode::not_usable);
     const auto seats = passengers(body);
     const bool flying = body.kind == EntityKind::happy_ghast;
     const auto capacity = flying ? seats.size() : body.kind == EntityKind::camel ? 2u : 1u;
@@ -337,7 +351,9 @@ Plan board(RuleContext& ctx, const Entity& body, PlayerKey key) {
         owner.on_ground = false;
         owner.vehicle = id;
         sync(ctx, e);
+        stacks::sync(ctx, e.id);
         ctx.record(TraceKind::mount_board, block_of(e.position), id.value, key.hi, key.lo);
+        vibration::player_event(ctx, vibration::Event::entity_mount, e.position, key);
     };
 }
 
@@ -368,6 +384,8 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
     if (a.vehicle != c.target) return std::unexpected(ErrorCode::not_usable);
     const auto* hull = ctx.peek_entity(c.target);
     if (!hull || !rideable(hull->kind) || hull->returns) return std::unexpected(ErrorCode::unknown_entity);
+    if (c.action == Action::leave && stacks::aboard(*hull, c.player))
+        return [&ctx, c] { stacks::release(ctx, c.target, c.player, stacks::Exit::beside); };
     const auto seats = passengers(*hull);
     if (std::ranges::find(seats, c.player) == seats.end()) return std::unexpected(ErrorCode::not_usable);
     if (c.action == Action::leave)
@@ -410,6 +428,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
                            static_cast<std::uint64_t>(h.last_pose));
                 sound(ctx, body, TraceKind::camel_stand);
                 sync(ctx, body);
+                stacks::sync(ctx, body.id);
             };
         }
         if (c.action == Action::jump) {
@@ -491,6 +510,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
                                               static_cast<std::int32_t>(amount));
         }
         sync(ctx, body);
+        stacks::sync(ctx, body.id);
     };
 }
 } // namespace circuit::gameplay::detail::mounts

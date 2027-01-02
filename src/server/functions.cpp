@@ -61,6 +61,8 @@
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
+#include <circuit/gameplay/sequence_hash.hpp>
 #include <circuit/gameplay/enchantment_names.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
@@ -1049,6 +1051,7 @@ struct SessionRead {
 };
 struct Locate {
     std::string name;
+    bool place{}; // a point of interest, no structure
 };
 struct Step {
     std::vector<Modifier> modifiers;
@@ -1691,11 +1694,22 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         step.action = ForceLine{std::string(tail)};
         return step;
     }
+    if (attribute_write(args) && permission >= 2) return operation();
     if (args.front() == "attribute") {
-        const auto tail = text.substr(args.front().data() - text.data());
-        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
-            std::ranges::any_of(step.modifiers, needs_number) || !view::parse_attribute(tail, args))
-            return std::unexpected("expected a supported player attribute query");
+        const auto start = static_cast<std::size_t>(args.front().data() - text.data());
+        const auto tail = text.substr(start);
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2)
+            return std::unexpected("expected a supported attribute query");
+        if (const auto query = view::parse_attribute(tail, args, bundle.protocol, true); !query) {
+            if (error) {
+                CommandFailure failure{query.error().reason.find("translate")->text()};
+                if (const auto* fields = query.error().reason.find("with"))
+                    for (const auto& field : fields->items()) failure.arguments.emplace_back(field.text());
+                if (query.error().cursor) failure.cursor = start + *query.error().cursor;
+                error->failure = std::move(failure);
+            }
+            return std::unexpected("expected a supported attribute query");
+        }
         step.action = AttributeLine{std::string(tail)};
         return step;
     }
@@ -1736,14 +1750,24 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         return step;
     }
     if (args.front() == "locate") {
-        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 || args[1] != "structure")
-            return std::unexpected("expected locate structure <structure> in v15");
+        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 ||
+            (args[1] != "structure" && args[1] != "poi"))
+            return std::unexpected("expected locate structure <structure> or locate poi <poi> in v15");
+        const bool place = args[1] == "poi";
         auto token = args[2];
         const bool tag = token.starts_with('#');
         if (tag) token.remove_prefix(1);
         auto id = token.contains(':') ? std::string(token) : "minecraft:" + std::string(token);
-        if (!valid_storage_id(id)) return std::unexpected("invalid structure name");
-        step.action = Locate{tag ? "#" + id : std::move(id)};
+        if (!valid_storage_id(id)) return std::unexpected(place ? "invalid point of interest" : "invalid structure name");
+        if (place && !place_types(packs, bundle.protocol, id, tag)) {
+            if (error) {
+                *error = {tag ? "argument.resource_tag.not_found" : "argument.resource.not_found",
+                          args[2].data() - text.data() + args[2].size(), id};
+                error->registry = "minecraft:point_of_interest_type";
+            }
+            return std::unexpected("unknown point of interest or tag");
+        }
+        step.action = Locate{tag ? "#" + id : std::move(id), place};
         return step;
     }
     if (args.front() == "data" && args.size() > 1 && args[1] == "get") {
@@ -2190,7 +2214,8 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
         if (!contracts::holds_alternative<PlayerMove>(body) && !contracts::holds_alternative<PlayerSneak>(body) &&
             !contracts::holds_alternative<PlayerResume>(body) && !contracts::holds_alternative<SetDayTime>(body) &&
             !contracts::holds_alternative<SetWeather>(body) && !contracts::holds_alternative<SetGameRule>(body) &&
-            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body)) return false;
+            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body) &&
+            !contracts::holds_alternative<KnowRecipes>(body)) return false;
     }
     return true;
 }
@@ -2238,14 +2263,35 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     const auto size = gameplay::container_size(state->type());
     if (!size) return std::unexpected(Error{destination ? "commands.item.target.not_a_container" :
                                                        "commands.item.source.not_a_container", {}, {}, false, pos});
-    if (destination && !state->is(gameplay::BlockType::chest) && !state->is(gameplay::BlockType::barrel) &&
-        !state->is(gameplay::BlockType::brewing_stand) && !state->is(gameplay::BlockType::furnace) &&
-        !state->is(gameplay::BlockType::chiseled_bookshelf))
-        return std::unexpected(Error{});
+    // What /item does to the closed slots of a crafter is open.
+    if (destination && state->is(gameplay::BlockType::crafter)) return std::unexpected(Error{});
     auto entry = engine.block_entity(dimension, pos);
     if (!entry || !*entry || (*entry)->kind != state->type() || (*entry)->slots.size() != size)
         return std::unexpected(Error{});
     return std::move(**entry);
+}
+
+// The sequences that seedless containers advanced so far in one command.
+using Revealed = std::map<std::string, gameplay::RandomSequence>;
+
+// Fill a sealed container as its first use will. False without its table.
+bool reveal(const CommandSource& source, gameplay::BlockEntity& box, Revealed& revealed) {
+    using namespace gameplay;
+    const auto* data = source.inventory_data;
+    if (!box.valid_loot() || !can_open_loot(data, box.loot)) return false;
+    if (box.loot.seed) {
+        box.slots = detail::bonus_contents(data, box.loot, box.slots.size());
+        return true;
+    }
+    const auto key = detail::shared_sequence(data, box.loot);
+    if (key.empty()) return false; // the level's own stream is not readable here
+    const auto known = revealed.find(key);
+    RewardRandom draws;
+    draws.named = known != revealed.end() ? known->second : source.engine.random_sequence(key, sequence_id_hash(key));
+    if (!draws.named) return false;
+    box.slots = detail::reward_contents(data, box.loot, box.slots.size(), draws);
+    revealed.insert_or_assign(key, *draws.named);
+    return true;
 }
 
 // An absent result, a failed command and a successful zero are distinct.
@@ -2341,6 +2387,7 @@ struct Plan {
     std::size_t block_data_writes{};
     std::vector<std::variant<Region, SetDayTime, SetWeather, Template, ScoreMutation, CommandStorage, Deferred, Opening, Spawn, BlockEdit>> changes{};
     std::map<std::pair<DimensionId, BlockPos>, std::vector<ItemStack>> opened{};
+    Revealed revealed{};
 
     void project_opening(gameplay::BlockEntity& box, DimensionId level, BlockPos at) const {
         if (box.program) {
@@ -2650,9 +2697,8 @@ struct Plan {
             project_opening(*box, frame.level, at);
             if (std::cmp_less(test.range.first, box->slots.size())) {
                 if (box->loot) {
-                    if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+                    if (!reveal(source, *box, revealed))
                         return std::unexpected("The sealed inventory needs its loot table.");
-                    box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
                     opened.emplace(std::pair{frame.level, at}, box->slots);
                     changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
                     ++report.admissions;
@@ -3405,13 +3451,12 @@ struct Plan {
     // Everything that sits on an entity, the driver first.
     static std::vector<gameplay::BoatSeat> seated(const gameplay::Entity& e) {
         std::vector<gameplay::BoatSeat> out;
-        if (e.is_vehicle()) {
+        if (e.is_vehicle())
             for (const auto& seat : e.vehicle_ride().read().seats) if (seat.occupied()) out.push_back(seat);
-            return out;
-        }
         if (gameplay::detail::mounts::rideable(e.kind))
             for (const auto& key : gameplay::detail::mounts::passengers(e)) if (key != PlayerKey{}) out.push_back({key, {}});
         if (e.uses_mob_payload() && e.mob().equipped().jockey.value) out.push_back({{}, e.mob().equipped().jockey});
+        std::ranges::copy(e.aboard.read().seats, std::back_inserter(out));
         return out;
     }
 
@@ -4826,9 +4871,8 @@ struct Plan {
         }
         project_opening(*box, frame.level, at);
         if (box->loot) {
-            if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+            if (!reveal(source, *box, revealed))
                 return std::unexpected("The sealed inventory needs its loot table.");
-            box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
             if (!destination) {
                 changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
                 ++report.admissions;
@@ -5816,6 +5860,8 @@ struct Plan {
             if (!data) return std::unexpected("Enchantment data is unavailable.");
             if (const auto limit = gameplay::enchantment_limit(*data, enchant->enchantment); limit && enchant->level > *limit)
                 failure = CommandFailure{"commands.enchant.failed.level", {enchant->level, *limit}};
+        } else if (auto* attribute = std::get_if<SetAttribute>(&op)) {
+            attribute->target = bound(groups[0].front());
         } else if (auto* damage = std::get_if<DamageAction>(&op)) {
             damage->target = bound(groups[0].front());
             if (groups.size() > 1) damage->direct = bound(groups[1].front());
@@ -5968,17 +6014,46 @@ struct Plan {
             source.sender.online.size() > max_source_modifiers - inventory_work)
             return std::unexpected("Attribute query unavailable.");
         inventory_work += source.sender.online.size();
-        const auto query = view::parse_attribute(line.text, command_words(line.text));
+        const auto query = view::parse_attribute(line.text, command_words(line.text), source.bundle.protocol, true);
         if (!query) return std::unexpected("Invalid attribute query.");
-        const auto player = target(frame, query->target, true);
-        if (!player) return std::unexpected(std::string(player.error()));
-        if (!*player) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
-        gameplay::PlayerInventory inventory;
-        if (!report.effects.empty() || !report.modes.empty() || player_inventories.contains((*player)->key) ||
-            !source.open_inventory((*player)->key, inventory) || !inventory.avatar)
-            return std::unexpected("Wait for earlier player changes.");
-        const auto values = gameplay::player::attributes(inventory, source.inventory_data);
-        auto reply = view::attribute_reply(*query, (*player)->name, values[static_cast<std::size_t>(query->attribute)]);
+        const CommandPlayer* user{};
+        std::optional<gameplay::Entity> body;
+        if (actor_target(frame, query->target)) {
+            auto found = actors(frame, query->target, false);
+            if (!found) return std::unexpected(found.error());
+            user = found->user;
+            if (!found->mobs.empty()) {
+                body = source.engine.entity(found->mobs.front().dimension, found->mobs.front().id);
+                if (!body || body->uuid != found->mobs.front().uuid) return std::unexpected("The entity is no longer available.");
+            }
+        } else {
+            const auto player = target(frame, query->target, true);
+            if (!player) return std::unexpected(std::string(player.error()));
+            user = *player;
+        }
+        if (!user && !body) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
+        const bool written = std::ranges::any_of(report.placements, [](const auto& job) {
+            return job.command.operation && std::holds_alternative<SetAttribute>(*job.command.operation);
+        });
+        std::optional<gameplay::AttributeReading> reading;
+        std::expected<Tag, view::command_feedback::CommandError> reply;
+        if (body) {
+            if (written || entities_stale) return std::unexpected("Wait for earlier changes of entities.");
+            const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+            const auto name = tables ? view::data_entity_name(*body, *tables) : std::nullopt;
+            if (!name) return std::unexpected("Unknown entity name.");
+            reading = gameplay::read_attribute(*body, query->attribute, source.bundle.protocol, source.inventory_data);
+            if (body->living_body()) reply = view::attribute_reply(*query, *name, reading);
+            else reply = std::unexpected(view::attribute_body_error(*name));
+        } else {
+            gameplay::PlayerInventory inventory;
+            if (written || !report.effects.empty() || !report.modes.empty() || player_inventories.contains(user->key) ||
+                !source.open_inventory(user->key, inventory) || !inventory.avatar)
+                return std::unexpected("Wait for earlier player changes.");
+            reading = view::player_reading(*query, gameplay::player::attributes(inventory, source.inventory_data));
+            reply = view::attribute_reply(*query, Tag::string(std::string(user->name)), reading);
+        }
+        const auto number = reply ? query->result(*query->read(*reading)) : 0;
         if (top) report.reply = Reply::group;
         if (top || (fork && reply)) {
             auto output = reply ? std::move(*reply) :
@@ -5986,7 +6061,7 @@ struct Plan {
             if (!feedback_budget.spend(output)) return std::unexpected("Attribute output too large.");
             report.feedback.push_back(std::move(output));
         }
-        return deliver(frame, reply.has_value(), 0);
+        return deliver(frame, reply.has_value(), number);
     }
 
     std::expected<void, std::string> bar_action(const BarLine& line, const Frame& frame, bool top, bool fork) {
@@ -6317,14 +6392,16 @@ struct Plan {
                 (top && (!source.answer_structure ||
                          source.score_reply_slots < (frame.capturing() ? 2u : 1u))))
                 return std::unexpected("Structure query needs a settled authorized source.");
-            auto result = structures.run(source, frame.level, frame.origin, target->name);
+            auto result = target->place ? find_place(source, frame.level, frame.origin, target->name)
+                                        : structures.run(source, frame.level, frame.origin, target->name);
             if (!result) return std::unexpected(result.error());
             if (!result->answer) {
                 if (auto ok = deliver(frame, false, 0); !ok) return ok;
                 if (top) {
                     report.reply = Reply::failed;
                     if (source.item_error)
-                        *source.item_error = {result->label.empty() ? "commands.locate.structure.invalid"
+                        *source.item_error = {target->place ? "commands.locate.poi.not_found"
+                                              : result->label.empty() ? "commands.locate.structure.invalid"
                                                                    : "commands.locate.structure.not_found",
                                               {}, target->name};
                 }
@@ -6433,6 +6510,8 @@ struct Plan {
 };
 } // namespace
 
+bool settled_blocks(const CommandSource& source, const CommandQueue& queue) { return readable(source, queue); }
+
 std::optional<BlockPos> container_position(std::span<const std::string_view> position,
                                            const CommandSource& source, const CommandQueue& queue) {
     const auto& bundle = source.bundle;
@@ -6465,8 +6544,8 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
                                                     "commands.item.source.no_such_slot"});
     std::optional<ResolveLoot> opens;
     if (contents->loot && !destination) {
-        if (!contents->valid_loot() || !gameplay::can_open_loot(source.inventory_data, contents->loot)) return std::unexpected(Error{});
-        contents->slots = gameplay::detail::bonus_contents(source.inventory_data, contents->loot, contents->slots.size());
+        Revealed draws;
+        if (!reveal(source, *contents, draws)) return std::unexpected(Error{});
         opens = ResolveLoot{at, contents->loot.seed};
     }
     return ContainerSlot{at, std::move(contents->slots[slot]), opens};
@@ -6573,7 +6652,7 @@ std::expected<CommandReport, std::string> Functions::execute(
                             (words.front() == "scoreboard" || (source.allow_kill && words.front() == "kill") ||
                              (source.allow_effects && words.front() == "effect"))) &&
                           !(source.sender.allowed && source.allow_operations &&
-                            (operation_command(words.front()) || (source.spoken && (words.front() == "summon" || words.front() == "item")))) &&
+                            (operation_command(words.front()) || attribute_write(words) || (source.spoken && (words.front() == "summon" || words.front() == "item")))) &&
                           !(source.live && words.front() == "setblock") &&
                           !(source.spoken && (words.front() == "setblock" || words.front() == "fill" ||
                                               words.front() == "tellraw" || words.front() == "title")) &&

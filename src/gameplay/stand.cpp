@@ -167,6 +167,7 @@ bool dispense(RuleContext& ctx, BlockPos front, Direction facing, const ItemStac
     const auto body = made(ctx, stack, feet, yaw);
     if (!body) return false;
     appear(ctx, *body, {});
+    if (ctx.bundle().rules->id == contracts::portal_rules) (void)ctx.random_float();
     return true;
 }
 
@@ -226,7 +227,7 @@ bool impact(RuleContext& ctx, const Entity& body, const Entity& source, bool rad
     const bool blast = radial || source.kind == EntityKind::creeper || source.kind == EntityKind::end_crystal ||
                        source.kind == EntityKind::firework_rocket;
     if (!blast && source.kind != EntityKind::arrow && source.kind != EntityKind::trident &&
-        !source.directional_projectile()) return false;
+        !source.wind_charge()) return false;
     destroy(ctx, body, false, !blast, !blast && creative);
     return true;
 }

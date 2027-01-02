@@ -131,7 +131,7 @@ public:
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
     [[nodiscard]] std::optional<Removal> retire(Target target, net::Outbox& out, std::optional<net::ConnId> deferred);
-    void stack(Target target, std::uint64_t packed, net::Outbox& out);
+    void stack(Target target, std::uint64_t packed, net::Outbox& out, bool told = true);
     // Preserve only the retiring crystal's viewer-specific network IDs
     // until the matching explosion packet closes the synchronous blast.
     void begin_crystal(const contracts::TraceRecord& source);
@@ -269,9 +269,8 @@ private:
         std::unique_ptr<DragonImage> dragon{};
     };
     struct Mount {
-        std::array<gameplay::BoatSeat, 4> seats{};
-        std::array<std::int32_t, 4> sent{};
-        std::size_t count{};
+        std::vector<gameplay::BoatSeat> seats{};
+        std::vector<std::int32_t> sent{};
     };
     struct Link {
         entity::Uuid holder{};
@@ -296,6 +295,8 @@ private:
         std::map<contracts::EntityId, Mount> mounts{};
         std::map<Target, WitherBar> withers{};
         std::map<contracts::EntityId, Link> links{};
+        // What the client was last told of creatures with attributes of their own.
+        std::map<contracts::EntityId, std::vector<contracts::SavedAttribute>> attributes{};
         std::map<contracts::BlockPos, std::int32_t> knots{};
         std::set<contracts::EntityId> quad{};
         // Entities left out after a fault, with the publication to try again.
@@ -319,6 +320,7 @@ private:
     void leashes(Observer&, net::Outbox&, const Shooter&, const Lookup&);
     std::int32_t number_for(Observer& observer, Target target, unsigned parts = 0);
     [[nodiscard]] static std::int32_t projectile_owner(const Observer&, entity::Uuid, contracts::PlayerKey, const Shooter&);
+    void own_attributes(Observer&, std::int32_t number, const gameplay::Entity&, net::Outbox&, bool appeared);
     void undead_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&, bool initial);
     void equipped_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&,
                        const server::Wire::EquippedData&);

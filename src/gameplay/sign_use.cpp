@@ -66,8 +66,8 @@ void tick(RuleContext& ctx, BlockPos pos) {
     const auto* inv = ctx.peek_player(editor);
     if (inv && inv->avatar && inv->avatar->dimension == ctx.dimension() && ctx.presence_of(editor)) {
         const auto& a = *inv->avatar;
-        const auto pose = a.sleeping_at ? 2 : ctx.player_pose(editor);
-        const double eye = pose == 2 ? .2f : pose == 3 || pose == 4 ? .4f : pose == 5 ? 1.27f : 1.62f;
+        const auto pose = a.sleeping_at ? player::Stance{2} : ctx.player_pose(editor);
+        const double eye = player::tall(pose == 2 ? .2f : pose == 3 || pose == 4 ? .4f : pose == 5 ? 1.27f : 1.62f, pose);
         const auto axis = [](double x, int i) { return std::max(0., std::abs(x - i - .5) - .5); };
         const double dx = axis(a.position.x, pos.x), dy = axis(a.position.y + eye, pos.y), dz = axis(a.position.z, pos.z);
         const double reach = a.game_mode == 1 ? 9. : 8.5;

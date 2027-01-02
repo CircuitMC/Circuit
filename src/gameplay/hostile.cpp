@@ -25,6 +25,8 @@
 #include "block_ray.hpp"
 #include "creature_drag.hpp"
 #include "entity_bearing.hpp"
+#include "door_breaking.hpp"
+#include "door_keeping.hpp"
 #include "ground_walk.hpp"
 #include "enderman_attention.hpp"
 #include "internal.hpp"
@@ -45,6 +47,15 @@
 #include <stdexcept>
 
 namespace circuit::gameplay::detail {
+void begin_anger(Entity& actor, contracts::PlayerKey target) {
+    auto random = own_random(actor);
+    auto& mood = actor.piglin();
+    mood = {.angry_at = target, .anger_time = 400 + static_cast<std::int32_t>(random.next_int(401)),
+            .sound_delay = static_cast<std::uint8_t>(1 + random.next_int(20)),
+            .alert_delay = static_cast<std::uint8_t>(80 + random.next_int(41))};
+    keep_random(actor, random);
+}
+
 namespace {
 using contracts::Vec3;
 
@@ -107,16 +118,7 @@ bool keep_hostile(RuleContext& ctx, Entity& actor, HostileActivity& activity,
 }
 
 // A direct grievance can alert other piglins. A recipient starts its
-// own clocks without immediately flooding the next group.
-void begin_anger(Entity& actor, contracts::PlayerKey target) {
-    auto random = own_random(actor);
-    auto& mood = actor.piglin();
-    mood = {.angry_at = target, .anger_time = 400 + static_cast<std::int32_t>(random.next_int(401)),
-            .sound_delay = static_cast<std::uint8_t>(1 + random.next_int(20)),
-            .alert_delay = static_cast<std::uint8_t>(80 + random.next_int(41))};
-    keep_random(actor, random);
-}
-
+// own clocks (begin_anger) without immediately flooding the next group.
 void alert_piglins(RuleContext& ctx, const Entity& source, double follow) {
     // The measured alert region extends one extra block toward each
     // positive axis. The vertical expansion is ten blocks either way.
@@ -481,7 +483,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     bool seen{};
     const auto eye = [&](const Presence& p) {
         const auto pose = ctx.player_pose(p.player);
-        return Vec3{p.position.x, p.position.y + (pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f), p.position.z};
+        return Vec3{p.position.x, p.position.y + player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), p.position.z};
     };
     const Vec3 start{e.position.x, e.position.y + profile.eyes, e.position.z};
     const bool tall = e.kind == EntityKind::enderman;
@@ -625,7 +627,15 @@ void buoyancy(RuleContext& ctx, Entity& e, Vec3 position, const HostileProfile& 
 
 std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile profile, bool alive,
                                    std::optional<Vec3> prey) {
-    // A player death can append entities. Reacquire after resolving it.
+    // A player death can append entities, and so can a door that falls.
+    // Reacquire after resolving it.
+    if (const auto* at = ctx.peek_entity(id); at && at->ground_roam() && at->ground_roam()->at_door()) {
+        auto goal = prey;
+        const auto& mind = controls(*ctx.entity(id)).activity;
+        if (const auto seen = goal ? std::nullopt : ctx.presence_of(mind.target)) goal = seen->position;
+        door_breaking::turn(ctx, id, {profile.width, profile.height, profile.speed, profile.follow},
+                            alive && !profile.no_ai, goal);
+    }
     auto* actor = ctx.entity(id);
     if (!actor) return {};
     auto& e = *actor;
@@ -655,8 +665,9 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             e.velocity.y *= .98;
             e.velocity.z *= .98;
         }
+        for (auto* part : {&e.velocity.x, &e.velocity.y, &e.velocity.z}) if (std::abs(*part) < .003) *part = 0.;
         // Bats rise and fall slowly also without a mind (lift_kinds_a).
-        if (e.kind == EntityKind::bat) e.velocity.y *= std::abs(e.velocity.y) < .003 ? 0. : .6;
+        if (e.kind == EntityKind::bat) e.velocity.y *= .6;
         // A squid's speed keeps falling, though it stays (own_kinds_stop_carts).
         if (e.kind == EntityKind::squid || e.kind == EntityKind::glow_squid) {
             if (!profile.no_gravity) e.velocity.y = (e.velocity.y - .08) * .98f;
@@ -702,7 +713,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                           (e.mob().enderman.gaze_ticks || m.activity.search_delay);
     const bool occupied = e.kind == EntityKind::giant || creaking::still(e) ||
                           e.kind == EntityKind::armor_stand || armadillos::curled(e) || woodland::still(e) || sniffers::still(e) ||
-                          raiders::occupied(e) ||
+                          raiders::occupied(e) || (e.ground_roam() && e.ground_roam()->at_door()) ||
                           (mounts::mount(e.kind) && (e.mob().equipped().graze || e.mob().equipped().rear ||
                            std::get<contracts::MountData>(e.mob().equipped().profile.data).last_pose < 0)) ||
                           (mounts::mount(e.kind) && !llama_kind(e.kind) && e.mob().equipped().riders[0] != contracts::PlayerKey{} &&
@@ -725,7 +736,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     // Recorded at .8 of its speed toward a mate, also after the birth.
     if (ways && e.kind == EntityKind::rabbit && (returning || (prey && e.mob().equipped().profile.love))) profile.speed *= .8f;
     const auto opening_speed = v;
-    if (const auto trip = e.ground_roam(); trip &&
+    if (const auto trip = e.ground_roam(); trip && !trip->at_door() &&
         (!walking || (hunting ? e.tick_count - trip->started >= GroundRoam::limit - 1 :
                       !returning && (water.inside || m.activity.idle_ticks >= 100))))
         cancel_roam(e);
@@ -856,6 +867,9 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const auto opening = e.on_ground || climbing ? 0. : e.fall_distance;
     const auto step = animal::creature_displacement(e.contact.drag, v);
     const bool grounded = e.on_ground;
+    if (walking && ctx.bundle().rules->id == contracts::portal_rules && door_keeping::keeps_doors(e.kind))
+        door_keeping::look(ctx, e);
+    if (e.kind == EntityKind::vindicator && alive) door_keeping::storm(ctx, e);
     if (e.kind == EntityKind::vex) {
         // Ignore terrain without bypassing the world limits, the
         // resident-chunk test or the relocation event below.
@@ -867,7 +881,11 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         } else v = {};
     } else e.on_ground = detail::move_entity(ctx, p, v, step, profile.width, profile.height, &e, &moved);
     if (walking && ctx.bundle().rules->id == contracts::portal_rules &&
-        (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7)) open_ahead(ctx, e, p);
+        (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7)) {
+        door_breaking::meet(ctx, e, p);
+    }
+    if (e.kind == EntityKind::vindicator && walking && ctx.bundle().rules->id == contracts::portal_rules)
+        door_keeping::meet(ctx, e, p, std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7);
     if (e.slime_family()) {
         auto& state = e.mob().slime;
         if (e.on_ground && !state.was_on_ground)
@@ -891,10 +909,11 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         if (ctx.bundle().rules->falls != contracts::FallDistance::with_landing)
             e.fall_distance = static_cast<float>(e.fall_distance);
     }
+    const double gravity = profile.no_gravity ? 0. : e.attribute(contracts::AttributeKey::gravity, .08);
     if (alive && !water.inside && ((e.kind == EntityKind::breeze && breeze::jumping(e.mob().breeze())) || goats::launched(e))) {
         // Gravity remains active during a long jump but friction does
         // not resume until the landing action on the next turn.
-        e.velocity = {v.x, v.y - (profile.no_gravity ? 0. : .08), v.z};
+        e.velocity = {v.x, v.y - gravity, v.z};
     } else if (e.kind == EntityKind::ghast || e.kind == EntityKind::happy_ghast ||
         e.kind == EntityKind::allay || e.kind == EntityKind::vex) {
         const auto scale = water.inside ? .8f : in_lava(ctx, entity_box(e)) ? .5f : drag;
@@ -918,10 +937,9 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                is_lava(ctx.block(contracts::block_of(e.position))) && in_lava(ctx, entity_box(e), &depth)) {
         // Recorded wither skeletons keep half of their speed, but fall more
         // freely while less than .4 deep (nav_water, air_over_lava).
-        const double gravity = profile.no_gravity ? 0. : .08;
         e.velocity = {v.x * .5, (depth <= .4 ? v.y * .8f - gravity / 16. : v.y * .5) - gravity / 4., v.z * .5};
     } else if (water.inside) {
-        e.velocity = {v.x * .8f, v.y * .8f - (profile.no_gravity ? 0. : .005), v.z * .8f};
+        e.velocity = {v.x * .8f, v.y * .8f - gravity / 16., v.z * .8f};
         // Against a bank it rises, if there is room above the edge: exactly
         // this much in the next turn in both releases (nav_water).
         if (alive && ctx.bundle().rules->id == contracts::portal_rules &&
@@ -930,7 +948,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
             if (!in_blocks(ctx, over)) e.velocity.y = .3;
         }
     } else
-        e.velocity = {v.x * drag, (v.y - (profile.no_gravity ? 0. : .08)) * .98f, v.z * drag};
+        e.velocity = {v.x * drag, (v.y - gravity) * .98f, v.z * drag};
     // On slime it loses speed by what is left of its fall now, not by its
     // bounce (low_floors, seen with armor stands).
     if (e.on_ground && ctx.bundle().rules->id == contracts::portal_rules && std::abs(e.velocity.y) < .1) {

@@ -190,6 +190,24 @@ CIRCUIT_TEST("program commands query a settled player attribute in the selected 
     }
 }
 
+CIRCUIT_TEST("a function writes attributes and reads the scaled number of what it wrote") {
+    Pack pack;
+    pack.add("write", "execute as Bob run attribute @s scale base set 2.5\n"
+                      "execute as Bob run attribute @s scale modifier add p:x 1.25 add_value\n"
+                      "execute as Bob store result score value out run attribute @s scale get 10");
+    pack.add("again", "execute as Bob store result score value out run attribute @s scale modifier add p:x 1 add_value");
+    pack.add("undo", "execute as Bob store result score value out run attribute @s scale modifier value get p:x -100");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(result(m.step({m.run("function p:write")})) == 37, "toward zero");
+        require(result(m.step({m.run("function p:again")})) == 0, "already there");
+        require(result(m.step({m.run("function p:undo")})) == -125, "of one modifier");
+        require(impulse(m, "attribute @p[name=Bob] scale base reset").success == 1, "a command block writes, too");
+        m.kept("attributes changed by functions");
+    }
+}
+
 CIRCUIT_TEST("program commands keep the seed private and return the world's low word") {
     Pack pack;
     pack.add("seed", "return run seed");
@@ -402,8 +420,8 @@ CIRCUIT_TEST("program commands preserve setblock hive occupants and never captur
         m.step({m.run("setblock 11 65 8 beehive" + data)});
         check({11, 65, 8});
         const auto state = m.step({m.run("execute store result score value out run setblock 12 65 8 beehive" + data)});
-        const auto target = m.strict->block_entity(DimensionId::overworld, {12, 65, 8});
-        require(target && !*target && result(state) != 1, "no empty hive or success for an unsupported receipt");
+        check({12, 65, 8});
+        require(result(state) == 1, "a stored result tells that the hive stands");
         m.step({m.run("setblock 13 65 8 beehive{bees:[{ticks_in_hive:1,min_ticks_in_hive:20},"
                       "{ticks_in_hive:2,min_ticks_in_hive:30,entity_data:{Age:-15}},"
                       "{ticks_in_hive:3,min_ticks_in_hive:40,entity_data:{id:bee}}]}")});

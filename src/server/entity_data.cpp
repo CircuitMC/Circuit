@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entity_data.hpp"
+#include "anvil_effects.hpp"
 #include "entity_defaults.hpp"
 #include "server_data.hpp"
 #include "enderman_data.hpp"
 #include "item_text.hpp"
 #include "snbt.hpp"
+#include "../gameplay/entity_travel.hpp"
 #include <circuit/storage/entity_components.hpp>
 #include <circuit/contracts/hanging.hpp>
 #include <circuit/server/anvil.hpp>
@@ -125,6 +127,66 @@ Tag counted(const Tag& given) {
     return out;
 }
 
+std::string with_namespace(const std::string& name) { return name.contains(':') ? name : "minecraft:" + name; }
+
+// A summon may name what a save leaves out because it is the default, and
+// leave out the namespace. The readers of saves expect the saved form.
+Tag saved_effects(const Tag& given) {
+    if (given.type() != TagType::list || given.element() != TagType::compound) return given;
+    auto out = Tag::list(TagType::compound);
+    for (const auto& one : given.items()) {
+        const auto effect = anvil::saved_effects::read_levels(one);
+        out.push(effect ? anvil::saved_effects::save_levels(*effect) : one);
+    }
+    return out;
+}
+
+Tag saved_offers(const Tag& given) {
+    const auto* rows = given.type() == TagType::compound ? given.find("Recipes") : nullptr;
+    if (!rows || rows->type() != TagType::list || rows->element() != TagType::compound) return given;
+    constexpr std::pair<std::string_view, int> counts[]{{"uses", 0}, {"maxUses", 4}, {"xp", 1}, {"demand", 0}, {"specialPrice", 0}};
+    auto recipes = Tag::list(TagType::compound);
+    for (const auto& row : rows->items()) {
+        auto out = Tag::compound();
+        for (std::size_t i = 0; i < row.keys().size(); ++i) {
+            const auto& key = row.keys()[i];
+            const auto& value = row.items()[i];
+            if (key == "buy" || key == "buyB" || key == "sell") {
+                auto stack = value;
+                if (const auto* id = value.type() == TagType::compound ? value.find("id") : nullptr; id && id->type() == TagType::string) {
+                    stack.set("id", Tag::string(with_namespace(id->text())));
+                    const auto* count = value.find("count");
+                    stack.set("count", !count ? Tag::int_(1) : numeric(*count) ? as(TagType::int_, *count) : *count);
+                }
+                out.set(key, std::move(stack));
+            } else if (!numeric(value)) out.set(key, value);
+            else if (const auto* field = std::ranges::find(counts, key, &std::pair<std::string_view, int>::first); field != std::end(counts)) {
+                if (auto number = as(TagType::int_, value); number.integer() != field->second) out.set(key, std::move(number));
+            } else if (key == "priceMultiplier") {
+                if (auto number = as(TagType::float_, value); number.real() != 0) out.set(key, std::move(number));
+            } else if (key == "rewardExp") {
+                if (!as(TagType::byte_, value).integer()) out.set(key, Tag::boolean(false));
+            }
+        }
+        recipes.push(std::move(out));
+    }
+    auto out = Tag::compound();
+    out.set("Recipes", std::move(recipes));
+    return out;
+}
+
+// A villager without one of these is an unemployed one of the plains.
+Tag saved_villager(const Tag& normal, const Tag& given) {
+    auto out = normal;
+    for (std::size_t i = 0; i < given.keys().size(); ++i) {
+        const auto& key = given.keys()[i];
+        const auto& value = given.items()[i];
+        if (key == "level" && numeric(value)) out.set(key, as(TagType::int_, value));
+        else if ((key == "type" || key == "profession") && value.type() == TagType::string) out.set(key, Tag::string(with_namespace(value.text())));
+    }
+    return out;
+}
+
 // A value for a field with a default, or nothing when it does not fit.
 std::optional<Tag> fit(std::string_view key, const Tag& normal, const Tag& given) {
     if (numeric(normal)) return numeric(given) ? std::optional(as(normal.type(), given)) : std::nullopt;
@@ -144,7 +206,7 @@ std::optional<Tag> fit(std::string_view key, const Tag& normal, const Tag& given
         return out;
     }
     if (given.type() != normal.type()) return {};
-    return given;
+    return key == "VillagerData" ? saved_villager(normal, given) : given;
 }
 } // namespace
 
@@ -170,7 +232,9 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
         if (key == "Tags" && given.type() != TagType::list) continue;
         const auto extra = std::ranges::find(extras, key, &Extra::name);
         if (extra == std::end(extras)) continue;
-        if (extra->type == any) out.set(std::string(key), key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
+        if (key == "active_effects") out.set(std::string(key), saved_effects(given));
+        else if (key == "Offers") out.set(std::string(key), saved_offers(given));
+        else if (extra->type == any) out.set(std::string(key), key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
         else if (numeric(given)) out.set(std::string(key), as(extra->type, given));
     }
     return out;
@@ -401,8 +465,7 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
         data->set("id", Tag::string(std::string(gameplay::entity_kind_name(rider->kind))));
         riders.push(std::move(*data));
     };
-    if (body.is_vehicle()) for (const auto& seat : body.vehicle_ride().read().seats) add(seat.creature);
-    else add(body.jockey());
+    for (const auto rider : gameplay::detail::travel::riders(body)) add(rider);
     if (!riders.items().empty()) root->set("Passengers", std::move(riders));
     return root;
 }

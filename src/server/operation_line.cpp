@@ -8,6 +8,7 @@
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <charconv>
@@ -70,6 +71,7 @@ public:
         else if (root == "ride") ride();
         else if (root == "enchant") enchant();
         else if (root == "damage") damage();
+        else if (root == "attribute") attribute();
         else if (root == "clone") clone();
         else if (root == "fillbiome") fill_biome();
         else if (root == "spreadplayers") spread();
@@ -269,6 +271,39 @@ private:
         if (in.ok()) line.operation = std::move(op);
     }
 
+    void attribute() {
+        using enum SetAttribute::Write;
+        actor(false);
+        in.need();
+        SetAttribute op;
+        if (auto id = in.identifier()) {
+            const auto key = attribute_key(*id);
+            if (!key || !attribute_exists(*key, bundle.protocol))
+                return in.fail("argument.resource.not_found", {std::move(*id), std::string("minecraft:attribute")});
+            op.attribute = *key;
+        }
+        in.need();
+        const bool base = in.literal({"base", "modifier"}) == 0;
+        in.need();
+        const auto verb = base ? in.literal({"set", "reset"}) : in.literal({"add", "remove"});
+        op.write = static_cast<SetAttribute::Write>(verb + (base ? 0 : 2));
+        if (op.write != base_reset) in.need();
+        if (!base && in.ok()) {
+            const auto at = in.cursor();
+            if (auto id = in.identifier()) op.modifier = std::move(*id);
+            if (op.modifier.size() > SavedAttributes::max_id) return in.fail("argument.id.invalid", {}, at);
+            if (op.write == modifier_add) in.need();
+        }
+        if (op.write == base_set || op.write == modifier_add) op.amount = in.real().value_or(0);
+        if (op.write == modifier_add) {
+            in.need();
+            op.operation = static_cast<AttributeOperation>(
+                in.literal({"add_value", "add_multiplied_base", "add_multiplied_total"}));
+        }
+        in.finish();
+        if (in.ok()) line.operation = std::move(op);
+    }
+
     void damage() {
         actor(false);
         in.need();
@@ -390,9 +425,27 @@ private:
             else if (block->id == "minecraft:decorated_pot" || block->id == "minecraft:jukebox" || block->id == "minecraft:end_gateway" ||
                      state->is(gameplay::BlockType::beacon) || state->is(gameplay::BlockType::lectern))
                 line.contents->set("id", Tag::string(block->id));
-            else if (state->is(gameplay::BlockType::chest) || state->is(gameplay::BlockType::furnace) ||
-                     state->is(gameplay::BlockType::chiseled_bookshelf)) {
-                line.contents->set("id", Tag::string(block->id));
+            else if (gameplay::hive_block(*state)) {
+                line.contents->set("id", Tag::string("minecraft:beehive"));
+                // A command can leave out what every occupant is.
+                const auto* bees = line.contents->find("bees");
+                if (bees && bees->type() == TagType::list && bees->element() == TagType::compound) {
+                    auto named = Tag::list(TagType::compound);
+                    for (auto entry : bees->items()) {
+                        const auto* data = entry.find("entity_data");
+                        if (!data || data->type() == TagType::compound) {
+                            auto bee = data ? *data : Tag::compound();
+                            const auto* name = bee.find("id");
+                            if (!name || (name->type() == TagType::string && name->text() == "bee")) bee.set("id", Tag::string("minecraft:bee"));
+                            entry.set("entity_data", std::move(bee));
+                        }
+                        named.push(std::move(entry));
+                    }
+                    line.contents->set("bees", std::move(named));
+                }
+            } else if (gameplay::is_container(state->type())) {
+                // Every color of shulker box has one kind of block entity.
+                line.contents->set("id", Tag::string(state->is(gameplay::BlockType::shulker_box) ? "minecraft:shulker_box" : block->id));
                 // The old release reads an omitted last slot as zero when
                 // loading a shelf. A shelf placed without data starts at -1.
                 if (bundle.protocol == 769 && state->is(gameplay::BlockType::chiseled_bookshelf) &&
@@ -547,6 +600,12 @@ private:
 } // namespace
 
 bool operation_command(std::string_view root) noexcept { return std::ranges::contains(roots, root, &Root::name); }
+
+bool attribute_write(std::span<const std::string_view> args) noexcept {
+    return args.size() > 4 && args[0] == "attribute" &&
+        ((args[3] == "base" && (args[4] == "set" || args[4] == "reset")) ||
+         (args[3] == "modifier" && (args[4] == "add" || args[4] == "remove")));
+}
 
 std::uint8_t operation_permission(std::string_view root) noexcept {
     const auto* found = std::ranges::find(roots, root, &Root::name);

@@ -247,7 +247,7 @@ void tick(RuleContext& ctx, BlockPos p, BlockState s) {
     const auto area = sensor(p, flags);
     const bool occupied = !entities_intersecting(ctx, area).empty() ||
         std::ranges::any_of(ctx.presences(), [&](const auto& entry) {
-            return !entry.spectator && player::body(entry.position).intersects(area);
+            return !entry.spectator && player::body(entry.position, {0, ctx.player_pose(entry.player).scale}).intersects(area);
         });
     set_contact(ctx, p, flags, occupied);
 }

@@ -78,8 +78,11 @@ struct GameData {
     // Named trial profiles are resolved against the selected pack stack.
     // Inline profiles in block records take no registry slot.
     std::map<std::string, contracts::trial::Config, std::less<>> trial_profiles;
-    // The crafting recipes the rules match, in recipe id order.
+    // The crafting recipes the rules match, in recipe id order. Saved worlds
+    // and logs hold positions in this list, so the recipes with components in
+    // their result, which older builds left out, follow the others.
     std::vector<recipes::Recipe> crafting;
+    std::size_t late_crafting{}; // how many follow, in id order of their own
     // The special crafting recipes of the data packs the rules make, in recipe
     // id order, the items armor dye takes (the item tag dyeable, ascending)
     // and those a decorated pot takes (decorated_pot_ingredients, ascending).
@@ -111,6 +114,9 @@ struct GameData {
     // the trim registries); nullopt when the registries lack them. Set by
     // the server, which knows the components' encoding.
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::string_view material, std::string_view pattern)> trimmed;
+    // The trim material that a stack's own components name: nullopt without
+    // such a component, empty when it was removed or has no registry id.
+    std::function<std::optional<std::string>(const contracts::ComponentPatch&)> trim_material;
     // The level of an enchantment (an id of the synchronized registry) on a
     // stack; 0 when absent. Set by the server, which reads the components.
     std::function<long(const contracts::ItemStack&, std::uint32_t enchantment)> enchantment_level;
@@ -137,6 +143,9 @@ struct GameData {
     // 1.21.4: a book a grindstone makes of an enchanted book keeps an empty
     // stored_enchantments component (1.21.8 leaves it out).
     bool keeps_empty_book_enchantments{};
+    // The modifiers of a stack's attribute_modifiers component that a player
+    // can have: nullopt when it keeps the item's own. Set by the server.
+    std::function<std::optional<std::vector<attributes::ItemModifier>>(const contracts::ComponentPatch&)> attributes_of;
     // A stack's enchantments, or stored enchantments (`stored`), as (id,
     // level) pairs; and its components with them replaced (left out when
     // none, unless `keep_empty`) and its repair cost set. Set by the server,
@@ -327,6 +336,13 @@ struct GameData {
     // An unopened shulker box can carry its table and seed instead of slots.
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::string_view, std::int64_t)>
         with_container_loot;
+    // The table and seed (0: none) of such a stack, and its other components.
+    struct SealedItem {
+        std::string table;
+        std::int64_t seed{};
+        contracts::ComponentPatch rest;
+    };
+    std::function<std::optional<SealedItem>(const contracts::ComponentPatch&)> container_loot_of;
     // Ordered bundle contents. No empty slots are allowed. A removed
     // component or an unrepresentable child must leave the item untouched.
     std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> bundle_of;

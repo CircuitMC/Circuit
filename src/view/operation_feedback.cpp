@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "operation_feedback.hpp"
 #include "command_feedback.hpp"
+#include "../gameplay/rider_stack.hpp"
 #include <circuit/gameplay/operation_fault.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -65,7 +66,6 @@ struct Replies {
         }
     }
     Tag operator()(const RunCommand&) const { return common(); }
-    Tag operator()(const ReservedOperation&) const { return common(); }
     Tag operator()(const ClientLoading&) const { return common(); }
     Tag operator()(const DifficultyLock&) const { return common(); } // only a packet asks for it
     // The label of the stack follows the name of a lone target.
@@ -110,6 +110,29 @@ struct Replies {
         case OperationFault::ride_player: return refuse("commands.ride.mount.failure.cant_ride_players");
         case OperationFault::ride_loop: return refuse("commands.ride.mount.failure.loop");
         case OperationFault::ride_dimension: return refuse("commands.ride.mount.failure.wrong_dimension");
+        default: return common();
+        }
+    }
+    Tag operator()(const SetAttribute& op) const {
+        using enum SetAttribute::Write;
+        const auto key = [&] { return translated("attribute.name." + std::string(attribute_name(op.attribute))); };
+        const auto id = [&] { return Tag::string(op.modifier); };
+        if (done()) {
+            const std::string root = "commands.attribute.";
+            switch (op.write) {
+            case base_set: return say(root + "base_value.set.success", {key(), plain_name(name()), Tag::double_(op.amount)});
+            case base_reset: return say(root + "base_value.reset.success", {key(), plain_name(name()), Tag::double_(number(0))});
+            case modifier_add: return say(root + "modifier.add.success", {id(), key(), plain_name(name())});
+            case modifier_remove: return say(root + "modifier.remove.success", {id(), key(), plain_name(name())});
+            }
+        }
+        switch (fault()) {
+        case OperationFault::attribute_entity: return refuse("commands.attribute.failed.entity", {plain_name(name())});
+        case OperationFault::attribute_none: return refuse("commands.attribute.failed.no_attribute", {plain_name(name()), key()});
+        case OperationFault::modifier_present:
+            return refuse("commands.attribute.failed.modifier_already_present", {id(), key(), plain_name(name())});
+        case OperationFault::modifier_none:
+            return refuse("commands.attribute.failed.no_modifier", {key(), plain_name(name()), id()});
         default: return common();
         }
     }
@@ -255,6 +278,7 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
     if (const auto* tags = std::get_if<EditTags>(&op)) only(tags->targets);
     else if (const auto* enchant = std::get_if<EnchantAction>(&op)) only(enchant->targets);
     else if (const auto* damage = std::get_if<DamageAction>(&op)) add(damage->target);
+    else if (const auto* attribute = std::get_if<SetAttribute>(&op)) add(attribute->target);
     else if (const auto* item = std::get_if<SetActorItem>(&op)) add(item->targets.front());
     else if (const auto* ride = std::get_if<RideAction>(&op)) {
         add(ride->rider);
@@ -263,7 +287,7 @@ OperationLabels operation_labels(const WorldOperation& op, std::string typed, co
         EntityId mount{};
         if (ride->rider.id.value) {
             (void)engine.visit_loaded_entities(ride->rider.level, [&](const gameplay::Entity& body) {
-                if (body.jockey() == ride->rider.id) mount = body.id;
+                if (body.jockey() == ride->rider.id || gameplay::detail::stacks::aboard(body, ride->rider.id)) mount = body.id;
                 if (body.is_vehicle())
                     for (const auto& seat : body.vehicle_ride().read().seats)
                         if (seat.creature == ride->rider.id) mount = body.id;

@@ -424,7 +424,7 @@ std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach, cons
         auto& avatar = inv.avatar.value();
         const auto pose = ctx.player_pose(p.player);
         const bool low = pose == 1 || pose == 3 || pose == 4; // gliding, crawling or spinning
-        const double eye = y + (avatar.sleeping_at ? 0.2f : low ? 0.4f : pose == 5 ? 1.27f : 1.62f);
+        const double eye = y + (avatar.sleeping_at ? 0.2f : player::tall(low ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose));
         const double length = std::sqrt(x * x + eye * eye + z * z);
         if (length == 0) continue;
         const auto box = avatar.sleeping_at ? physics::box_at(at, 0.2, 0.2) : player::body(at, pose);

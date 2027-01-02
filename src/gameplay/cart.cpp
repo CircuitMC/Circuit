@@ -73,7 +73,9 @@ Plan place(RuleContext& ctx, const contracts::PlayerUse& use, const ItemStack& h
         return std::unexpected(ErrorCode::not_usable);
     return [&ctx, use, e] {
         record_spawn(ctx, ctx.spawn_entity(e), e);
-        vibration::block(ctx, vibration::Event::entity_place, use.pos, use.player);
+        // Wool under the rail keeps the cart quiet (survival/vibrations).
+        if (!vibration::dampens(ctx.block(use.pos.relative(contracts::Direction::down))))
+            vibration::block(ctx, vibration::Event::entity_place, use.pos, use.player);
         if (use.survival) {
             auto& inv = ctx.player(use.player);
             auto& stack = inv.slots[use.slot];
@@ -139,7 +141,7 @@ bool accessible(RuleContext& ctx, contracts::PlayerKey player, EntityId id, bool
     const auto q = a.position;
     const auto square = [](double x) { return x*x; };
     if (!opening) return square(p.x-q.x) + square(p.y-q.y) + square(p.z-q.z) < 64.;
-    const auto y = q.y + 1.62;
+    const auto y = q.y + player::tall(1.62, player::stance(a));
     const auto reach = a.game_mode == 1 ? 6. : 4.5;
     return square(std::max(0., std::abs(p.x-q.x) - .49)) +
            square(y - std::clamp(y, p.y, p.y + .7)) +
@@ -188,24 +190,8 @@ CartRecord cargo(RuleContext& ctx, const Entity& e, bool commit) {
     LootCharts charts;
     RewardContext env;
     charts.bind(env, ctx, contracts::block_of(e.position));
-    const auto known = [&]() -> const RewardTable* {
-        if (!ctx.data()) return nullptr;
-        const auto it = ctx.data()->reward_tables.find(data.loot.key);
-        return it == ctx.data()->reward_tables.end() ? nullptr : it->second.get();
-    }();
-    if (data.loot.seed) data.slots = bonus_contents(ctx.data(), data.loot, data.slots.size(), &env);
-    else if (known) {
-        const auto& table = *known;
-        const auto& key = table.sequence();
-        RewardRandom draws{ctx.preview_level_random()};
-        if (!key.empty()) draws.named = ctx.preview_random_sequence(key, table.sequence_hash()).value();
-        data.slots = reward_contents(ctx.data(), data.loot, data.slots.size(), draws, &env);
-        if (commit) {
-            if (draws.named) ctx.random_sequence(key, table.sequence_hash()) = *draws.named;
-            else if (draws.level.draws() != ctx.preview_level_random().draws())
-                ctx.random_draws([&](LevelRandom& stream) { stream = draws.level; return true; });
-        }
-    }
+    if (data.loot.seed || (ctx.data() && ctx.data()->reward_tables.contains(data.loot.key)))
+        data.slots = charts.open(ctx, data.loot, data.slots.size(), env);
     if (commit) charts.publish(ctx);
     data.loot = {};
     return CartRecord(std::move(data));

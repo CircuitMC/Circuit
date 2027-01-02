@@ -2,6 +2,7 @@
 #pragma once
 #include "boat.hpp"
 #include "cramming.hpp"
+#include "crowding.hpp"
 #include "footsteps.hpp"
 #include "grudge.hpp"
 #include <bit>
@@ -11,6 +12,7 @@
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "plate_internal.hpp"
+#include "rider_stack.hpp"
 #include "mount.hpp"
 #include "leash.hpp"
 #include "entity_travel.hpp"
@@ -120,18 +122,22 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     const auto* e = ctx.peek_entity(id);
     if (!e || e->last_tick == ctx.now()) return;
     const auto start = e->position;
+    const bool carries = !e->aboard.read().seats.empty(); // who boards later sits down at once
     if (e->kind == EntityKind::item && !e->leash()) {
         run_entity(ctx, id);
     } else {
         voices::speak(ctx, id);
         share_anger(ctx, id);
         run_actor_turn(ctx, id, turn);
+        press(ctx, id);
     }
     travel::close_turn(ctx, id, start);
     // A rider ends its turn in its seat, also a still one whose turn moves
     // nothing: whoever sat down beside it has moved that seat (boat_kinds).
     if (const auto hull = ctx.vehicle_of(id); hull.value)
-        if (const auto* carrier = ctx.peek_entity(hull); carrier && carrier->is_vehicle()) boats::follow(ctx, id);
+        if (const auto* carrier = ctx.peek_entity(hull); carrier && (carrier->is_vehicle() || stacks::aboard(*carrier, id)))
+            boats::follow(ctx, id);
+    if (carries) stacks::sync(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail

@@ -15,6 +15,7 @@
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <array>
@@ -65,8 +66,8 @@ public:
         std::function<contracts::Vec3(const net::Identity&)> spawn;
         std::uint8_t initial_game_mode{}; // 0 survival, 1 creative, v15 also 2 adventure and 3 spectator
         std::size_t soft_limit{std::numeric_limits<std::size_t>::max()};
-        std::chrono::milliseconds keep_alive_interval{10000};
-        std::chrono::milliseconds keep_alive_timeout{30000};
+        std::chrono::milliseconds keep_alive_interval{15000};
+        std::chrono::milliseconds keep_alive_timeout{15000};
         std::shared_ptr<const server::ServerData> data{};
         std::function<bool(protocol::Uuid)> entity_occupied{};
         bool allow_local_commands{};
@@ -253,6 +254,8 @@ public:
     using Observe = std::function<void(const contracts::TraceRecord&)>;
     void publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe = {});
     // The rules decide whether the attempted pickup succeeds.
+    // The `scale` attribute of this player, as last published.
+    [[nodiscard]] float scale(const Player&) const;
     bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
@@ -277,12 +280,13 @@ private:
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
                         std::optional<std::pair<float, float>>, const runtime::Engine&);
-    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn);
+    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn,
+                         bool own_angles);
     struct MotionReport {
         std::uint64_t admission;
         net::ConnId id;
         contracts::Vec3 destination;
-        std::int32_t pose;
+        gameplay::player::Stance pose;
         bool flight; // counts toward the hovering check
     };
     // A client's own position report. Only the first refused report of a
@@ -584,7 +588,7 @@ private:
         [[nodiscard]] bool camera_changed(const State&) const;
     };
     struct Client {
-        Clock::time_point sent;
+        Clock::time_point sent; // the last question that keeps the connection alive
         Clock::time_point active{};
         contracts::Statistics sent_statistics{};
         // Columns to send again, once a mismatch made this view unreliable.
@@ -861,8 +865,7 @@ private:
     [[nodiscard]] bool prefix_current() const;
     // No admitted step of this player waits, in a frozen world as well.
     [[nodiscard]] bool standing_still(const Player&, const runtime::Engine&) const;
-    [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
-        const Player&, gameplay::attributes::Attribute, const runtime::Engine&) const;
+    [[nodiscard]] std::optional<gameplay::player::Attributes> player_attributes(const Player&, const runtime::Engine&) const;
     void transfer_command(Player*, std::string_view, net::Outbox&);
     void admin_command(Player*, std::string_view, net::Outbox&);
     [[nodiscard]] std::uint8_t permission(const Player&) const;
@@ -1095,6 +1098,7 @@ private:
     // Connection IDs can be reused and do not record admission order.
     std::vector<net::ConnId> listing_order_;
     std::optional<Clock::time_point> listed_at_;
+    Clock::time_point latency_told_{};
     // An old connection can leave before its last commands reach the
     // simulation. Carry the selected slot, mode and need for a position
     // verdict across this boundary, never the proposed coordinates.
@@ -1259,7 +1263,7 @@ private:
     void play_campfire(const contracts::TraceRecord&, net::Outbox&);
     void play_conduit(const contracts::TraceRecord&, net::Outbox&);
     // Who hears the sound of a block, and its packet; nobody without one.
-    std::pair<std::vector<net::ConnId>, net::Bytes> block_sound(const contracts::TraceRecord&, std::int64_t seed) const;
+    std::pair<std::vector<net::ConnId>, net::Bytes> block_sound(const contracts::TraceRecord&, std::int64_t seed, const runtime::Engine&) const;
     void play_note(contracts::DimensionId, contracts::BlockPos, gameplay::BlockState, net::Outbox&);
     void play_trial(const contracts::TraceRecord&, net::Outbox&);
     void play_bulb(const contracts::TraceRecord&, net::Outbox&);

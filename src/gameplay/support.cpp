@@ -228,18 +228,6 @@ bool top_reached(BlockState s, std::string_view release) {
     });
 }
 
-// Whether the state's shape occludes light on all six faces (a full
-// occluding block, as mushrooms need below them in the dark).
-bool occludes_whole(std::uint32_t state) {
-    if (registry::light_dampening(state) != 15) return false;
-    const auto shape = registry::light_shape(state);
-    // A block that blocks light whole, but tinted glass, which is see-through.
-    if (shape == 0) return registry::game_name(*registry::block_of(state)) != "tinted_glass";
-    return std::ranges::all_of(contracts::all_directions, [&](Direction d) {
-        return std::ranges::all_of(registry::light_face(shape, d), [](std::uint64_t bits) { return bits == ~std::uint64_t{0}; });
-    });
-}
-
 // Weeping, twisting and cave vines: a head and its body, the way they grow.
 struct Vine {
     std::string_view head, body;
@@ -270,6 +258,18 @@ bool sturdy(BlockState s, Direction face, std::string_view release) {
     return state && registry::sturdy_face(*state, face, release);
 }
 } // namespace
+
+// Whether the state's shape occludes light on all six faces (a full
+// occluding block, as mushrooms need below them in the dark).
+bool occludes_whole(std::uint32_t state) {
+    if (registry::light_dampening(state) != 15) return false;
+    const auto shape = registry::light_shape(state);
+    // A block that blocks light whole, but tinted glass, which is see-through.
+    if (shape == 0) return registry::game_name(*registry::block_of(state)) != "tinted_glass";
+    return std::ranges::all_of(contracts::all_directions, [&](Direction d) {
+        return std::ranges::all_of(registry::light_face(shape, d), [](std::uint64_t bits) { return bits == ~std::uint64_t{0}; });
+    });
+}
 
 bool needs_support(BlockState s) { return need_of(s) != Need::none; }
 
@@ -396,7 +396,7 @@ bool supported(BlockState s, const Near& near, std::string_view release, const s
 }
 
 bool supported_at(RuleContext& ctx, BlockPos pos, BlockState s) {
-    return supported(s, [&](BlockPos o) { return ctx.block({pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
+    return supported(s, [&](BlockPos o) { return bearing(ctx, {pos.x + o.x, pos.y + o.y, pos.z + o.z}); }, ctx.bundle().schema.content_release,
                      [&] { return ctx.light(pos); });
 }
 

@@ -288,9 +288,11 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
             continue;
         }
         // A dispenser can remove snow, eject a bucket and smoke in
-        // one block tick. Keep those packets together in ordered().
+        // one block tick. Keep those packets together in ordered(),
+        // also those of a door that falls.
         if (current && ignition::level_effect(e) &&
-            !(bundle_.rules->id == portal_rules && e.key.phase == Phase::block_ticks && e.a == 2001)) {
+            !(bundle_.rules->id == portal_rules && e.a == 2001 &&
+              (e.key.phase == Phase::block_ticks || ignition::fallen_door(events, i)))) {
             if (small && e.key.phase == Phase::commands) writes.effect(e);
             std::optional<net::ConnId> predicted;
             // The client of the one who mines shows it itself.
@@ -535,7 +537,7 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                 const auto value = static_cast<std::int64_t>(sound_seed_++);
                 const auto sound = static_cast<SoundEvent>(e.a & 255);
                 if (sound > SoundEvent::fire_charge_use) {
-                    const auto [ids, packet] = block_sound(e, value);
+                    const auto [ids, packet] = block_sound(e, value, engine);
                     if (ids.empty()) continue;
                     reserve();
                     out.send(ids, out.share(packet));

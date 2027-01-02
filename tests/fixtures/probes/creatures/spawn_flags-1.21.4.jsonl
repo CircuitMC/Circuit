@@ -1,0 +1,31 @@
+{"probe": "creatures/spawn_flags", "revision": "cc73c4f3807c9fcb", "version": "1.21.4"}
+{"case": "zombie easy new", "value": {"count": 320, "tally": {"IsBaby": 20, "none": 300}}}
+{"case": "husk easy new", "value": {"count": 320, "tally": {"IsBaby": 14, "none": 306}}}
+{"case": "zombie_villager easy new", "value": {"count": 320, "tally": {"IsBaby": 15, "none": 305}}}
+{"case": "drowned easy new", "value": {"count": 320, "tally": {"IsBaby": 17, "none": 303}}}
+{"case": "zombified_piglin easy new", "value": {"count": 320, "tally": {"IsBaby": 14, "none": 306}}}
+{"case": "zombie normal new", "value": {"count": 320, "tally": {"IsBaby": 11, "none": 309}}}
+{"case": "husk normal new", "value": {"count": 320, "tally": {"IsBaby": 22, "none": 298}}}
+{"case": "zombie_villager normal new", "value": {"count": 320, "tally": {"IsBaby": 17, "none": 303}}}
+{"case": "drowned normal new", "value": {"count": 320, "tally": {"IsBaby": 16, "none": 304}}}
+{"case": "zombified_piglin normal new", "value": {"count": 320, "tally": {"IsBaby": 13, "none": 307}}}
+{"case": "zombie hard new", "value": {"count": 320, "tally": {"CanBreakDoors": 8, "CanBreakDoors CanPickUpLoot": 2, "CanPickUpLoot": 28, "IsBaby": 15, "IsBaby CanPickUpLoot": 1, "none": 266}}}
+{"case": "husk hard new", "value": {"count": 320, "tally": {"CanBreakDoors": 1, "CanBreakDoors CanPickUpLoot": 3, "CanPickUpLoot": 19, "IsBaby": 15, "IsBaby CanBreakDoors": 2, "IsBaby CanPickUpLoot": 2, "none": 278}}}
+{"case": "zombie_villager hard new", "value": {"count": 320, "tally": {"CanBreakDoors": 5, "CanPickUpLoot": 30, "IsBaby": 10, "none": 275}}}
+{"case": "drowned hard new", "value": {"count": 320, "tally": {"CanBreakDoors": 3, "CanPickUpLoot": 16, "IsBaby": 16, "none": 285}}}
+{"case": "zombified_piglin hard new", "value": {"count": 320, "tally": {"CanBreakDoors": 4, "CanPickUpLoot": 24, "IsBaby": 25, "IsBaby CanPickUpLoot": 1, "none": 266}}}
+{"case": "zombie easy old", "value": {"count": 320, "tally": {"IsBaby": 12, "none": 308}}}
+{"case": "husk easy old", "value": {"count": 320, "tally": {"IsBaby": 21, "none": 299}}}
+{"case": "zombie_villager easy old", "value": {"count": 320, "tally": {"IsBaby": 21, "none": 299}}}
+{"case": "drowned easy old", "value": {"count": 320, "tally": {"IsBaby": 14, "none": 306}}}
+{"case": "zombified_piglin easy old", "value": {"count": 320, "tally": {"IsBaby": 14, "none": 306}}}
+{"case": "zombie normal old", "value": {"count": 320, "tally": {"CanBreakDoors": 8, "CanPickUpLoot": 21, "IsBaby": 7, "IsBaby CanPickUpLoot": 1, "none": 283}}}
+{"case": "husk normal old", "value": {"count": 320, "tally": {"CanBreakDoors": 7, "CanPickUpLoot": 16, "IsBaby": 18, "IsBaby CanPickUpLoot": 3, "none": 276}}}
+{"case": "zombie_villager normal old", "value": {"count": 320, "tally": {"CanBreakDoors": 2, "CanBreakDoors CanPickUpLoot": 1, "CanPickUpLoot": 21, "IsBaby": 15, "none": 281}}}
+{"case": "drowned normal old", "value": {"count": 320, "tally": {"CanBreakDoors": 3, "CanPickUpLoot": 26, "IsBaby": 18, "IsBaby CanPickUpLoot": 3, "none": 270}}}
+{"case": "zombified_piglin normal old", "value": {"count": 320, "tally": {"CanPickUpLoot": 24, "IsBaby": 18, "IsBaby CanBreakDoors": 1, "none": 277}}}
+{"case": "zombie hard old", "value": {"count": 320, "tally": {"CanBreakDoors": 24, "CanBreakDoors CanPickUpLoot": 16, "CanPickUpLoot": 95, "IsBaby": 8, "IsBaby CanBreakDoors": 1, "IsBaby CanBreakDoors CanPickUpLoot": 1, "IsBaby CanPickUpLoot": 9, "none": 166}}}
+{"case": "husk hard old", "value": {"count": 320, "tally": {"CanBreakDoors": 18, "CanBreakDoors CanPickUpLoot": 7, "CanPickUpLoot": 102, "IsBaby": 11, "IsBaby CanPickUpLoot": 1, "none": 181}}}
+{"case": "zombie_villager hard old", "value": {"count": 320, "tally": {"CanBreakDoors": 25, "CanBreakDoors CanPickUpLoot": 7, "CanPickUpLoot": 113, "IsBaby": 7, "IsBaby CanBreakDoors": 1, "IsBaby CanBreakDoors CanPickUpLoot": 1, "IsBaby CanPickUpLoot": 7, "none": 159}}}
+{"case": "drowned hard old", "value": {"count": 320, "tally": {"CanBreakDoors": 16, "CanBreakDoors CanPickUpLoot": 14, "CanPickUpLoot": 96, "IsBaby": 8, "IsBaby CanBreakDoors": 2, "IsBaby CanPickUpLoot": 5, "none": 179}}}
+{"case": "zombified_piglin hard old", "value": {"count": 320, "tally": {"CanBreakDoors": 21, "CanBreakDoors CanPickUpLoot": 6, "CanPickUpLoot": 91, "IsBaby": 10, "IsBaby CanBreakDoors": 1, "IsBaby CanBreakDoors CanPickUpLoot": 1, "IsBaby CanPickUpLoot": 13, "none": 177}}}
