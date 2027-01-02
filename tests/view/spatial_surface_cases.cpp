@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/aquifer.hpp"
 #include "../../src/server/surface_column.hpp"
 #include "../../src/server/biome_source.hpp"
 #include <stdexcept>
@@ -426,5 +427,57 @@ CIRCUIT_TEST("a missing preliminary surface only masks columns with a nonzero co
     }
     const auto empty = paint.paint({}, solid, server::PreliminarySurface{});
     require(std::ranges::all_of(empty, [](auto layer) { return layer == 1; }), "no scan ever crossed the threshold");
+}
+
+CIRCUIT_TEST("a spire of a changed noise ends at the top of the world") {
+    // The amplitudes of a pack raise the plateaus of the eroded badlands above any build height.
+    const SpatialSurface::Definitions noises{
+        {"minecraft:surface", R"({"firstOctave":-6,"amplitudes":[1,1,1]})"},
+        {"minecraft:clay_bands_offset", R"({"firstOctave":-8,"amplitudes":[1]})"},
+        {"minecraft:badlands_surface", R"({"firstOctave":-6,"amplitudes":[4,4,4]})"},
+        {"minecraft:badlands_pillar", R"({"firstOctave":-2,"amplitudes":[1,1,1,1]})"},
+        {"minecraft:badlands_pillar_roof", R"({"firstOctave":-8,"amplitudes":[16]})"}};
+    using gameplay::BiomeField;
+    using server::AquiferCell;
+    const auto& b = **contracts::BundleRegistry::select_for_simulation("java-1.21.8");
+    const std::array names{std::string("minecraft:eroded_badlands"), std::string("minecraft:plains")};
+    const auto source = BiomeField::create(b, 17, names, [](contracts::ChunkPos) { return BiomeField::Cells(1536); }).value();
+    const server::BiomeMap map{source, [](contracts::ChunkPos) { return BiomeField::Cells(3456); }};
+    const auto rules = SpatialSurface::compile(b, auth::Json::parse(obsidian).value(), "minecraft:stone", 17, noises, &map,
+                                               SpatialSurface::Sea{63, false, true}, std::vector<float>{2.f, 2.f}).value();
+    std::vector<double> density(98304, -1.);
+    std::vector<AquiferCell> cells(density.size(), AquiferCell::air);
+    std::fill_n(density.begin(), 128 * 256, 1.);
+    std::fill_n(cells.begin(), 128 * 256, AquiferCell::solid);
+    int whole{};
+    for (int x = -400; x < 400; x += 40) for (int z = -400; z < 400; z += 40) {
+        const auto out = rules.paint({x, z}, density, server::PreliminarySurface{60, 60, 60, 60}, cells);
+        for (int i = 0; i < 256; ++i) {
+            bool open = false;
+            for (int level = 0; level < 384; ++level) {
+                const bool solid = out[static_cast<std::size_t>(level * 256 + i)];
+                require(level < 128 ? solid : !(open && solid), "one run from the ground to the top of the spire");
+                open |= !solid;
+            }
+            whole += !open;
+        }
+    }
+    require(whole > 0, "some spires fill the column");
+}
+
+// Only the undefined behaviour sanitizer sees this one fail: the distance from
+// the bottom of the world to a surface that does not exist.
+CIRCUIT_TEST("a rule without a preliminary surface paints a column with pools") {
+    const auto rules = SpatialSurface::compile(**contracts::BundleRegistry::select_for_simulation("java-1.21.8"),
+        auth::Json::parse(condition(R"({"type":"minecraft:vertical_gradient","random_name":"lab:r",
+            "true_at_and_below":{"absolute":-60},"false_at_and_above":{"absolute":-55}})", obsidian)).value(),
+        "minecraft:stone", 17, {}, nullptr, SpatialSurface::Sea{63, false, true}).value();
+    const std::vector<double> density(98304, 1.);
+    const std::vector<server::AquiferCell> cells(density.size(), server::AquiferCell::solid);
+    const auto out = rules.paint({}, density, {}, cells);
+    const auto names = rules.materials();
+    const auto slot = [&](int level, int i) { return names[out[static_cast<std::size_t>(level * 256 + i)] - 1u]; };
+    for (int i = 0; i < 256; ++i)
+        require(slot(3, i) == "minecraft:obsidian" && slot(12, i) == "minecraft:stone" && slot(383, i) == "minecraft:stone", "both sides of the gradient");
 }
 } // namespace
