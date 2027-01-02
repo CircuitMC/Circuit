@@ -32,7 +32,6 @@ feed young chicken
 feed young cow
 feed young sheep
 flint_and_steel on tnt_minecart
-golden_apple on zombie_villager {active_effects:[{id:"minecraft:weakness",duration:900}]}
 lead on cow
 lead on frog
 lead on minecart
