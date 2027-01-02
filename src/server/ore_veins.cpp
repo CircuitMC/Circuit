@@ -38,10 +38,10 @@ OreVeins::OreVeins(const auth::Json& router, const Definitions& functions, const
     iron_ = {reserve("minecraft:tuff"), reserve("minecraft:deepslate_iron_ore"), reserve("minecraft:raw_iron_block")};
 }
 
-void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, std::span<const AquiferCell> local,
+void OreVeins::apply(contracts::ChunkPos pos, std::span<const std::uint8_t> ground, std::span<const AquiferCell> local,
                      std::span<gameplay::Terrain::MaterialId> result) const {
-    if (density.size() != static_cast<std::size_t>(shape_.height) * 256 || result.size() != density.size() ||
-        (!local.empty() && local.size() != density.size()))
+    if (ground.size() != static_cast<std::size_t>(shape_.height) * 256 || result.size() != ground.size() ||
+        (!local.empty() && local.size() != ground.size()))
         throw std::invalid_argument("incorrect vein column size");
     const auto origin = contracts::chunk_origin(pos, shape_.min_y);
     if ((!channels_[0].field && std::abs(channels_[0].constant) < .4) ||
@@ -61,7 +61,7 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, s
         // Aquifer pressure can close a cavity. The wall participates
         // in vein placement even where the original density was negative.
         const auto at = static_cast<std::size_t>(target);
-        return local.empty() ? density[at] > 0. : local[at] == AquiferCell::solid;
+        return local.empty() ? ground[at] != 0 : local[at] == AquiferCell::solid;
     };
     // Evaluate each field only where the ones before it leave a choice, and
     // not where all values of a noise cell lie from `low` to `high`.
@@ -80,12 +80,12 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, s
     };
     const int base = window_.min_y - shape_.min_y;
 
-    BlockLevels ground;
+    BlockLevels rock;
     for (const auto& band : bands)
         for (int y = std::max(band.low, window_.min_y); y < std::min(band.high + 1, window_.min_y + window_.height); ++y)
             for (int i = 0; i < 256; ++i)
-                if (solid((y - shape_.min_y) * 256 + i)) ground[static_cast<std::size_t>(i)].set(y - window_.min_y);
-    const auto toggles = sample(0, ground, -.4, .4);
+                if (solid((y - shape_.min_y) * 256 + i)) rock[static_cast<std::size_t>(i)].set(y - window_.min_y);
+    const auto toggles = sample(0, rock, -.4, .4);
     for (const auto& [low, high, palette, positive] : bands)
         for (int y = std::max(low, window_.min_y); y < std::min(high + 1, window_.min_y + window_.height); ++y) {
             // The band limits and gap are single-precision cutoffs.
@@ -96,7 +96,7 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const double> density, s
                 const int offset = (y - window_.min_y) * 256 + i;
                 const double toggle = value(0, toggles, offset);
                 const double strength = std::abs(toggle);
-                if (strength + taper < .4f || (toggle > 0.) != positive || !ground[static_cast<std::size_t>(i)].test(y - window_.min_y)) continue;
+                if (strength + taper < .4f || (toggle > 0.) != positive || !rock[static_cast<std::size_t>(i)].test(y - window_.min_y)) continue;
                 auto stream = source_.sequence(origin.x + i % 16, y, origin.z + i / 16);
                 if (stream.next_float() > .7f) continue;
                 candidates.push_back({offset + base * 256, offset, &palette, strength, std::move(stream)});

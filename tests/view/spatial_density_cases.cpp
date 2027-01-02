@@ -456,13 +456,13 @@ CIRCUIT_TEST("the ground of a column has the sign of every density and the densi
             server::TileLevels exact{};
             for (int tile = 0; tile < 16; ++tile) exact[static_cast<std::size_t>(tile)] = server::LevelMask::range(tile * 20, tile * 24 + 7);
             const auto ground = field.ground(pos, exact);
-            require(ground.size() == whole.size() && std::ranges::count_if(whole, [](double v) { return v > 0.; }) > 1000,
+            require(ground.solid.size() == whole.size() && std::ranges::count_if(whole, [](double v) { return v > 0.; }) > 1000,
                     "the sample has ground");
             for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
                 const auto at = static_cast<std::size_t>(i);
                 const auto tile = static_cast<std::size_t>(i / 64 % 4 * 4 + i / 4 % 4);
-                require((ground[at] > 0.) == (whole[at] > 0.), "solid or open");
-                require(whole[at] > 0. || !exact[tile].test(i / 256) || ground[at] == whole[at], "an open cell that was asked");
+                require(ground.solid[at] == (whole[at] > 0.), "solid or open");
+                require(whole[at] > 0. || !exact[tile].test(i / 256) || ground.density[at] == whole[at], "an open cell that was asked");
             }
         }
     }
@@ -483,7 +483,7 @@ CIRCUIT_TEST("a column interpolates between the corners of its noise cells for e
             const auto quarts = field.quart_column(pos);
             for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
                 const auto at = static_cast<std::size_t>(i);
-                require((ground[at] > 0.) == (whole[at] > 0.), "the ground has the same sign");
+                require(ground.solid[at] == (whole[at] > 0.), "the ground has the same sign");
                 const int level = i / 256, x = pos.x * 16 + i % 16, z = pos.z * 16 + i / 16 % 16;
                 if (level >= 100 && level < 140) require(part[at] == whole[at], "a wanted level");
                 if (level % 4 == 0 && x % 4 == 0 && z % 4 == 0)
@@ -569,7 +569,7 @@ CIRCUIT_TEST("a gradient that ends inside a noise cell keeps the rounding of its
                                                  R"(,"to_value":)" + text(high) + "}", text(-high)), {}, 1, 4, 8).value();
         const auto whole = field.column({});
         const auto ground = field.ground({}, {});
-        for (std::size_t i = 0; i < whole.size(); i += 256) require((whole[i] > 0.) == (ground[i] > 0.), "the same side of zero");
+        for (std::size_t i = 0; i < whole.size(); i += 256) require((whole[i] > 0.) == ground.solid[i], "the same side of zero");
         thin += whole[(61 + 64) * 256] > 0. && whole[(62 + 64) * 256] <= 0.;
     }
     require(thin > 0, "the last step alone is solid");
@@ -588,21 +588,21 @@ CIRCUIT_TEST("the corners of a noise cell settle it where the largest octaves do
     const auto terrain = R"({"type":"old_blended_noise","xz_scale":0.25,"y_scale":0.125,"xz_factor":80,"y_factor":160,"smear_scale_multiplier":8})";
     const auto slope = R"({"type":"y_clamped_gradient","from_y":-64,"to_y":320,"from_value":0.5,"to_value":-0.5})";
     const auto field = profile(unary("interpolated", binary("add", slope, terrain)), {}, 835017, 4, 8).value();
-    int settled{};
     for (int n = 0; n < 4; ++n) {
         const contracts::ChunkPos pos{n * 7, -n};
-        const auto whole = field.column(pos), ground = field.ground(pos, {});
-        // The corners of these cells lie inside the column.
-        for (int y = 0; y + 8 < 384; y += 8) for (int z = 0; z < 12; z += 4) for (int x = 0; x < 12; x += 4) {
-            int solid{};
-            for (int i = 0; i < 8; ++i) solid += whole[static_cast<std::size_t>(((y + (i & 1) * 8) * 16 + z + (i >> 1 & 1) * 4) * 16 + x + (i >> 2) * 4)] > 0.;
-            const auto first = ground[static_cast<std::size_t>((y * 16 + z) * 16 + x)];
-            if (solid == 0 || solid == 8) {
-                require(first == (solid ? 1. : -1.), "no value for each block");
-                ++settled;
+        const std::array columns{field.column(pos), field.column({pos.x + 1, pos.z}), field.column({pos.x, pos.z + 1}), field.column({pos.x + 1, pos.z + 1})};
+        std::size_t mixed{};
+        for (int y = 0; y < 384; y += 8) for (int z = 0; z < 16; z += 4) for (int x = 0; x < 16; x += 4) {
+            int solid{}, known{};
+            for (int i = 0; i < 8; ++i) {
+                const int cx = x + (i & 1) * 4, cz = z + (i >> 1 & 1) * 4, cy = y + (i >> 2) * 8;
+                if (cy == 384) continue; // above all blocks, and open
+                solid += columns[static_cast<std::size_t>(cz / 16 * 2 + cx / 16)][static_cast<std::size_t>((cy * 16 + cz % 16) * 16 + cx % 16)] > 0.;
+                ++known;
             }
+            mixed += solid != 0 && solid != known;
         }
+        require(mixed > 0 && field.ground(pos, {}).measured == mixed * 128, "only the cells at the surface have a value for each block");
     }
-    require(settled > 1000, "most cells have one side");
 }
 } // namespace

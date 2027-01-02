@@ -126,14 +126,35 @@ struct SpatialDensity::Plan : density::Graph {
         });
     }
 
+    // The same for the sign of the values, with the values of the marked cells.
+    void spread(contracts::ChunkPos corner, const LevelMask& cells, const LevelMask& marked, const double* values, Solids& out) const {
+        double bad{};
+        cells.each([&](int cell) {
+            const auto* from = values + cell * height * width * width;
+            const bool keep = marked.test(cell);
+            for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z, from += width) {
+                const auto at = static_cast<std::size_t>((y * 16 + z) * 16 + corner.x);
+                for (int x = 0; x < width; ++x) {
+                    out.solid[at + static_cast<std::size_t>(x)] = from[x] > 0.;
+                    // Zero unless a value is not finite.
+                    bad += from[x] - from[x];
+                }
+                if (keep) std::copy_n(from, width, out.density.get() + at);
+            }
+            out.measured += static_cast<std::size_t>(height * width * width);
+        });
+        if (bad != 0.) throw std::invalid_argument("non-finite ground density");
+    }
+
     // Find in one column of noise cells those whose bounds tell solid from
-    // open, and write one value for all their blocks. Spend more noise only on
-    // the cells that are still uncertain. Return the cells that need a value
-    // for each block.
+    // open, and write that for all their blocks. Spend more noise only on the
+    // cells that are still uncertain. Return the cells that need a value for
+    // each block, and in `marked` those where `exact` asks for it.
     LevelMask settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
-                     std::span<double> out) const {
+                     LevelMask& marked, Solids& out) const {
         auto rest = LevelMask::range(0, shape.height / height);
-        LevelMask marked, open;
+        LevelMask open;
+        marked = {};
         for (int z = corner.z; z < corner.z + width; z += 4) for (int x = corner.x; x < corner.x + width; x += 4)
             exact[static_cast<std::size_t>(z + x / 4)].runs([&](int first, int last) {
                 marked |= LevelMask::range(first / height, (last - 1) / height + 1);
@@ -146,12 +167,10 @@ struct SpatialDensity::Plan : density::Graph {
             const auto left = rest.without(solid).where([&](int cell) { return at.high[cell] > 0.; });
             rest.without(left).each([&](int cell) {
                 const bool full = solid.test(cell);
-                if (!full && marked.test(cell)) {
-                    open.set(cell);
-                    return;
-                }
+                if (!full && marked.test(cell)) open.set(cell);
+                if (!full) return;
                 for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z)
-                    std::fill_n(out.data() + (y * 16 + z) * 16 + corner.x, width, full ? 1. : -1.);
+                    std::fill_n(out.solid.data() + (y * 16 + z) * 16 + corner.x, width, std::uint8_t{1});
             });
             rest = left;
             if (!rest.any()) break;
@@ -582,12 +601,22 @@ std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {
     return plan_->whole<1>(pos);
 }
 
-std::vector<double> SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) const {
+Solids::Solids(std::span<const double> column) : solid(column.size()), density(std::make_unique_for_overwrite<double[]>(column.size())),
+                                                measured(column.size()) {
+    if (!finite(column)) throw std::invalid_argument("non-finite density");
+    std::ranges::transform(column, solid.begin(), [](double value) { return value > 0.; });
+    std::ranges::copy(column, density.get());
+}
+
+Solids SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) const {
     if (plan_->steps[plan_->root].gap) return column(pos);
-    std::vector<double> out(static_cast<std::size_t>(plan_->shape.height) * 256);
+    Solids out(static_cast<std::size_t>(plan_->shape.height) * 256);
+    if (std::ranges::any_of(exact, [](const LevelMask& levels) { return levels.any(); }))
+        out.density = std::make_unique_for_overwrite<double[]>(out.solid.size());
+    LevelMask marked;
     plan_->evaluate<1>(pos,
-        [&](auto& field, auto& cells, contracts::ChunkPos corner) { return plan_->settle(field, cells, corner, exact, out); },
-        [&](contracts::ChunkPos corner, const LevelMask& cells, const double* values) { plan_->spread(corner, cells, values, out); });
+        [&](auto& field, auto& cells, contracts::ChunkPos corner) { return plan_->settle(field, cells, corner, exact, marked, out); },
+        [&](contracts::ChunkPos corner, const LevelMask& cells, const double* values) { plan_->spread(corner, cells, marked, values, out); });
     return out;
 }
 

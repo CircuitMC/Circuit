@@ -23,9 +23,9 @@ public:
             NoiseRandom mode = NoiseRandom::modern);
     [[nodiscard]] std::function<bool(contracts::BlockPos)> contact_probe(contracts::ChunkPos pos) const;
     [[nodiscard]] std::function<AquiferCell(contracts::BlockPos)> cavity_probe(contracts::ChunkPos pos) const;
-    // `density` needs the exact value only in the open cells of `pressure`,
-    // where pools of different heights meet, and the right sign elsewhere.
-    [[nodiscard]] Cells fill(contracts::ChunkPos pos, std::span<const double> density) const;
+    // Needs the density only in the open cells of `pressure`, where pools of
+    // different heights meet.
+    [[nodiscard]] Cells fill(contracts::ChunkPos pos, const Solids& ground) const;
     [[nodiscard]] TileLevels pressure(contracts::ChunkPos pos) const;
 
 private:
@@ -36,7 +36,7 @@ private:
 // What a column is made of before its surface: which cells are solid, and what
 // fills the others if the level has aquifers.
 struct Ground {
-    std::vector<double> density;
+    Solids solids;
     Aquifer::Cells local;
 };
 [[nodiscard]] Ground survey_ground(const SpatialDensity& field, const std::optional<Aquifer>& aquifer, contracts::ChunkPos pos);
