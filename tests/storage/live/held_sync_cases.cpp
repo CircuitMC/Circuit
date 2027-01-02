@@ -134,7 +134,7 @@ CIRCUIT_TEST("a first command group after an exploration leaves the columns to a
         const auto both = [&](const CommandBody& body) {
             for (auto* w : {&live, &reference}) w->commands().admit(body).value();
         };
-        const auto killed = [&](const World& expected, const char* when) {
+        const auto killed = [&](World& expected, const char* when) {
             const Killed image(disk);
             auto c = disk;
             c.world = image.at.path / "world";
