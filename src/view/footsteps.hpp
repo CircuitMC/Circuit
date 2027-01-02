@@ -30,16 +30,21 @@ public:
     struct Turn {
         contracts::Vec3 way{};
         bool wet{}, entered{}, due{}; // came into water; a step is due where there is ground or water
+        double fallen{}; // landed after this fall, without the last move before the ground
     };
     // One tick of movement.
     Turn advance(contracts::Vec3 at, bool wet) noexcept;
     void stepped(gameplay::EntityKind) noexcept;
+    // The fall that ended since the last call, if any.
+    double land(const gameplay::Entity&) noexcept;
     [[nodiscard]] contracts::Vec3 at() const noexcept { return at_; }
 
 private:
     contracts::Vec3 at_;
     float way_{}, next_{1};
     bool wet_;
+    double fallen_{};
+    bool grounded_{true};
 };
 // Whether the feet are under the surface of water.
 [[nodiscard]] bool wet(contracts::Vec3 feet, const std::function<gameplay::BlockState(contracts::BlockPos)>&);
@@ -50,6 +55,16 @@ private:
 [[nodiscard]] std::optional<block_sounds::Heard> swim(gameplay::EntityKind, contracts::Vec3 way);
 [[nodiscard]] float splash_volume(contracts::Vec3 speed) noexcept;
 [[nodiscard]] float swim_volume(contracts::Vec3 speed) noexcept;
+// Recorded with tools/probe/topics/seen/landings and wakes. How much dust a fall raises: the older release rounds the
+// blocks beyond the safe distance up, the newer one down.
+[[nodiscard]] std::int32_t dust(double fallen, double safe, std::int32_t protocol) noexcept;
+// Whether a creature falls at all; what flies does not.
+[[nodiscard]] bool falls(gameplay::EntityKind) noexcept;
+// What a fall that hurts sounds like. Nothing for llamas.
+[[nodiscard]] std::optional<block_sounds::Heard> fall(gameplay::EntityKind, bool big);
+[[nodiscard]] std::optional<block_sounds::Heard> floor_fall(gameplay::BlockState, std::int32_t protocol);
+// Horses are heard after any fall of more than a block, unhurt too.
+[[nodiscard]] bool hoofed(gameplay::EntityKind) noexcept;
 // Whether the way of a body is worth following at all.
 [[nodiscard]] bool moving(const gameplay::Entity&) noexcept;
 // Recorded with tools/probe/topics/seen/treads and strokes.

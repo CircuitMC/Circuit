@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <utility>
 
 namespace circuit::view::footsteps {
 using contracts::BlockPos;
@@ -166,6 +167,52 @@ std::optional<block_sounds::Heard> splash(const gameplay::Entity& e, Vec3 way) {
     }
     if (!moving(e)) return {};
     return heard(hostile(e.kind) ? "hostile" : "generic", way);
+}
+
+double Gait::land(const gameplay::Entity& e) noexcept {
+    const bool landed = e.on_ground && !grounded_;
+    grounded_ = e.on_ground;
+    const auto before = std::exchange(fallen_, e.fall_distance);
+    return landed ? before : 0;
+}
+
+std::int32_t dust(double fallen, double safe, std::int32_t protocol) noexcept {
+    const auto beyond = protocol == 769 ? std::ceil(fallen - safe) : std::floor(fallen - safe);
+    return beyond < 1 ? 0 : static_cast<std::int32_t>(std::min(30 + 10 * beyond, 375.));
+}
+
+bool falls(gameplay::EntityKind kind) noexcept {
+    using enum gameplay::EntityKind;
+    switch (kind) {
+    case parrot: case bee: case allay: case blaze: case bat: case vex: case ghast: case happy_ghast: case phantom: case wither:
+    case chicken: case ender_dragon:
+        return false;
+    default: return true;
+    }
+}
+
+bool hoofed(gameplay::EntityKind kind) noexcept {
+    using enum gameplay::EntityKind;
+    return kind == horse || kind == donkey || kind == mule || kind == skeleton_horse || kind == zombie_horse || kind == camel;
+}
+
+std::optional<block_sounds::Heard> fall(gameplay::EntityKind kind, bool big) {
+    using enum gameplay::EntityKind;
+    if (kind == llama || kind == trader_llama) return {};
+    if (hoofed(kind)) return block_sounds::Heard{"entity.horse.land", .4f, 1};
+    if (kind == armor_stand) return block_sounds::Heard{"entity.armor_stand.fall", 1, 1};
+    const bool monster = hostile(kind) && kind != slime && kind != magma_cube && kind != hoglin;
+    return block_sounds::Heard{std::format("entity.{}.{}_fall", monster ? "hostile" : "generic", big ? "big" : "small"), 1, 1};
+}
+
+std::optional<block_sounds::Heard> floor_fall(gameplay::BlockState block, std::int32_t protocol) {
+    auto sound = step(block, protocol);
+    if (!sound) return {};
+    // Steps use 0.15 v and p of a block, falls 0.5 v and 0.75 p.
+    sound->name.replace(sound->name.rfind('.'), sound->name.npos, ".fall");
+    sound->volume *= .5f / .15f;
+    sound->pitch *= .75f;
+    return sound;
 }
 
 void Gait::stepped(gameplay::EntityKind kind) noexcept {

@@ -3128,11 +3128,12 @@ void EntityView::listen(const runtime::Engine& engine, Target target, const Enti
         return engine.block(target.first, at).value_or(gameplay::blocks::air());
     });
     if (known == gaits_.end()) {
-        gaits_.emplace(target, footsteps::Gait(e.position, wet));
+        (void)gaits_.emplace(target, footsteps::Gait(e.position, wet)).first->second.land(e);
         return;
     }
-    const auto turn = known->second.advance(e.position, wet);
-    if ((turn.entered || turn.due) && hear_(engine, target.first, e, turn, out)) known->second.stepped(e.kind);
+    auto turn = known->second.advance(e.position, wet);
+    turn.fallen = known->second.land(e);
+    if ((turn.entered || turn.due || turn.fallen > 1) && hear_(engine, target.first, e, turn, out)) known->second.stepped(e.kind);
 }
 
 void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks,

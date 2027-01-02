@@ -4,6 +4,7 @@
 #include "probe.hpp"
 #include "../support/placement_scenes.hpp"
 #include "../../src/view/footsteps.hpp"
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <cmath>
 
 namespace circuit::test {
@@ -218,6 +219,52 @@ void strokes(const std::string& version) {
         return !heard && footsteps::swim(*kind, {.25, 0, 0}) ? "the recording is silent" : "";
     });
     require(compared > 400, "the recording has swimmers");
+}
+
+// Creatures fall onto planks.
+void landings(const std::string& version, int protocol) {
+    int compared{};
+    replay_probe("seen/landings", version, [&](const std::string& scene, const auth::Json& value) -> std::string {
+        const auto end = scene.find(" falls ");
+        std::optional<gameplay::EntityKind> kind;
+        for (int i = 1; i < gameplay::entity_kind_count; ++i)
+            if (gameplay::entity_kind_name(static_cast<gameplay::EntityKind>(i)) == "minecraft:" + scene.substr(0, end))
+                kind = static_cast<gameplay::EntityKind>(i);
+        if (!kind) return "no such creature";
+        // What it fell before the move that ends on the ground.
+        double fallen = 0;
+        for (double speed = 0, height = std::stod(scene.substr(end + 7));;) {
+            speed = (speed - .08) * .98;
+            if (fallen - speed >= height) break;
+            fallen -= speed;
+        }
+        std::int32_t dust{};
+        std::set<std::string> heard;
+        for (const auto& row : value.items()) {
+            const auto& name = row.items()[0].as_string();
+            if (name == "particles") dust = static_cast<std::int32_t>(row.items()[5].as_number());
+            else if (name.ends_with("fall") || name.ends_with(".land")) heard.insert(name);
+        }
+        const gameplay::Entity body(*kind);
+        const auto safe = gameplay::own_attribute(body, contracts::AttributeKey::safe_fall_distance, protocol).value_or(0);
+        const auto own = footsteps::falls(*kind) ? footsteps::dust(fallen, safe, protocol) : 0;
+        if (own != dust) return std::format("official {}, own {} after {}", dust, own, fallen);
+        if ((footsteps::hoofed(*kind) && fallen > 1) != heard.contains("entity.horse.land")) return "hooves";
+        compared += dust != 0;
+        // Goats, cats and golems land unhurt and unheard.
+        if (!heard.contains("block.wood.fall")) return {};
+        const auto floor = footsteps::floor_fall(scenes::state_of(version, "oak_planks"), protocol);
+        if (!floor || floor->name != "block.wood.fall" || std::abs(floor->volume - .5) > 1e-4 || std::abs(floor->pitch - .75) > 1e-4) return "the floor";
+        const auto small = footsteps::fall(*kind, false), big = footsteps::fall(*kind, true);
+        if (!small || !big) return heard.size() == 1 ? "" : "unheard";
+        return heard.contains(small->name) || heard.contains(big->name) ? "" : "official " + *heard.rbegin() + ", own " + small->name;
+    });
+    require(compared > 40, "the recording has landings");
+}
+
+CIRCUIT_TEST("creatures that land are seen and heard like in the recordings") {
+    landings("1.21.4", 769);
+    landings("1.21.8", 772);
 }
 
 CIRCUIT_TEST("creatures that swim are heard like in the recordings") {

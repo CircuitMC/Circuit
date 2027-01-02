@@ -153,15 +153,14 @@ CIRCUIT_TEST("a player and a cow who fall into water are heard once, and then sw
             for (auto& frame : h.selected(s.bob, s.read, {h.packet("sound")})) heard.push_back(std::move(frame));
         };
         // Two blocks of free fall, then she sinks.
-        double y = 6, speed = 0, entered = 0;
+        double y = 6, speed = 0;
         while (y > 1) {
             speed = y > 3.9 ? (speed - .08) * .98 : -.2;
-            if (y > 3.9 && y + speed < 3.88) entered = speed;
             y += speed;
             fall(y, false);
             collect();
         }
-        require(heard.size() == 1 && entered < 0, "one splash, not " + std::to_string(heard.size()));
+        require(heard.size() == 1, "one splash, not " + std::to_string(heard.size()));
         const std::vector<Bytes> own = h.selected({h.packet("sound")});
         require(own.empty(), "her client plays it itself");
         // Id, category, place, volume, pitch and seed.
@@ -193,6 +192,55 @@ CIRCUIT_TEST("a player and a cow who fall into water are heard once, and then sw
             return named(sound, "minecraft:entity.generic.splash") && sound.group == 6;
         });
         require(cow == 1, "one splash of the cow, not " + std::to_string(cow));
+    }
+}
+
+// The counts and sounds of tools/probe/topics/seen/wakes and landings.
+CIRCUIT_TEST("a player and a cow who land raise dust, and others hear the fall") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(version);
+        auto& h = s.h;
+        const bool older = h.bundle.protocol == 769;
+        h.command("tp Alice 3.5 6 0.5");
+        h.tick();
+        h.confirm(2);
+        h.tick();
+        h.selected(s.bob, s.read, {});
+        h.selected({});
+        const auto names = [&](const std::vector<Bytes>& frames) {
+            std::vector<std::string> heard;
+            for (const auto& frame : frames) {
+                auto packet = protocol::open_packet(frame).value();
+                heard.emplace_back(protocol::detail::sound_table(h.bundle.protocol)[static_cast<std::size_t>(packet.fields.varint().value() - 1)]);
+            }
+            return heard;
+        };
+        std::vector<Bytes> dust, own, sounds;
+        const auto tick = [&] {
+            h.tick();
+            for (auto& frame : h.selected(s.bob, s.read, {h.packet("level_particles"), h.packet("sound")}))
+                (protocol::open_packet(frame)->id == h.packet("sound") ? sounds : dust).push_back(std::move(frame));
+            for (auto& frame : h.selected({h.packet("level_particles"), h.packet("sound")})) own.push_back(std::move(frame));
+        };
+        for (double y = 6, speed = 0; y > 0;) {
+            speed = (speed - .08) * .98;
+            y = std::max(0., y + speed);
+            h.input(h.play("move_player_pos").f64(3.5).f64(y).f64(.5).u8(y == 0).take());
+            tick();
+        }
+        const std::vector<Bytes> burst{h.wire.landing_particles({3.5, 0, .5}, 1, older ? 60 : 50)};
+        require(dust == burst && own == burst, "dust for both, and no sound for her");
+        const auto heard = names(sounds);
+        require(heard.size() == 3 && heard[0] == "minecraft:entity.player.small_fall" && std::ranges::contains(heard, "minecraft:block.stone.fall"),
+                "three sounds of her fall, not " + std::to_string(heard.size()));
+        dust.clear();
+        sounds.clear();
+        h.command("summon cow 4.5 9.5 1.5");
+        for (int i = 0; i < 22; ++i) tick();
+        require(dust == std::vector<Bytes>{h.wire.landing_particles({4.5, 0, 1.5}, 1, older ? 90 : 80)}, "one burst under the cow");
+        const auto cow = names(sounds);
+        for (const auto name : {"minecraft:entity.generic.big_fall", "minecraft:block.stone.fall", "minecraft:entity.cow.hurt"})
+            require(std::ranges::count(cow, name) == 1, std::string("once ") + name);
     }
 }
 

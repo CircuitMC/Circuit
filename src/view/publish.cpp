@@ -1466,6 +1466,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         a.glide_replies.clear();
     };
+    dusted_.clear();
     view_.publish(engine, out, [&](const auto& batch) {
         try {
             // An editor opens, and a sign sounds, while the use runs. The tile
