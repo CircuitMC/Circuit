@@ -7,7 +7,6 @@
 #include <array>
 #include <cmath>
 #include <limits>
-#include <map>
 #include <stdexcept>
 
 namespace circuit::server {
@@ -21,6 +20,7 @@ struct Pool {
     int top;
     Cell fluid;
     Cell at(int y) const noexcept { return y < top ? fluid : Cell::air; }
+    bool operator==(const Pool&) const = default;
 };
 struct Site {
     Position pos;
@@ -63,8 +63,10 @@ struct Aquifer::Field {
     const PositionalRandom positions;
     const int sea;
     const Cell fluid;
-    // By quart column. Neighbouring requests ask for the same heights.
+    // Neighbouring requests ask for the same heights, by quart column, and
+    // for the same sites, each in a block of eight by eight for its column.
     TileCache<int, 256> ground;
+    TileCache<Site, 256> resolved;
     const SpatialDensity initial, barrier, wetness, spread, heat, erosion, depth;
 
     Field(const Reservoir& source, int level, bool lava)
@@ -86,19 +88,18 @@ struct Aquifer::Field {
         const Field& field;
         const int first_x, first_y, first_z;
         std::vector<std::optional<Site>> sites;
-        std::map<std::pair<int, int>, int> heights;
-        SpatialDensity::Work scratch;
+        struct Scratch {
+            SpatialDensity::Work initial, barrier, wetness, spread, heat, erosion, depth;
+        } scratch;
 
         Column(const Field& f, contracts::ChunkPos c)
             : field(f), first_x(c.x - 1), first_y(floor_div(f.shape.min_y + 1, rise) - 1),
               first_z(c.z - 1), sites(9 * (floor_div(f.shape.min_y + f.shape.height, rise) + 2 - first_y)) {}
 
         int preliminary(int x, int z) {
-            auto [it, fresh] = heights.try_emplace(std::pair{x & ~3, z & ~3});
-            if (fresh) it->second = field.ground.get({x >> 2, z >> 2}, [&] {
-                return field.initial.preliminary_height(x, z, scratch).value_or(dry);
+            return field.ground.get({x >> 2, z >> 2}, [&] {
+                return field.initial.preliminary_height(x, z, scratch.initial).value_or(dry);
             });
-            return it->second;
         }
 
         Pool local(Position p) {
@@ -124,22 +125,22 @@ struct Aquifer::Field {
                 }
                 roof = std::min(roof, ceiling);
             }
-            const auto sample = [&](const SpatialDensity& fn) { return fn.point(p.x, p.y, p.z, scratch); };
-            if (sample(field.erosion) < -.225 && sample(field.depth) > .9) return {dry, ocean.fluid};
+            const auto sample = [&](const SpatialDensity& fn, SpatialDensity::Work& work) { return fn.point(p.x, p.y, p.z, work); };
+            if (sample(field.erosion, scratch.erosion) < -.225 && sample(field.depth, scratch.depth) > .9) return {dry, ocean.fluid};
             const double shore = underwater ? std::clamp(1. - (roof + 8 - p.y) / 64., 0., 1.) : 0.;
-            const auto amount = std::clamp(sample(field.wetness), -1., 1.);
+            const auto amount = std::clamp(sample(field.wetness, scratch.wetness), -1., 1.);
             int top = dry;
             if (amount > .8 - 1.1 * shore) {
                 top = ocean.top;
             } else if (amount > .4 - 1.2 * shore) {
                 const int band = floor_div(p.y, 40);
-                const auto noise = field.spread.point(floor_div(p.x, 16), band, floor_div(p.z, 16), scratch);
+                const auto noise = field.spread.point(floor_div(p.x, 16), band, floor_div(p.z, 16), scratch.spread);
                 const auto steps = std::clamp(std::floor(noise * 10. / 3.), -65536., 65536.);
                 top = std::min(roof, band * 40 + 20 + static_cast<int>(steps) * 3);
             }
             Cell fill = ocean.fluid;
             if (top != dry && top <= -10 && fill != Cell::lava) {
-                const auto heat = field.heat.point(floor_div(p.x, 64), floor_div(p.y, 40), floor_div(p.z, 64), scratch);
+                const auto heat = field.heat.point(floor_div(p.x, 64), floor_div(p.y, 40), floor_div(p.z, 64), scratch.heat);
                 if (std::abs(heat) > .3) fill = Cell::lava;
             }
             return {top, fill};
@@ -148,31 +149,42 @@ struct Aquifer::Field {
         const Site& site(int x, int y, int z) {
             const int key = (y - first_y) * 9 + (z - first_z) * 3 + (x - first_x);
             auto& entry = sites[key];
-            if (!entry) {
+            if (!entry) entry = field.resolved.get({x * 8 + (y - first_y) % 8, z * 8 + (y - first_y) / 8}, [&] {
                 auto rng = field.positions.sequence(x, y, z);
                 const Position p{x * spacing + rng.next_int(reach), y * rise + rng.next_int(vertical_reach),
                                  z * spacing + rng.next_int(reach)};
-                entry.emplace(Site{p, local(p)});
-            }
+                return Site{p, local(p)};
+            });
             return *entry;
+        }
+
+        // The twelve sites around a box of cells that all look at the same
+        // ones, in the order that decides an equal distance.
+        struct Box {
+            int west, low, north;
+            explicit Box(Position p)
+                : west(floor_div(p.x - reach / 2, spacing)), low(floor_div(p.y + 1, rise) - 1),
+                  north(floor_div(p.z - reach / 2, spacing)) {}
+        };
+        std::array<const Site*, 12> around(const Box& box) {
+            std::array<const Site*, 12> result;
+            std::size_t i{};
+            for (int x = box.west; x <= box.west + 1; ++x)
+                for (int y = box.low; y <= box.low + 2; ++y)
+                    for (int z = box.north; z <= box.north + 1; ++z) result[i++] = &site(x, y, z);
+            return result;
         }
 
         std::array<Near, 3> closest(Position p) {
             std::array<Near, 3> result{};
-            const int west = floor_div(p.x - reach / 2, spacing);
-            const int low = floor_div(p.y + 1, rise) - 1;
-            const int north = floor_div(p.z - reach / 2, spacing);
-            for (int x = west; x <= west + 1; ++x)
-                for (int y = low; y <= low + 2; ++y)
-                    for (int z = north; z <= north + 1; ++z) {
-                        const auto& current = site(x, y, z);
-                        const int dx = p.x - current.pos.x, dy = p.y - current.pos.y, dz = p.z - current.pos.z;
-                        Near candidate{&current.pool, dx * dx + dy * dy + dz * dz};
-                        // Later sites win a distance tie. Never ask a hash
-                        // table for a tie break at a column boundary.
-                        for (auto& next : result)
-                            if (candidate.squared <= next.squared) std::swap(candidate, next);
-                    }
+            for (const auto* current : around(Box(p))) {
+                const int dx = p.x - current->pos.x, dy = p.y - current->pos.y, dz = p.z - current->pos.z;
+                Near candidate{&current->pool, dx * dx + dy * dy + dz * dz};
+                // Later sites win a distance tie. Never ask a hash
+                // table for a tie break at a column boundary.
+                for (auto& next : result)
+                    if (candidate.squared <= next.squared) std::swap(candidate, next);
+            }
             return result;
         }
 
@@ -180,7 +192,13 @@ struct Aquifer::Field {
             if (density > 0.) return Cell::solid;
             const int y = pos.y;
             if (field.global(y).at(y) == Cell::lava) return Cell::lava;
-            const auto [a, b, c] = closest(pos);
+            return resolve(pos, density, closest(pos));
+        }
+
+        // An open cell above the deep lava between its three closest sites.
+        Cell resolve(Position pos, double density, const std::array<Near, 3>& near) {
+            const auto& [a, b, c] = near;
+            const int y = pos.y;
             const auto liquid = a.pool->at(y);
             const double common = overlap(a.squared, b.squared);
             if (common <= 0. || (liquid == Cell::water && field.global(y - 1).at(y - 1) == Cell::lava))
@@ -201,7 +219,7 @@ struct Aquifer::Field {
                     resistance = margin / (margin > 0. ? 3. : 10.);
                 }
                 if (std::abs(resistance) <= 2.) {
-                    if (!rock) rock = field.barrier.point(pos.x, y, pos.z, scratch);
+                    if (!rock) rock = field.barrier.point(pos.x, y, pos.z, scratch.barrier);
                     resistance += *rock;
                 }
                 return density + weight * (2. * resistance) > 0.;
@@ -210,6 +228,71 @@ struct Aquifer::Field {
                 closed(*a.pool, *c.pool, common * overlap(a.squared, c.squared)) ||
                 closed(*b.pool, *c.pool, common * overlap(b.squared, c.squared))) return Cell::solid;
             return liquid;
+        }
+
+        // Resolve the cells of one box in this column. `density` and `out`
+        // hold the whole column, bottom first with X varying fastest.
+        void fill(Position low, Position high, std::span<const double> density, std::span<Cell> out) {
+            const auto index = [&](int x, int y, int z) {
+                return static_cast<std::size_t>(((y - field.shape.min_y) * 16 + (z & 15)) * 16 + (x & 15));
+            };
+            const auto open = [&](int y) { return field.global(y).at(y) != Cell::lava; };
+            bool any = false;
+            for (int y = low.y; y < high.y; ++y) for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) {
+                const auto i = index(x, y, z);
+                const bool solid = density[i] > 0.;
+                out[i] = solid ? Cell::solid : Cell::lava;
+                any |= !solid && open(y);
+            }
+            if (!any) return;
+            const auto sites = around(Box(low));
+            if (std::ranges::all_of(sites, [&](const Site* s) { return s->pool == sites[0]->pool; })) {
+                // No pressure between equal pools, whichever sites are close.
+                for (int y = low.y; y < high.y; ++y) {
+                    if (!open(y)) continue;
+                    const auto cell = sites[0]->pool.at(y);
+                    for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x)
+                        if (const auto i = index(x, y, z); out[i] != Cell::solid) out[i] = cell;
+                }
+                return;
+            }
+            // Rank the sites of each cell by distance, the later one first at
+            // equal distance: one small number holds both, since no squared
+            // distance in a box reaches 2048.
+            using Ranks = std::array<std::int16_t, 16>;
+            static_assert(rise <= 16);
+            for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) {
+                Ranks first, second, third;
+                first.fill(std::numeric_limits<std::int16_t>::max());
+                second = third = first;
+                for (std::size_t i = 0; i < sites.size(); ++i) {
+                    const auto& at = sites[i]->pos;
+                    const int dx = x - at.x, dz = z - at.z;
+                    const auto level = static_cast<std::int16_t>(dx * dx + dz * dz);
+                    const auto below = static_cast<std::int16_t>(low.y - at.y);
+                    const auto order = static_cast<std::int16_t>(sites.size() - 1 - i);
+                    for (std::size_t k = 0; k < first.size(); ++k) {
+                        const auto dy = static_cast<std::int16_t>(below + static_cast<std::int16_t>(k));
+                        auto rank = static_cast<std::int16_t>((level + dy * dy) * 16 + order);
+                        const auto one = std::min(first[k], rank);
+                        rank = std::max(first[k], rank);
+                        const auto two = std::min(second[k], rank);
+                        rank = std::max(second[k], rank);
+                        first[k] = one;
+                        second[k] = two;
+                        third[k] = std::min(third[k], rank);
+                    }
+                }
+                for (int y = low.y; y < high.y; ++y) {
+                    const auto i = index(x, y, z);
+                    if (out[i] == Cell::solid || !open(y)) continue;
+                    const auto near = [&](const Ranks& ranks) {
+                        const int rank = ranks[static_cast<std::size_t>(y - low.y)];
+                        return Near{&sites[sites.size() - 1 - static_cast<std::size_t>(rank % 16)]->pool, rank / 16};
+                    };
+                    out[i] = resolve({x, y, z}, density[i], {near(first), near(second), near(third)});
+                }
+            }
         }
     };
 };
@@ -253,10 +336,16 @@ Aquifer::Cells Aquifer::fill(contracts::ChunkPos pos, std::span<const double> de
     Field::Column samples(*field_, pos);
     const auto base = contracts::chunk_origin(pos, field_->shape.min_y);
     Cells result(density.size());
-    for (std::size_t i = 0; i < density.size(); ++i) {
-        if (!std::isfinite(density[i])) throw std::invalid_argument("non-finite aquifer density");
-        const auto at = static_cast<int>(i);
-        result[i] = samples.resolve({base.x + at % 16, base.y + at / 256, base.z + at / 16 % 16}, density[i]);
+    if (!std::ranges::all_of(density, [](double d) { return std::isfinite(d); }))
+        throw std::invalid_argument("non-finite aquifer density");
+    // Cut the column where the closest sites change.
+    const int top = base.y + field_->shape.height;
+    for (int y = base.y; y < top;) {
+        const int next = std::min(top, (floor_div(y + 1, rise) + 1) * rise - 1);
+        for (const auto& [z, south] : {std::pair{0, reach / 2}, std::pair{reach / 2, 16}})
+            for (const auto& [x, east] : {std::pair{0, reach / 2}, std::pair{reach / 2, 16}})
+                samples.fill({base.x + x, y, base.z + z}, {base.x + east, next, base.z + south}, density, result);
+        y = next;
     }
     return result;
 }
