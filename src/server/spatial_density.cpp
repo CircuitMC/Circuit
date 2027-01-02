@@ -83,68 +83,74 @@ struct SpatialDensity::Plan : density::Graph {
         constexpr int side = (16 + 2 * margin) / stride;
         const int count = shape.height / stride;
         std::vector<double> out(static_cast<std::size_t>(side * side * count));
-        TileLevels open;
-        if (exact && !steps[root].gap && !grids.empty()) open = settle(field, origin, *exact, out);
-        else open.fill(LevelMask::range(0, count));
-        auto line = field.block_line();
-        for (int x = 0; x < side; ++x) for (int z = 0; z < side; ++z) {
-            const auto& levels = margin ? open[0] : open[static_cast<std::size_t>(z * stride / 4 * 4 + x * stride / 4)];
-            if (!levels.any()) continue;
-            line.move(origin.x + x * stride - margin, origin.y, origin.z + z * stride - margin);
-            const auto* values = line.need(root, levels);
-            levels.runs([&](int first, int last) {
-                for (int y = first; y < last; ++y) out[(y * side + z) * side + x] = resolved(values[y]);
-            });
-        }
+        const int west = origin.x - margin, north = origin.z - margin, last = 16 + 2 * margin;
+        auto cells = field.cell_line();
+        auto line = field.block_line(cells);
+        // One noise cell after the other: its bounds serve all its lines.
+        for (int cz = north - wrap(north); cz < north + last; cz += width)
+            for (int cx = west - wrap(west); cx < west + last; cx += width) {
+                cells.move(cx, origin.y, cz);
+                TileLevels open;
+                const bool survey = exact && !steps[root].gap;
+                if (survey) settle(field, cells, {cx - origin.x, cz - origin.z}, *exact, open, out);
+                else field.sharpen(density::Precision::corners);
+                for (int x = std::max(cx, west); x < std::min(cx + width, west + last); x += stride)
+                    for (int z = std::max(cz, north); z < std::min(cz + width, north + last); z += stride) {
+                        const int column = (z - north) / stride * side + (x - west) / stride;
+                        const auto levels = survey ? open[static_cast<std::size_t>((z - north) / 4 * 4 + (x - west) / 4)]
+                                                   : LevelMask::range(0, count);
+                        if (!levels.any()) continue;
+                        line.move(x, origin.y, z);
+                        const auto* values = line.need(root, levels);
+                        levels.runs([&](int first, int end) {
+                            for (int y = first; y < end; ++y) out[static_cast<std::size_t>(y * side * side + column)] = resolved(values[y]);
+                        });
+                    }
+            }
         return out;
     }
 
-    // Find the noise cells whose bounds tell solid from open, and write one
-    // value for all their blocks. Spend more noise only on the cells that are
-    // still uncertain. Return the levels that need a value for each block.
-    TileLevels settle(density::Field& field, contracts::BlockPos origin, const TileLevels& exact, std::vector<double>& out) const {
-        const int cells = shape.height / height;
-        std::array<LevelMask, 16> uncertain;
-        uncertain.fill(LevelMask::range(0, cells));
-        TileLevels open;
-        auto line = field.cell_line();
+    [[nodiscard]] int wrap(int block) const noexcept { return (block % width + width) % width; }
+
+    // Find in one column of noise cells those whose bounds tell solid from
+    // open, and write one value for all their blocks. Spend more noise only on
+    // the cells that are still uncertain. Set the levels that need a value for
+    // each block.
+    void settle(density::Field& field, density::Line& column, contracts::ChunkPos corner, const TileLevels& exact,
+                TileLevels& open, std::vector<double>& out) const {
+        auto rest = LevelMask::range(0, shape.height / height);
+        const auto each_tile = [&](auto&& visit) {
+            for (int z = corner.z; z < corner.z + width; z += 4) for (int x = corner.x; x < corner.x + width; x += 4)
+                visit(static_cast<std::size_t>(z + x / 4), z * 16 + x);
+        };
         using enum density::Precision;
-        for (const auto precision : {none, selectors, dominant, corners}) {
+        for (const auto precision : {selectors, corners}) {
             field.sharpen(precision);
-            for (int z = 0; z < 16; z += width) for (int x = 0; x < 16; x += width) {
-                auto& rest = uncertain[static_cast<std::size_t>(z + x / 4)];
-                if (!rest.any()) continue;
-                line.move(origin.x + x, origin.y, origin.z + z);
-                const auto at = line.bounds(root, rest);
-                LevelMask left;
-                rest.each([&](int cell) {
-                    const bool solid = at.low[cell] > 0.;
-                    if (!solid && at.high[cell] > 0.) {
-                        left.set(cell);
+            const auto at = column.bounds(root, rest);
+            const auto solid = rest.where([&](int cell) { return at.low[cell] > 0.; });
+            const auto left = rest.without(solid).where([&](int cell) { return at.high[cell] > 0.; });
+            rest.without(left).each([&](int cell) {
+                const auto levels = LevelMask::range(cell * height, (cell + 1) * height);
+                const bool full = solid.test(cell);
+                each_tile([&](std::size_t tile, int first) {
+                    auto needed = exact[tile];
+                    needed &= levels;
+                    if (!full && needed.any()) {
+                        open[tile] |= levels;
                         return;
                     }
-                    const auto levels = LevelMask::range(cell * height, (cell + 1) * height);
-                    for (int tz = z; tz < z + width; tz += 4) for (int tx = x; tx < x + width; tx += 4) {
-                        const auto tile = static_cast<std::size_t>(tz + tx / 4);
-                        auto needed = exact[tile];
-                        needed &= levels;
-                        if (!solid && needed.any()) {
-                            open[tile] |= levels;
-                            continue;
-                        }
-                        levels.each([&](int y) {
-                            for (int i = 0; i < 4; ++i) std::fill_n(out.begin() + ((y * 16 + tz + i) * 16 + tx), 4, solid ? 1. : -1.);
-                        });
-                    }
+                    levels.each([&](int y) {
+                        for (int i = 0; i < 4; ++i) std::fill_n(out.begin() + y * 256 + first + i * 16, 4, full ? 1. : -1.);
+                    });
                 });
-                rest = left;
-            }
-        }
-        for (int z = 0; z < 16; z += 4) for (int x = 0; x < 16; x += 4)
-            uncertain[static_cast<std::size_t>(z / width * width + x / width * width / 4)].each([&](int cell) {
-                open[static_cast<std::size_t>(z + x / 4)] |= LevelMask::range(cell * height, (cell + 1) * height);
             });
-        return open;
+            rest = left;
+            if (!rest.any()) break;
+        }
+        rest.runs([&](int first, int last) {
+            each_tile([&](std::size_t tile, int) { open[tile] |= LevelMask::range(first * height, last * height); });
+        });
+        field.sharpen(corners);
     }
 };
 

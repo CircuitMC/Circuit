@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "density_lines.hpp"
+#include <bit>
 #include <cmath>
 #include <stdexcept>
 
@@ -33,6 +34,11 @@ double rarity(Op op, double selector) noexcept {
 // The steps that evaluate a noise along Y know only their overall range.
 bool follows_noise(const Step& step) noexcept { return !step.constant_y && step.effort; }
 
+// The steps whose bounds follow from those of other steps, or from the height.
+bool composed(const Step& e) noexcept {
+    return e.op >= Op::add || e.op == Op::clamp || e.op == Op::choice || e.op == Op::grid || e.op == Op::gradient;
+}
+
 double gradient(const Step& e, int y) {
     return y < e.from ? e.low : y > e.to ? e.high : between(e.low, e.high, (y - e.from) / (e.to - e.from));
 }
@@ -43,9 +49,24 @@ int modulo(int a, int b) noexcept {
 }
 } // namespace
 
-Line::Line(Field& field, Kind kind, int count, int stride)
-    : field_(field), kind_(kind), count_(count), stride_(stride), rows_(field.graph().steps.size()),
-      limits_(rows_.size()) {}
+Line::Line(Field& field, Kind kind, int count, int stride, Line* cells)
+    : field_(field), kind_(kind), count_(count), stride_(stride), cells_(cells),
+      shift_(cells ? std::countr_zero(static_cast<unsigned>(cells->stride_ / stride)) : 0),
+      rows_(field.graph().steps.size()), limits_(rows_.size()) {}
+
+Mask Line::coarse(const Mask& samples) const {
+    if (!cells_) return samples;
+    Mask result;
+    samples.runs([&](int first, int last) { result |= Mask::range(first >> shift_, ((last - 1) >> shift_) + 1); });
+    return result;
+}
+
+Mask Line::fine(const Mask& samples, const Mask& within) const {
+    if (!cells_) return samples;
+    Mask result;
+    samples.runs([&](int first, int last) { result |= Mask::range(first << shift_, last << shift_); });
+    return result &= within;
+}
 
 void Line::move(int x, int y, int z) {
     const bool turned = placed_ && x == x_ && z == z_;
@@ -113,12 +134,15 @@ void Line::extreme(const Step& e, double* out, const Mask& want) {
         });
     };
     if (e.gap || !follows_noise(e)) return both(want);
-    const auto a = bounds(e.a, want), b = bounds(e.b, want);
+    auto& judge = cells_ ? *cells_ : *this;
+    const auto area = coarse(want);
+    const auto a = judge.bounds(e.a, area), b = judge.bounds(e.b, area);
     // Whether the values of a side rule out every value of the other one.
     const auto first_wins = [&](double low, double high, int i) { return minimum ? high <= b.low[i] : low >= b.high[i]; };
     const auto second_wins = [&](double low, double high, int i) { return minimum ? high < a.low[i] : low > a.high[i]; };
-    const auto first = want.where([&](int i) { return first_wins(a.low[i], a.high[i], i); });
-    const auto second = want.without(first).where([&](int i) { return second_wins(b.low[i], b.high[i], i); });
+    const auto one = area.where([&](int i) { return first_wins(a.low[i], a.high[i], i); });
+    const auto other = area.without(one).where([&](int i) { return second_wins(b.low[i], b.high[i], i); });
+    const auto first = fine(one, want), second = fine(other, want);
     const auto open = want.without(first).without(second);
     const auto take = [&](int step, const Mask& samples) {
         if (!samples.any()) return;
@@ -132,7 +156,7 @@ void Line::extreme(const Step& e, double* out, const Mask& want) {
     const auto* known = need(front ? e.a : e.b, open);
     const auto rest = open.where([&](int i) {
         out[i] = known[i];
-        return !(front ? first_wins(known[i], known[i], i) : second_wins(known[i], known[i], i));
+        return !(front ? first_wins(known[i], known[i], i >> shift_) : second_wins(known[i], known[i], i >> shift_));
     });
     if (rest.any()) both(rest);
 }
@@ -273,10 +297,11 @@ void Line::compute(const Step& e, double* out, const Mask& want) {
     case Op::clamp: {
         auto rest = want;
         if (!e.gap && follows_noise(e)) {
-            const auto a = bounds(e.a, want);
-            rest = want.where([&](int i) { return a.low[i] <= e.high && a.high[i] >= e.low; });
+            const auto area = coarse(want);
+            const auto a = (cells_ ? *cells_ : *this).bounds(e.a, area);
+            rest = fine(area.where([&](int i) { return a.low[i] <= e.high && a.high[i] >= e.low; }), want);
             want.without(rest).runs([&](int first, int last) {
-                for (int i = first; i < last; ++i) out[i] = a.low[i] > e.high ? e.high : e.low;
+                for (int i = first; i < last; ++i) out[i] = a.low[i >> shift_] > e.high ? e.high : e.low;
             });
             if (!rest.any()) return;
         }
@@ -289,9 +314,12 @@ void Line::compute(const Step& e, double* out, const Mask& want) {
     case Op::choice: {
         Mask inside, rest = want;
         if (const auto& selector = graph.steps[e.a]; !selector.gap && follows_noise(selector)) {
-            const auto a = bounds(e.a, want);
-            inside = want.where([&](int i) { return a.low[i] >= e.low && a.high[i] < e.high; });
-            rest = want.without(inside).where([&](int i) { return a.high[i] >= e.low && a.low[i] < e.high; });
+            const auto area = coarse(want);
+            const auto a = (cells_ ? *cells_ : *this).bounds(e.a, area);
+            const auto within = area.where([&](int i) { return a.low[i] >= e.low && a.high[i] < e.high; });
+            const auto either = area.without(within).where([&](int i) { return a.high[i] >= e.low && a.low[i] < e.high; });
+            inside = fine(within, want);
+            rest = fine(either, want);
         }
         if (rest.any()) {
             const auto* a = need(e.a, rest);
@@ -326,6 +354,8 @@ Bounds Line::bounds(int i, const Mask& want) {
         const auto* exact = need(i, want);
         return {exact, exact};
     }
+    const auto* exact = rows_[i];
+    if (!composed(step) && !(exact && exact->done.any())) return field_.range(i);
     auto*& row = limits_[i];
     if (!row) {
         row = field_.limits_.take(1);
@@ -336,7 +366,7 @@ Bounds Line::bounds(int i, const Mask& want) {
     row->precision = field_.precision_;
     auto missing = want.without(row->done);
     row->done |= missing;
-    if (const auto* exact = rows_[i]) {
+    if (exact) {
         // A value is its own bound.
         auto known = missing;
         known &= exact->done;
@@ -370,8 +400,7 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
             return Ends{std::min(a, b), std::max(a, b)};
         });
     }
-    const bool arithmetic = e.op >= Op::add || e.op == Op::clamp || e.op == Op::choice || e.op == Op::grid;
-    if (!arithmetic || kind_ == Kind::block) return set([&](int) { return Ends{e.least, e.most}; });
+    if (!composed(e)) return set([&](int) { return Ends{e.least, e.most}; });
     if (e.op == Op::grid && kind_ == Kind::cell) return field_.enclose(e.resource, x_, z_, want, low, high);
     const auto a = bounds(e.a, want);
     const auto monotone = [&](auto f) { set([&](int i) { return Ends{f(a.low[i]), f(a.high[i])}; }); };
@@ -449,6 +478,7 @@ void Line::limit(const Step& e, const Limits& out, const Mask& want) {
 
 Field::Field(const Graph& graph, int extent, int stride)
     : graph_(graph), stride_(stride), tiles_(extent / 4 + 1), corners_(extent / graph.width + 1) {
+    ranges_.resize(graph.steps.size());
     tile_lines_.reserve(static_cast<std::size_t>(tiles_ * tiles_));
     for (int i = 0; i < tiles_ * tiles_; ++i) tile_lines_.emplace_back(*this, Line::Kind::tile, 1, 1);
     if (graph.grids.empty() || !extent) return;
@@ -457,10 +487,21 @@ Field::Field(const Graph& graph, int extent, int stride)
     for (int i = 0; i < across; ++i)
         corner_lines_.emplace_back(*this, Line::Kind::point, graph.shape.height / graph.height + 1, graph.height);
     edges_.resize(graph.grids.size() * static_cast<std::size_t>(across));
-    faces_.resize(graph.grids.size() * static_cast<std::size_t>(corners_));
-    for (int i = 1; i < static_cast<int>(graph.grids.size()); ++i)
-        if (graph.steps[graph.grids[static_cast<std::size_t>(i)]].effort > graph.steps[graph.grids[static_cast<std::size_t>(dominant_)]].effort) dominant_ = i;
+    faces_.resize(graph.grids.size() * static_cast<std::size_t>(corners_ * graph.width));
     for (int y = 0; y < graph.height; y += stride) rise_.push_back(y / static_cast<double>(graph.height));
+}
+
+Bounds Field::range(int step) {
+    auto& [low, high] = ranges_[static_cast<std::size_t>(step)];
+    if (!low) {
+        const int count = graph_.shape.height / graph_.height + 1;
+        auto *least = samples_.take(count), *most = samples_.take(count);
+        std::fill_n(least, count, graph_.steps[static_cast<std::size_t>(step)].least);
+        std::fill_n(most, count, graph_.steps[static_cast<std::size_t>(step)].most);
+        low = least;
+        high = most;
+    }
+    return {low, high};
 }
 
 Row* Field::row(int count) {
@@ -491,7 +532,7 @@ void Field::enclose(int grid, int x, int z, const Mask& cells, double* low, doub
     const int step = graph_.grids[static_cast<std::size_t>(grid)];
     Mask ends;
     cells.runs([&](int first, int last) { ends |= Mask::range(first, last + 1); });
-    const bool exact = precision_ == Precision::corners || (precision_ == Precision::dominant && grid == dominant_);
+    const bool exact = precision_ == Precision::corners;
     bool begun = false;
     for (const int dz : {0, graph_.width}) for (const int dx : {0, graph_.width}) {
         auto& line = corner(x + dx, z + dz);
@@ -535,7 +576,7 @@ const double* Field::edge(int grid, int x, int z, const Mask& cells) {
 }
 
 const double* Field::face(int grid, int x, int z, const Mask& cells) {
-    const auto at = static_cast<std::size_t>(modulo(z / graph_.width, corners_));
+    const auto at = static_cast<std::size_t>(modulo(z / graph_.width, corners_) * graph_.width + modulo(x, graph_.width));
     auto& [across, north, placed, row] = faces_[at * graph_.grids.size() + static_cast<std::size_t>(grid)];
     if (!placed || across != x || north != z) {
         row.done = {};

@@ -25,9 +25,7 @@ struct Row {
 
 // How much noise the bounds of a cell may cost.
 enum class Precision {
-    none,      // the overall range of every noise
     selectors, // the values that choose between two fields
-    dominant,  // the field with the most noise at the corners of the cell
     corners    // every interpolated field that still matters
 };
 
@@ -70,7 +68,8 @@ public:
     // of a cell line stands for all blocks of one noise cell. It has bounds only.
     enum class Kind { tile, point, block, cell };
 
-    Line(Field& field, Kind kind, int count, int stride);
+    // A block line takes its bounds from the line of the cells it stands in.
+    Line(Field& field, Kind kind, int count, int stride, Line* cells = nullptr);
     // Forget what depends on a changed coordinate.
     void move(int x, int y, int z);
     // The values of a step, valid at the wanted samples.
@@ -82,12 +81,17 @@ private:
     Field& field_;
     Kind kind_;
     int count_, stride_;
+    Line* cells_;
+    int shift_{}; // from a sample to its bounds
     int x_{}, y_{}, z_{};
     bool placed_{};
     std::vector<Row*> rows_;
     std::vector<Limits*> limits_;
     std::vector<int> used_, limited_;
 
+    // The samples of the line with the bounds that stand for these, and back.
+    [[nodiscard]] Mask coarse(const Mask& samples) const;
+    [[nodiscard]] Mask fine(const Mask& samples, const Mask& within) const;
     void compute(const Step& step, double* out, const Mask& want);
     void limit(const Step& step, const Limits& out, const Mask& want);
     void extreme(const Step& step, double* out, const Mask& want);
@@ -105,7 +109,9 @@ public:
     Field& operator=(const Field&) = delete;
 
     [[nodiscard]] const Graph& graph() const noexcept { return graph_; }
-    [[nodiscard]] Line block_line() { return {*this, Line::Kind::block, graph_.shape.height / stride_, stride_}; }
+    [[nodiscard]] Line block_line(Line& cells) {
+        return {*this, Line::Kind::block, graph_.shape.height / stride_, stride_, &cells};
+    }
     [[nodiscard]] Line cell_line() { return {*this, Line::Kind::cell, graph_.shape.height / graph_.height, graph_.height}; }
     // Ask for bounds again after this: what is known by now makes them closer.
     void sharpen(Precision precision) noexcept { precision_ = precision; }
@@ -123,9 +129,9 @@ private:
     std::vector<Line> tile_lines_, corner_lines_;
     std::optional<IslandDensity::Window> islands_;
     Precision precision_{};
-    int dominant_{};
     // By interpolated field: samples at the stride of a block line along the
-    // vertical edges of the cells, and along the faces across the current X.
+    // vertical edges of the cells, and along their north and south faces at
+    // each X within a cell.
     struct Edge {
         int x{}, z{};
         bool placed{};
@@ -133,8 +139,11 @@ private:
     };
     std::vector<Edge> edges_, faces_;
     std::vector<double> rise_;
+    std::vector<Bounds> ranges_;
 
     [[nodiscard]] Row* row(int count);
+    // What is known of a step before it is evaluated, the same for each sample.
+    [[nodiscard]] Bounds range(int step);
     [[nodiscard]] double tile(int step, int x, int z);
     [[nodiscard]] double island(int x, int z);
     [[nodiscard]] const double* edge(int grid, int x, int z, const Mask& cells);
