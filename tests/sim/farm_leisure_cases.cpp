@@ -86,6 +86,24 @@ CIRCUIT_TEST("farm animals near a player stroll as often, as far and as fast as 
         }
 }
 
+CIRCUIT_TEST("no farm animal takes a step in its first two turns") {
+    // The first of 864 recorded ones moved in the third (creatures/strolls).
+    for (const auto game : games) {
+        Herd herd(game);
+        auto state = herd.strict->dump();
+        for (int z = -24; z <= 24; z += 2) for (int x = 36; x <= 76; x += 2) Herd::add(state, EntityKind::pig, {x + .5, ground, z + .5});
+        herd.open(state);
+        const auto placed = herd.strict->dump().level(level).entities;
+        std::array<int, 6> moved{};
+        for (auto& count : moved) {
+            herd.strict->advance(herd.admit({}));
+            for (const auto& e : placed) count += across(herd.strict->entity(level, e.id)->position, e.position) > .002;
+        }
+        require(!moved[0] && !moved[1] && moved[2] > 0 && moved[5] > 8,
+                std::format("{}, {}, {} and after six turns {} of {} have moved", moved[0], moved[1], moved[2], moved[5], placed.size()));
+    }
+}
+
 CIRCUIT_TEST("farm animals without a player near stand still after a hundred turns") {
     for (const auto game : games) {
         const auto seen = watch_herd(game, EntityKind::pig, 1200, {});

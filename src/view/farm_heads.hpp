@@ -74,8 +74,9 @@ struct FarmHead {
             rested = yaw;
             still = 0;
             body = yaw + std::clamp(apart(yaw, body), -75.f, 75.f);
-        } else if (++still > 10) {
-            const auto reach = 75.f * (1.f - std::min(1.f, static_cast<float>(still - 10) / 10.f));
+        } else {
+            const auto waited = ++still > 10 ? still - 10 : 0;
+            const auto reach = 75.f * (1.f - std::min(1.f, static_cast<float>(waited) / 10.f));
             body = yaw + std::clamp(apart(yaw, body), -reach, reach);
         }
     }

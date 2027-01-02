@@ -797,7 +797,8 @@ CIRCUIT_TEST("a visible born cow starts walking without being retired or respawn
         s.view.publish(s.scene, s.c.out);
         const auto turn = protocol::Writer().varint(later ? 0x2f : 0x30).varint(3)
             .i16(512).i16(0).i16(0).i8(-64).i8(0).boolean(false).take();
-        s.both({s.c.wire.entity_motion(3, e.velocity), turn});
+        // The head goes with the body.
+        s.both({s.c.wire.entity_motion(3, e.velocity), turn, s.c.wire.head_rotation(3, 270)});
         require(s.view.network_id(a, {world, first}) == 3 && s.view.network_id(b, {world, first}) == 3,
                 "both clients still address the original id");
         s.view.publish(s.scene, s.c.out);

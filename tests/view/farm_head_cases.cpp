@@ -50,7 +50,7 @@ CIRCUIT_TEST("a player sees a cow turn its head and look up at them") {
     for (auto version : releases) {
         Scene h(version);
         const auto at = h.engine->dump().players.front().avatar->position;
-        h.run(std::format("summon cow {:.1f} {:.1f} {:.1f} {{PersistenceRequired:1b}}", at.x + 2.5, at.y, at.z));
+        h.run(std::format("summon cow {:.1f} {:.1f} {:.1f}", at.x + 2.5, at.y, at.z));
         h.drain();
         int heads{};
         for (int i = 0; i < 600; ++i) {

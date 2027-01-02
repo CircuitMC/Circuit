@@ -201,7 +201,10 @@ bool advance(RuleContext& ctx, Entity& self, AnimalPayload& next, bool deciding)
     }
     if (l.way == Way::none) {
         constexpr unsigned chance = 60;
-        if (!deciding || frightened || !self.on_ground || next.timers.grazing) return false;
+        // None of 864 recorded animals took a step in its first two turns
+        // (creatures/strolls).
+        constexpr std::uint32_t settling = 2;
+        if (self.tick_count < settling || !deciding || frightened || !self.on_ground || next.timers.grazing) return false;
         if (!l.company && self.tick_count >= AnimalLeisure::company_turns && !kept(self)) return false;
         Draws draws(self, ctx.now());
         if (draws.below(chance)) return false;
