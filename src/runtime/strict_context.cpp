@@ -254,6 +254,10 @@ bool StrictWorld::section_ticks_randomly(ChunkPos chunk, std::int32_t section) {
     return active().store.ticks_randomly(chunk_origin(chunk, world().min_y + section * 16));
 }
 
+bool StrictWorld::section_may_hold(ChunkPos chunk, std::int32_t section, std::uint32_t first, std::uint32_t last) {
+    return active().store.holds(chunk_origin(chunk, world().min_y + section * 16), first, last);
+}
+
 std::optional<contracts::Generation> StrictWorld::chunk_generation(ChunkPos chunk) {
     return active().store.generation(chunk);
 }
@@ -599,8 +603,8 @@ std::int32_t StrictWorld::add_map(MapData data) {
     return header.last_map_id;
 }
 
-std::int32_t StrictWorld::player_pose(PlayerKey key) const {
-    return pending ? pending->poses.get(key).pose.id() : 0;
+gameplay::player::Stance StrictWorld::player_pose(PlayerKey key) const {
+    return pending ? pending->poses.get(key).pose.id() : gameplay::player::Stance{};
 }
 
 std::optional<std::uint8_t> StrictWorld::raised_shield(PlayerKey key) const {

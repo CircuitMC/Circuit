@@ -8,6 +8,7 @@
 #include <array>
 #include <expected>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -53,6 +54,8 @@ struct OperationLine {
 };
 
 [[nodiscard]] bool operation_command(std::string_view root) noexcept;
+// Whether `/attribute` writes here. Its questions are read elsewhere.
+[[nodiscard]] bool attribute_write(std::span<const std::string_view> args) noexcept;
 // Whether the root's branches need less than the usual permission level.
 [[nodiscard]] std::uint8_t operation_permission(std::string_view root) noexcept;
 

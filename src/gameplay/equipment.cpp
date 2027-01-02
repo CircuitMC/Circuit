@@ -142,6 +142,21 @@ std::string_view slot_name(Slot s) noexcept {
     return {};
 }
 
+bool in_group(Slot s, std::uint8_t group) noexcept {
+    switch (group) {
+    case 0: return true;
+    case 1: return s == mainhand;
+    case 2: return s == offhand;
+    case 3: return s == mainhand || s == offhand;
+    case 4: return s == feet;
+    case 5: return s == legs;
+    case 6: return s == chest;
+    case 7: return s == head;
+    case 8: return s != mainhand && s != offhand;
+    default: return false;
+    }
+}
+
 std::string_view armor_modifier(Slot s) noexcept {
     switch (s) {
     case head: return "armor.helmet";

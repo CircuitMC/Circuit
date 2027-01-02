@@ -60,7 +60,9 @@ bool needs_data_packs(const Fixture& f) { return std::ranges::find(f.mechanisms,
 void check_recording(const fs::path& path, const Fixture& f,
                      circuit::test::SelectedEngine engine = circuit::test::selected_engine()) {
     EngineRun run;
-    const auto r = evaluate_fixture(f, engine_executor(run.factory(engine)));
+    FixtureOptions options;
+    if (f.source == circuit::contracts::EvidenceSource::harness_trace) options.late_loading = circuit::test::loading_delay(path);
+    const auto r = evaluate_fixture(f, engine_executor(run.factory(engine)), options);
     const bool missing_packs = r.outcome == Outcome::unsupported &&
                                r.detail == "the scenario's loot tables need the official data packs (--vanilla-jar)";
     require(needs_data_packs(f) ? missing_packs : r.outcome == Outcome::passed,
@@ -1965,6 +1967,44 @@ int main(int argc, char** argv) {
         });
       }
 
+    suite.run("only the loading of a column may come late in a recording", [&] {
+        const auto path = fixtures / "reference" / "spawn_chunk_radius.ctrace";
+        const auto own = parse(read_text(path));
+        const auto outcome = [](const Fixture& f, circuit::contracts::Tick allowance) {
+            FixtureOptions options;
+            options.late_loading = allowance;
+            return evaluate_fixture(f, tested_executor(), options);
+        };
+        require(outcome(own, 0).outcome == Outcome::passed && outcome(own, 8).outcome == Outcome::passed, "the recording itself");
+        // At tick 40 the radius grows from 0 to 3 and new columns load. At tick 80 it falls to 1.
+        const auto moved = [&](circuit::evidence::Tick from, circuit::evidence::Tick by) {
+            auto f = own;
+            std::size_t count = 0;
+            for (auto& c : f.chunk_events)
+                if (c.tick == from) {
+                    c.tick += by;
+                    ++count;
+                }
+            require(count > 20, std::format("{} columns change at tick {}", count, from));
+            return f;
+        };
+        require(outcome(moved(40, 8), 8).outcome == Outcome::passed, "loaded eight ticks later");
+        require(outcome(moved(40, 1), 0).outcome == Outcome::failed, "not allowed by default");
+        require(outcome(moved(40, 9), 8).outcome == Outcome::failed, "too late");
+        require(outcome(moved(80, 1), 8).outcome == Outcome::failed, "falling levels keep their tick");
+        auto never = own;
+        std::erase_if(never.chunk_events, [](const auto& c) { return c.tick == 120 && c.status == "border"; });
+        require(outcome(never, 8).outcome == Outcome::failed, "a column that stays away");
+        // One column of the ring may not stop at another status.
+        auto wrong = own;
+        for (auto& c : wrong.chunk_events)
+            if (c.tick == 40 && c.status == "entity_ticking") {
+                c.status = "block_ticking";
+                break;
+            }
+        require(outcome(wrong, 8).outcome == Outcome::failed, "a wrong status is not a late one");
+    });
+
     suite.run("open target-version traces keep their first mismatch", [&] {
         // Traces Circuit does not match yet stay visible, apart from the passing
         // suite, with the outcome and first mismatch recorded in EXPECTED.txt.
@@ -2102,7 +2142,13 @@ int main(int argc, char** argv) {
             require(fs::exists(counterpart), std::format("{} has a 1.21.8 recording", name));
             auto newer = parse(read_text(counterpart));
             std::erase_if(newer.gamerules, [&](const auto& rule) { return b4.schema.game_rule(rule.first) == nullptr; });
-            const auto diff = first_difference(parse(read_text(entry.path())), newer);
+            auto older = parse(read_text(entry.path()));
+            // The ticks in which columns load are not repeatable; each recording is held to Circuit's above.
+            if (circuit::test::loading_delay(entry.path()) != 0) {
+                older.chunk_events.clear();
+                newer.chunk_events.clear();
+            }
+            const auto diff = first_difference(older, newer);
             if (different.erase(name) == 1) {
                 require(diff.has_value(), std::format("{}: listed as different, but identical", name));
                 continue;

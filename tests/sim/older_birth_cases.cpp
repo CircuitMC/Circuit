@@ -25,7 +25,7 @@ storage::Checkpoint saved(const VersionBundle& bundle, const WorldDump& state) {
     return {std::string(bundle.id), std::string(bundle.rules->id), 41, state, {}};
 }
 
-CIRCUIT_TEST("no older rule set can hold a creature that v15 gives gear, leaders or effects") {
+CIRCUIT_TEST("no older rule set can hold a creature that v15 gives gear, leaders, effects or doors") {
     for (const auto* game : games)
         for (const auto kind : kinds)
             for (const std::uint8_t difficulty : {1, 3}) {

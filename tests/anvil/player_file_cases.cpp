@@ -601,7 +601,7 @@ CIRCUIT_TEST("Anvil player files name malformed input under substitution and nev
     }
 }
 
-CIRCUIT_TEST("substituting the last custom movement modifier keeps the player without a speed effect") {
+CIRCUIT_TEST("the bases and free modifiers of a player survive import and export") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(game);
         fixture::Directory temp;
@@ -625,15 +625,28 @@ CIRCUIT_TEST("substituting the last custom movement modifier keeps the player wi
             }
             attributes.push(std::move(field));
         }
+        attributes.push([] {
+            auto field = Tag::compound();
+            field.set("id", Tag::string("minecraft:max_health"));
+            field.set("base", Tag::double_(30));
+            return field;
+        }());
         body.set("attributes", std::move(attributes));
+        body.set("Health", Tag::float_(44)); // more than it allows
         replace(file, body);
-        auto options = input();
-        require(!anvil::import_world(world, items.bundle, options), "custom speed requires substitution");
-        options.unsupported = anvil::Unsupported::substitute;
-        const auto recovered = anvil::import_world(world, items.bundle, options).value();
-        require(recovered.state.players == state.players && recovered.report.losses.size() == 1 &&
-                recovered.report.losses.front().kind == "player minecraft:movement_speed modifier ev:x",
-                "only the custom modifier was lost");
+        const auto read_back = anvil::import_world(world, items.bundle, input()).value();
+        require(read_back.report.losses.empty(), "nothing is lost");
+        const auto& kept = read_back.state.players.front().avatar->living;
+        using Key = circuit::contracts::AttributeKey;
+        const auto* speed = kept.attributes.find(Key::movement_speed);
+        const auto* health = kept.attributes.find(Key::max_health);
+        require(kept.attributes.entries().size() == 2 && speed && !speed->base && speed->modifiers.size() == 1 &&
+                speed->modifiers[0].id == "ev:x" && speed->modifiers[0].amount == .1 && health && health->base == 30. &&
+                health->modifiers.empty() && kept.health == 30, "a modifier, a base and the health that it allows");
+        const auto second = temp.root / "second";
+        anvil::export_world(read_back.state, items.bundle, second, output()).value();
+        const auto again = anvil::import_world(second, items.bundle, input()).value();
+        require(again.state.players == read_back.state.players, "written as read");
     }
 }
 

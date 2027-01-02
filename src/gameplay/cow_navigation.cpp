@@ -182,7 +182,7 @@ move_body(const GroundView& terrain, CowMotion body, Vec3 speed, AnimalSpecies s
     body.position = {feet.x + moved->x, feet.y + moved->y, feet.z + moved->z};
     body.grounded = moved->y != step.y && step.y < 0;
     body.velocity = {moved->x == step.x ? speed.x * drag : 0.,
-                     ((moved->y == step.y ? speed.y : 0.) - (body.no_gravity ? 0. : 0.08)) * 0.98F,
+                     ((moved->y == step.y ? speed.y : 0.) - body.gravity) * 0.98F,
                      moved->z == step.z ? speed.z * drag : 0.};
     if (species == AnimalSpecies::chicken && !body.grounded && body.velocity.y < 0) body.velocity.y *= 0.6;
     return body;

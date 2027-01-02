@@ -1050,7 +1050,8 @@ std::string text(const Entity& e) {
         }
         if (fields.animal->timers.grazing) result += std::format(" grazing={}", fields.animal->timers.grazing);
         if (const auto& l = fields.animal->leisure; l.present())
-            result += std::format(" leisure={} goal={} {} {} company={} left={} heading={} panic={}", std::to_underlying(l.way), l.goal.x, l.goal.y, l.goal.z, l.company, l.left, l.heading, l.panic);
+            result += std::format(" leisure={} goal={} {} {} step={}:{} {} {} company={} left={} panic={}", std::to_underlying(l.way), l.goal.x, l.goal.y, l.goal.z,
+                                  l.under_way, l.step.x, l.step.y, l.step.z, l.company, l.left, l.panic);
         if (const auto f = fields.animal->food_follow; f.present())
             result += std::format(" food_follow={} cooldown={} route={}", f.active, f.cooldown, f.waypoint);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
@@ -1627,6 +1628,23 @@ void add_village(Hasher& h, const VillageState& v) {
 
 std::uint64_t digest(const WorldDump& d) {
     Hasher h;
+    const auto hash_id = [&](std::string_view id) {
+        h.add(id.size());
+        for (const char c : id) h.add(static_cast<unsigned char>(c));
+    };
+    const auto hash_attributes = [&](const contracts::SavedAttributes& saved) {
+        h.add(saved.entries().size());
+        for (const auto& a : saved.entries()) {
+            h.add(std::to_underlying(a.key)); h.add(a.base.has_value());
+            if (a.base) h.add(std::bit_cast<std::uint64_t>(*a.base));
+            h.add(a.modifiers.size());
+            for (const auto& m : a.modifiers) {
+                hash_id(m.id);
+                h.add(std::bit_cast<std::uint64_t>(m.amount));
+                h.add(std::to_underlying(m.operation) | (m.derived ? 4U : 0U));
+            }
+        }
+    };
     // Only tagged subjects contribute, so older worlds keep their hash.
     const auto hash_labels = [&](const EntityTags& tags) {
         if (tags.values().empty()) return;
@@ -1998,23 +2016,9 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(link->missing); h.add(link->fence_age);
             }
             if (!fields.attributes.empty()) {
-                const auto text = [&](std::string_view id) {
-                    h.add(id.size());
-                    for (const char c : id) h.add(static_cast<unsigned char>(c));
-                };
                 h.add(0x6174747269627574ULL);
                 h.add(std::bit_cast<std::uint32_t>(fields.raised_health));
-                h.add(fields.attributes.entries().size());
-                for (const auto& a : fields.attributes.entries()) {
-                    h.add(std::to_underlying(a.key)); h.add(a.base.has_value());
-                    if (a.base) h.add(std::bit_cast<std::uint64_t>(*a.base));
-                    h.add(a.modifiers.size());
-                    for (const auto& m : a.modifiers) {
-                        text(m.id);
-                        h.add(std::bit_cast<std::uint64_t>(m.amount));
-                        h.add(std::to_underlying(m.operation) | (m.derived ? 4U : 0U));
-                    }
-                }
+                hash_attributes(fields.attributes);
             }
             if (e.village_family() || e.kind == EntityKind::wandering_trader) add_village(h, e.resident());
             if (e.kind == EntityKind::wandering_trader) h.add(e.mob().equipped().drink);
@@ -2858,8 +2862,8 @@ std::uint64_t digest(const WorldDump& d) {
                           (std::uint64_t{fields.animal->timers.arrow_fire} << 16));
                 }
                 if (const auto& l = fields.animal->leisure; l.present()) {
-                    h.add(UINT64_MAX); h.add(0x6c656973U); h.add(l.goal);
-                    h.add(l.company); h.add(l.left); h.add(l.heading); h.add(l.panic); h.add(std::to_underlying(l.way));
+                    h.add(UINT64_MAX); h.add(0x6c656973U); h.add(l.goal); h.add(l.step);
+                    h.add(l.company); h.add(l.left); h.add(l.under_way); h.add(l.panic); h.add(std::to_underlying(l.way));
                 }
                 if (const auto f = fields.animal->food_follow; f.present()) {
                     // Feeding has one sentinel, injury two. A third cannot
@@ -3079,6 +3083,17 @@ std::uint64_t digest(const WorldDump& d) {
             real(life.health); real(life.absorption); h.add(life.fire_ticks); h.add(life.air); h.add(life.frozen_ticks);
             h.add(life.hurt_cooldown); real(life.last_hurt); h.add(life.ticks_alive); h.add(life.dead);
             hash_effects(life.effects);
+            if (life.keeps_attributes()) {
+                h.add(0x776f726e61747472ULL);
+                hash_attributes(life.attributes);
+                h.add(life.worn.size());
+                for (const auto& worn : life.worn) {
+                    h.add(std::to_underlying(worn.slot)); h.add(std::to_underlying(worn.attribute)); h.add(worn.silent);
+                    hash_id(worn.modifier.id);
+                    h.add(std::bit_cast<std::uint64_t>(worn.modifier.amount));
+                    h.add(std::to_underlying(worn.modifier.operation));
+                }
+            }
         }
         if (!p.shoulders.empty()) {
             WorldDump attachment;

@@ -114,14 +114,31 @@ struct AttributeSession {
 // The digests cover complete ordered packets, including the receiver's
 // original transaction and UTF-16 range for each suggestion.
 CIRCUIT_TEST("attribute queries expose every modeled player base and value without changing state") {
+    // Modeled after the digests were taken. talk_attributes asks for these.
+    static constexpr std::string_view later[]{
+        "attack_knockback", "block_break_speed", "camera_distance", "fall_damage_multiplier", "gravity",
+        "jump_strength", "scale", "step_height"};
     for (auto edition : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
         AttributeSession test(edition, true, true, false, rules);
         for (std::size_t i = 0; i < attributes::count; ++i) {
             const auto prop = attributes::name(static_cast<attributes::Attribute>(i));
+            if (std::ranges::contains(later, prop)) continue;
             for (auto form : {" get", " base get"}) test.query("attribute @s minecraft:" + std::string(prop) + form);
         }
         test.check("3856d73b87a967473b75e2d92d284ffad6fee1f3195060d120af8cb0fc89839c",
                    "9270c26104794a3d753e5af0151de34bd45b8a669eb704060726d0c96c9c4a2a");
+    }
+}
+
+CIRCUIT_TEST("only the newest rule set learns which modifiers the components of an item have") {
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        const auto* jar = official_jar(version == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) return;
+        for (auto rules : {player_rules, portal_rules}) {
+            const auto& bundle = **BundleRegistry::select_for_replay("java-" + version, rules);
+            const auto data = server::load_server_data(bundle, {jar, {}}).value();
+            require(bool(data.game->attributes_of) == (rules == portal_rules), "modifiers of worn items");
+        }
     }
 }
 

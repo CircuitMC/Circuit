@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/sky.hpp>
+#include <circuit/gameplay/stance.hpp>
 #include "../gameplay/entity_bearing.hpp"
 #include <cmath>
 #include <cstdint>
@@ -58,9 +59,7 @@ using contracts::Vec3;
     return {yaw, 0.f - arrow_angle(std::sqrt(dx * dx + dz * dz), to.y - from.y)};
 }
 
-[[nodiscard]] inline float eye_height(std::int32_t pose, bool sneaking = false) {
-    if (pose == 3) return 0.4f;
-    if (pose == 5 || sneaking) return 1.27f;
-    return 1.62f;
+[[nodiscard]] inline float eye_height(gameplay::player::Stance pose, bool sneaking = false) {
+    return gameplay::player::tall(pose == 3 ? 0.4f : pose == 5 || sneaking ? 1.27f : 1.62f, pose);
 }
 } // namespace circuit::server::geometry

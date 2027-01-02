@@ -52,7 +52,8 @@ AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profi
     // .23 speed, this same release distinction gives the observed
     // post-friction magnitudes .028305737774353114 and .028883404402804506.
     const auto effects = AnimalMotionEffects::read(e.animal_effects(), 0,
-                                                    e.contact.frost_modifier ? e.frozen_ticks : 0);
+                                                    e.contact.frost_modifier ? e.frozen_ticks : 0)
+                             .leaping(e.attribute(contracts::AttributeKey::jump_strength, .42f));
     const auto attribute = effects.movement_speed(profile.speed + footsteps::speed_bonus(ctx, e));
     const float forward = std::min(1.f, ctx.bundle().protocol == 769 ? attribute * .98f : attribute);
     // After takeoff the incoming walk input is retained. The reduced
@@ -84,9 +85,10 @@ bool shuns_fire(EntityKind kind) noexcept {
 }
 } // namespace
 
-float climbing_step(EntityKind kind) noexcept {
-    if (const auto* body = ground_mob_profile(kind)) return body->step_height;
-    return kind == EntityKind::drowned ? 1.f : .6f;
+float climbing_step(const Entity& e) noexcept {
+    const auto* body = ground_mob_profile(e.kind);
+    return static_cast<float>(e.attribute(contracts::AttributeKey::step_height,
+                                          body ? body->step_height : e.kind == EntityKind::drowned ? 1.f : .6f));
 }
 
 bool ground_climber(const Entity& e) noexcept {
@@ -103,7 +105,7 @@ PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
     PathBody b;
     b.wide = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.width) + 1, 1, 4));
     b.tall = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.height) + 1, 1, 5));
-    b.step = climbing_step(e.kind);
+    b.step = climbing_step(e);
     b.drop = b.water_drop = static_cast<std::uint8_t>(longest_drop(ctx, e));
     b.floats = !sinks(e.kind);
     b.travel = std::clamp(walker.follow, 1., 128.);

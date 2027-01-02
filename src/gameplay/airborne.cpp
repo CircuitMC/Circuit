@@ -30,7 +30,7 @@ std::optional<Aim> target(RuleContext& ctx, const Entity& e, std::optional<Vec3>
     if (!seen) return {};
     const auto pose = ctx.player_pose(key);
     return Aim{seen->position, .5 * player::body({}, pose).max_y,
-               pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, true};
+               player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose), true};
 }
 
 double square_distance(Vec3 a, Vec3 b) {

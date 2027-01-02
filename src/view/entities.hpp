@@ -131,7 +131,7 @@ public:
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
     [[nodiscard]] std::optional<Removal> retire(Target target, net::Outbox& out, std::optional<net::ConnId> deferred);
-    void stack(Target target, std::uint64_t packed, net::Outbox& out);
+    void stack(Target target, std::uint64_t packed, net::Outbox& out, bool told = true);
     // Preserve only the retiring crystal's viewer-specific network IDs
     // until the matching explosion packet closes the synchronous blast.
     void begin_crystal(const contracts::TraceRecord& source);

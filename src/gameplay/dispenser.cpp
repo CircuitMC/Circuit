@@ -622,10 +622,14 @@ bool dispense_projectile(RuleContext& ctx, BlockPos pos, Direction facing, Entit
     const bool bottle = kind == EntityKind::experience_bottle || kind == EntityKind::splash;
     const float speed = charge ? 1.f : bottle ? 1.375f : 1.1f;
     const double spread = charge ? .11485 : .0172275 * (bottle ? 3 : 6);
-    LevelRandom random(ctx.random_draws([](LevelRandom& stream) { return stream.next_long(); }));
+    // A charge takes its spread from the level's stream, every other shot
+    // from its own random.
+    const bool live = ctx.bundle().rules->id == contracts::portal_rules;
+    LevelRandom random = live ? beside_level(ctx) : LevelRandom(ctx.random_draws([](LevelRandom& stream) { return stream.next_long(); }));
+    const auto draw = [&] { return live && charge ? ctx.random_double() : random.next_double(); };
     const auto component = [&](int face) {
-        const double first = random.next_double();
-        return speed * (face + spread * (first - random.next_double()));
+        const double first = draw();
+        return speed * (face + spread * (first - draw()));
     };
     const Vec3 v{component(axis.dx), component(axis.dy), component(axis.dz)};
     Entity body(kind);

@@ -141,7 +141,7 @@ BlockState fresh_wire_shape(RuleContext& ctx, BlockPos pos, BlockState s, bool k
 void wire_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     const auto s = ctx.block(pos);
     if (d == Direction::down) {
-        if (!supports_dust(ctx, ctx.block(pos.relative(Direction::down)))) destroy_block(ctx, pos);
+        if (!supports_dust(ctx, bearing(ctx, pos.relative(Direction::down)))) break_loose(ctx, pos);
         return;
     }
     BlockState next;
@@ -272,7 +272,7 @@ void tick_repeater(RuleContext& ctx, BlockPos pos, BlockState s) {
 void repeater_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     const auto s = ctx.block(pos);
     if (d == Direction::down) {
-        if (!supports_diode(ctx, ctx.block(pos.relative(Direction::down)))) destroy_block(ctx, pos);
+        if (!supports_diode(ctx, bearing(ctx, pos.relative(Direction::down)))) break_loose(ctx, pos);
         return;
     }
     // A diode at either side locks the repeater (repeater_lock).
@@ -297,8 +297,8 @@ void tick_lamp(RuleContext& ctx, BlockPos pos, BlockState s) {
 void tick_observer(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (!s.flag()) {
         set_block_quiet(ctx, pos, s.with_flag(true));
-        update_front(ctx, pos, contracts::opposite(s.facing()), s);
         schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
+        update_front(ctx, pos, contracts::opposite(s.facing()), s);
     } else {
         set_block_quiet(ctx, pos, s.with_flag(false));
         update_front(ctx, pos, contracts::opposite(s.facing()), s);

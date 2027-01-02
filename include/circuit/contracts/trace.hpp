@@ -1236,6 +1236,7 @@ inline constexpr std::uint64_t resisted = 1ULL << 14; // animal strikes only, wi
 // response and player strikes do not encode the resisted flag.
 inline constexpr std::uint64_t mob_smash = blocked;
 inline constexpr std::uint64_t player_smash = resisted;
+inline constexpr std::uint64_t unnoticed = 1ULL << 15; // player strikes only: blocked soon after another hit
 inline constexpr std::uint64_t drowned = 1ULL << 15; // hostile_hurt only
 inline constexpr std::uint64_t submerged = 1ULL << 25; // water contact at the hit, drowned only
 inline constexpr std::uint64_t skeleton_mask = 3ULL << 26;
@@ -1474,6 +1475,7 @@ inline constexpr std::uint64_t fresh = 1 << 8, killed = 1 << 9, long_fall = 1 <<
 inline constexpr std::uint64_t sound_only = 1 << 12; // a landing with fallDamage disabled
 inline constexpr std::uint64_t impulse = 1 << 13; // an arrow hit followed by player_impulse
 inline constexpr std::uint64_t blocked = 1 << 14; // shield reflected the incoming arrow
+inline constexpr std::uint64_t unnoticed = 1 << 15; // blocked so soon after another hit that nobody hears of it
 } // namespace hurt_event
 
 // The visible effect at projectile impact, before any later updates.

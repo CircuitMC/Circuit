@@ -4127,6 +4127,30 @@ CIRCUIT_TEST("zombie melee scales sword and shovel damage by difficulty before t
     }
 }
 
+CIRCUIT_TEST("the attack knockback attribute of a zombie pushes along its heading") {
+    // survival/creature_attributes: half a point of speed for each point,
+    // after the usual push away from the zombie.
+    constexpr PlayerKey victim{17, 20};
+    constexpr Vec3 feet{5.5, 64, 2.5}, enemy{5.5, 64, 3.5};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const double force : {0., .5, 1.}) {
+        Range range(game);
+        auto state = range.step({SetDifficulty{2}, SetDayTime{18000}, PlayerPresence{victim, feet}, PlayerMode{victim, 0},
+                                 PlayerMove{victim, feet, 0, 0, true}, place({5, 63, 2}, blocks::stone()), place({5, 63, 3}, blocks::stone())});
+        auto& body = test_zombie(state, enemy, victim);
+        body.tick_count = 1;
+        require(body.set_saved_attributes(SavedAttributes::make({{AttributeKey::attack_knockback, force, {}}}).value()), "a base");
+        range.open(state);
+        state = range.step();
+        const auto events = range.strict->events();
+        const auto push = std::ranges::find(events, TraceKind::player_impulse, &TraceRecord::kind);
+        require(push != events.end(), "a fresh wound");
+        const auto yaw = state.level(level).entities.at(0).zombie().yaw * std::numbers::pi / 180.;
+        const double z = force ? -.2 + .5 * force * std::cos(yaw) : -.4;
+        require(std::abs(std::bit_cast<double>(push->c) - z * .546) < 1e-4, "the way back");
+        require(std::abs(std::bit_cast<double>(push->b) - (force ? .313600 : .275184)) < 1e-4, "a second push lifts to the limit");
+    }
+}
+
 CIRCUIT_TEST("zombie arrows use twenty point health and credit a lethal hit before corpse removal") {
     constexpr PlayerKey owner{17, 20};
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool baby : {false, true}) for (bool loot : {false, true}) {

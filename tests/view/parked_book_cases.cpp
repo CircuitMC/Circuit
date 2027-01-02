@@ -5,6 +5,7 @@
 namespace {
 using namespace circuit::test;
 using namespace circuit::test::live;
+using circuit::test::avatar::player;
 using Probe = circuit::view::SessionViewProbe;
 
 CIRCUIT_TEST("a recipe book stays in memory only until the player has left and the world holds it") {
