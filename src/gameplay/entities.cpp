@@ -445,7 +445,7 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
         }
     const auto start = position;
     const bool walks = self && ctx.bundle().rules->id == contracts::portal_rules && ground_climber(*self);
-    const auto reach = walks ? climbing_step(self->kind) : 0.f;
+    const auto reach = walks ? climbing_step(*self) : 0.f;
     Vec3 made{};
     const bool landed = move_body(ctx,position,velocity,movement,width,height,self,&made,reach);
     if (moved) *moved = made;
@@ -1064,7 +1064,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     // The nearest player within 8 blocks draws it toward the middle of their
     // body, the more the nearer they are (not compared tick by tick).
     if (const auto player = ctx.nearest_player(p, 8.0)) {
-        const Vec3 to{player->position.x - p.x, player->position.y + static_cast<double>(1.62f) / 2.0 - p.y, player->position.z - p.z};
+        const Vec3 to{player->position.x - p.x, player->position.y + static_cast<double>(player::tall(1.62f, ctx.player_pose(player->player))) / 2.0 - p.y, player->position.z - p.z};
         const double length = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
         if (length > 0.0 && length < 8.0) {
             const double pull = (1.0 - length / 8.0) * (1.0 - length / 8.0) * 0.1;
@@ -1165,20 +1165,7 @@ void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount, Vec3 outwa
     }
 }
 
-physics::Aabb entity_box(const Entity& e) {
-    if (e.exhibition()) {
-        const auto& d = e.exhibit().object;
-        if (e.kind == EntityKind::interaction) return physics::box_at(e.position,d.width,d.height);
-        return physics::box_at(e.position,0.,0.);
-    }
-    if (e.hanging()) return walls::bounds(e);
-    if (e.kind == EntityKind::shulker) return shell::bounds(e);
-    if (e.slime_family() || e.kind == EntityKind::warden || equipped_kind(e.kind)) {
-        const auto profile = ground_body(e);
-        return physics::box_at(e.position, profile.width, profile.height);
-    }
-    if (e.kind == EntityKind::area_effect_cloud)
-        return physics::box_at(e.position, e.area_cloud().radius * 2.f, .5f);
+static physics::Aabb natural_box(const Entity& e) {
     if (e.fish_family()) {
         const auto size = fish::dimensions(e.kind, e.fish());
         return physics::box_at(e.position, size.width, size.height);
@@ -1196,6 +1183,28 @@ physics::Aabb entity_box(const Entity& e) {
     if ((e.zombie_family() && e.zombie().baby) || (e.kind == EntityKind::villager && e.resident().age < 0))
         return physics::box_at(e.position, d.width * .5, d.height * .5);
     return physics::box_at(e.position, d.width, d.height);
+}
+
+physics::Aabb entity_box(const Entity& e) {
+    if (e.exhibition()) {
+        const auto& d = e.exhibit().object;
+        if (e.kind == EntityKind::interaction) return physics::box_at(e.position,d.width,d.height);
+        return physics::box_at(e.position,0.,0.);
+    }
+    if (e.hanging()) return walls::bounds(e);
+    if (e.kind == EntityKind::shulker) return shell::bounds(e);
+    if (e.slime_family() || e.kind == EntityKind::warden || equipped_kind(e.kind)) {
+        const auto profile = ground_body(e);
+        return physics::box_at(e.position, profile.width, profile.height);
+    }
+    if (e.kind == EntityKind::area_effect_cloud)
+        return physics::box_at(e.position, e.area_cloud().radius * 2.f, .5f);
+    const auto box = natural_box(e);
+    const double size = creature_size(e);
+    if (size == 1.) return box;
+    const auto& at = e.position;
+    const double reach = (box.max_x - box.min_x) * size * .5;
+    return {at.x - reach, at.y, at.z - reach, at.x + reach, at.y + (box.max_y - at.y) * size, at.z + reach};
 }
 
 std::tuple<std::int32_t, std::uint32_t, std::uint32_t, std::uint64_t> section_order(const Entity& e) {

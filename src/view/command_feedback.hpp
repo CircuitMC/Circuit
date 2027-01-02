@@ -86,6 +86,17 @@ inline Tag entity_label(protocol::Uuid id, std::string_view kind, bool modern, c
     return tag;
 }
 
+// The name alone, without what the chat shows on it or does with it.
+inline Tag plain_name(const Tag& shown) {
+    if (shown.type() != TagType::compound) return shown;
+    auto plain = Tag::compound();
+    for (const auto& key : shown.keys())
+        if (key != "clickEvent" && key != "hoverEvent" && key != "click_event" && key != "hover_event" && key != "insertion")
+            plain.set(key, *shown.find(key));
+    const auto* text = plain.find("text");
+    return text && plain.keys().size() == 1 ? *text : plain;
+}
+
 inline Tag entity_name(protocol::Uuid id, std::string_view kind, bool modern, std::string translation = {}) {
     if (translation.empty()) translation = "entity.minecraft." + std::string(kind);
     return entity_label(id, kind, modern, translated(std::move(translation)));

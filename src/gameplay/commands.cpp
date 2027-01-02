@@ -1253,7 +1253,7 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto& held = inv->slots[slot];
     // Eye height and actor dimensions are widened from floats. Exact
     // equality at the nearest point is out of reach in both modes.
-    const Vec3 eye{a.position.x, a.position.y + (pose == 5 ? 1.27f : 1.62f), a.position.z};
+    const Vec3 eye{a.position.x, a.position.y + player::tall(pose == 5 ? 1.27f : 1.62f, pose), a.position.z};
     const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
     const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
@@ -1815,7 +1815,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
                 !detail::player_has_room(*inventory, change->output, selected)) {
                 if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
                 const auto pose = poses->get(c.player).pose.id();
-                at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+                at.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
                 at.y -= 0.3f;
                 if (auto ok = check_point(ctx, at); !ok) return std::unexpected(ok.error());
             }
@@ -1847,7 +1847,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!poses) return std::unexpected(ErrorCode::not_usable);
         const auto pose = poses->get(c.player).pose.id();
         auto eye = inventory->avatar->position;
-        eye.y += pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f;
+        eye.y += player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose);
         return detail::plan_collection(ctx, {c.player, c.slot, c.survival, eye, admission}, c.pos,
                                        contracts::ContainerUse::bottle_honey, {items::honey_bottle, 1});
     }
@@ -1972,7 +1972,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (poses && inventory->avatar) {
             const auto pose = poses->get(c.player).pose.id();
             auto eyes = inventory->avatar->position;
-            eyes.y += pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f;
+            eyes.y += player::tall(pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f, pose);
             if (auto locked = detail::clicks::lock_compass(ctx, c, held, clicked, eyes, admission)) return std::move(*locked);
         }
         if (!held.empty() && held.item == items::end_crystal) return detail::plan_end_crystal(ctx, c, clicked);
@@ -2188,7 +2188,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* p
 
     const auto pose = poses ? poses->get(c.player).pose.id() : ctx.player_pose(c.player);
     Vec3 origin = a.position;
-    origin.y += pose == 3 ? 0.4f : (pose == 5 || c.crouching) ? 1.27f : 1.62f;
+    origin.y += player::tall(pose == 3 ? 0.4f : (pose == 5 || c.crouching) ? 1.27f : 1.62f, pose);
     origin.y -= 0.3f;
     const double radians = std::numbers::pi / 180.0;
     const auto yaw = a.yaw * radians, pitch = a.pitch * radians;
@@ -2567,7 +2567,9 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
         auto left = detail::add_to_player(ctx, ctx.player(c.player), before, c.selected);
         if (c.creative) left = {};
         if (left.count < before.count) detail::criteria::received(ctx, *ctx.peek_entity(c.entity), c.player);
-        statistics::item(ctx, ctx.player(c.player), statistics::picked_up, before.item, before.count - left.count);
+        // Only the one who empties an item entity counts it, and only what the
+        // entity still held then (progress/pickup, "four spaces then a free slot").
+        if (left.empty()) statistics::item(ctx, ctx.player(c.player), statistics::picked_up, before.item, before.count);
         entity = ctx.entity(c.entity);
         if (left.empty()) {
             ctx.record(TraceKind::entity_removed, where, c.entity.value, static_cast<std::uint64_t>(RemovalReason::picked_up));
@@ -2956,7 +2958,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
     const auto pose = poses->get(c.player).pose.id();
     auto live = c;
     live.eye = a.position;
-    live.eye.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    live.eye.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
     if (c.extra) {
         if (c.slot >= contracts::player_slots || !equipment::extra_on_use(inv->slots[c.slot], ctx.data()) ||
             fish_bucket_kind(inv->slots[c.slot].item)) return std::unexpected(ErrorCode::not_usable);

@@ -15,7 +15,7 @@ namespace effects = gameplay::effects;
 namespace attributes = gameplay::attributes;
 
 inline std::string resource(std::string_view name) {
-    return "minecraft:" + std::string(name);
+    return name.contains(':') ? std::string(name) : "minecraft:" + std::string(name);
 }
 
 // Effect and modifier lists have stable resource keys but no stable
@@ -64,8 +64,9 @@ inline Tag change(attributes::Modifier m) {
     auto field = Tag::compound();
     field.set("id", Tag::string(resource(m.id)));
     field.set("amount", Tag::double_(m.amount));
-    field.set("operation", Tag::string(m.operation == attributes::Operation::add_value ?
-                                       "add_value" : "add_multiplied_total"));
+    field.set("operation", Tag::string(m.operation == attributes::Operation::add_value ? "add_value" :
+                                       m.operation == attributes::Operation::add_multiplied_base ? "add_multiplied_base"
+                                                                                                 : "add_multiplied_total"));
     return field;
 }
 

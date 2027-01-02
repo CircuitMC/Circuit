@@ -24,6 +24,7 @@ struct DigEffects {
     std::int32_t haste{-1};
     std::int32_t fatigue{-1};
     float efficiency{};       // the mining efficiency attribute (efficiency)
+    float breaking{1.0f};     // the block break speed attribute
     float submerged{0.2f};    // the submerged mining speed attribute (aqua affinity)
 };
 // Fraction of the block a player breaks per tick: the tool's speed when it

@@ -4,6 +4,7 @@
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/biome_population.hpp>
+#include <circuit/gameplay/stance.hpp>
 #include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/entity_loader.hpp>
 #include <circuit/gameplay/function_schedule.hpp>
@@ -496,7 +497,7 @@ public:
     // Area effects take a snapshot before processing multiple victims.
     // For a lethal hit drop the live entry and its transient command state,
     // keeping the avatar for a later respawn.
-    virtual std::int32_t player_pose(contracts::PlayerKey) const = 0;
+    virtual player::Stance player_pose(contracts::PlayerKey) const = 0;
     virtual std::optional<std::uint8_t> raised_shield(contracts::PlayerKey) const { return {}; }
     // An attack that disables a guard also prevents later creatures
     // in this turn from blocking against the same sampled input.

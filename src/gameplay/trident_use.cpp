@@ -55,7 +55,7 @@ std::optional<TridentUse> trident_use(const PlayerInventory& inv, std::uint8_t s
 }
 
 bool trident_wet(const contracts::VersionBundle& bundle, contracts::DimensionId level, contracts::Vec3 feet,
-                  std::int32_t pose, bool raining, std::string_view biome, int sea_level,
+                  player::Stance pose, bool raining, std::string_view biome, int sea_level,
                   const std::function<BlockState(contracts::BlockPos)>& block, const BiomeWeather* weather) {
     if (!contracts::within_border(feet) || feet.y < -4096 || feet.y > 4096 || !block) return false;
     const auto shape = bundle.shape(level);
@@ -81,7 +81,7 @@ bool trident_wet(const contracts::VersionBundle& bundle, contracts::DimensionId 
 namespace detail {
 namespace {
 contracts::Result<std::function<void()>> spin(RuleContext& ctx, const contracts::PlayerTrident& action,
-                                              const PlayerAvatar& a, ItemStack weapon, std::int32_t pose,
+                                              const PlayerAvatar& a, ItemStack weapon, player::Stance pose,
                                               std::uint8_t level) {
     const bool raining = ctx.sky().raining;
     const auto biome = raining ? ctx.biome_at(contracts::block_of(a.position)) : std::string_view{};
@@ -216,7 +216,7 @@ contracts::Result<std::function<void()>> plan_trident(
     const auto pose = poses->get(action.player).pose.id();
     if (use->riptide) return spin(ctx, action, a, hand, pose, use->riptide);
     auto at = a.position;
-    at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    at.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
     at.y -= 0.1f;
     if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);

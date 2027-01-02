@@ -255,7 +255,7 @@ Plan plan_crossbow(RuleContext& ctx, const PlayerCrossbow& action, const AvatarP
 
     const auto pose = poses->get(action.player).pose.id();
     auto at = a.position;
-    at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    at.y += player::tall(pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f, pose);
     if (!contracts::within_border(at)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
     return fire(ctx, action, *inv, *state, creative, at);

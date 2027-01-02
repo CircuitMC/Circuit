@@ -116,12 +116,9 @@ Plan guarded(RuleContext& ctx, const DamageAction& op, PlayerKey key, Harm cause
         auto& live = ctx.player(key);
         player::wear_guard(ctx, live, slot, amount);
         auto& body = live.avatar->living;
-        if (body.hurt_cooldown <= 10) {
-            body.hurt_cooldown = 20;
-            body.last_hurt = 0;
-        }
+        const bool noticed = living::block(body);
         ctx.record(TraceKind::player_hurt, block_of(live.avatar->position), key.hi, key.lo,
-                   static_cast<std::uint64_t>(cause) | hurt_event::blocked);
+                   static_cast<std::uint64_t>(cause) | hurt_event::blocked | (noticed ? 0 : hurt_event::unnoticed));
     };
     return plan;
 }

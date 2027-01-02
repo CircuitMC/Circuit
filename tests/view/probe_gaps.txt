@@ -69,14 +69,7 @@ shears on wolf armor with damage 12
 shears on wolf armor with damage 4
 
 [progress/statistics]
-dig chest with air
 dig cobweb with iron_sword
-dig diamond_ore with wooden_pickaxe
-dig stone with air
-dig stone with iron_sword
-dig stone with stick
-forty ticks
-forty ticks of sneaking
 hit a cow with absorption
 hit a cow with air
 hit a cow with iron_axe
@@ -95,10 +88,7 @@ kill a chicken with iron_sword[damage=249]
 kill a chicken with mace
 kill a chicken with stick
 kill a chicken with trident
-pick up part of ten
-use armor_stand 2 on stone
 use bucket on cow
-use crossbow for 40 ticks
 use lead 2 on cow
 use name_tag on cow
 use red_dye 2 on sheep
@@ -107,10 +97,8 @@ use shears on sheep
 use wheat 3 on cow
 
 [progress/statistics-1.21.4]
-dig oak_leaves with shears
 
 [progress/statistics-1.21.8]
-dig torch with iron_pickaxe
 
 [progress/told]
 a challenge, unannounced

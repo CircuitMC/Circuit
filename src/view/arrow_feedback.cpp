@@ -555,6 +555,7 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
             view.use.reset();
             view.released = view.data.living = view.data.living.value_or(0) & 2;
         }
+        if (injury.c & hurt_event::unnoticed) return;
         if (bundle_.protocol == 769) {
             audience([&](auto id, int n) {
                 if (warden) out.send(id, wire_.entity_event(n, 30));
