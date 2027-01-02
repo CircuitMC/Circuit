@@ -38,6 +38,7 @@ using PlayerListingSource = std::atomic<std::shared_ptr<const PlayerListing>>;
 struct ListenerConfig {
     std::string version{"java-1.21.8"};
     std::string motd{"A Circuit server"};
+    std::string favicon{}; // a data URI for the status; empty for no picture
     std::uint32_t max_players{20};
     std::chrono::milliseconds timeout{30'000}; // from accept to the end of the login; then the silence allowed in the configuration
     bool offline_login{}; // explicit opt-in, incompatible with online verification

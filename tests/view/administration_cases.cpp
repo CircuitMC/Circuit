@@ -182,9 +182,27 @@ CIRCUIT_TEST("operator clock changes and completed saves reach other operators b
         h.out.flush();
         require(h.selected(chat).size() == expected.size() + 2 && h.selected(s.bob, read, chat) == expected,
                 "one reply per change, attributed to the caller");
+        // What the console did is told to every operator alike.
+        const auto frozen = translated("commands.tick.status.frozen");
+        const std::vector<Bytes> news{h.wire.system_chat(view::operator_line(Tag::string("Server"), frozen))};
+        h.sessions.server_feedback(frozen, h.out);
+        h.out.flush();
+        require(h.selected(chat) == news && h.selected(s.bob, read, chat) == news, "news of the server");
+        s.say("deop Bob");
+        h.out.flush();
+        (void)h.selected(chat);
+        (void)h.selected(s.bob, read, chat);
+        h.sessions.server_feedback(frozen, h.out);
+        h.out.flush();
+        require(h.selected(chat) == news && h.selected(s.bob, read, chat).empty(), "for operators alone");
+        s.say("op Bob");
+        h.out.flush();
+        (void)h.selected(chat);
+        (void)h.selected(s.bob, read, chat);
         h.command("gamerule sendCommandFeedback false");
         h.tick();
         h.sessions.control_feedback(h.id, translated("commands.save.success"), h.out);
+        h.sessions.server_feedback(frozen, h.out);
         h.out.flush();
         require(h.selected(chat).empty() && h.selected(s.bob, read, chat).empty(), "feedback disabled for both");
     }

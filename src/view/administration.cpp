@@ -116,6 +116,13 @@ void Sessions::control_feedback(net::ConnId sender, const protocol::nbt::Tag& li
     control_reply(sender, line, told);
 }
 
+void Sessions::server_feedback(const protocol::nbt::Tag& line, net::Outbox& out) const {
+    if (!config_.broadcast_console || !gameplay::game_rule_value(bundle_, game_rules_, "sendCommandFeedback")) return;
+    const auto told = out.share(wire_.system_chat(operator_line(Tag::string("Server"), line)));
+    for (const auto& [id, player] : players_)
+        if (current_roster(player) && permission(player) >= 1) out.send(id, told);
+}
+
 void Sessions::console_admin(std::string_view text, net::Outbox& out) {
     if (config_.console_reply) admin_command(nullptr, text, out);
 }
@@ -185,10 +192,7 @@ void Sessions::admin_command(Player* sender, std::string_view text, net::Outbox&
             continue;
         }
         config_.console_reply(console_text(line));
-        if (!shared || !config_.broadcast_console || !rule("sendCommandFeedback")) continue;
-        const auto told = wire_.system_chat(operator_line(Tag::string("Server"), body_of(line)));
-        for (const auto& [id, player] : players_)
-            if (current_roster(player) && permission(player) >= 1) out.send(id, told);
+        if (shared) server_feedback(body_of(line), out);
     }
     std::set<net::ConnId> closing;
     for (const auto player : result.disconnect) {

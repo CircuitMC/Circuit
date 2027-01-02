@@ -239,11 +239,13 @@ public:
     Client& operator=(const Client&) = delete;
 
     void command(std::string_view text) const { send(Writer().varint(protocol_ == 769 ? 5 : 6).string(text)); }
-    void wait_for(std::string_view text) {
+    // The packet that holds the text.
+    std::string wait_for(std::string_view text) {
         for (;;) {
             const auto packet = next();
             require(packet.has_value(), "the connection stays open");
-            if (std::string_view(reinterpret_cast<const char*>(packet->data()), packet->size()).contains(text)) return;
+            std::string content(reinterpret_cast<const char*>(packet->data()), packet->size());
+            if (content.contains(text)) return content;
         }
     }
     void wait_closed() {
@@ -480,6 +482,41 @@ CIRCUIT_TEST("a stuck shutdown sync ends the process unsuccessfully within the d
     (void)again.serving();
     again.stop();
     require(again.exit_status() == 0, "reopen after deadline");
+}
+
+// As recorded in tools/probe/topics/admin/controls on both releases.
+CIRCUIT_TEST("operators read what the console does to the clock and the saves") {
+    for (const auto version : versions) {
+        const Temp directory;
+        Server server(directory, version, {});
+        const auto up = server.serving();
+        server.command("op Steve");
+        Client player(up.port, version);
+        // In this order. Refusals and queries, here between two changes, are not told.
+        const auto after = [&](std::string_view command, std::initializer_list<std::string_view> keys) {
+            server.command(std::string(command));
+            for (const auto key : keys) {
+                const auto line = player.wait_for("chat.type.admin");
+                require(line.contains(key) && line.contains("Server"), std::format("{} after {}", key, command));
+            }
+        };
+        after("save-off", {"commands.save.disabled"});
+        after("save-off\ntick query\ntick step 3\ntick step stop\ntick sprint stop\ntick freeze", {"commands.tick.status.frozen"});
+        after("tick step 3", {"commands.tick.step.success"});
+        after("tick step 2000000000", {"commands.tick.step.success"});
+        after("tick step stop", {"commands.tick.step.stop.success"});
+        after("tick sprint 4", {"commands.tick.status.sprinting", "commands.tick.sprint.report"});
+        after("tick sprint 2000000000", {"commands.tick.status.sprinting"});
+        player.command("say turn");
+        player.wait_for("turn");
+        after("tick sprint stop", {"commands.tick.sprint.report", "commands.tick.sprint.stop.success"});
+        after("tick unfreeze", {"commands.tick.status.running"});
+        after("tick rate 30", {"commands.tick.rate.success"});
+        after("save-on", {"commands.save.enabled"});
+        after("save-on\nsave-all", {"commands.save.success"});
+        server.stop();
+        require(server.exit_status() == 0, "a clean stop:\n" + server.log());
+    }
 }
 
 // The first line runs the tick that fails, and the second one was read with it.

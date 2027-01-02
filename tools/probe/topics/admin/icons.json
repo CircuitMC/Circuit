@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The picture of the server in the status and for players who join",
+  "families": ["V31", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "world": {"properties":{"view-distance": 2}},
+  "rules": {}
+}

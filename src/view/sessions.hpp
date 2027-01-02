@@ -109,6 +109,7 @@ public:
         // Supply even an empty description for current server sessions.
         // Embedded hosts and original wire recordings can omit it.
         std::optional<std::string> motd{};
+        std::vector<std::byte> icon{}; // the PNG file of the server, told with the description
         float spawn_angle{};
         // Only a host with a trusted, attached console supplies a reply sink.
         std::function<void(std::string_view)> console_reply{};
@@ -238,6 +239,8 @@ public:
     // A change made by a player follows the same feedback rules as an
     // immediate command, even when the reply waits for a checkpoint.
     void control_feedback(net::ConnId sender, const protocol::nbt::Tag&, net::Outbox&) const;
+    // What the console did, told to the operators as the official servers do.
+    void server_feedback(const protocol::nbt::Tag&, net::Outbox&) const;
     // The owner has committed the complete admitted group for the next
     // tick. Publish once with the last closed snapshot before another
     // group or advance. Keep all command verdicts for ordered().
@@ -482,6 +485,12 @@ private:
     void avatar_finish(Player&, net::Outbox&);
     bool tread(const runtime::Engine&, contracts::DimensionId, const gameplay::Entity&, const footsteps::Gait::Turn&, net::Outbox&);
     void splash(const Player&, const gameplay::PlayerAvatar&, double fall, net::Outbox&);
+    // A landing: the dust for everybody, the sounds for those who did not fall.
+    void dust(contracts::Vec3, contracts::DimensionId, gameplay::BlockState floor, std::int32_t count, net::Outbox&);
+    void floor_sound(const runtime::Engine&, contracts::Vec3, contracts::DimensionId, server::Wire::SoundCategory, net::Outbox&,
+                     const Player* fallen = nullptr);
+    void fall_sounds(const runtime::Engine&, const gameplay::Entity&, contracts::DimensionId, bool big, net::Outbox&);
+    void land(const runtime::Engine&, contracts::DimensionId, const gameplay::Entity&, double fallen, net::Outbox&);
     void footstep(const Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&);
     std::map<net::ConnId, Trail::Update> trail_updates();
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle, net::Outbox&);
@@ -1483,6 +1492,7 @@ private:
         std::uint64_t count_{};
     };
     SoundSeed sound_seed_{};
+    std::vector<std::pair<contracts::DimensionId, contracts::Vec3>> dusted_{}; // landings that the simulation reported this turn
     std::uint64_t animal_sound_state_{};
 };
 
