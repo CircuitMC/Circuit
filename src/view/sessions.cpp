@@ -948,18 +948,9 @@ contracts::Vec3 shown_seat(const gameplay::Entity& body, contracts::Vec3 seat, c
     return seat;
 }
 
+// Where it looks itself, whatever it is (vehicles/told).
 std::pair<float, float> vehicle_angles(const gameplay::Entity& body) {
-    if (body.kind == gameplay::EntityKind::boat) return {body.boat().yaw, body.boat().fittings.pitch};
-    if (body.kind == gameplay::EntityKind::minecart) return {body.minecart().yaw, body.minecart().pitch};
-    if (gameplay::animal_species(body.kind)) {
-        const auto pose = body.animal_traits();
-        return {pose.yaw, pose.pitch};
-    }
-    // /ride seats a player on a body of any kind.
-    if (body.kind == gameplay::EntityKind::ender_dragon) return {body.dragon().yaw, body.dragon().pitch};
-    const float pitch = body.has_ground_body() ? body.hostile_mob().pitch : body.undead_family() ? body.undead().pitch :
-                        body.fish_family() ? body.fish().pitch : body.kind == gameplay::EntityKind::endermite ? body.endermite().pitch : 0.f;
-    return {gameplay::detail::travel::yaw(body), pitch};
+    return {gameplay::detail::travel::yaw(body), gameplay::detail::travel::pitch(body)};
 }
 } // namespace
 
@@ -1005,10 +996,10 @@ void Sessions::carry_riders(const runtime::Engine& engine, net::Outbox& out) {
             // Without an angle in the command the client keeps its own.
             constexpr std::uint32_t own_angles = 24;
             const auto& avatar = *inventory->avatar;
-            out.send(id, wire_.player_position(++c.teleport, shown_seat(*body, p.position, p.key()), move.turned ? avatar.yaw : 0.f,
-                                               move.turned ? avatar.pitch : 0.f, move.turned ? 0 : own_angles));
-            const bool steers = body->kind == gameplay::EntityKind::boat && !move.turned;
-            const auto [yaw, pitch] = steers ? std::pair{0.f, 0.f} : vehicle_angles(*body);
+            out.send(id, wire_.player_position(++c.teleport, shown_seat(*body, p.position, p.key()), move.look ? avatar.yaw : 0.f,
+                                               move.look ? avatar.pitch : 0.f, move.look ? 0 : own_angles));
+            const bool steers = body->kind == gameplay::EntityKind::boat && !move.look;
+            const auto [yaw, pitch] = steers ? std::pair{0.f, 0.f} : move.look ? std::pair{move.look->yaw, move.look->pitch} : vehicle_angles(*body);
             out.send(id, wire_.teleport_entity(*number, body->position, {body->velocity.x, 0, body->velocity.z}, yaw, pitch,
                                                steers ? own_angles : 0, body->on_ground));
         }

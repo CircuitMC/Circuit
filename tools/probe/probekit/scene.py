@@ -152,14 +152,17 @@ def vehicle(client, x, y, z, yaw=0, pitch=0, paddle=False):
     client.request(op="settle")
 
 
+def shift(client, down):
+    """Presses or lets go of the shift key, in both forms that clients have used."""
+    client.sneak(down)
+    client.request(op="raw", hex=client.server.version.name("vehicle_packet", "input") + ("20" if down else "00"))
+    client.request(op="settle")
+
+
 def dismount(client):
-    client.sneak(True)
-    client.request(op="raw", hex=client.server.version.name("vehicle_packet", "input") + "20")
-    client.request(op="settle")
+    shift(client, True)
     client.server.step()
-    client.sneak(False)
-    client.request(op="raw", hex=client.server.version.name("vehicle_packet", "input") + "00")
-    client.request(op="settle")
+    shift(client, False)
 
 
 def load(server, level, x, z, east=None, south=None):

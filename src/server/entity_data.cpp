@@ -9,12 +9,14 @@
 #include "../gameplay/entity_travel.hpp"
 #include <circuit/storage/entity_components.hpp>
 #include <circuit/contracts/hanging.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/server/anvil.hpp>
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace circuit::server {
 namespace {
@@ -127,6 +129,37 @@ Tag counted(const Tag& given) {
     return out;
 }
 
+// What a body holds: an item without a namespace is a vanilla one, one without
+// a count is single and one without a slot lies in the first. Recorded on both
+// releases (vehicles/holders): an item that does not exist is left out, and so
+// is one beyond the last of the slots. No slots: the order is the place.
+Tag held(const Tag& given, std::int64_t slots, int protocol) {
+    if (given.type() != TagType::list || given.element() != TagType::compound) return given;
+    const auto* tables = protocol::ContentTables::for_protocol(protocol);
+    std::vector<Tag> kept;
+    const auto all = counted(given);
+    for (auto stack : all.items()) {
+        const auto* id = stack.find("id");
+        if (!id || id->type() != TagType::string) continue;
+        const auto name = id->text().contains(':') ? id->text() : "minecraft:" + id->text();
+        if (!tables || !tables->item_id(name)) continue;
+        stack.set("id", Tag::string(name));
+        if (numeric(*stack.find("count"))) stack.set("count", as(TagType::int_, *stack.find("count")));
+        if (slots) {
+            const auto* given_slot = stack.find("Slot");
+            const auto slot = given_slot && numeric(*given_slot) ? as(TagType::byte_, *given_slot).integer() & 255 : 0;
+            if (slot >= slots) continue;
+            stack.set("Slot", Tag::byte(static_cast<std::int8_t>(slot)));
+            std::erase_if(kept, [&](const Tag& other) { return other.find("Slot")->integer() == slot; });
+        }
+        kept.push_back(std::move(stack));
+    }
+    if (kept.empty()) return Tag::list(TagType::end);
+    auto out = Tag::list(TagType::compound);
+    for (auto& stack : kept) out.push(std::move(stack));
+    return out;
+}
+
 std::string with_namespace(const std::string& name) { return name.contains(':') ? name : "minecraft:" + name; }
 
 // A summon may name what a save leaves out because it is the default, and
@@ -219,12 +252,22 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
     if (base == known.kinds.end() || data.type() != TagType::compound) return {};
     auto out = base->second;
     out.set("id", Tag::string(name));
+    const auto number = [&](const char* key, std::int64_t usual) {
+        const auto* field = data.find(key) ? data.find(key) : base->second.find(key);
+        return field && numeric(*field) ? as(TagType::int_, *field).integer() : usual;
+    };
+    const std::int64_t slots = name == "minecraft:hopper_minecart" ? 5 : name.ends_with("llama") ? 3 * std::clamp<std::int64_t>(number("Strength", 1), 1, 5) :
+                               name == "minecraft:donkey" || name == "minecraft:mule" ? 15 : 27;
     for (std::size_t i = 0; i < data.keys().size(); ++i) {
         const std::string_view key = data.keys()[i];
         const auto& given = data.items()[i];
         if (key == "id" || key == "Pos" || key == "Passengers") continue;
+        // Only creatures know it. The others ignore it (vehicles/told).
+        if (key == "NoAI" && !base->second.find("LeftHanded")) continue;
         if (const auto* normal = base->second.find(key)) {
-            if (auto value = fit(key, *normal, given)) out.set(std::string(key), std::move(*value));
+            if (key == "Items" || key == "Inventory") {
+                if (given.type() == TagType::list) out.set(std::string(key), held(given, key == "Items" ? slots : 0, protocol));
+            } else if (auto value = fit(key, *normal, given)) out.set(std::string(key), std::move(*value));
             continue;
         }
         // 1.21.4 keeps equipment in lists of its own and does not know these.
@@ -234,7 +277,7 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
         if (extra == std::end(extras)) continue;
         if (key == "active_effects") out.set(std::string(key), saved_effects(given));
         else if (key == "Offers") out.set(std::string(key), saved_offers(given));
-        else if (extra->type == any) out.set(std::string(key), key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
+        else if (extra->type == any) out.set(std::string(key), key == "Items" ? held(given, slots, protocol) : key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
         else if (numeric(given)) out.set(std::string(key), as(extra->type, given));
     }
     return out;
@@ -332,18 +375,6 @@ struct Loader {
                 item.set("id", Tag::string("minecraft:" + std::string(name->text())));
             if (!item.find("count")) item.set("count", Tag::int_(1));
             saved->set("Item", std::move(item));
-        }
-        if (id == "minecraft:chest_minecart") {
-            const auto* items = saved->find("Items");
-            if (items && items->type() == TagType::list && items->element() == TagType::compound) {
-                auto named = Tag::list(TagType::compound);
-                for (auto item : items->items()) {
-                    if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
-                        item.set("id", Tag::string("minecraft:" + std::string(name->text())));
-                    named.push(std::move(item));
-                }
-                saved->set("Items", std::move(named));
-            }
         }
         const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
         const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
@@ -445,6 +476,7 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
         auto alone = e;
         // Riders are written below, for every kind alike.
         if (e.is_vehicle()) alone.vehicle_ride().edit() = {};
+        if (!e.aboard.read().seats.empty()) alone.aboard.edit() = {};
         auto saved = anvil::write_entity(bundle, components, contracts::DimensionId::overworld, {&alone});
         if (!saved) return own;
         // Everything is there, so a field that is not does not exist.
