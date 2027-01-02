@@ -26,9 +26,9 @@
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:falling_block",name:{translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},uuid:U},insertion:U,translate:"entity.minecraft.falling_block_type",with:[{translate:"block.minecraft.sand"}]},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
 > summon minecart 8 -60 12 {Tags:["m1"],Passengers:[{id:"minecraft:skeleton_horse",Passengers:[{id:"minecraft:skeleton"}]}]}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"}]}
-- data get entity @e[tag=m1,limit=1] Passengers[0].id
+> data get entity @e[tag=m1,limit=1] Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:skeleton_horse"},{"":"\""}],text:""}]}
-- data get entity @e[tag=m1,limit=1] Passengers[0].Passengers[0].id
+> data get entity @e[tag=m1,limit=1] Passengers[0].Passengers[0].id
 < {translate:"commands.data.entity.query",with:[{hover_event:{action:"show_entity",id:"minecraft:minecart",name:{translate:"entity.minecraft.minecart"},uuid:U},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"\""},{color:"green",text:"minecraft:skeleton"},{"":"\""}],text:""}]}
 > summon skeleton_horse 12 -50 12 {Tags:["h2"],NoGravity:1b,Age:-100,Passengers:[{id:"minecraft:skeleton"}]}
 < {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:skeleton_horse",name:{translate:"entity.minecraft.skeleton_horse"},uuid:U},insertion:U,translate:"entity.minecraft.skeleton_horse"}]}
