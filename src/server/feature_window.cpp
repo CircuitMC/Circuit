@@ -591,6 +591,19 @@ public:
                 }
     }
 
+    // The column below, if no source writes to this one.
+    std::shared_ptr<const gameplay::PackedColumn> unchanged(Chunk dest) const try {
+        for (int i = 0; i < 9; ++i) {
+            const Chunk source{dest.x + i % 3 - 1, dest.z + i / 3 - 1};
+            if (in_world(source) && !(*proposals(source))[8 - i].empty()) return nullptr;
+        }
+        return plan_.ground->packed(dest);
+    } catch (const std::invalid_argument&) {
+        return nullptr; // it fails again in `column`, which has a guard
+    } catch (const std::out_of_range&) {
+        return nullptr;
+    }
+
     Terrain::Cells column(Chunk dest) const {
         const Meter scope("decorated column", this, dest);
         auto cells = plan_.ground->column(dest);
@@ -654,9 +667,10 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     if (objects) boxes = [pass](Chunk p, Terrain::BlockEntities& out) { pass->objects(p, out); };
     Terrain::InitialFluids updates;
     if (turns) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->turns(p, out); };
-    return guarded_features(bundle, std::move(ground), std::move(states),
+    auto result = guarded_features(bundle, std::move(ground), std::move(states),
                                   [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes),
                                   std::move(actors), std::move(loot));
+    return Terrain::with_unchanged(std::move(result), [pass](Chunk p) { return pass->unchanged(p); });
 }
 Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
                          const Undecorated& bare, const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last,

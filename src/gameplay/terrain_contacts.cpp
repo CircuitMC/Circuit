@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/packed_column.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <algorithm>
 #include <array>
-#include <mutex>
+#include <functional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 
@@ -21,7 +23,7 @@ class Discharge {
     const Cells& input_;
     Cells& changes_;
     const Terrain::MaterialId water_, falling_, flow_;
-    const int height_, cell_;
+    const int base_, cell_;
     std::vector<int> order_;
 
     Terrain::MaterialId get(int index) const {
@@ -82,22 +84,23 @@ class Discharge {
 
 public:
     Discharge(const Cells& input, Cells& changes, Terrain::MaterialId water, Terrain::MaterialId falling,
-              Terrain::MaterialId flow, int height, int cell)
+              Terrain::MaterialId flow, int base, int cell)
         : input_(input), changes_(changes), water_(water), falling_(falling), flow_(flow),
-          height_(height), cell_(cell) {}
+          base_(base), cell_(cell) {}
 
     static constexpr int margin = rim, span = width;
 
+    // Look for sources at the levels from `low` to below `high`.
     template<class Eligible>
-    void apply(Eligible eligible) {
+    void apply(Eligible eligible, int low, int high) {
         // Include sources two cells beyond each edge. One can discharge
         // across the seam and the other can wake a boundary source.
         // The remaining five cells cover the side step and slope search.
         struct Source { int x, y, z, i; };
         std::vector<Source> sources;
-        for (int y = 1; y < height_; ++y)
+        for (int y = low; y < high; ++y)
             for (int z = -2; z < 18; ++z) {
-                int i = (y + 1) * plane + (z + rim) * width + rim - 2;
+                int i = (y - base_) * plane + (z + rim) * width + rim - 2;
                 for (int x = -2; x < 18; ++x, ++i) {
                     if (input_[i] != water_) continue;
                     if (get(i - plane) && std::ranges::none_of(sides, [&](int d) { return !get(i + d); })) continue;
@@ -127,29 +130,28 @@ public:
 
 // Postprocessing reads an immutable neighbourhood.
 class Contacts {
-    struct Entry {
-        std::mutex mutex;
-        ChunkPos pos{};
-        std::shared_ptr<const Cells> cells;
-    };
     Terrain::Handle ground_;
     Terrain::ContactField field_;
     const int min_y_, height_;
     const Terrain::MaterialId water_, lava_, falling_, cooled_, flow_;
     const int cell_;
-    mutable std::array<Entry, 16> entries_{};
 
-    std::shared_ptr<const Cells> raw(ChunkPos pos) const {
-        auto& slot = entries_[(pos.z & 3) * 4 + (pos.x & 3)];
-        {
-            std::lock_guard lock(slot.mutex);
-            if (slot.cells && slot.pos == pos) return slot.cells;
+    enum : std::uint8_t { has_water = 1, has_lava = 2 };
+
+    // What fluid sources lie in the planes of a column.
+    void look(const PackedColumn& column, std::span<std::uint8_t> levels) const {
+        std::array<Terrain::MaterialId, PackedColumn::plane> cells;
+        for (int y = 0; y < std::min(height_, column.top()); ++y) {
+            const auto level = static_cast<std::size_t>(y);
+            const auto kind = [&](Terrain::MaterialId m) { return m == water_ ? has_water : m == lava_ ? has_lava : 0; };
+            unsigned found{};
+            if (column.uniform(level)) found = static_cast<unsigned>(kind(column.at(level * cells.size())));
+            else {
+                column.copy_plane(level, cells.data());
+                for (const auto m : cells) found |= (m == water_) * unsigned{has_water} | (m == lava_) * unsigned{has_lava};
+            }
+            levels[level] |= static_cast<std::uint8_t>(found);
         }
-        auto cells = std::make_shared<const Cells>(ground_->column(pos));
-        std::lock_guard lock(slot.mutex);
-        slot.pos = pos;
-        slot.cells = cells;
-        return cells;
     }
 
 public:
@@ -160,32 +162,53 @@ public:
           water_(water), lava_(lava), falling_(falling), cooled_(cooled), flow_(flow), cell_(cell) {}
 
     Cells column(ChunkPos pos, Terrain::FluidUpdates* pending) const {
-        const auto original = raw(pos);
-        if (!flow_ && std::ranges::none_of(*original, [&](auto m) { return m == water_ || m == lava_; }))
-            return *original;
+        const auto original = ground_->packed(pos);
+        std::vector<std::uint8_t> levels(static_cast<std::size_t>(height_));
+        look(*original, levels);
+        if (!flow_ && std::ranges::none_of(levels, std::identity{})) return original->unpack();
         constexpr int rim = Discharge::margin, width = Discharge::span, plane = width * width;
         constexpr std::array<int, 4> sides{-width, -1, 1, width};
         const auto origin = contracts::chunk_origin(pos, min_y_);
-        Cells input((height_ + 2) * plane);
-        std::array<Terrain::ContactProbe, 9> probes;
-        const auto at = [](int x, int y, int z) { return (y + 1) * plane + (z + rim) * width + x + rim; };
-        for (int dz = -1; dz <= 1; ++dz) for (int dx = -1; dx <= 1; ++dx) {
-            const ChunkPos source{pos.x + dx, pos.z + dz};
+        std::array<std::shared_ptr<const PackedColumn>, 9> around;
+        for (int i = 0; i < 9; ++i) {
+            const ChunkPos source{pos.x + i % 3 - 1, pos.z + i / 3 - 1};
             if (!contracts::within_border(contracts::chunk_origin(source))) continue;
-            const auto cells = (dx || dz) ? raw(source) : original;
-            const int first = std::max(-rim, dx * 16);
-            const int n = dx == 0 ? 16 : rim;
-            for (int z = std::max(-rim, dz * 16); z < std::min(16 + rim, (dz + 1) * 16); ++z)
-                for (int y = 0; y < height_; ++y)
-                    std::copy_n(cells->data() + y * 256 + (z & 15) * 16 + (first & 15), n, input.data() + at(first, y, z));
+            around[static_cast<std::size_t>(i)] = i == 4 ? original : ground_->packed(source);
+            if (i != 4) look(*around[static_cast<std::size_t>(i)], levels);
         }
-        if (std::ranges::find(input, water_) == input.end() ||
-            (!flow_ && std::ranges::find(input, lava_) == input.end())) return *original;
+        unsigned kinds{};
+        int low = height_, high = 0;
+        for (int y = 0; y < height_; ++y)
+            if (const auto found = levels[static_cast<std::size_t>(y)]) {
+                kinds |= found;
+                low = std::min(low, y);
+                high = y + 1;
+            }
+        if (!(kinds & has_water) || (!flow_ && !(kinds & has_lava))) return original->unpack();
+        // A source changes cells at its level and the one below, and looks one
+        // level further down and up. The window begins at the level `base`, and
+        // levels outside the world stay empty.
+        const int base = std::max(low - 4, -1), top = std::min(high + 3, height_ + 1);
+        Cells input(static_cast<std::size_t>((top - base) * plane));
+        std::array<Terrain::ContactProbe, 9> probes;
+        const auto at = [base](int x, int y, int z) { return (y - base) * plane + (z + rim) * width + x + rim; };
         // Normalize only the working window. An untouched cave-air
         // voxel must keep its original block state in the saved column.
         const auto palette = ground_->palette();
-        const auto cave = std::ranges::find(palette, blocks::cave_air());
-        if (cave != palette.end()) std::ranges::replace(input, static_cast<Terrain::MaterialId>(cave - palette.begin()), Terrain::MaterialId{});
+        const auto cave = static_cast<std::size_t>(std::ranges::find(palette, blocks::cave_air()) - palette.begin());
+        std::array<Terrain::MaterialId, PackedColumn::plane> cells;
+        for (int i = 0; i < 9; ++i) {
+            const auto& source = around[static_cast<std::size_t>(i)];
+            if (!source) continue;
+            const int dx = i % 3 - 1, dz = i / 3 - 1;
+            const int first = std::max(-rim, dx * 16), n = dx == 0 ? 16 : rim;
+            for (int y = std::max(base, 0); y < std::min(top, height_); ++y) {
+                source->copy_plane(static_cast<std::size_t>(y), cells.data());
+                if (cave < palette.size()) std::ranges::replace(cells, static_cast<Terrain::MaterialId>(cave), Terrain::MaterialId{});
+                for (int z = std::max(-rim, dz * 16); z < std::min(16 + rim, (dz + 1) * 16); ++z)
+                    std::copy_n(cells.data() + (z & 15) * 16 + (first & 15), n, input.data() + at(first, y, z));
+            }
+        }
         Cells changes(input.size());
         const auto active = [&](int x, int y, int z) {
             const contracts::BlockPos p{origin.x + x, min_y_ + y, origin.z + z};
@@ -197,30 +220,31 @@ public:
         // Falling water and the first cooled face are resolved from the
         // same pre-contact cells. A source at a pressure boundary spills
         // into the lava. The interior of a pool cools on contact instead.
-        for (int y = 1; y < height_; ++y)
-            for (int z = -rim; z < 16 + rim; ++z)
+        const auto holds = [&](int y, unsigned kind) { return (levels[static_cast<std::size_t>(y)] & kind) != 0; };
+        for (int y = std::max(low, 1); y < high; ++y)
+            if (holds(y, has_water) && holds(y - 1, has_lava)) for (int z = -rim; z < 16 + rim; ++z)
                 for (int x = -rim; x < 16 + rim; ++x) {
                     const auto i = at(x, y, z);
                     if (input[i] != water_ || input[i - plane] != lava_) continue;
                     changes[i - plane] = active(x, y, z) ? falling_ : cooled_;
                 }
         auto wet = [&](int i) { return input[i] == water_ || changes[i] == falling_; };
-        for (int y = 0; y < height_; ++y)
-            for (int z = -1; z <= 16; ++z)
+        for (int y = low; y < high; ++y)
+            if (holds(y, has_lava)) for (int z = -1; z <= 16; ++z)
                 for (int x = -1; x <= 16; ++x) {
                     const auto i = at(x, y, z);
                     if (input[i] != lava_ || changes[i]) continue;
                     if (wet(i + plane) || std::ranges::any_of(sides, [&](int side) { return wet(i + side); }))
                         changes[i] = cooled_;
                 }
-        Discharge discharge(input, changes, water_, falling_, flow_, height_, cell_);
-        if (flow_) discharge.apply(active);
-        Cells output = *original;
+        Discharge discharge(input, changes, water_, falling_, flow_, base, cell_);
+        if (flow_) discharge.apply(active, std::max(low, 1), high);
+        Cells output = original->unpack();
         std::vector<bool> queued;
         if (pending && flow_) {
-            queued.resize(original->size());
+            queued.resize(output.size());
             discharge.notify([&](int i) {
-                const int y = i / plane - 1, z = (i % plane) / width - rim, x = i % width - rim;
+                const int y = i / plane + base, z = (i % plane) / width - rim, x = i % width - rim;
                 if (y < 0 || y >= height_ || x < 0 || x >= 16 || z < 0 || z >= 16) return;
                 const int local = y * 256 + z * 16 + x;
                 if (queued[local]) return;
@@ -232,7 +256,9 @@ public:
                 queued[local] = true;
             });
         }
-        for (int y = 0; y < height_; ++y)
+        for (int y = std::max(base, 0); y < std::min(top, height_); ++y) {
+            const auto level = std::span<const Terrain::MaterialId>(changes).subspan(static_cast<std::size_t>(at(-rim, y, -rim)), plane);
+            if (!holds(y, has_water | has_lava) && std::ranges::none_of(level, std::identity{})) continue;
             for (int z = 0; z < 16; ++z)
                 for (int x = 0; x < 16; ++x) {
                     const auto i = at(x, y, z);
@@ -246,6 +272,7 @@ public:
                     const auto state = changes[i] ? blocks::water_falling() : ground_->palette()[material];
                     pending->push_back({{origin.x + x, min_y_ + y, origin.z + z}, state});
                 }
+        }
         return output;
     }
 };
@@ -272,7 +299,9 @@ std::expected<Terrain::Handle, std::string> Terrain::with_fluid_contacts(Handle 
     const auto obsidian = slot(blocks::obsidian());
     const auto flow = cell_width ? slot(blocks::water_flowing(1)) : Terrain::MaterialId{};
     if (!falling || !obsidian || (cell_width && !flow)) return std::unexpected("aquifer contacts exceed the terrain palette");
-    auto contacts = std::make_shared<Contacts>(ground, std::move(field), ground->shape_,
+    result->unchanged_ = {};
+    // Nine columns read each of them.
+    auto contacts = std::make_shared<Contacts>(cache_columns(ground, 8 * 1024 * 1024), std::move(field), ground->shape_,
         static_cast<Terrain::MaterialId>(water - palette.begin()), static_cast<Terrain::MaterialId>(lava - palette.begin()),
         falling, obsidian, flow, cell_width);
     result->sample_ = {};
