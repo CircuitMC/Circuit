@@ -42,6 +42,12 @@ public:
         for (std::size_t i = 0; i < words_.size(); ++i) words_[i] &= other.words_[i];
         return *this;
     }
+    // The same levels counted from another one. Those below it must be clear.
+    [[nodiscard]] BasicLevelMask from(int base) const noexcept {
+        BasicLevelMask result;
+        runs([&](int first, int last) { result |= range(first - base, last - base); });
+        return result;
+    }
     [[nodiscard]] int front() const noexcept { return next(0, 0); }
     // Call f(first, last) for each group of adjacent levels.
     template<class F> void runs(F&& f) const {

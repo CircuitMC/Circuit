@@ -73,8 +73,9 @@ struct SpatialDensity::Plan : density::Graph {
 
     // Evaluate a column and a margin around it, one column of noise cells after
     // the other. survey(field, cells, corner) looks at the bounds of the cells
-    // and returns those that need values; emit(corner, cells, values) gets the
-    // boxes of these. A corner is relative to the column.
+    // and returns those that need values; emit(corner, cells, base, values) gets
+    // the boxes of some of these, where the first one would be that of the cell
+    // `base`. A corner is relative to the column.
     template<int stride, int margin = 0, class Survey, class Emit>
     void evaluate(contracts::ChunkPos pos, Survey&& survey, Emit&& emit) const {
         constexpr auto limit = contracts::world_border / 16;
@@ -95,8 +96,13 @@ struct SpatialDensity::Plan : density::Graph {
             const contracts::ChunkPos corner{x, z};
             const auto wanted = survey(field, cells, corner);
             if (!wanted.any()) continue;
-            boxes.move(origin.x + x, origin.y, origin.z + z);
-            emit(corner, wanted, boxes.need(root, wanted));
+            for (int base = 0; base < shape.height / height; base += density::Field::group) {
+                auto part = density::Mask::range(base, base + density::Field::group);
+                part &= wanted;
+                if (!part.any()) continue;
+                boxes.move(origin.x + x, origin.y + base * height, origin.z + z);
+                emit(corner, part, base, boxes.need(root, part.from(base)));
+            }
         }
         field.leave_corners();
     }
@@ -106,31 +112,35 @@ struct SpatialDensity::Plan : density::Graph {
         constexpr int side = (16 + 2 * margin) / stride;
         std::vector<double> out(static_cast<std::size_t>(side * side * (shape.height / stride)));
         evaluate<stride, margin>(pos, [&](auto&&...) { return density::Mask::range(0, shape.height / height); },
-            [&](contracts::ChunkPos corner, const density::Mask&, const double* values) {
+            [&](contracts::ChunkPos corner, const density::Mask& part, int base, const double* values) {
                 const int box = width / stride, left = (corner.x + margin) / stride, back = (corner.z + margin) / stride;
-                for (int y = 0; y < shape.height / stride; ++y) for (int z = 0; z < box; ++z) for (int x = 0; x < box; ++x) {
-                    const double value = *values++;
-                    if (left + x < 0 || left + x >= side || back + z < 0 || back + z >= side) continue;
-                    out[static_cast<std::size_t>((y * side + back + z) * side + left + x)] = resolved(value);
-                }
+                part.each([&](int cell) {
+                    const int rise = height / stride;
+                    const auto* from = values + (cell - base) * rise * box * box;
+                    for (int y = cell * rise; y < (cell + 1) * rise; ++y) for (int z = 0; z < box; ++z) for (int x = 0; x < box; ++x) {
+                        const double value = *from++;
+                        if (left + x < 0 || left + x >= side || back + z < 0 || back + z >= side) continue;
+                        out[static_cast<std::size_t>((y * side + back + z) * side + left + x)] = resolved(value);
+                    }
+                });
             });
         return out;
     }
 
     // Write the boxes of a column at the stride of a block.
-    void spread(contracts::ChunkPos corner, const density::Mask& cells, const double* values, std::span<double> out) const {
+    void spread(contracts::ChunkPos corner, const density::Mask& cells, int base, const double* values, std::span<double> out) const {
         cells.each([&](int cell) {
-            const auto* from = values + cell * height * width * width;
+            const auto* from = values + (cell - base) * height * width * width;
             for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z, from += width)
                 std::copy_n(from, width, out.data() + (y * 16 + z) * 16 + corner.x);
         });
     }
 
     // The same for the sign of the values, with the values of the marked cells.
-    void spread(contracts::ChunkPos corner, const density::Mask& cells, const density::Mask& marked, const double* values, Solids& out) const {
+    void spread(contracts::ChunkPos corner, const density::Mask& cells, int base, const density::Mask& marked, const double* values, Solids& out) const {
         double bad{};
         cells.each([&](int cell) {
-            const auto* from = values + cell * height * width * width;
+            const auto* from = values + (cell - base) * height * width * width;
             const bool keep = marked.test(cell);
             for (int y = cell * height; y < (cell + 1) * height; ++y) for (int z = corner.z; z < corner.z + width; ++z, from += width) {
                 const auto at = static_cast<std::size_t>((y * 16 + z) * 16 + corner.x);
@@ -644,7 +654,7 @@ Solids SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) 
             if (!known) known = plan_->layers(field, pos);
             return plan_->settle(field, cells, corner, exact, *known, marked, out);
         },
-        [&](contracts::ChunkPos corner, const density::Mask& cells, const double* values) { plan_->spread(corner, cells, marked, values, out); });
+        [&](contracts::ChunkPos corner, const density::Mask& cells, int base, const double* values) { plan_->spread(corner, cells, base, marked, values, out); });
     return out;
 }
 
@@ -680,7 +690,7 @@ std::vector<double> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockL
         if (!any.any()) return any;
         const auto at = cells.bounds(plan.root, any);
         return any.where([&](int cell) { return !(at.low[cell] >= low && at.high[cell] <= high); });
-    }, [&](contracts::ChunkPos corner, const density::Mask& cells, const double* values) { plan.spread(corner, cells, values, out); });
+    }, [&](contracts::ChunkPos corner, const density::Mask& cells, int base, const double* values) { plan.spread(corner, cells, base, values, out); });
     return out;
 }
 

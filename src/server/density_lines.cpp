@@ -131,6 +131,15 @@ void Line::move(int x, int y, int z) {
     y_ = y;
     z_ = z;
     placed_ = true;
+    if (kind_ == Kind::box) above_ = (y - judge_->y_) / stride_;
+}
+
+Bounds Line::judged(int step, const Mask& want) {
+    if (!above_) return judge_->bounds(step, want);
+    Mask there;
+    want.runs([&](int first, int last) { there |= Mask::range(first + above_, last + above_); });
+    const auto at = judge_->bounds(step, there);
+    return {at.low + above_, at.high + above_};
 }
 
 void Line::adopt(Seams::Saved corner) {
@@ -210,7 +219,7 @@ void Line::extreme(const Step& e, double* out, const Mask& want) {
         else each(samples, [&](int i) { out[i] = std::isnan(b[i]) ? b[i] : std::max(a[i], b[i]); });
     };
     if (e.gap || !follows_noise(e)) return both(want);
-    const auto a = judge_->bounds(e.a, want), b = judge_->bounds(e.b, want);
+    const auto a = judged(e.a, want), b = judged(e.b, want);
     // Whether the values of a side rule out every value of the other one.
     const auto first_wins = [&](double low, double high, int i) { return minimum ? high <= b.low[i] : low >= b.high[i]; };
     const auto second_wins = [&](double low, double high, int i) { return minimum ? high < a.low[i] : low > a.high[i]; };
@@ -234,7 +243,7 @@ void Line::choose(const Step& e, double* out, const Mask& want) {
     const auto within = [&](double v) { return v >= e.low && v < e.high; };
     Mask inside, mixed = want;
     if (!selector.gap && follows_noise(selector)) {
-        const auto a = judge_->bounds(e.a, want);
+        const auto a = judged(e.a, want);
         inside = want.where([&](int i) { return a.low[i] >= e.low && a.high[i] < e.high; });
         mixed = want.without(inside).where([&](int i) { return a.high[i] >= e.low && a.low[i] < e.high; });
     }
@@ -391,14 +400,14 @@ void Line::compute(const Step& e, double* out, const Mask& want) {
     case Op::grid:
         // At a corner the interpolation is the identity, even if another
         // grid is nested in it. External points skip it as well.
-        if (kind_ == Kind::box) field_.interpolate(e.resource, x_, z_, want, out);
+        if (kind_ == Kind::box) field_.interpolate(e.resource, x_, z_, want, above_, out);
         else copy(need(e.a, want), out, want);
         return;
     case Op::spline: return bend(e, out, want);
     case Op::clamp: {
         auto rest = want;
         if (!e.gap && follows_noise(e)) {
-            const auto a = judge_->bounds(e.a, want);
+            const auto a = judged(e.a, want);
             rest = want.where([&](int i) { return a.low[i] <= e.high && a.high[i] >= e.low; });
             each(want.without(rest), [&](int i, int entry) { out[i] = a.low[entry] > e.high ? e.high : e.low; });
             if (!rest.any()) return;
@@ -676,10 +685,10 @@ void Field::enclose(int grid, int x, int z, const Mask& cells, double* low, doub
 }
 
 // Interpolate along Y, then X, then Z.
-void Field::interpolate(int grid, int x, int z, const Mask& cells, double* out) {
+void Field::interpolate(int grid, int x, int z, const Mask& cells, int base, double* out) {
     const int step = graph_.grids[static_cast<std::size_t>(grid)];
     Mask ends;
-    cells.runs([&](int first, int last) { ends |= Mask::range(first, last + 1); });
+    cells.runs([&](int first, int last) { ends |= Mask::range(base + first, base + last + 1); });
     std::array<const double*, 4> corners;
     for (std::size_t i = 0; i < 4; ++i)
         corners[i] = corner(x + static_cast<int>(i % 2) * graph_.width, z + static_cast<int>(i / 2) * graph_.width).need(step, ends);
@@ -689,7 +698,7 @@ void Field::interpolate(int grid, int x, int z, const Mask& cells, double* out) 
         auto* to = out + static_cast<std::size_t>(cell) * rise_.size() * side * side;
         for (const double t : rise_) {
             std::array<double, 4> edge;
-            for (std::size_t i = 0; i < 4; ++i) edge[i] = between(corners[i][cell], corners[i][cell + 1], t);
+            for (std::size_t i = 0; i < 4; ++i) edge[i] = between(corners[i][base + cell], corners[i][base + cell + 1], t);
             for (std::size_t i = 0; i < side; ++i) north[i] = between(edge[0], edge[1], across_[i]);
             for (std::size_t i = 0; i < side; ++i) south[i] = between(edge[2], edge[3], across_[i]);
             for (const double w : across_) {

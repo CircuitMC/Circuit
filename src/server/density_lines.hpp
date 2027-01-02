@@ -3,6 +3,7 @@
 #include "density_graph.hpp"
 #include "level_mask.hpp"
 #include "tile_cache.hpp"
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <span>
@@ -119,6 +120,7 @@ private:
     Kind kind_;
     int count_, stride_; // of the entries
     Line* judge_;
+    int above_{}; // how many entries of `judge_` lie below the first one here
     // The samples of an entry: of its box along X or Z, along Y, and in all.
     int side_{1}, rise_{1}, unit_{1};
     int x_{}, y_{}, z_{};
@@ -131,6 +133,8 @@ private:
     int uses_{}, limitations_{};
     Seams::Saved adopted_;
 
+    // The bounds from `judge_` for the entries of this line.
+    [[nodiscard]] Bounds judged(int step, const Mask& want);
     void compute(const Step& step, double* out, const Mask& want);
     void limit(const Step& step, const Limits& out, const Mask& want);
     void extreme(const Step& step, double* out, const Mask& want);
@@ -155,8 +159,11 @@ public:
     Field& operator=(const Field&) = delete;
 
     [[nodiscard]] const Graph& graph() const noexcept { return graph_; }
+    // The values of whole boxes take much room: a line has only a few of them,
+    // and moves along Y from one group to the next.
+    static constexpr int group = 8;
     [[nodiscard]] Line box_line(Line& cells) {
-        return {*this, Line::Kind::box, graph_.shape.height / graph_.height, graph_.height, &cells};
+        return {*this, Line::Kind::box, std::min(group, graph_.shape.height / graph_.height), graph_.height, &cells};
     }
     [[nodiscard]] Line cell_line() { return {*this, Line::Kind::cell, graph_.shape.height / graph_.height, graph_.height}; }
     // For a column of `deep` blocks at a time. Both stand at its first corner.
@@ -196,7 +203,8 @@ private:
     [[nodiscard]] Bounds range(int step);
     [[nodiscard]] double tile(int step, int x, int z);
     [[nodiscard]] double island(int x, int z);
-    void interpolate(int grid, int x, int z, const Mask& cells, double* out);
+    // The cells from `base` on, in boxes.
+    void interpolate(int grid, int x, int z, const Mask& cells, int base, double* out);
     // The bounds of an interpolated field in the cells at a corner.
     void enclose(int grid, int x, int z, const Mask& cells, double* low, double* high);
     // The least and the greatest value at the corners of a column, for a step
