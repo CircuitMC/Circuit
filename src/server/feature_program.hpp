@@ -62,6 +62,7 @@ struct Material {
     std::uint32_t raw{};
     std::string_view name;
     bool air{}, water{}, lava{}, solid{}, leaves{}, replaceable{};
+    std::uint32_t key{}; // of the block in the registry
     [[nodiscard]] bool fluid() const { return lava || water; }
 };
 struct Materials {
@@ -221,7 +222,25 @@ struct Program {
     void (*at_birth)(gameplay::Entity&, std::int64_t day_time){};
 };
 
-using Names = std::set<std::string_view>;
+// Names of blocks. Most questions are about the block of a material.
+class Names {
+public:
+    Names() = default;
+    Names(std::initializer_list<std::string_view> names) : Names(names.begin(), names.end()) {}
+    template<class Iterator> Names(Iterator first, Iterator last) { for (; first != last; ++first) insert(*first); }
+    void insert(std::string_view name);
+    [[nodiscard]] bool contains(const Material& material) const noexcept {
+        return material.key < blocks_.size() && blocks_[material.key];
+    }
+    [[nodiscard]] bool contains(std::string_view name) const { return names_.contains(name); }
+    [[nodiscard]] auto begin() const { return names_.begin(); }
+    [[nodiscard]] auto end() const { return names_.end(); }
+
+private:
+    std::set<std::string_view> names_;
+    std::vector<bool> blocks_; // by the index of the registry
+};
+
 [[nodiscard]] Site position(const Json&, int limit);
 [[nodiscard]] contracts::Direction direction(std::string_view value);
 [[nodiscard]] bool survives(Window&, Site, std::string_view name);

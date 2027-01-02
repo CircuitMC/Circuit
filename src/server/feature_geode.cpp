@@ -146,7 +146,7 @@ struct Geode {
         for (int i = 0; i < count; ++i) {
             const Site q{p.x + distance.pick(rng), p.y + distance.pick(rng), p.z + distance.pick(rng)};
             const auto& material = view.at(q);
-            if ((material.air || invalid.contains(material.name)) && ++rejected > tolerance) return false;
+            if ((material.air || invalid.contains(material)) && ++rejected > tolerance) return false;
             centers[i] = {q, offset.pick(rng)};
         }
         std::array<Focus, 3> seam{};
@@ -180,7 +180,7 @@ struct Geode {
                     value = (second ? alternate : inner)(rng, q);
                     if ((!require_alternate || second) && rng.unit() < bud_chance) supports.push_back(q);
                 } else value = (body >= boundary[2] ? middle : outer)(rng, q);
-                if (!forbidden.contains(view.at(q).name)) view.put(q, value);
+                if (!forbidden.contains(view.at(q))) view.put(q, value);
             }
         for (const auto q : supports) buds[rng.below(static_cast<int>(buds.size()))].place(view, q);
         return true;

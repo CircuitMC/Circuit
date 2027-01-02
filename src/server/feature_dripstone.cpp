@@ -60,10 +60,10 @@ struct Rock {
             }
         } else allowed = {"stone", "granite", "diorite", "andesite", "tuff", "deepslate"};
     }
-    bool suitable(Window& v, Site p) const { return v.get(p) == block || allowed.contains(v.at(p).name); }
+    bool suitable(Window& v, Site p) const { return v.get(p) == block || allowed.contains(v.at(p)); }
     bool replace(Window& v, Site p) const {
         if (v.get(p) == block) return true;
-        return allowed.contains(v.at(p).name) && v.put(p, block);
+        return allowed.contains(v.at(p)) && v.put(p, block);
     }
 };
 

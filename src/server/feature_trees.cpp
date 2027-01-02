@@ -71,7 +71,7 @@ void scatter(std::vector<Site>& cells) {
 bool Growth::open(Site p) const {
     if (!view.inside(p)) return false;
     const auto& m = view.at(p);
-    return free(m) || tree.stem.through.contains(m.name);
+    return free(m) || tree.stem.through.contains(m);
 }
 
 bool Growth::log(Site p, char axis) {

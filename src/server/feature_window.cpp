@@ -42,6 +42,20 @@ bool soft(std::string_view name) {
 
 } // namespace
 
+void Names::insert(std::string_view name) {
+    static const auto blocks = [] {
+        std::multimap<std::string_view, std::uint32_t> result;
+        for (std::uint32_t block = 0; block < registry::block_count(); ++block) result.emplace(registry::game_name(block), block);
+        return result;
+    }();
+    names_.insert(name);
+    const auto [first, last] = blocks.equal_range(name);
+    for (auto it = first; it != last; ++it) {
+        if (it->second >= blocks_.size()) blocks_.resize(it->second + 1);
+        blocks_[it->second] = true;
+    }
+}
+
 Slot Materials::add(Block block, bool generated) {
     const auto raw = gameplay::physics::registry_state_of(block);
     const auto key = raw ? registry::block_of(*raw) : std::nullopt;
@@ -61,7 +75,7 @@ Slot Materials::add(Block block, bool generated) {
                        name != "bubble_column" && name != "seagrass" && name != "tall_seagrass" &&
                        name != "kelp" && name != "kelp_plant";
     slots.push_back({block, *raw, name, block.is_air(), water, gameplay::is_lava(block), solid,
-                 name.ends_with("_leaves"), block.is_air() || soft(name) || name == "water" || name == "lava"});
+                 name.ends_with("_leaves"), block.is_air() || soft(name) || name == "water" || name == "lava", *key});
     states.push_back(block);
     return id;
 }
