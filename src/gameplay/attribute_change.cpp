@@ -2,6 +2,7 @@
 // The writes of `/attribute` (commands/talk_attributes).
 #include "world_operation.hpp"
 #include <circuit/gameplay/creature_attributes.hpp>
+#include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <algorithm>
@@ -41,6 +42,7 @@ Planned creature(RuleContext& ctx, const SetAttribute& op, const Entity& body) {
     if (op.write == base_reset) plan.reply.numbers = {own_attribute(*next, op.attribute, protocol).value_or(*own)};
     plan.apply = [&ctx, target = op.target, next] {
         const CommandActorLevel scope(ctx, target.level);
+        if (creature_size(*next) > 1.f) ctx.scaled_body();
         *ctx.entity(target.id) = std::move(*next);
     };
     return plan;

@@ -356,7 +356,8 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
 }
 
 void StrictLevel::index_body(const Entity& e, bool add) {
-    if (!gameplay::detail::needs_wide_search(e, true)) return;
+    if (add && gameplay::creature_size(e) > 1.f) scaled_bodies = true;
+    if (!gameplay::detail::wide_kind(e, true)) return;
     auto& count = e.kind == gameplay::EntityKind::ender_dragon ? dragons : wide_bodies;
     if (add) ++count;
     else --count;

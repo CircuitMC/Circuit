@@ -350,6 +350,10 @@ public:
     }
     // False only if the ordinary feet-cell bounds suffice throughout this level.
     [[nodiscard]] virtual bool has_wide_bodies(bool /*dragon_parts*/) const { return true; }
+    // False only if no creature of this level is larger than its kind.
+    [[nodiscard]] virtual bool has_scaled_bodies() const { return true; }
+    // The scale attribute of a creature of this level was raised.
+    virtual void scaled_body() {}
     // Same cell bounds, visibility and ID order, restricted to wardens.
     virtual std::vector<EntityId> warden_listeners(BlockPos, BlockPos) = 0;
     // Same cell bounds, visibility and ID order, restricted to boats: every
