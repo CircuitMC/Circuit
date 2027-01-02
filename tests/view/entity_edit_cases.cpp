@@ -127,11 +127,15 @@ CIRCUIT_TEST("data merge, modify and remove change an entity that a player watch
         require(riders() == before, "the riders stay");
         (void)server.command("scoreboard objectives add n dummy");
         (void)server.command("scoreboard players set #a n 90");
-        (void)server.command("execute store result entity @e[type=armor_stand,tag=t,limit=1] Rotation[0] float 0.5 run scoreboard players get #a n");
+        (void)server.command("execute store result entity @e[type=armor_stand,x=2,y=-58,z=2,distance=..2,limit=1] Rotation[0] float 0.5 run scoreboard players get #a n");
         bool turned{};
+        std::string stands;
         for (const auto& e : server.engine->dump().overworld().entities)
-            if (e.kind == EntityKind::armor_stand) turned |= e.mob().yaw == 45.f && e.position.y == -58. && e.mob().glowing;
-        require(turned, "the stored result turns the stand, and the edits before it stay");
+            if (e.kind == EntityKind::armor_stand) {
+                turned |= e.mob().yaw == 45.f && e.position.y == -58. && e.mob().glowing;
+                stands += std::format(" {} at {}, glowing {};", e.mob().yaw, e.position.y, e.mob().glowing);
+            }
+        require(turned, "the stored result turns the stand, and the edits before it stay:" + stands);
     }
 }
 } // namespace
