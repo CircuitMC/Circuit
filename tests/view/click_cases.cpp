@@ -366,7 +366,7 @@ struct Yard {
             for (const std::string held : {"NoAI:1b", "NoGravity:1b", "Silent:1b"}) {
                 // A suspended stand does not tread on a plate placed at its feet.
                 if (kind == "armor_stand" && held == "NoGravity:1b") continue;
-                // See below.
+                // It would land in the grass.
                 if (kind == "falling_block" && held == "NoGravity:1b") continue;
                 for (const auto& text : {held + ",", "," + held, held})
                     if (const auto cut = rest.find(text); cut != std::string::npos) rest.erase(cut, text.size());
@@ -378,8 +378,7 @@ struct Yard {
         for (const auto& one : c.asides)
             if (one.starts_with("summon ")) {
                 const auto [kind, at, extra] = stand_at(one.substr(7));
-                // Without its NoGravity, which no entity of this kind keeps yet, it would land in the grass.
-                if (kind != "falling_block" || !extra.contains("NoGravity:1b")) h->command("summon " + kind + " " + at + extra);
+                h->command("summon " + kind + " " + at + extra);
             }
         if (const auto guest = c.aside("guest")) {
             const auto [mode, at, extra] = stand_at(*guest);
