@@ -2,6 +2,7 @@
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/generation_meter.hpp>
 #include <circuit/gameplay/packed_column.hpp>
+#include <circuit/gameplay/prepared_column.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include "generated_column.hpp"
@@ -165,6 +166,15 @@ void Terrain::check_loot(const GameData* data) const {
 GeneratedColumn::GeneratedColumn(const Terrain& source, contracts::ChunkPos pos, RuleContext& ctx) {
     cells = source.column(pos, &fluids);
     objects = source.initial_blocks(pos, cells);
+    settle(source, pos, ctx);
+}
+
+GeneratedColumn::GeneratedColumn(const Terrain& source, const PreparedColumn& prepared, contracts::ChunkPos pos, RuleContext& ctx)
+    : cells(prepared.cells), fluids(prepared.fluids), objects(prepared.objects) {
+    settle(source, pos, ctx);
+}
+
+void GeneratedColumn::settle(const Terrain& source, contracts::ChunkPos pos, RuleContext& ctx) {
     for (const auto& [site, box] : objects)
         if (box.loot && !can_open_loot(ctx.data(), box.loot))
             throw std::invalid_argument("sealed inventory requires its loot table");
@@ -394,6 +404,13 @@ Terrain::MaterialId highest(const Terrain::Cells& cells) {
     return result;
 }
 } // namespace
+
+std::shared_ptr<const PreparedColumn> Terrain::prepare(contracts::ChunkPos pos) const {
+    auto result = std::make_shared<PreparedColumn>();
+    result->cells = column(pos, &result->fluids);
+    result->objects = initial_blocks(pos, result->cells);
+    return result;
+}
 
 std::shared_ptr<const PackedColumn> Terrain::packed(contracts::ChunkPos pos) const {
     const auto known = [&]() -> std::shared_ptr<const PackedColumn> {
