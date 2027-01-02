@@ -102,6 +102,10 @@ struct Aquifer::Field {
         const Field& field;
         const int first_x, first_y, first_z;
         std::vector<std::optional<Site>> sites;
+        // The blocks over which `fill` found a cell that may hold a pool,
+        // between the heights that begin at this one.
+        std::optional<int> layer;
+        std::array<std::uint8_t, 256> any{};
         struct Scratch {
             SpatialDensity::Work initial, barrier, wetness, spread, heat, erosion, depth;
         } scratch;
@@ -250,20 +254,27 @@ struct Aquifer::Field {
         }
 
         // Resolve the cells of one box in this column. `ground` and `out`
-        // hold the whole column, bottom first with X varying fastest.
+        // hold the whole column, bottom first with X varying fastest. The boxes
+        // come layer by layer.
         void fill(Position low, Position high, const Solids& ground, std::span<Cell> out) {
             const auto index = [&](int x, int y, int z) {
                 return static_cast<std::size_t>(((y - field.shape.min_y) * 16 + (z & 15)) * 16 + (x & 15));
             };
             const auto open = [&](int y) { return field.global(y).at(y) != Cell::lava; };
-            std::array<bool, 256> any{};
-            for (int y = low.y; y < high.y; ++y) for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) {
-                const auto i = index(x, y, z);
-                const bool solid = ground.solid[i];
-                out[i] = solid ? Cell::solid : Cell::lava;
-                any[i % 256] |= !solid && open(y);
+            if (!layer || *layer != low.y) {
+                // Four boxes side by side share their levels.
+                layer = low.y;
+                any = {};
+                for (int y = low.y; y < high.y; ++y) {
+                    const auto* solid = ground.solid.data() + index(0, y, 0);
+                    auto* cells = out.data() + index(0, y, 0);
+                    for (std::size_t i = 0; i < any.size(); ++i) cells[i] = solid[i] ? Cell::solid : Cell::lava;
+                    if (open(y)) for (std::size_t i = 0; i < any.size(); ++i) any[i] |= static_cast<std::uint8_t>(solid[i] == 0);
+                }
             }
-            if (std::ranges::none_of(any, std::identity{})) return;
+            bool some = false;
+            for (int z = low.z; z < high.z; ++z) for (int x = low.x; x < high.x; ++x) some |= any[index(x, field.shape.min_y, z)] != 0;
+            if (!some) return;
             const auto sites = around(Box(low));
             if (calm(sites)) {
                 // No pressure between equal pools, whichever sites are close.

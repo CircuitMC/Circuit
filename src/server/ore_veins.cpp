@@ -65,13 +65,13 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const std::uint8_t> grou
     };
     // Evaluate each field only where the ones before it leave a choice, and
     // not where all values of a noise cell lie from `low` to `high`.
-    using Samples = std::vector<double>;
+    using Samples = std::unique_ptr<double[]>;
     const auto sample = [&](int key, const BlockLevels& wanted, double low, double high) {
         const auto& field = channels_[static_cast<std::size_t>(key)].field;
         return field ? field->sparse(pos, wanted, low, high) : Samples{};
     };
     const auto value = [&](int key, const Samples& samples, int offset) {
-        return samples.empty() ? channels_[static_cast<std::size_t>(key)].constant : samples[static_cast<std::size_t>(offset)];
+        return !samples ? channels_[static_cast<std::size_t>(key)].constant : samples[static_cast<std::size_t>(offset)];
     };
     const auto left = [&] {
         BlockLevels levels;
@@ -93,10 +93,11 @@ void OreVeins::apply(contracts::ChunkPos pos, std::span<const std::uint8_t> grou
             const int edge = std::min(y - low, high - y);
             const double taper = edge < 20 ? -.2 + (edge / 20.) * .2 : 0.;
             for (int i = 0; i < 256; ++i) {
+                if (!rock[static_cast<std::size_t>(i)].test(y - window_.min_y)) continue;
                 const int offset = (y - window_.min_y) * 256 + i;
                 const double toggle = value(0, toggles, offset);
                 const double strength = std::abs(toggle);
-                if (strength + taper < .4f || (toggle > 0.) != positive || !rock[static_cast<std::size_t>(i)].test(y - window_.min_y)) continue;
+                if (strength + taper < .4f || (toggle > 0.) != positive) continue;
                 auto stream = source_.sequence(origin.x + i % 16, y, origin.z + i / 16);
                 if (stream.next_float() > .7f) continue;
                 candidates.push_back({offset + base * 256, offset, &palette, strength, std::move(stream)});

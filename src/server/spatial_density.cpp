@@ -658,11 +658,15 @@ Solids SpatialDensity::ground(contracts::ChunkPos pos, const TileLevels& exact) 
     return out;
 }
 
-std::vector<double> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const {
-    std::vector<double> out(static_cast<std::size_t>(plan_->shape.height) * 256);
+std::unique_ptr<double[]> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockLevels& wanted, double low, double high) const {
+    const auto size = static_cast<std::size_t>(plan_->shape.height) * 256;
+    auto out = std::make_unique_for_overwrite<double[]>(size);
     const auto& plan = *plan_;
     // An absent island has a density that no bounds tell.
-    if (plan.steps[plan.root].gap && !plan.grids.empty()) return column(pos);
+    if (plan.steps[plan.root].gap && !plan.grids.empty()) {
+        std::ranges::copy(column(pos), out.get());
+        return out;
+    }
     if (plan.grids.empty()) {
         // Every block stands for itself.
         density::Field field(plan, 0, 1);
@@ -689,8 +693,13 @@ std::vector<double> SpatialDensity::sparse(contracts::ChunkPos pos, const BlockL
             });
         if (!any.any()) return any;
         const auto at = cells.bounds(plan.root, any);
-        return any.where([&](int cell) { return !(at.low[cell] >= low && at.high[cell] <= high); });
-    }, [&](contracts::ChunkPos corner, const density::Mask& cells, int base, const double* values) { plan.spread(corner, cells, base, values, out); });
+        const auto needed = any.where([&](int cell) { return !(at.low[cell] >= low && at.high[cell] <= high); });
+        any.without(needed).each([&](int cell) {
+            for (int y = cell * plan.height; y < (cell + 1) * plan.height; ++y) for (int z = corner.z; z < corner.z + plan.width; ++z)
+                std::fill_n(out.get() + (y * 16 + z) * 16 + corner.x, plan.width, 0.);
+        });
+        return needed;
+    }, [&](contracts::ChunkPos corner, const density::Mask& cells, int base, const double* values) { plan.spread(corner, cells, base, values, {out.get(), size}); });
     return out;
 }
 

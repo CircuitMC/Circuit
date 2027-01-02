@@ -515,9 +515,10 @@ CIRCUIT_TEST("a sparse column holds the density at each wanted level outside the
         for (int i = 0; i < static_cast<int>(whole.size()); ++i) {
             const auto at = static_cast<std::size_t>(i);
             const bool asked = wanted[at % 256].test(i / 256);
-            require(all[at] == whole[at] || (!asked && all[at] == 0.), "the whole demand");
+            if (!asked) continue;
+            require(all[at] == whole[at], "the whole demand");
             require(part[at] == all[at] || (part[at] == 0. && whole[at] >= -.25 && whole[at] <= .5), "only idle cells are left out");
-            skipped += asked && part[at] != all[at];
+            skipped += part[at] != all[at];
         }
         require(skipped > 100 || root == under, "idle cells cost nothing");
     }
@@ -581,7 +582,7 @@ CIRCUIT_TEST("a sparse column tells the gap between the far islands") {
     server::BlockLevels wanted;
     wanted.fill(server::LevelMask::range(0, 128));
     const auto whole = field.column({23377, 0});
-    require(std::ranges::count(whole, -1.) > 0 && field.sparse({23377, 0}, wanted, -.4, .4) == whole,
+    require(std::ranges::count(whole, -1.) > 0 && std::ranges::equal(whole, std::span(field.sparse({23377, 0}, wanted, -.4, .4).get(), whole.size())),
             "no island has a density outside the range of islands");
 }
 
