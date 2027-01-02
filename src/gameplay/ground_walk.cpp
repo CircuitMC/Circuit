@@ -271,36 +271,51 @@ bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos go
     return true;
 }
 
-bool walk_middles(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, float& yaw, Vec3& speed) {
+bool walk_cells(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, std::optional<BlockPos>& next, bool beside,
+                float& yaw, Vec3& speed) {
     const auto body = path_body(ctx, e, walker);
     const bool wet = submerged(ctx, e);
-    auto trip = e.ground_roam();
-    const bool walking = trip && trip->heading;
+    const bool walking = next.has_value();
     if (!e.on_ground && !wet && (walking || e.tick_count > 1)) {
         if (walking) thrust(ctx, e, walker, yaw, speed);
         return walking;
     }
     // A way goes on to the next cell a little before the middle of one: from
     // .45 blocks for a zombie, from .6 for a baby (creatures/egg_hunt: .46 and
-    // .73 are not there yet, .41 and .59 are).
-    const double near = .75 - walker.width / 2.;
+    // .73 are not there yet, .41 and .59 are), from .45 for a cow
+    // (creatures/flights).
+    const double near = walker.width > .75f ? walker.width / 2. : .75 - walker.width / 2.;
     const auto there = [&](BlockPos cell) {
         return std::abs(path_middle(cell.x, body.wide) - e.position.x) < near && std::abs(cell.y - e.position.y) < 1. &&
                std::abs(path_middle(cell.z, body.wide) - e.position.z) < near;
     };
-    auto step = walking ? trip->goal : standing(ctx, body, e, walker.width);
+    const auto ended = [&](BlockPos cell) {
+        return beside && std::abs(cell.x - goal.x) + std::abs(cell.y - goal.y) + std::abs(cell.z - goal.z) <= 1;
+    };
+    auto step = walking ? *next : standing(ctx, body, e, walker.width);
     if (!walking || there(step)) {
-        const auto way = find_way(ctx, body, step, goal);
+        const auto way = ended(step) ? Way{} : find_way(ctx, body, step, goal);
         if (way.cells.size() > 1) step = way.cells[1];
-        else if (there(step)) {
-            cancel_roam(e);
+        else if (ended(step) || there(step)) {
+            next.reset();
             return false;
         }
     }
     step_to(ctx, e, walker, body, step, foothold(ctx, body, step).value_or(step.y), wet, yaw, speed);
-    // The trip holds the cell it walks to.
-    set_trip(e, GroundRoam{step, e.tick_count, 1});
+    next = step;
     return true;
+}
+
+bool walk_middles(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, float& yaw, Vec3& speed) {
+    // The trip holds the cell it walks to.
+    const auto trip = e.ground_roam();
+    const auto before = trip && trip->heading ? std::optional(trip->goal) : std::nullopt;
+    auto next = before;
+    const bool on = walk_cells(ctx, e, walker, goal, next, false, yaw, speed);
+    if (!next && (before || e.on_ground || submerged(ctx, e))) cancel_roam(e);
+    else if (!next) return on;
+    else if (e.on_ground || next != before || submerged(ctx, e)) set_trip(e, GroundRoam{*next, e.tick_count, 1});
+    return on;
 }
 
 void pursue_ground(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, float& yaw, Vec3& speed, bool wall_pursuit) {

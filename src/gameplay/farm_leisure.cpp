@@ -4,6 +4,8 @@
 #include "internal.hpp"
 #include <circuit/gameplay/animal.hpp>
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -37,9 +39,22 @@ double apart(Vec3 a, Vec3 b) noexcept {
 }
 
 GroundWalker walker(const Entity& e, float factor) {
-    const auto size = *animal::dimensions(*animal_species(e.kind), e.animal().timers.age);
-    const float speed = e.kind == EntityKind::cow ? .2f : e.kind == EntityKind::sheep ? .23f : .25f;
+    const auto species = *animal_species(e.kind);
+    auto size = *animal::dimensions(species, e.animal().timers.age);
+    if (const auto scale = creature_size(e); scale != 1.f) {
+        size.width *= scale;
+        size.height *= scale;
+    }
+    const float usual = e.kind == EntityKind::cow ? .2f : e.kind == EntityKind::sheep ? .23f : .25f;
+    const auto speed = e.saved_attributes().empty() ? usual : static_cast<float>(e.attribute(contracts::AttributeKey::movement_speed, usual));
     return {size.width, size.height, speed * factor, 16.};
+}
+
+// From the steady paces of creatures/pasture and creatures/flights.
+float pace(EntityKind kind, Way way) noexcept {
+    if (way == Way::stroll) return 1.f;
+    if (way == Way::follow) return kind == EntityKind::cow ? 1.25f : 1.1f;
+    return kind == EntityKind::cow ? 2.f : kind == EntityKind::chicken ? 1.4f : 1.25f;
 }
 
 // Only a complete record or a name tag tells that an animal is kept; the walk
@@ -67,14 +82,14 @@ std::optional<BlockPos> ground(RuleContext& ctx, const PathBody& body, BlockPos 
     return {};
 }
 
-std::optional<BlockPos> place_to_go(RuleContext& ctx, const Entity& e, const PathBody& body, Draws& draws) {
-    constexpr int reach = 10, tries = 10;
+std::optional<BlockPos> place_to_go(RuleContext& ctx, const Entity& e, const PathBody& body, Draws& draws, int reach) {
+    constexpr int tries = 10;
     const auto from = contracts::block_of(e.position);
     std::optional<BlockPos> other;
     for (int i = 0; i < tries; ++i) {
         auto at = from;
-        at.x += static_cast<int>(draws.below(2 * reach + 1)) - reach;
-        at.z += static_cast<int>(draws.below(2 * reach + 1)) - reach;
+        at.x += static_cast<int>(draws.below(2 * static_cast<unsigned>(reach) + 1)) - reach;
+        at.z += static_cast<int>(draws.below(2 * static_cast<unsigned>(reach) + 1)) - reach;
         const auto spot = ground(ctx, body, at);
         if (!spot || *spot == from) continue;
         if (ctx.world().contains_y(spot->y - 1) && grassy(ctx.block({spot->x, spot->y - 1, spot->z}))) return spot;
@@ -111,54 +126,96 @@ void begin(const Entity& self, AnimalPayload& next, Way way, BlockPos goal, std:
         if (const auto traits = self.animal_traits(); traits.angles()) next.activity.yaw = traits.steering_yaw();
         else if (next.activity.yaw < 0) next.activity.yaw += 360.f;
     }
-    next.leisure.way = way;
-    next.leisure.goal = goal;
-    next.leisure.left = turns;
-    next.leisure.heading = 0;
+    auto& l = next.leisure;
+    l.stop();
+    l.way = way;
+    l.goal = goal;
+    l.left = turns;
 }
 } // namespace
 
+bool frightens(contracts::TraceKind kind, std::uint32_t source) noexcept {
+    using contracts::TraceKind;
+    using contracts::animal_arrow_event::Environment;
+    if (kind != TraceKind::animal_environment_hurt) return true; // fire, lava, magic and withering
+    switch (contracts::animal_arrow_event::environment(source)) {
+    case Environment::cactus: case Environment::freeze: case Environment::hot_floor: case Environment::in_fire:
+    case Environment::lightning_bolt: return true;
+    case Environment::named: break;
+    default: return false;
+    }
+    constexpr std::string_view causes[]{
+        "arrow", "dragon_breath", "explosion", "fireball", "fireworks", "indirect_magic", "mob_attack", "mob_projectile", "player_attack",
+        "mace_smash", "player_explosion", "sonic_boom", "sting", "thrown", "trident", "unattributed_fireball", "wind_charge", "wither_skull"};
+    constexpr std::string_view space = "minecraft:";
+    const auto type = player::damage_type(static_cast<Harm>(source >> 24));
+    return type.starts_with(space) && std::ranges::find(causes, type.substr(space.size())) != std::end(causes);
+}
+
+void frighten(const contracts::VersionBundle& bundle, AnimalPayload& a) noexcept {
+    if (bundle.rules && bundle.rules->id == contracts::portal_rules && (a.activity.walking() || a.activity.origin == animal::BreedOrigin::born))
+        a.leisure.panic = AnimalLeisure::panic_turns;
+}
+
 void attend(RuleContext& ctx, const Entity& e, AnimalLeisure& l) {
-    constexpr double near = 32. * 32.;
-    if (std::ranges::any_of(ctx.presences(), [&](const Presence& p) { return !p.spectator && apart(p.position, e.position) < near; }))
-        l.company = AnimalLeisure::company_turns;
-    else if (l.company) --l.company;
+    // Each looks around in one of eight turns, so that animals nobody is near
+    // cost next to nothing.
+    constexpr std::uint8_t often = 8;
+    if ((ctx.now() + e.id.value) % often) return;
+    if (ctx.nearest_player(e.position, 32.)) l.company = AnimalLeisure::company_turns;
+    else l.company -= std::min(l.company, often);
 }
 
 bool advance(RuleContext& ctx, Entity& self, AnimalPayload& next, bool deciding) {
     constexpr std::uint8_t pause = 10;
+    constexpr int stroll_reach = 10, flight_reach = 5;
     auto& l = next.leisure;
-    const bool young = next.timers.age < 0;
+    const bool young = next.timers.age < 0, frightened = l.panic;
+    if (frightened) --l.panic;
     if (l.left) --l.left;
-    if (young && deciding && l.way != Way::stroll && !l.left) {
+    const auto before = l.way;
+    if (frightened && deciding && l.way != Way::flight) {
+        // Two of three choices lead somewhere (creatures/flights: the next
+        // leg begins 2 or 3 turns after the last one in 64 of 100 cases, and
+        // two turns later in 68 of 100 of the others).
+        Draws draws(self, ctx.now());
+        if (draws.below(3))
+            if (const auto goal = place_to_go(ctx, self, path_body(ctx, self, walker(self, 1.f)), draws, flight_reach))
+                begin(self, next, Way::flight, *goal, AnimalLeisure::walk_turns);
+    }
+    if (young && deciding && !frightened && (l.way == Way::none || l.way == Way::follow) && !l.left) {
         // It looks again every ten turns while it is on its way, and walks on
         // to where the adult was when it has come near.
         if (const auto* adult = missed_adult(ctx, self)) {
-            const auto heading = l.heading;
+            const auto step = l.step;
+            const bool under_way = l.under_way;
             begin(self, next, Way::follow, contracts::block_of(adult->position), pause);
-            l.heading = heading;
+            l.step = step;
+            l.under_way = under_way;
         }
     }
     if (l.way == Way::none) {
         constexpr unsigned chance = 60;
-        if (!deciding || !self.on_ground || next.timers.grazing) return false;
+        if (!deciding || frightened || !self.on_ground || next.timers.grazing) return false;
         if (!l.company && self.tick_count >= AnimalLeisure::company_turns && !kept(self)) return false;
         Draws draws(self, ctx.now());
         if (draws.below(chance)) return false;
-        const auto goal = place_to_go(ctx, self, path_body(ctx, self, walker(self, 1.f)), draws);
+        const auto goal = place_to_go(ctx, self, path_body(ctx, self, walker(self, 1.f)), draws, stroll_reach);
         if (!goal) return false;
         begin(self, next, Way::stroll, *goal, AnimalLeisure::walk_turns);
     }
-    const auto here = contracts::block_of(self.position);
-    const bool arrived = l.way == Way::follow && std::abs(l.goal.x - here.x) + std::abs(l.goal.z - here.z) <= 1;
-    const float factor = l.way == Way::stroll ? 1.f : self.kind == EntityKind::cow ? 1.25f : 1.1f;
-    if (arrived || (l.way == Way::stroll && !l.left) || !ctx.chunk_generation(contracts::chunk_of(l.goal)) ||
-        !steer_ground(ctx, self, walker(self, factor), l.goal, l.heading, next.activity.yaw, self.velocity)) {
-        const bool lost = l.way == Way::follow && !arrived;
+    std::optional<BlockPos> step;
+    if (l.under_way) step = l.step;
+    if ((l.way != Way::follow && !l.left) || !ctx.chunk_generation(contracts::chunk_of(l.goal)) ||
+        !walk_cells(ctx, self, walker(self, pace(self.kind, l.way)), l.goal, step, true, next.activity.yaw, self.velocity)) {
+        // One that found no way to its adult looks again a little later.
+        const bool lost = l.way == Way::follow && before != Way::follow;
         l.stop();
         if (lost) l.left = pause;
         return false;
     }
+    l.under_way = step.has_value();
+    l.step = step.value_or(BlockPos{});
     return true;
 }
 

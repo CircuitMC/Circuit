@@ -400,6 +400,7 @@ struct ArrowTurn {
     struct Loss { float before{}, after{}; bool guarded{}; std::uint32_t source{}; };
     Loss void_hit, magic;
     float before_landing{};
+    bool frightened{}; // by magic or withering
 };
 
 void apply_health(Entity& body, float remaining, float last) {
@@ -478,6 +479,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
                 if (it->id != 19 || p.injury.dead(body.kind)) p.activity.cancel();
                 p.food_follow = {};
                 p.timers.in_love = p.timers.grazing = 0;
+                turn.frightened = true;
             }
         }
         if (effects::tick(*it).ended) it = list.erase(it);
@@ -1073,6 +1075,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
         animal.food_follow = {};
         animal.timers.in_love = 0;
         animal.timers.grazing = 0;
+        detail::leisure::frighten(bundle, animal);
     }
     event.flags |= hit::hit;
     if (detail::resisted(target, event.before, event.after)) event.flags |= hit::resisted;
@@ -1439,6 +1442,7 @@ bool zero_contact(RuleContext& ctx, const Entity& projectile, const Entity& targ
     p.food_follow = {};
     p.timers.in_love = 0;
     p.timers.grazing = 0;
+    detail::leisure::frighten(ctx.bundle(), p);
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return false;
     const auto id = body.id;
     auto& live = *ctx.entity(id);
@@ -1519,6 +1523,7 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
     p.food_follow = {};
     p.timers.in_love = 0;
     p.timers.grazing = 0;
+    detail::leisure::frighten(ctx.bundle(), p);
     const bool present = owner != contracts::PlayerKey{} && ctx.presence_of(owner).has_value();
     if (present) p.player_credit = player_credit_ticks;
     const bool rewarded = p.player_credit != 0;
@@ -1691,6 +1696,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
         // Age a zero-point wound at the same time as a damaging one.
         if (auto& timer = self.animal().snow_contact; timer && *timer) --*timer;
         advance_effects(self, effects);
+        if (effects.frightened) detail::leisure::frighten(ctx.bundle(), self.animal());
         if (pushed || self.animal().fixed_motion() || self.animal_traits().held_motion) move_fixed_victim(ctx, self);
         if (auto& timer = self.animal().snow_contact; timer) {
             if (!*timer && (!self.animal().fixed_profile() || self.animal().fixed_wound() ||
@@ -1759,7 +1765,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
         detail::leisure::advance(ctx, self, next->after, brain.next != BreedDecision::skip)) drift(ctx, self);
     else move_calf(ctx, self);
     if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, *animal_species(self.kind));
-    graze(ctx, self, start, *next, brain.next != BreedDecision::skip);
+    graze(ctx, self, start, *next, brain.next != BreedDecision::skip && !detail::leisure::fleeing(next->after));
     return commit_turn(ctx, self, start, *next, effects);
 }
 
@@ -2123,11 +2129,13 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
     const auto finished = finish_turn(idle, {}, Pairing{}, ctx.data());
     if (!finished) return std::unexpected(finished.error());
     const auto start = self.position;
-    if ((eligible && approach_food(ctx, self, idle.after, decision)) || finish_way(ctx, self, idle.after.activity.yaw)) idle.after.leisure.stop();
-    else if (ctx.bundle().rules->id == contracts::portal_rules && detail::leisure::advance(ctx, self, idle.after, decision)) drift(ctx, self);
+    const bool current = ctx.bundle().rules->id == contracts::portal_rules, flees = detail::leisure::fleeing(idle.after);
+    if (!flees && ((eligible && approach_food(ctx, self, idle.after, decision)) || finish_way(ctx, self, idle.after.activity.yaw)))
+        idle.after.leisure.stop();
+    else if (current && detail::leisure::advance(ctx, self, idle.after, decision)) drift(ctx, self);
     else coast_adult(ctx, self);
     if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, *animal_species(self.kind));
-    graze(ctx, self, start, idle, decision);
+    graze(ctx, self, start, idle, decision && !flees);
     return commit_turn(ctx, self, start, idle, effects);
 }
 } // namespace
@@ -2320,6 +2328,7 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
         p.activity.cancel();
         p.food_follow = {};
         p.timers.in_love = p.timers.grazing = 0;
+        if (detail::leisure::frightens(type, source)) detail::leisure::frighten(ctx.bundle(), p);
         if (!after) p.player_credit = 0;
         if (drops) {
             loot = prepare_drops(ctx, body, p, {.credited = rewarded});
