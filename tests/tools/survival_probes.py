@@ -97,7 +97,8 @@ class Declaration:
             if limits[0] & 2 and float(word) > next(values)[0]:
                 return 0
         if kind == 42:
-            return int(word.isdigit() and int(word) >= int(prop, 16))
+            time = re.fullmatch(r"(\d+(?:\.\d+)?)([dst]?)", word)
+            return int(bool(time) and float(time[1]) * {"d": 24000, "s": 20}.get(time[2], 1) >= int(prop, 16))
         if kind == 6 and word.startswith("@"):
             if word.startswith(("@a", "@e")) and int(prop, 16) & 1 and "limit=1" not in word:
                 return 0

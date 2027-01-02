@@ -213,7 +213,7 @@ class Watch:
                 self.notice(way, packet, params)
 
     def notice(self, way, packet, params):
-        if way == "rx" and packet == "spawn_entity":
+        if way == "rx" and packet == "spawn_entity" and "entityId" in params:
             self.latest[self.kinds[params["type"]].removeprefix("minecraft:")] = params["entityId"]
 
     def packets(self, client, ticks, chat):

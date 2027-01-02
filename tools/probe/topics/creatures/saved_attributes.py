@@ -86,7 +86,7 @@ def run(context):
         context.case(f"{kind} listed", lambda: one(kind, WHOLE, ",Health:44.0f", changes))
     context.case("zombie wounded", lambda: one("zombie", WHOLE, ",Health:33.0f", ("damage @e[tag=subject,limit=1] 3",) * 2))
     rest = ",".join(f'{{id:"minecraft:{name}",base:0.5d}}' for name in REST
-                    if str(context.version) != "1.21.4" or not name.startswith(("camera", "waypoint")))
+                    if context.version.can("waypoints") or not name.startswith(("camera", "waypoint")))
     for kind in ("zombie", "cow", "villager"):
         context.case(f"{kind} with the rest", lambda: one(kind, rest, ""))
     context.case("tame wolf", lambda: one("wolf", '{id:"minecraft:max_health",base:30.0d,modifiers:[{id:"ev:m",amount:4.0d,operation:"add_value"}]}',
